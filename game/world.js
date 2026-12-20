@@ -1,3 +1,5 @@
+import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
+import { mobStats, tickMob } from './mob-ai.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
@@ -282,7 +284,9 @@ export function createGame(save, species, spec) {
   };
   g.workshopSites = workshopSites(g.map,g.mapSpec,g.used ? save?.workshopTimers : null);
   resetSelection(g);
-  for (const m of g.slimes) settleSlime(g, m);
+  g.fires = fires;
+  startEncounters(g, save);
+  if (!g.encounters) for (const m of g.slimes) settleSlime(g, m);
   return g;
 }
 function savedDrop({x,y,coin,spark}) {
@@ -327,7 +331,7 @@ export function snapshot(g) {
     cropKeys: g.cropKeys.slice(),
     timers: g.nodes.filter(n=>!n.style).map(n=>n.respawn),
     treeTimers: Object.fromEntries(g.nodes.filter(n=>n.style && n.respawn>0).map(n=>[n.x,n.respawn])),
-    slimes: g.slimes.map((m) => max(0, m.respawn)),
+    ...(g.encounters ? {encounters:saveEncounters(g)} : {slimes:g.slimes.map(m=>max(0,m.respawn))}),
   };
 }
 export const ready = (g) =>
@@ -414,7 +418,7 @@ function gain(g, id, x, y) {
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
   return true;
 }
-function damageSlime(g, m, y, dir, power) {
+function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
   m.hp -= power;
   fx(g, 'hit', m.x, y + 6, dir);
@@ -423,12 +427,14 @@ function damageSlime(g, m, y, dir, power) {
   if (m.hp <= 0) {
     m.respawn = 24;
     fx(g, 'poof', m.x, y);
-    const spark = !gain(g, 'spark', m.x, y);
+    recordDefeat(g,m,y);
+    const spark = (!m.id || m.id==='slime') && !gain(g, 'spark', m.x, y);
+    if (mobStats[m.id]?.heavy) g.coinDrops.push({x:m.x-5,y,vy:0});
     g.coinDrops.push({x:m.x, y, vy:0, ...(spark && {spark:true})});
     chips(g, m.x, y - 13, ['9cfdf8', 'ffc644', 'ec89ff'], 15);
   }
 }
-function hurtSlimes(g, h, power) {
+function hurtMobs(g, h, power) {
   for (const m of g.slimes) {
     if (m.respawn > 0) continue;
     const d = (m.x - h.x) * h.face,
@@ -438,7 +444,7 @@ function hurtSlimes(g, h, power) {
     m.hurt = 0.23;
     g.shake = 0.115;
     g.stop = 0.061;
-    damageSlime(g, m, y, h.face, power);
+    damageMob(g, m, y, h.face, power);
   }
 }
 function castSpark(g, { x: aimX, y: aimY }) {
@@ -500,7 +506,7 @@ function tickSparks(g, dt) {
     }
     if (crossesGround(g, spark, impact)) return false;
     if (hit) {
-      damageSlime(g, hit, hitY, sign(spark.dx) || 1, spark.power);
+      damageMob(g, hit, hitY, sign(spark.dx) || 1, spark.power);
       return false;
     }
     spark.x += spark.dx * distance;
@@ -529,11 +535,11 @@ function interact(g, h, a) {
     number(g, x + CELL / 2, y - 6, (place ? '-1 ' : '+1 ') + itemName(material));
     fx(g, 'chip', x + CELL / 2, y + CELL / 2, h.face);
     sound(g, 'mine');
-    if (!place) alertSlimes(g, x + CELL / 2, y + CELL / 2);
+    if (!place) alertMobs(g, x + CELL / 2, y + CELL / 2);
     return;
   }
   if (a.tool === 0) {
-    hurtSlimes(g, h, a.power);
+    hurtMobs(g, h, a.power);
     return;
   }
   if (!target) {
@@ -692,6 +698,7 @@ function fly(g, dt, input) {
   const {h,map} = g;
   const dx = +!!input.right - +!!input.left;
   const dy = +!!input.down - +!!input.jump;
+  g.noclip.dx = dx;
   const distance = 320 * dt / (Math.hypot(dx,dy) || 1);
   if (dx) h.face = dx;
   h.x = limit(h.x + dx * distance, map.west + 12, map.east - 12);
@@ -789,7 +796,7 @@ function tickPlayer(g, dt, input) {
     if (last !== Math.floor(h.stride * 2)) {
       chips(g, h.x - h.face * 4, h.y - 1, ['fbdb96', 'bfb13b'], 3, 24);
       sound(g, 'step');
-      if (dir && !a && !h.dash && h.x !== prevX) alertSlimes(g, h.x, h.y);
+      if (dir && !a && !h.dash && h.x !== prevX) alertMobs(g, h.x, h.y);
     }
   }
   h.vy = h.wall ? 0 : h.vy + 696 * dt;
@@ -811,7 +818,7 @@ function tickPlayer(g, dt, input) {
     if (!h.grounded && h.vy > 135) {
       chips(g, h.x, h.y - 2, ['f4dba3', 'cad049', 'db9753'], 10, 52);
       sound(g, 'land');
-      alertSlimes(g, h.x, bottom);
+      alertMobs(g, h.x, bottom);
       h.land = 0.14;
     }
     h.y = bottom;
@@ -834,11 +841,11 @@ function tickPlayer(g, dt, input) {
 const slimeWidth = 12, slimeHeight = 17;
 const slimeGravity = 8 * 18 / (flight * flight);
 function canSenseHero(g, m) {
-  return !g.noclip && g.h.shadow <= 0 && (g.h.x > 270 || m.home < 0);
+  return !g.noclip && g.h.shadow <= 0 && (g.h.x > 270 || (m.home < 0 && g.h.x < 0));
 }
 
 // Listen only at the instant of impact. Remember the source, not a moving hero.
-function alertSlimes(g, x, y) {
+function alertMobs(g, x, y) {
   for (const m of g.slimes) {
     if (m.respawn > 0 || !canSenseHero(g, m)) continue;
     if (Math.hypot(x - m.x, y - (m.y - hop(m))) <= 8 * CELL)
@@ -901,6 +908,10 @@ function tickMobs(g, dt) {
       }
       continue;
     }
+    if (m.id && m.id!=='slime') {
+      if (tickMob(g,m,dt)) hitHero(g,m,h.x-m.x,mobStats[m.id].damage);
+      continue;
+    }
     const previousPhase = m.phase;
     const body = { x: m.x, y: m.y - hop(m) };
     const stunned=m.freeze>0;
@@ -912,7 +923,15 @@ function tickMobs(g, dt) {
     const awake = visible && abs(dx) < 94 && abs(h.x - m.home) < 148;
     const repelled = g.lit && abs(m.x - BEACON) < 82;
     if (!visible || repelled || awake || g.t >= m.heard?.until) m.heard = null;
-    const target = awake ? h.x : m.heard?.x ?? m.home;
+    // A roaming slime chooses a jump before takeoff. The beacon tutorial
+    // and old fixed encounters keep their original idle behaviour.
+    if (m.patrolDir && !awake && !m.heard && !repelled && m.grounded && m.phase<=takeoff) {
+      const next=m.x+m.patrolDir*24;
+      if (Math.abs(next-m.home)>9*CELL || (m.home<0 && next>-slimeWidth) ||
+          (m.home>=0 && next<270+slimeWidth) || wallAhead(g,body,m.patrolDir) ||
+          (g.lit && Math.abs(next-BEACON)<96)) m.patrolDir*=-1;
+    }
+    const target = awake ? h.x : m.heard?.x ?? (m.patrolDir ? m.home+m.patrolDir*9*CELL : m.home);
     const direction = awake || abs(target - m.x) > 7 ? sign(target - m.x) : 0;
     if (m.grounded && previousPhase <= takeoff)
       m.waiting = !repelled && wallAhead(g, body, direction);
@@ -951,39 +970,39 @@ function tickMobs(g, dt) {
     m.grounded = landed;
     m.y = feet + hop(m);
     if (landed || m.phase >= takeoff + flight || m.phase <= takeoff) m.attacking = false;
-    if (!m.attacking || m.didHit) continue;
-    if (
-      g.noclip || stunned || h.shadow>0 || h.inv > 0 ||
-      h.dash > 0 ||
-      h.hurt > 0 ||
-      h.hp <= 0 ||
-      m.hurt > 0 ||
+    if (!m.attacking || stunned ||
       abs(dx) > 18 ||
       h.y < m.y - hop(m) - 17 ||
       h.y - 34 > m.y - hop(m)
     )
       continue;
-    if (h.action && h.action.tool === 0 && h.action.t < 0.23 && dx * h.face >= -8) continue;
-    m.didHit = true;
-    h.hp = max(0, h.hp - 1);
-    h.hurt = 0.27;
-    h.knock = (sign(dx) || 1) * 185;
-    h.vy = -100;
-    h.inv = 1.5;
-    h.action = null;
-    g.shake = 0.13;
-    sound(g, 'hurt');
-    chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
-    if (h.hp<=0 && h.species==='cat' && g.lives>0) {
-      h.hp=1;
-      g.lives--;
-      tell(g,'Девять жизней  ·  Осталось '+g.lives);
-    }
-    if (h.hp <= 0) {
-      g.respawn = 1.25;
-      h.vx = 0;
-      tell(g, 'Возвращение домой', 1.25);
-    }
+    hitHero(g,m,dx,1);
+  }
+}
+function hitHero(g,m,dx,damage) {
+  const h=g.h;
+  if (g.noclip || m.didHit || h.shadow>0 || h.inv>0 || h.dash>0 || h.hurt>0 ||
+      h.hp<=0 || m.hurt>0 || m.freeze>0) return;
+  if (h.action && h.action.tool === 0 && h.action.t < 0.23 && dx * h.face >= -8) return;
+  m.didHit = true;
+  h.hp = max(0, h.hp - damage);
+  h.hurt = 0.27;
+  h.knock = (sign(dx) || 1) * 185;
+  h.vy = -100;
+  h.inv = 1.5;
+  h.action = null;
+  g.shake = 0.13;
+  sound(g, 'hurt');
+  chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
+  if (h.hp<=0 && h.species==='cat' && g.lives>0) {
+    h.hp=1;
+    g.lives--;
+    tell(g,'Девять жизней  ·  Осталось '+g.lives);
+  }
+  if (h.hp <= 0) {
+    g.respawn = 1.25;
+    h.vx = 0;
+    tell(g, 'Возвращение домой', 1.25);
   }
 }
 export function tick(g, dt, input = {}) {
@@ -1064,4 +1083,5 @@ export function tick(g, dt, input = {}) {
   // A long fall must not outrun the camera.
   g.camY = limit(g.camY + (depth - g.camY) * follow,
     limit(g.h.y - 214, g.map.top, g.map.bottom - H), min(g.map.bottom - H, g.h.y - 32));
+  tickEncounters(g,dt,dark(g)>=.5);
 }

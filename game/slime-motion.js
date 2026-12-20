@@ -2,7 +2,7 @@
 // marker is a pose, not a second damage event.
 export const takeoff = 0.9, flight = 0.54;
 export const hop = m => {
-  if (m.waiting) return 0;
+  if (m.waiting || (m.id && m.id!=='slime')) return 0;
   const q = Math.max(0, Math.min(1, (m.phase-takeoff)/flight));
   return 18*q*(1-q)*4;
 };
