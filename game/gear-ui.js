@@ -1,0 +1,117 @@
+import { gearItems, gearSlots } from './gear.js';
+import { characterFor } from './characters.js';
+import { drawHero } from './hero.js';
+import { packItem } from './item-art.js';
+import { toolFor } from './inventory.js';
+import { maxVitals } from './vitals.js';
+import { mix, surface, TAU } from './art.js';
+import { text } from './type.js';
+
+const amber = 'ffcb62', mint = 'a4e6cc', cream = 'fff1c8', bronze = 'b68b65';
+const labels = new Map(gearSlots.map(slot => [slot.id,slot.label]));
+const orbit = ['head','body','gloves','legs','feet','cloak','backpack',
+  'amulet','ring1','ring2','accessory1','accessory2','accessory3','pet'].map((id,i,slots)=>{
+  const angle = TAU*i/slots.length;
+  return {id,x:89+Math.round(51*Math.sin(angle)),y:60-Math.round(51*Math.cos(angle))};
+});
+
+// Outline symbols for empty slots, independent of the items available in this world.
+const symbols = {
+  head:      ['....###....','..##.#.##..','.##..#..##.','.#...#...#.','#....#....#','#.#######.#','#.#.....#.#','#.#.....#.#','###.....###'],
+  body:      ['..##...##..','.##.###.##.','##.......##','#.........#','###.....###','..#.....#..','..#######..','..#.....#..','..#######..'],
+  gloves:    ['.....#.....','...#.#.#...','...#.#.#.#.','.#.#.#.#.#.','.#.#.....#.','.##......#.','..#.....#..','...######..','...#....#..','...######..'],
+  legs:      ['.#########.','.#.......#.','.#########.','.#.......#.','.#...#...#.','.#..#.#..#.','#...#.#...#','#...#.#...#','#####.#####'],
+  feet:      ['.######....','.#....#....','.######....','.#....#....','.#.....##..','.#.......#.','#.........#','###########','#.........#','###########'],
+  cloak:     ['....###....','...#...#...','..#######..','..#..#..#..','.#..#....#.','.#..#....#.','#..#......#','#..#......#','###..#..###','...##.##...'],
+  backpack:  ['...#####...','...#...#...','.#########.','.#.......#.','##.......##','#.#######.#','#...###...#','#.........#','#.........#','###########'],
+  amulet:    ['#.........#','.#.......#.','..#.....#..','...#...#...','....###....','....#.#....','...#...#...','..#..#..#..','...#...#...','....#.#....','.....#.....'],
+  ring:      ['...#####...','..#..#..#..','...#...#...','...#####...','..#.....#..','.#.......#.','.#.......#.','.#.......#.','..#.....#..','...#####...'],
+  accessory: ['.....#.....','....#.#....','....#.#....','...#...#...','.##.....##.','#....#....#','.##.....##.','...#...#...','....#.#....','....#.#....','.....#.....'],
+  pet:       ['...#...#...','..##...##..','..##...##..','#.........#','##..###..##','##.#...#.##','..#.....#..','.#.......#.','.#..###..#.','..##...##..'],
+  hand:      ['....#.#....','..#.#.#.#..','..#.#.#.#..','..#.#.#.#..','#.#.....#..','##......#..','.#......#..','..#....#...','...####....'],
+};
+
+function symbol(b,x,y,id,color) {
+  const map = symbols[id.replace(/[123]$/,'')];
+  b.stamp(x-5,y-Math.floor(map.length/2),map,{'#':color});
+}
+
+const sky = surface(121,121,b=>{
+  for (let y=0;y<121;y++) b.r(0,y,121,1,mix('12132b','54406c',y/120));
+  for (let i=0;i<100;i++) b.p(i*71%121,(i*i*11+23*i)%119,i%3?'887ba4':'fff0ae');
+  for (const [x,y] of [[37,31],[83,35],[96,53],[28,52],[62,21]]) b.star(x,y,2,'ffedc5');
+  for (const [radius,color] of [[29,'755595'],[26,'c79fd7'],[23,'fff0bf']]) b.oval(60,53,radius,radius,color);
+  for (let x=0;x<121;x+=2) {
+    b.r(x,67+Math.floor(4*Math.sin(x*.2)+7*Math.cos(x*.11)),2,60,'504270');
+    b.r(x,78+Math.floor(5*Math.cos(x*.2)),2,50,'292440');
+  }
+  for (let i=0;i<4;i++) {
+    b.r(38-3*i,80+i*2,44+i*6,2,'211a36');
+    b.r(38-3*i,80+i*2,44+i*6,1,i?'836688':'ffdd84');
+  }
+  for (let y=0;y<121;y++) for (let x=0;x<121;x++) {
+    const radius = Math.hypot(x-60,y-60);
+    if (radius>60) b.data[y*121+x]=0;
+    else if (radius>59 || Math.abs(radius-51)<0.5) b.p(x,y,'ad815f');
+    else if (Math.abs(radius-41)<0.5 && (x+y)%3) b.p(x,y,'866580');
+  }
+});
+
+function handMedallion(b,g,app,button,id,x,y,choice) {
+  const main = id==='mainHand';
+  const hover = button(b,app,'wear:'+id,x,y,88,29,'plain')===amber;
+  const item = g.gear?.[id], gear = gearItems[item];
+  const compatible = choice?.slots.includes(id);
+  const cx = x+(main?10:77), tx = x+(main?54:33);
+  const rim = compatible?mint:hover?amber:bronze;
+  b.oval(cx,y+9,10,10,rim);
+  b.oval(cx,y+9,9,9,'231a33');
+  b.oval(cx,y+9,8,8,hover?'694566':'443152');
+  if (gear) packItem(b,cx,y+9,item);
+  else symbol(b,cx,y+9,'hand',rim);
+  if (compatible) b.r(x+2,y+3,2,2,mint);
+  text(b,main?'Основная':'Вторая',tx,y+1,compatible?mint:cream,0.5);
+  text(b,gear?.name ?? 'Пусто',tx,y+10,gear?amber:'c4a59e',0.5);
+  if (gear) text(b,gear.effect,x+44,y+20,mint,0.5);
+  if (hover) return labels.get(id)+(gear?' · '+gear.effect:' · Пусто');
+}
+
+const meters = [
+  ['hp','ff9283',['.##.##.','#######','#######','.#####.','..###..','...#...']],
+  ['mana','89b7ff',['...#...','..###..','..###..','.#####.','.#####.','.#####.','..###..']],
+  ['stamina',mint,['...###.','..###..','.###...','######.','..###..','..##...','.#.....']],
+];
+
+export function gearPanel(b,g,app,button,x,y) {
+  const hero = characterFor(g.h.species);
+  const equipped = Object.values(g.gear ?? {});
+  const tool = equipped.find(item=>toolFor(item)===g.h.tool) ?? equipped[0];
+  b.r(x,y,178,170,'241e36');
+  b.blit(sky,x+29,y);
+  drawHero(b,{species:hero.id,grounded:true,vx:0,stride:0,face:1,tool:tool?toolFor(tool):5},x+87,y+80,0);
+  text(b,hero.name,x+89,y+89,cream,0.5);
+  let hovered;
+  for (const slot of orbit) {
+    const cx=x+slot.x, cy=y+slot.y;
+    const hot=button(b,app,'wear:'+slot.id,cx-8,cy-8,17,17,'plain')===amber;
+    b.oval(cx,cy,8,8,hot?amber:bronze);
+    b.oval(cx,cy,7,7,'211932');
+    b.oval(cx,cy,6,6,hot?'644567':'3e3155');
+    symbol(b,cx,cy,slot.id,hot?cream:'e1c49c');
+    if (hot) hovered=labels.get(slot.id)+' · Пусто';
+  }
+  const choice=gearItems[app.packSelection?.item];
+  for (const [id,dx] of [['mainHand',0],['offHand',90]]) {
+    hovered=handMedallion(b,g,app,button,id,x+dx,y+121,choice) ?? hovered;
+  }
+  for (const [i,[key,color,map]] of meters.entries()) {
+    const sx=x+3+i*59;
+    const value=Math.ceil(g.h[key]);
+    b.stamp(sx,y+155,map,{'#':color});
+    text(b,value+'/'+maxVitals[key],sx+48,y+154,color,1);
+    b.r(sx,y+164,48,3,'100f1c');
+    b.r(sx,y+164,Math.round(48*g.h[key]/maxVitals[key]),3,color);
+  }
+  return hovered;
+}
+

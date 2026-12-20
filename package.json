@@ -1,0 +1,25 @@
+{
+  "name": "test",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "build": "npm run build:mac",
+    "test": "npm run test:game && npm run build:mac && npm run test:mac",
+    "test:game": "node --test scripts/*.test.mjs",
+    "pixelfx:list": "cd pixelfx && node tools/list.mjs",
+    "pixelfx:render": "cd pixelfx && node tools/render.mjs",
+    "pixelfx:check": "cd pixelfx && node tools/check.mjs",
+    "pixelfx:gallery": "cd pixelfx && node tools/serve.mjs",
+    "build:mac": "node scripts/mac.mjs",
+    "test:mac": "outputs/Foxlight.app/Contents/MacOS/Foxlight --self-test",
+    "prototype:craft": "node game/craft-prototype/serve.mjs",
+    "prototype:gear": "node game/gear-prototype/serve.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  },
+  "dependencies": {
+    "pixelfx": "file:./pixelfx"
+  }
+}

@@ -1,0 +1,380 @@
+{
+  "width": 96,
+  "height": 80,
+  "anchor": [
+    48,
+    72
+  ],
+  "count": 12,
+  "stridePixels": 14,
+  "facing": "right",
+  "clips": {
+    "idle": {
+      "row": 0,
+      "fps": 8,
+      "loop": true
+    },
+    "move": {
+      "row": 1,
+      "fps": 15,
+      "loop": true
+    },
+    "tell": {
+      "row": 2,
+      "fps": 18,
+      "loop": false
+    },
+    "attack": {
+      "row": 3,
+      "fps": 24,
+      "loop": false,
+      "contact": 3
+    },
+    "hurt": {
+      "row": 4,
+      "fps": 30,
+      "loop": false
+    },
+    "death": {
+      "row": 5,
+      "fps": 16,
+      "loop": false
+    }
+  },
+  "biomes": [
+    "Лисья долина",
+    "Болото",
+    "Грибной лес",
+    "Пустыня",
+    "Морозные вершины"
+  ],
+  "creatures": [
+    {
+      "id": "slime",
+      "name": "Искристый слизень",
+      "tier": 1,
+      "file": "sheets/slime.png",
+      "motion": "hop",
+      "overrides": {
+        "attack": {
+          "contact": 6
+        }
+      },
+      "moveHeight": 14,
+      "attackHeight": 22
+    },
+    {
+      "id": "hedgehog",
+      "name": "Ежевичный ёж",
+      "tier": 1,
+      "file": "sheets/hedgehog.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "wasp",
+      "name": "Жёлудевая оса",
+      "tier": 1,
+      "file": "sheets/wasp.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "boar",
+      "name": "Корнерыл",
+      "tier": 1,
+      "file": "sheets/boar.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "magpie",
+      "name": "Сорока-серпохвост",
+      "tier": 1,
+      "file": "sheets/magpie.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "stump",
+      "name": "Пень-бродяга",
+      "tier": 1,
+      "file": "sheets/stump.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "frog",
+      "name": "Жаба-пузырница",
+      "tier": 2,
+      "file": "sheets/frog.png",
+      "motion": "hop",
+      "overrides": {
+        "attack": {
+          "contact": 6
+        }
+      },
+      "moveHeight": 14,
+      "attackHeight": 22
+    },
+    {
+      "id": "leech",
+      "name": "Круглорот",
+      "tier": 2,
+      "file": "sheets/leech.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "heron",
+      "name": "Цапля-камышница",
+      "tier": 2,
+      "file": "sheets/heron.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "crab",
+      "name": "Омутный отшельник",
+      "tier": 2,
+      "file": "sheets/crab.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "dragonfly",
+      "name": "Стрекоза-фонарщица",
+      "tier": 2,
+      "file": "sheets/dragonfly.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "doll",
+      "name": "Торфяная кукла",
+      "tier": 2,
+      "file": "sheets/doll.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "amanita",
+      "name": "Мухомор-прыгун",
+      "tier": 3,
+      "file": "sheets/amanita.png",
+      "motion": "hop",
+      "overrides": {
+        "attack": {
+          "contact": 6
+        }
+      },
+      "moveHeight": 14,
+      "attackHeight": 22
+    },
+    {
+      "id": "snail",
+      "name": "Трутовая улитка",
+      "tier": 3,
+      "file": "sheets/snail.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "jelly",
+      "name": "Медуза-зонтик",
+      "tier": 3,
+      "file": "sheets/jelly.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "mantis",
+      "name": "Лисичковый богомол",
+      "tier": 3,
+      "file": "sheets/mantis.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "mole",
+      "name": "Сморчковый крот",
+      "tier": 3,
+      "file": "sheets/mole.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "puffball",
+      "name": "Звёздный дождевик",
+      "tier": 3,
+      "file": "sheets/puffball.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "mimic",
+      "name": "Мимик руин",
+      "tier": 4,
+      "file": "sheets/mimic.png",
+      "motion": "hop",
+      "overrides": {
+        "attack": {
+          "contact": 6,
+          "fps": 40
+        },
+        "move": {
+          "fps": 30
+        },
+        "tell": {
+          "fps": 40
+        }
+      },
+      "moveHeight": 16,
+      "attackHeight": 22
+    },
+    {
+      "id": "scorpion",
+      "name": "Скорпион-обелиск",
+      "tier": 4,
+      "file": "sheets/scorpion.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "cobra",
+      "name": "Солнечная кобра",
+      "tier": 4,
+      "file": "sheets/cobra.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "vulture",
+      "name": "Гриф в маске",
+      "tier": 4,
+      "file": "sheets/vulture.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "scarab",
+      "name": "Скарабей-каменщик",
+      "tier": 4,
+      "file": "sheets/scarab.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "hound",
+      "name": "Гончая из черепков",
+      "tier": 4,
+      "file": "sheets/hound.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "ibex",
+      "name": "Ледорог",
+      "tier": 5,
+      "file": "sheets/ibex.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "owl",
+      "name": "Сова-клинок",
+      "tier": 5,
+      "file": "sheets/owl.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "golem",
+      "name": "Сланцевый голем",
+      "tier": 5,
+      "file": "sheets/golem.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "leopard",
+      "name": "Двухвостый барс",
+      "tier": 5,
+      "file": "sheets/leopard.png",
+      "motion": "ground",
+      "overrides": {
+        "attack": {
+          "contact": 6
+        }
+      },
+      "moveHeight": 0,
+      "attackHeight": 16
+    },
+    {
+      "id": "bat",
+      "name": "Хрустальный ушан",
+      "tier": 5,
+      "file": "sheets/bat.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "centipede",
+      "name": "Панцирная сколопендра",
+      "tier": 5,
+      "file": "sheets/centipede.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    }
+  ]
+}

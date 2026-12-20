@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foxlight · Полевой атлас противников</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#171c1b;color:#f6edd7;font:16px/1.45 system-ui,sans-serif}
+header,section,footer,nav div{width:min(1480px,92%);margin:auto}
+header{padding:42px 0 24px}
+h1,h2{font:normal clamp(36px,5vw,76px)/1.08 Georgia,serif;letter-spacing:-.035em;margin:.2em 0}
+h2{font-size:clamp(32px,3vw,52px)}
+p{margin:.5em 0;color:#c1c8bd;max-width:76ch}
+small,li:before{color:var(--ink,#f2b77e);font:bold 13px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+nav{position:sticky;top:0;background:#171c1bf7;border-block:1px solid #48504a;z-index:1}
+nav div{display:flex;gap:8px;overflow:auto;padding:10px 0}
+nav a{white-space:nowrap;color:inherit;text-decoration:none;padding:7px 12px;border-radius:4px;font-size:14px}
+nav a:hover,nav a:focus-visible{background:#f6edd7;color:#171c1b}
+section{scroll-margin-top:60px;padding:42px 0;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(350px,1fr);gap:3vw;align-items:center;border-bottom:1px solid #48504a}
+img{display:block;width:100%;height:auto}
+ol{list-style:none;padding:0;counter-reset:beast;margin:18px 0 0}
+li{counter-increment:beast;border-top:1px solid #39423d;padding:10px 0 10px 36px;position:relative;font-size:15px;color:#c1c8bd}
+li:before{content:counter(beast,decimal-leading-zero);position:absolute;left:0;top:14px}
+b{display:block;font-size:17px;color:#f6edd7}
+footer{padding:28px 0 56px}
+@media(max-width:980px){section{display:block;padding:28px 0}img{margin-bottom:20px}header{padding-top:28px}}
+@media print{nav,header,footer{display:none}body{background:white}body,li,b,p,small,li:before{color:black}section{display:block;break-inside:avoid;break-after:page;padding:0;border:0;width:100%}section:last-child{break-after:auto}img{max-height:51vh;object-fit:contain;margin-bottom:12px}ol{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}li,b,p{font-size:10pt}h2{font-size:22pt}}
+</style>
+<header>
+<small>Foxlight &nbsp; / &nbsp; Бестиарий &nbsp; · &nbsp; 30 концептов</small>
+<h1>Полевой атлас противников</h1>
+<p>Пять тиров по возрастанию сложности. В каждом биоме шесть обычных врагов. Подписи идут слева направо, сначала верхний ряд. Нажмите на лист, чтобы открыть оригинал.</p>
+</header>
+<nav aria-label="Биомы"><div>
+<a href="#tier01">I &nbsp; Лисья долина</a>
+<a href="#tier02">II &nbsp; Болото</a>
+<a href="#tier03">III &nbsp; Грибной лес</a>
+<a href="#tier04">IV &nbsp; Пустыня</a>
+<a href="#tier05">V &nbsp; Морозные вершины</a>
+</div></nav>
+<main>
+<section id="tier01" style="--ink:#c4d985">
+<a href="01.png"><img src="01.png" alt="Лисья долина. Открыть шесть эскизов в полном размере"></a>
+<div><small>Тир I</small><h2>Лисья долина</h2>
+<p>На поляне врага выдаёт одно крупное движение.</p>
+<ol>
+<li><b>Искристый слизень</b>Сжимается в лепёшку, и золотая искра опускается к самой земле.</li>
+<li><b>Ежевичный ёж</b>Прячет морду. Ягоды на иглах сходятся в кольцо.</li>
+<li><b>Жёлудевая оса</b>Зависает и разворачивает тяжёлое брюшко жалом вперёд.</li>
+<li><b>Корнерыл</b>Опускает голову и бороздит дёрн ветвистыми бивнями.</li>
+<li><b>Сорока-серпохвост</b>Наклоняется так низко, что хвост встаёт дугой над спиной.</li>
+<li><b>Пень-бродяга</b>Вытягивает из земли корявые лапы и приподнимается над травой.</li>
+</ol></div></section>
+<section id="tier02" style="--ink:#9cdcc0">
+<a href="02.png"><img src="02.png" alt="Болото. Открыть шесть эскизов в полном размере"></a>
+<div><small>Тир II</small><h2>Болото</h2>
+<p>В камышах видна лишь часть тела. Следите за хохлом над водой и огоньком у самой кромки.</p>
+<ol>
+<li><b>Жаба-пузырница</b>Раздувает горловой мешок, пока тот не закрывает передние лапы.</li>
+<li><b>Круглорот</b>Поднимается из тины и разворачивает к герою зубчатую присоску.</li>
+<li><b>Цапля-камышница</b>Складывает шею буквой S. Хохол резко падает ниже метёлок камыша.</li>
+<li><b>Омутный отшельник</b>Кренит спиральную раковину набок, освобождая клешню для замаха.</li>
+<li><b>Стрекоза-фонарщица</b>Подгибает светящийся хвост под себя. Огонёк описывает крючок.</li>
+<li><b>Торфяная кукла</b>Замирает на одной ходуле, вторую медленно выносит вперёд.</li>
+</ol></div></section>
+<section id="tier03" style="--ink:#d7adfc">
+<a href="03.png"><img src="03.png" alt="Грибной лес. Открыть шесть эскизов в полном размере"></a>
+<div><small>Тир III</small><h2>Грибной лес</h2>
+<p>Споры мерцают, но даже в тени видно, как сходятся серпы или раскрывается звезда.</p>
+<ol>
+<li><b>Мухомор-прыгун</b>Сгибает единственную ножку, накрывая её шляпкой.</li>
+<li><b>Трутовая улитка</b>Втягивает рожки и поворачивается ярусами грибов к герою.</li>
+<li><b>Медуза-зонтик</b>Стягивает свободно висящие нити в острый пучок.</li>
+<li><b>Лисичковый богомол</b>Скрещивает перед мордой два волнистых серпа.</li>
+<li><b>Сморчковый крот</b>Задирает слепую морду. Над зарослями качается гребень из сморчков.</li>
+<li><b>Звёздный дождевик</b>Раскрывает лопасти оболочки, обнажая круглый споровый мешок.</li>
+</ol></div></section>
+<section id="tier04" style="--ink:#f6bb76">
+<a href="04.png"><img src="04.png" alt="Пустыня. Открыть шесть эскизов в полном размере"></a>
+<div><small>Тир IV</small><h2>Пустыня</h2>
+<p>Среди руин легко принять хищника за часть кладки или забытый сундук. Мимика выдаёт щель под крышкой.</p>
+<ol>
+<li><b>Мимик руин</b>Прячась, втягивает язык и смыкает крышку. Перед броском крышка дрожит, между зубами мелькает язык.</li>
+<li><b>Скорпион-обелиск</b>Наклоняет вертикальный хвост, и «каменный столб» нависает над клешнями.</li>
+<li><b>Солнечная кобра</b>Расправляет капюшон и поворачивает диск из тонкой полоски в полный круг.</li>
+<li><b>Гриф в маске</b>Прижимает маску к груди и разводит крылья над краем стены.</li>
+<li><b>Скарабей-каменщик</b>Взбирается на шар из песчаника. Шар чуть откатывается назад.</li>
+<li><b>Гончая из черепков</b>Выгибает спину, и между обломками амфоры проступают тёмные щели.</li>
+</ol></div></section>
+<section id="tier05" style="--ink:#a9d8fa">
+<a href="05.png"><img src="05.png" alt="Морозные вершины. Открыть шесть эскизов в полном размере"></a>
+<div><small>Тир V</small><h2>Морозные вершины</h2>
+<p>В метель ищите два движения. Первое выдаёт зверя, второе подсказывает направление броска.</p>
+<ol>
+<li><b>Ледорог</b>На карнизе бьёт копытом, затем выставляет оба ледяных рога в одну линию.</li>
+<li><b>Сова-клинок</b>Над перевалом раскрывает крылья веером и сводит острые перья в узкий клин.</li>
+<li><b>Сланцевый голем</b>У ледника раздвигает плиты вокруг ядра, затем отводит тяжёлый кулак.</li>
+<li><b>Двухвостый барс</b>На осыпи разводит концы хвоста вилкой и припадает к склону.</li>
+<li><b>Хрустальный ушан</b>Под сводом пещеры поворачивает уши к шуму, затем расправляет крылья.</li>
+<li><b>Панцирная сколопендра</b>В расселине складывает пластины гармошкой и приподнимает передние сегменты.</li>
+</ol></div></section>
+</main>
+<footer><small>Foxlight &nbsp; / &nbsp; #200</small><p>Образы и движения предложены для обсуждения. Болото — дополнительный биом за пределами исходной восьмёрки. В первой шестёрке учтён слизень из прототипа. Боссы и мини-боссы в атлас не входят.</p></footer>
+</html>

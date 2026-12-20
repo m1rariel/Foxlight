@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foxlight · Мастерская анимации</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1240px,94%);background:#121719;color:#f6eedb;font:15px/1.5 system-ui,sans-serif;padding:32px 0}
+header,nav,.tools,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,footer{justify-content:space-between}
+small,output{font:13px ui-monospace,monospace;letter-spacing:.08em;color:#ffca80}
+h1{font:normal clamp(32px,4vw,54px) Georgia,serif;letter-spacing:-.03em;margin:8px 0 18px}
+a{color:#f4c38d;text-underline-offset:4px}
+button,select{background:#242d2f;border:1px solid #3c4949;border-radius:6px;padding:8px 12px;color:inherit;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#f6d395}
+button[aria-pressed=true]{background:#ffd293;color:#211b22}
+.tools{margin:16px 0;border-block:1px solid #364344;padding:12px 0}
+input{flex:1;min-width:110px;accent-color:#ffc379}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}
+article{border:1px solid #3a4345;border-radius:10px;overflow:hidden;background:#1f272a}
+canvas{display:block;width:100%;image-rendering:pixelated;background:radial-gradient(ellipse at 50% 70%,var(--sky),transparent 80%),#171b26}
+.light canvas{background:#f3e7cb}
+footer{padding:10px 14px}
+footer a{font:13px monospace}
+p{color:#afc2bf}
+</style>
+<header><div><small>FOXLIGHT &nbsp; / &nbsp; 30 СУЩЕСТВ</small><h1>Мастерская анимации</h1></div>
+<a href="atlas.json">Метаданные JSON</a></header>
+<nav aria-label="Биом"></nav>
+<div class="tools">
+<select aria-label="Анимация" id="clip">
+<option value="combo">Подготовка и атака</option>
+<option value="idle">Ожидание</option><option value="move" selected>Движение</option>
+<option value="tell">Подготовка</option><option value="attack">Атака</option>
+<option value="hurt">Урон</option><option value="death">Гибель</option></select>
+<button id="play">Пауза</button>
+<button id="prev" aria-label="Предыдущий кадр">−1</button>
+<input type="range" min="0" max="11" value="0" aria-label="Кадр">
+<button id="next" aria-label="Следующий кадр">+1</button>
+<output></output>
+<select aria-label="Скорость" id="rate"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select>
+<button id="flip" aria-pressed="false">Развернуть</button>
+<button id="light" aria-pressed="false">Светлый фон</button>
+</div>
+<main></main>
+<p>Для просмотра одиночные действия повторяются. Тень показывает высоту над землёй, янтарная метка — момент удара. Шкала следует за первым существом. Перемотка синхронизирует кадры. PNG открывает полный лист.</p>
+<script>
+const atlas=/*ATLAS*/;
+const $=q=>document.querySelector(q);
+const {width:w,height:h,count,clips}=atlas;
+const range=$('input'), clip=$('#clip');
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, index=0, last=0, actors=[], flipped=false;
+function select(tier){
+  $('main').replaceChildren();
+  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===tier-1));
+  document.body.style.setProperty('--sky',['#436452','#31595d','#5b3968','#764433','#374e72'][tier-1]);
+  actors=atlas.creatures.filter(a=>a.tier===tier).map(a=>{
+    const card=document.createElement('article');
+    const canvas=document.createElement('canvas');
+    canvas.width=144; canvas.height=h;
+    canvas.setAttribute('aria-label',a.name);
+    const footer=document.createElement('footer'), name=document.createElement('b'), link=document.createElement('a');
+    name.textContent=a.name; link.href=a.file; link.textContent='PNG ↗';
+    const counter=document.createElement('span');
+    footer.append(name,counter,link); card.append(canvas,footer); $('main').append(card);
+    const img=new Image();
+    img.onload=paint;
+    img.onerror=()=>name.textContent='Ошибка загрузки '+a.file;
+    img.src=a.file;
+    return {img,ctx:canvas.getContext('2d'),a,counter,frame:0,elapsed:0,lap:0};
+  });
+  last=performance.now();
+  paint();
+}
+function current(actor){
+  const key=clip.value==='combo'?(actor.frame<count?'tell':'attack'):clip.value;
+  return {...clips[key],...actor.a.overrides[key]};
+}
+function strideCount(a){
+  return a.motion==='hop'?3:a.motion==='fly'?2:56/atlas.stridePixels;
+}
+function locationFor(actor,i,row){
+  const {motion,moveHeight,attackHeight}=actor.a;
+  const arc=Math.max(0,1-((i-5)/4)**2);
+  const height=row===1?moveHeight:row===3?attackHeight:0;
+  let x=72, reverse=false;
+  if(row===1){
+    const hops=motion==='hop';
+    const progress=hops?Math.min(1,Math.max(0,(i-1)/8)):i/count;
+    const steps=strideCount(actor.a);
+    reverse=actor.lap>=steps;
+    const path=(actor.lap%steps+progress)/steps;
+    // Round before mirroring so both directions share the same contact pixels.
+    const distance=Math.round(56*path);
+    x=reverse?100-distance:44+distance;
+  } else if(attackHeight && (row===3 || clip.value==='combo')){
+    const progress=row===3?Math.min(1,Math.max(0,(i-1)/8)):0;
+    reverse=actor.lap%2===1;
+    x=48+48*(reverse?1-progress:progress);
+  }
+  return {x:Math.round(flipped?144-x:x),mirror:reverse!==flipped,lift:height*arc};
+}
+function paint(){
+  index=actors[0].frame;
+  range.value=index;
+  $('output').textContent=String(index+1).padStart(2,'0')+' / '+(+range.max+1);
+  $('#play').textContent=playing?'Пауза':'Пуск';
+  for(const actor of actors){
+    const {img,ctx,a,counter}=actor;
+    const {row,contact,fps}=current(actor),i=actor.frame%count;
+    const {x,mirror,lift}=locationFor(actor,i,row);
+    const radius=Math.round((a.motion==='fly'?10:15)-lift*.32);
+    counter.textContent=String(actor.frame+1).padStart(2,'0')+' · '+fps+' fps';
+    ctx.clearRect(0,0,144,h);
+    ctx.fillStyle='#84918e66';
+    ctx.fillRect(6,74,132,1);
+    ctx.fillStyle=contact===i?'#ffbf57':'#090c1ba6';
+    if(row!==5||i<8)ctx.fillRect(x-radius,72,2*radius,2);
+    if(!img.naturalWidth)continue;
+    ctx.save();
+    ctx.translate(x,0);
+    if(mirror)ctx.scale(-1,1);
+    ctx.drawImage(img,i*w,row*h,w,h,-atlas.anchor[0],0,w,h);
+    ctx.restore();
+  }
+}
+function step(n){
+  const total=+range.max+1;
+  for(const actor of actors){
+    actor.frame=(n+total)%total;
+    actor.elapsed=actor.lap=0;
+  }
+  paint();
+}
+function advance(ms){
+  let dirty=false;
+  for(const actor of actors){
+    actor.elapsed+=ms;
+    while(actor.elapsed>=1000/current(actor).fps){
+      actor.elapsed-=1000/current(actor).fps;
+      if(++actor.frame>+range.max){
+        actor.frame=0;
+        const steps=strideCount(actor.a);
+        actor.lap=(actor.lap+1)%(2*steps);
+      }
+      dirty=true;
+    }
+  }
+  if(dirty)paint();
+}
+function tick(now){
+  if(playing)advance(Math.min(100,Math.max(0,now-last))*Number($('#rate').value));
+  last=now;
+  requestAnimationFrame(tick);
+}
+clip.onchange=()=>{range.max=(clip.value==='combo'?2:1)*count-1;last=performance.now();step(0)};
+$('#play').onclick=()=>{playing=!playing;last=performance.now();paint()};
+$('#next').onclick=()=>{playing=false;step(index+1)};
+$('#prev').onclick=()=>{playing=false;step(index-1)};
+range.oninput=()=>{playing=false;step(+range.value)};
+$('#flip').onclick=e=>{flipped=!flipped;e.currentTarget.setAttribute('aria-pressed',flipped);paint()};
+$('#light').onclick=e=>e.currentTarget.setAttribute('aria-pressed',document.body.classList.toggle('light'));
+atlas.biomes.forEach((name,i)=>{
+  const b=document.createElement('button');
+  b.textContent=(i+1)+' · '+name;
+  b.onclick=()=>select(i+1);
+  $('nav').append(b);
+});
+select(1);
+requestAnimationFrame(tick);
+</script>
+</html>

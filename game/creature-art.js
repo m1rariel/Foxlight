@@ -1,0 +1,61 @@
+import atlas from '../assets/foxlight/creatures/atlas.json' with { type: 'json' };
+import { artists, ids } from '../assets/foxlight/creatures/src/motion.mjs';
+import { frame } from '../assets/foxlight/creatures/src/frame.mjs';
+import { Screen } from './art.js';
+
+const { width, height, count, anchor, stridePixels } = atlas;
+const actors = new Map(atlas.creatures.map(actor => [actor.id, {
+  ...actor,
+  clips: Object.fromEntries(Object.entries(atlas.clips).map(([name, clip]) =>
+    [name, {...clip, ...actor.overrides[name]}])),
+}]));
+const sheets = new Map();
+const tile = new Screen(width, height);
+const sheetWidth = width * count;
+
+// The native host decodes each bundled PNG once, on first use. Headless
+// simulations without ImageIO use the original artists that produced the PNGs.
+function sprite(id, state, row, index) {
+  if (!globalThis.nativeCreatureSheet) {
+    const key = id + '/' + state + '/' + index;
+    if (!sheets.has(key)) {
+      if (sheets.size >= 144) sheets.delete(sheets.keys().next().value);
+      sheets.set(key, frame(artists[ids.indexOf(id)], state, index));
+    }
+    return sheets.get(key);
+  }
+  if (!sheets.has(id)) {
+    const pixels = new Uint32Array(sheetWidth * height * Object.keys(atlas.clips).length);
+    if (!globalThis.nativeCreatureSheet(id, pixels)) throw new Error('Creature sheet unavailable: ' + id);
+    sheets.set(id, pixels);
+  }
+  const pixels = sheets.get(id);
+  let start = row * height * sheetWidth + index * width;
+  for (let y=0; y<height; y++, start+=sheetWidth) {
+    tile.data.set(pixels.subarray(start, start + width), y * width);
+  }
+  return tile;
+}
+
+const elapsedFrames = (seconds, fps) => Math.floor(Math.max(0, seconds) * fps);
+
+// Round distance before reflection, including the step across a loop boundary.
+export function moveOffset(id, seconds, dir=1) {
+  const actor = actors.get(id);
+  if (actor.motion !== 'ground') return 0;
+  const steps = elapsedFrames(seconds, actor.clips.move.fps);
+  return dir * Math.round(steps * stridePixels / count);
+}
+
+// x,y is the current world anchor relative to the camera. When physics already
+// moved the feet, cancel only the rise painted into the selected frame.
+export function drawCreature(b, id, state, seconds, x, y, dir=1, physical=false) {
+  const actor = actors.get(id);
+  const clip = actor.clips[state];
+  const elapsed = elapsedFrames(seconds, clip.fps);
+  const index = clip.loop ? elapsed % count : Math.min(count-1, elapsed);
+  const rise = state === 'move' ? actor.moveHeight : state === 'attack' ? actor.attackHeight : 0;
+  const correction = physical && rise ? Math.round(rise * Math.max(0, 1-((index-5)/4)**2)) : 0;
+  b.blit(sprite(id, state, clip.row, index), Math.round(x)-anchor[0], Math.round(y)-anchor[1]+correction, dir<0);
+  return {index, contact:index === clip.contact};
+}

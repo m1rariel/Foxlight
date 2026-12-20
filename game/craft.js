@@ -1,0 +1,171 @@
+import { stationNames, workshopRecipes } from './workshop.js';
+import { nearbyChests } from './chests.js';
+import { insert, materials, stockCount, withdraw } from './stock.js';
+import { syncInventory } from './inventory.js';
+import { CELL } from './grid.js';
+import { ITEMS } from './catalog.js';
+
+export const STATIONS = Object.freeze(Object.values(stationNames));
+
+export function recipeKnown(g, id) {
+  return id === 'R001' || id === 'R002' || g.knownRecipes?.has(id) === true;
+}
+
+export const RECIPES = Object.freeze([
+  { id:'R001', inputs:[{item:'wood',count:4}], output:{item:'workbench',count:1} },
+  { id:'R002', station:'верстак', inputs:[{item:'wood',count:6}], output:{item:'chest',count:1} },
+  { id:'R003', station:'верстак', inputs:[{item:'stone',count:8},{item:'wood',count:2}], output:{item:'furnace',count:1} },
+  { id:'R030', station:'верстак', inputs:[{item:'wood',count:1}], output:{item:'plank',count:2} },
+  { id:'R035', station:'наковальня', inputs:[{item:'iron',count:1}], output:{item:'nail',count:8} },
+  { id:'R150', station:'верстак', inputs:[{item:'plank',count:3},{item:'nail',count:2}], output:{item:'fence',count:3} },
+  { id:'R153', station:'верстак', inputs:[{item:'stone',count:3}], output:{item:'paving',count:4} },
+  { id:'R157', station:'верстак', inputs:[{item:'stone',count:4},{item:'wood',count:2}], output:{item:'campfire',count:1} },
+  { id:'R004', station:'верстак', inputs:[{item:'iron',count:4},{item:'stone',count:2}], output:{item:'anvil',count:1} },
+  ...workshopRecipes,
+]);
+
+export function workbenchInRange(g, w) {
+  return Math.hypot(w.x - g.h.x, w.y - g.h.y) <= 3 * CELL;
+}
+
+export function nearWorkbench(g) {
+  return g.workbenches.some(w => workbenchInRange(g, w));
+}
+
+const slotOf = (item) => (Object.hasOwn(ITEMS, item) ? ITEMS[item].slot : undefined);
+const validAmount = (n) => Number.isSafeInteger(n) && n > 0;
+const amountAt = (source, slot) => {
+  const n = source[slot];
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+function validRecipe(recipe, product) {
+  return (
+    recipe !== null &&
+    typeof recipe === 'object' &&
+    typeof recipe.id === 'string' &&
+    recipe.id !== '' &&
+    (recipe.station === undefined || STATIONS.includes(recipe.station)) &&
+    Array.isArray(recipe.inputs) &&
+    recipe.inputs.length > 0 &&
+    recipe.inputs.every((input) => input !== null && typeof input === 'object' &&
+      (product ? materials.includes(input.item) : slotOf(input.item) !== undefined) && validAmount(input.count)) &&
+    recipe.output !== null &&
+    typeof recipe.output === 'object' &&
+    (product ? recipe.output.item === product : slotOf(recipe.output.item) !== undefined) &&
+    validAmount(recipe.output.count)
+  );
+}
+
+const MAX_AMOUNT = 999;
+
+// Plan against independent copies of distinct bags. Repeated ingredients use
+// the already reduced draft; repeated references never count the same bag twice.
+function craftPlan(sources, recipe, product) {
+  if (!validRecipe(recipe, product) || !Array.isArray(sources) || sources.length === 0 || !sources.every(Array.isArray)) return null;
+  const unique = [...new Set(sources)];
+  const slots = Object.values(ITEMS).map(item => item.slot);
+  if (unique.some(source => slots.some(slot => source[slot] !== undefined &&
+    (!Number.isInteger(source[slot]) || source[slot] < 0 || source[slot] > MAX_AMOUNT)))) return null;
+  const drafts = unique.map(source => [...source]);
+  for (const input of recipe.inputs) {
+    const slot = slotOf(input.item);
+    let left = input.count;
+    for (const draft of drafts) {
+      const take = Math.min(left, amountAt(draft, slot));
+      if (take > 0) draft[slot] -= take;
+      left -= take;
+      if (left === 0) break;
+    }
+    if (left !== 0) return null;
+  }
+  if (product) return {unique, drafts, slots};
+  const outSlot = slotOf(recipe.output.item);
+  const result = amountAt(drafts[0], outSlot) + recipe.output.count;
+  if (!Number.isSafeInteger(result) || result > MAX_AMOUNT) return null;
+  drafts[0][outSlot] = result;
+  return { unique, drafts, slots };
+}
+
+// Pure availability check includes room for the result after consumption.
+export function canCraft(sources, recipe) {
+  return craftPlan(sources, recipe) !== null;
+}
+
+// Atomically commit the successful plan, respecting the v1 limit per slot.
+export function applyCraft(sources, recipe) {
+  const plan = craftPlan(sources, recipe);
+  if (!plan) return false;
+  for (let i = 0; i < plan.unique.length; i++) {
+    for (const slot of plan.slots) {
+      if (plan.drafts[i][slot] !== plan.unique[i][slot]) plan.unique[i][slot] = plan.drafts[i][slot];
+    }
+  }
+  return true;
+}
+
+// Plan every ingredient and the entire output on copies. A repeated chest or
+// slots reference represents one stock, including while collecting costs.
+function fixturePlan(g, product) {
+  const recipe = RECIPES.find(r => r.output.item === product);
+  if (!recipe || !validRecipe(recipe, product)) return null;
+  // Explicit crafting may spend favorites and quick-linked stacks. Withdraw
+  // clears exhausted links on the draft before a kit reuses the same cell.
+  const pack = {...g.pack, cells:g.pack.cells.slice()};
+  const sources = [...new Set(nearbyChests(g).map(chest => chest.slots))]
+    .filter(cells => cells !== g.pack.cells)
+    .map(cells => ({cells, draft:cells.slice()}));
+  const changes = [];
+  const costs = recipe.inputs.map(({item,count}) => {
+    const carried = stockCount(g,item);
+    const nearby = sources.reduce((sum,{cells}) => sum + cells.reduce((n,stack) =>
+      n + (stack?.item === item ? stack.count : 0), 0), 0);
+    let remaining = count - withdraw(pack,item,count);
+    for (const {draft} of sources) {
+      for (const [slot, stack] of draft.entries()) {
+        if (!remaining) break;
+        if (stack?.item !== item) continue;
+        const used = Math.min(stack.count, remaining);
+        draft[slot] = used === stack.count ? null : {...stack, count:stack.count-used};
+        remaining -= used;
+      }
+    }
+    return {item,count,have:carried+nearby,missing:remaining,nearby};
+  });
+  for (const {cells,draft} of sources) {
+    for (const [slot,next] of draft.entries()) if (cells[slot] !== next) changes.push({cells,slot,next});
+  }
+  const have = costs.reduce((sum,cost) => sum + cost.have, 0);
+  const missing = costs.reduce((sum,cost) => sum + cost.missing, 0);
+  const nearby = costs.reduce((sum,cost) => sum + cost.nearby, 0);
+  const known = recipeKnown(g,recipe.id);
+  const stationReady = !recipe.station || (recipe.station === 'верстак' ? nearWorkbench(g) :
+    (g.stations ?? []).some(station => stationNames[station.item] === recipe.station && workbenchInRange(g,station)));
+  const space = !missing && insert(pack, product, recipe.output.count) === recipe.output.count;
+  const info = {recipe, have, nearby, missing, stationReady, space, known, costs,
+    ready:known && stationReady && space, kits:stockCount(g,product)};
+  return {info,pack,changes};
+}
+
+export function fixtureInfo(g, product) {
+  return fixturePlan(g,product)?.info;
+}
+
+export function recipeVisible(info, filter = 'all') {
+  if (!info) return false;
+  if (filter === 'ready') return info.ready;
+  if (filter === 'hand') return !info.recipe.station;
+  if (filter === 'bench') return info.recipe.station === 'верстак';
+  return filter === 'all';
+}
+
+export function makeFixture(g, product) {
+  const plan = fixturePlan(g, product);
+  if (!plan?.info.ready) return false;
+  for (const {cells,slot,next} of plan.changes) cells[slot] = next;
+  g.pack = plan.pack;
+  syncInventory(g);
+  return true;
+}
+
+export const makeChest = g => makeFixture(g, 'chest');

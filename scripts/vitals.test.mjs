@@ -1,0 +1,171 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame, fires, snapshot, STEP, tick } from '../game/world.js';
+import { ground, SPAWN } from '../game/valley.js';
+import { renderer } from '../game/render.js';
+import { session } from '../game/session.js';
+import { maxVitals, spend } from '../game/vitals.js';
+
+const reserves = ({ h }) => [h.hp, h.mana, h.stamina];
+
+function advance(g, seconds, first = {}) {
+  for (let i = 0; i < Math.round(seconds / STEP); i++)
+    tick(g, STEP, i === 0 ? first : {});
+}
+
+function place(g, x) {
+  Object.assign(g.h, { x, y: ground(x) });
+}
+
+test('Enemy jump spends only health and never leaves a negative balance', () => {
+  const g = createGame();
+  const slime = g.slimes[2];
+  place(g, slime.x);
+  Object.assign(g.h, { hp: 1, mana: 3, stamina: 2 });
+  Object.assign(slime,{phase:0.9,grounded:true,vy:0,y:ground(slime.x)});
+  tick(g, STEP);
+  assert.deepEqual(reserves(g), [0, 3, 2]);
+  advance(g, 0.2);
+  assert.deepEqual(reserves(g), [0, 3, 2]);
+  advance(g, 1.25);
+  assert.equal(g.h.x, SPAWN);
+  assert.deepEqual(reserves(g), [maxVitals.hp, maxVitals.mana, maxVitals.stamina]);
+});
+
+test('Spending mana changes only that reserve and rejects a cost above the current balance', () => {
+  const g = createGame();
+  g.h.mana = 1;
+  assert.equal(spend(g.h, 'mana', 1), true);
+  assert.deepEqual(reserves(g), [5, 0, 5]);
+  assert.equal(spend(g.h, 'mana', 1), false);
+  assert.deepEqual(reserves(g), [5, 0, 5]);
+});
+
+test('A dash moves through contact range, avoids damage and spends only stamina', () => {
+  const g = createGame();
+  const slime = g.slimes[2];
+  place(g, slime.x - 13);
+  Object.assign(slime,{phase:0.9,grounded:true,vy:0,y:ground(slime.x)});
+  const initialX = g.h.x;
+  advance(g, 0.15, { dash: true, right: true });
+  assert.ok(g.h.x > initialX + 40);
+  assert.deepEqual(reserves(g), [5, 5, 4]);
+  assert.equal(slime.hp, 3);
+});
+
+test('A depleted dash produces feedback without movement, effects or charges', () => {
+  const g = createGame();
+  g.h.mana = 3;
+  g.h.stamina = 0;
+  const initialX = g.h.x;
+  tick(g, STEP, { dash: true });
+  assert.match(g.toast, /выносливости/);
+  assert.equal(g.h.x, initialX);
+  assert.deepEqual(reserves(g), [5, 3, 0]);
+  assert.equal(g.particles.length, 0);
+});
+
+test('Apples replenish health, while rest at home or a fire replenishes all three reserves', () => {
+  const g = createGame();
+  Object.assign(g.h, { hp: 2, mana: 0, stamina: 1, tool: 4 });
+  advance(g, 0.55, { press: true, attack: true });
+  assert.deepEqual(reserves(g), [4, 0, 1]);
+  for (const x of [109, fires[0]]) {
+    place(g, x);
+    Object.assign(g.h, { hp: 3, mana: 1, stamina: 2 });
+    advance(g, 0.55, { press: true, use: true });
+    assert.deepEqual(reserves(g), [5, 5, 5]);
+  }
+});
+
+test('A save preserves current reserves, including zero, and loads older saves at full mana and stamina', () => {
+  const g = createGame();
+  Object.assign(g.h, { hp: 3, mana: 0, stamina: 2 });
+  g.bag[0] = 4;
+  const saved = JSON.parse(JSON.stringify(snapshot(g)));
+  assert.deepEqual(reserves(createGame(saved)), [3, 0, 2]);
+  const old = { ...saved };
+  delete old.mana;
+  delete old.stamina;
+  const restored = createGame(old);
+  assert.deepEqual(reserves(restored), [3, 5, 5]);
+  assert.equal(restored.bag[0], 4);
+  assert.deepEqual(reserves(createGame({ ...saved, mana: -3, stamina: 99 })), [3, 0, 5]);
+});
+
+test('The HUD displays mana and stamina changes on independent rows', () => {
+  const g = createGame();
+  const render = renderer();
+  const app = { mode: 'play', px: -1, py: -1 };
+  function cells() {
+    const frame = render(g, app);
+    return [frame.data[34 * frame.w + 131], frame.data[45 * frame.w + 131]];
+  }
+  const initial = cells();
+  spend(g.h, 'mana', 1);
+  const afterSpendingMana = cells();
+  assert.notEqual(afterSpendingMana[0], initial[0]);
+  assert.equal(afterSpendingMana[1], initial[1]);
+  tick(g, STEP, { dash: true });
+  const afterDash = cells();
+  assert.equal(afterDash[0], afterSpendingMana[0]);
+  assert.notEqual(afterDash[1], afterSpendingMana[1]);
+});
+
+test('Keyboard and touch each trigger one dash per press, and K is inactive before the beacon', () => {
+  const data = new Map();
+  const play = session({
+    storage: {
+      probe() {},
+      getItem: key => data.get(key),
+      setItem: (key, value) => data.set(key, value),
+    },
+    sound: { enable() {}, play() {} },
+    touch: true,
+  });
+  let now = 100;
+  function frames(count) {
+    while (count--) play.frame(now += 1000 / 30);
+  }
+  function saved() {
+    play.save();
+    return JSON.parse(data.get('foxlight.valley.v1'));
+  }
+
+  frames(1);
+  assert.equal(play.status().mode, 'create');
+  assert.equal(data.has('foxlight.valley.v1'), false);
+  // A keyboard confirmation switches to keyboard controls and hides the touch HUD.
+  assert.equal(play.point(256, 260).id, 'create-confirm');
+  play.pointerDown('confirm', 256, 260, false, true);
+  play.release('confirm');
+  frames(1);
+  assert.equal(play.status().mode, 'play');
+  const beforeK = saved();
+  assert.equal(play.keyDown('KeyK'), undefined);
+  frames(9);
+  play.release('KeyK');
+  const afterK = saved();
+  for (const field of ['hp', 'mana', 'stamina', 'x', 'species'])
+    assert.equal(afterK[field], beforeK[field]);
+
+  assert.equal(play.point(433, 210), undefined);
+  assert.equal(play.point(479, 210).id, 'dash');
+  play.pointerDown('dash', 479, 210, false, true);
+  frames(9);
+  play.release('dash');
+  frames(2);
+  assert.deepEqual([saved().mana, saved().stamina], [5, 4]);
+
+  assert.equal(play.keyDown('KeyC'), true);
+  frames(9);
+  play.release('KeyC');
+  frames(2);
+  assert.deepEqual([saved().mana, saved().stamina], [5, 3]);
+  const beforeWalk = saved().x;
+  play.keyDown('KeyA');
+  frames(6);
+  play.release('KeyA');
+  assert.ok(saved().x < beforeWalk);
+  assert.deepEqual([saved().mana, saved().stamina], [5, 3]);
+});

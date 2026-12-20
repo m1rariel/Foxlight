@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {inflateSync} from 'node:zlib';
+import {Screen} from '../game/art.js';
+import {drawCreature,moveOffset} from '../game/creature-art.js';
+
+const root=new URL('../assets/foxlight/creatures/',import.meta.url);
+const atlas=JSON.parse(readFileSync(new URL('atlas.json',root)));
+// Decode shipped PNGs rather than invoking the production sprite generator.
+function sheet(file) {
+  const png=readFileSync(new URL(file,root)), parts=[];
+  assert.equal(png.readUInt32BE(16),atlas.width*atlas.count);
+  assert.equal(png.readUInt32BE(20),atlas.height*6);
+  assert.equal(png[24],8);
+  assert.equal(png[25],6);
+  for(let p=8;p<png.length;) {
+    const n=png.readUInt32BE(p),kind=png.toString('ascii',p+4,p+8);
+    if(kind==='IDAT') parts.push(png.subarray(p+8,p+8+n));
+    p+=12+n;
+  }
+  const raw=inflateSync(Buffer.concat(parts)), stride=atlas.width*atlas.count*4+1;
+  assert.equal(raw.length,stride*atlas.height*6);
+  for(let y=0;y<atlas.height*6;y++) assert.equal(raw[y*stride],0,'unfiltered atlas rows');
+  return (row,index)=>{
+    const out=new Screen(atlas.width,atlas.height);
+    for(let y=0;y<atlas.height;y++) out.bytes.set(raw.subarray((row*atlas.height+y)*stride+1+index*atlas.width*4,(row*atlas.height+y)*stride+1+(index+1)*atlas.width*4),y*atlas.width*4);
+    return out;
+  };
+}
+const sheets=new Map(atlas.creatures.map(a=>[a.id,sheet(a.file)]));
+const clipFor=(a,state)=>({...atlas.clips[state],...a.overrides[state]});
+function expectedFrame(a,state,index,dir=1,physical=false,x=100,y=100,offsetY=0,w=220,h=200) {
+  const out=new Screen(w,h),src=sheets.get(a.id)(atlas.clips[state].row,index);
+  const height=state==='move'?a.moveHeight:state==='attack'?a.attackHeight:0;
+  const lift=physical?Math.round(height*Math.max(0,1-((index-5)/4)**2)):0;
+  for(let v=0;v<atlas.height;v++) for(let u=0;u<atlas.width;u++) {
+    const value=src.data[u+v*atlas.width];
+    if(!value) continue;
+    const xx=x-atlas.anchor[0]+(dir===1?u:atlas.width-1-u),yy=y+v-atlas.anchor[1]+lift+offsetY;
+    if(xx>=0&&xx<w&&yy>=0&&yy<h) out.data[xx+yy*w]=value;
+  }
+  return out;
+}
+function compare(a,state,index,dir=1,physical=false,options={}) {
+  const {x=100,y=100,offsetY=0,w=220,h=200}=options;
+  const b=new Screen(w,h); b.offsetY=offsetY;
+  const clip=clipFor(a,state), seconds=(index+.125)/clip.fps;
+  const result=drawCreature(b,a.id,state,seconds,x,y,dir,physical);
+  const label=`${a.id} ${state} ${index} dir=${dir} physical=${physical}`;
+  assert.equal(result.index,index,label);
+  assert.equal(result.contact,state==='attack'&&index===clip.contact,label+' contact');
+  assert.deepEqual(b.data,expectedFrame(a,state,index,dir,physical,x,y,offsetY,w,h).data,label);
+}
+
+test('30 creatures × 6 states × 12 frames match every PNG pixel in both directions',()=>{
+  assert.equal(atlas.creatures.length,30);
+  for(const a of atlas.creatures) for(const state of Object.keys(atlas.clips)) for(let i=0;i<atlas.count;i++) {
+    compare(a,state,i,1);
+    compare(a,state,i,-1);
+  }
+});
+
+test('transparent padding preserves the scene; offset and viewport clipping remain correct',()=>{
+  for(const a of atlas.creatures) {
+    const b=new Screen(220,200); b.data.fill(0xff987654);
+    drawCreature(b,a.id,'idle',0,100,100);
+    const expected=expectedFrame(a,'idle',0);
+    for(let i=0;i<b.data.length;i++) assert.equal(b.data[i],expected.data[i]||0xff987654,a.id+' transparent compositing');
+    for(const dir of [-1,1]) for(const state of ['attack','death']) {
+      compare(a,state,3,dir,false,{x:2,y:4,offsetY:3,w:60,h:40});
+      compare(a,state,11,dir,false,{x:58,y:38,offsetY:-4,w:60,h:40});
+    }
+  }
+});
+
+test('clip timing loops or clamps, and contact follows individual overrides',()=>{
+  for(const a of atlas.creatures) for(const state of Object.keys(atlas.clips)) {
+    const clip=clipFor(a,state);
+    for(const tick of [0,1,11,12,13,35,120]) {
+      const b=new Screen(220,200),index=clip.loop?tick%12:Math.min(tick,11);
+      const result=drawCreature(b,a.id,state,(tick+.01)/clip.fps,100,100);
+      assert.equal(result.index,index,`${a.id} ${state} tick ${tick}`);
+      assert.equal(result.contact,state==='attack'&&index===clip.contact);
+      assert.deepEqual(b.data,expectedFrame(a,state,index).data);
+    }
+  }
+  const mimic=atlas.creatures.find(a=>a.id==='mimic');
+  assert.equal(12/clipFor(mimic,'move').fps,.4);
+  assert.equal(12/clipFor(mimic,'tell').fps+12/clipFor(mimic,'attack').fps,.6);
+  assert.ok(Math.abs(12/clipFor(mimic,'tell').fps+clipFor(mimic,'attack').contact/clipFor(mimic,'attack').fps-.45)<1e-12);
+  for(const [seconds,contact] of [[.149,false],[.15,true],[.174,true],[.175,false]])
+    assert.equal(drawCreature(new Screen(), 'mimic','attack',seconds,100,100).contact,contact);
+});
+
+test('jump compensation removes exactly one embedded arc; airborne bounds and landing',()=>{
+  assert.equal(atlas.creatures.filter(a=>a.attackHeight>0).length,5);
+  assert.equal(atlas.creatures.filter(a=>a.motion==='fly').length,8);
+  for(const a of atlas.creatures) for(const state of ['move','attack']) {
+    const clearance=[];
+    for(let i=0;i<12;i++) {
+      for(const dir of [-1,1]) compare(a,state,i,dir,true);
+      const src=sheets.get(a.id)(atlas.clips[state].row,i);
+      const bottom=Math.floor(src.data.findLastIndex(Boolean)/atlas.width);
+      assert.ok(bottom<=atlas.anchor[1],a.id+' below support');
+      clearance.push(atlas.anchor[1]-bottom);
+    }
+    const height=state==='move'?a.moveHeight:a.attackHeight;
+    if(height) {
+      assert.ok(clearance[0]<=2&&clearance[11]<=2,a.id+' grounded endpoints');
+      assert.ok(clearance[5]>=height-1,a.id+' apex');
+      if(state==='attack') assert.equal(clipFor(a,state).contact,6);
+    }
+    if(a.motion==='fly'&&state==='move') {
+      assert.ok(Math.min(...clearance)>=4,a.id+' flight clearance');
+      assert.ok(Math.max(...clearance)-Math.min(...clearance)>=3,a.id+' flight motion');
+    }
+  }
+});
+
+test('ground stride advances continuously in either direction, including cycle boundaries',()=>{
+  for(const a of atlas.creatures) for(let tick=0;tick<=48;tick++) for(const dir of [-1,1]) {
+    const seconds=(tick+.01)/clipFor(a,'move').fps;
+    const expected=a.motion==='ground'?dir*Math.round(tick*atlas.stridePixels/12):0;
+    assert.equal(moveOffset(a.id,seconds,dir),expected,`${a.id} tick=${tick} dir=${dir}`);
+  }
+});

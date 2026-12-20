@@ -1,0 +1,234 @@
+import { workshopNames } from './workshop.js';
+import { discoverMaterial } from './recipe-discovery.js';
+import { ITEMS } from './catalog.js';
+import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
+import { materials, stockCount, insert, withdraw } from './stock.js';
+export { materials, stockCount, stockRoom, canAddStock } from './stock.js';
+
+const equipment = ['sword','pickaxe','axe','seeds'];
+const defaults = [...equipment,'apple'];
+const sections = ['materials','equipment'];
+const pendingApple = new WeakSet();
+const names = { ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
+  plank:'Доска', furnace:'Печь', anvil:'Наковальня', ironOre:'Железная руда', iron:'Железо', nail:'Гвозди',
+  fence:'Забор', paving:'Мощение', campfire:'Костёр', apple:'Яблоко', dirt:'Земля', ore:'Руда', rareOre:'Редкая руда', chest:'Сундук', workbench:'Верстак' };
+const tools = { sword:0, pickaxe:1, axe:2, seeds:3, apple:4, dirt:1, stone:1 };
+export const itemSection = id => equipment.includes(id) ? 'equipment' : materials.includes(id) ? 'materials' : null;
+const fields = {dirt:'dirt',ore:'ore',rareOre:'rareOre',apple:'fruit',chest:'chestKits',workbench:'workbenchKits'};
+const starter = item => ({item,count:1,instanceId:'starter:'+item});
+
+function validRef(pack, ref) {
+  return ref && typeof ref==='object' && !('section' in ref) && Number.isInteger(ref.slot) && ref.slot >= 0 && ref.slot < pack.cells.length;
+}
+function refFor(pack, id) {
+  const slot = pack.cells.findIndex(cell => cell?.item === id);
+  return slot < 0 ? null : {slot};
+}
+
+// Keep the original API for world saves, scripts and UI. These properties never
+// store quantities themselves, including when a pack is replaced after sorting.
+function bindCounters(g) {
+  const descriptor = item => ({
+    enumerable:true, configurable:true,
+    get:()=>stockCount(g,item),
+    set:value=>{
+      if (!Number.isSafeInteger(value) || value<0) return;
+      const diff=value-stockCount(g,item);
+      if (diff>0) addStock(g,item,diff);
+      if (diff<0) removeStock(g,item,-diff);
+    },
+  });
+  const bag=g.bag?.slice() ?? [];
+  for (const [item,{slot}] of Object.entries(ITEMS)) Object.defineProperty(bag,slot,descriptor(item));
+  Object.defineProperty(g,'bag',{
+    enumerable:true, configurable:true, get:()=>bag,
+    set:values=>{
+      if (!Array.isArray(values)) return;
+      const next=values.slice();
+      for (const {slot} of Object.values(ITEMS)) bag[slot]=Number.isSafeInteger(next[slot]) ? next[slot] : 0;
+      bag.splice(4,bag.length,...next.slice(4));
+    },
+  });
+  for (const [item,key] of Object.entries(fields)) Object.defineProperty(g,key,descriptor(item));
+}
+
+function legacyStock(g,item) {
+  const n=Object.hasOwn(ITEMS,item) ? g.bag?.[ITEMS[item].slot] : g[fields[item]];
+  return Number.isSafeInteger(n) && n>0 ? n : 0;
+}
+
+function requiredCells(g) {
+  return materials.reduce((sum,item)=>sum+Math.ceil(legacyStock(g,item)/MAX_STACK),0);
+}
+
+// A damaged or newer layout must not be overwritten with a partial inventory.
+export function readableInventory(save) {
+  const layout=save.inventory;
+  if (!layout || layout.version===1) return requiredCells(save)+equipment.length<=MAX_SLOTS;
+  if (![BASE_SLOTS,MAX_SLOTS].includes(layout.capacity)) return false;
+  const ids=new Set();
+  function valid(cell,section) {
+    if (cell===null) return true;
+    const type=itemSection(cell?.item);
+    if (!type || (section && type!==section) || !Number.isInteger(cell.count) || cell.count<1 || cell.count>MAX_STACK) return false;
+    if (type==='materials') return cell.instanceId===undefined;
+    if (cell.count!==1 || typeof cell.instanceId!=='string' || !cell.instanceId || cell.instanceId.length>96 ||
+        ids.has(cell.instanceId)) return false;
+    ids.add(cell.instanceId);
+    return true;
+  }
+  if (layout.version===3) return Array.isArray(layout.cells) && layout.cells.length===layout.capacity &&
+    layout.cells.every(cell=>valid(cell));
+  return layout.version===2 && sections.every(section=>Array.isArray(layout[section]) &&
+    layout[section].length===layout.capacity/2 && layout[section].every(cell=>valid(cell,section)));
+}
+
+export function restoreInventory(g, saved) {
+  const split=[1,2].includes(saved?.version) && sections.every(k=>Array.isArray(saved[k]));
+  const unified=saved?.version===3 && Array.isArray(saved.cells);
+  const expanded=saved?.capacity===MAX_SLOTS && (unified ? saved.cells.length===MAX_SLOTS :
+    split && sections.every(k=>saved[k].length===MAX_SLOTS/2));
+  const capacity=expanded ? MAX_SLOTS : BASE_SLOTS;
+  const source=unified ? saved : split ? unifyLayout(saved,capacity) : null;
+  const markers=!source || saved.version===1;
+  let pack=createBackpack();
+  if (expanded || (markers && requiredCells(g)+equipment.length>BASE_SLOTS)) pack=expand(pack);
+  const seen=new Set();
+  for (let i=0;i<capacity;i++) {
+    const cell=source?.cells[i];
+    const item=typeof cell==='string' ? cell : cell?.item;
+    const type=itemSection(item);
+    if (!type || (split && type!==(i<capacity/2 ? 'materials' : 'equipment'))) continue;
+    if (!markers) {
+      pack.cells[i]=copyStack(cell);
+      continue;
+    }
+    if (seen.has(item)) continue;
+    const count=Math.min(MAX_STACK,legacyStock(g,item));
+    if (type==='materials' && !count) continue;
+    pack.cells[i]=type==='equipment' ? starter(item) : {item,count};
+    if (cell.favorite===true) pack.cells[i].favorite=true;
+    seen.add(item);
+  }
+  // Old links are resolved before filling gaps, so a deleted item cannot
+  // accidentally point to the unrelated stack that takes its place.
+  pack.quick=Array.from({length:QUICK_SLOTS},(_,i)=>{
+    const ref=source?.quick?.[i];
+    const stack=validRef(pack,ref) && pack.cells[ref.slot];
+    return stack && toolFor(stack.item)!==null ? {slot:ref.slot} : null;
+  });
+  if (markers) {
+    for (const item of materials) {
+      const remaining=legacyStock(g,item)-(seen.has(item) ? MAX_STACK : 0);
+      if (remaining>0) insert(pack,item,remaining);
+    }
+    for (const item of equipment) if (!seen.has(item)) {
+      const index=pack.cells.indexOf(null);
+      if (index>=0) pack.cells[index]=starter(item);
+    }
+  }
+  if (!source) defaults.forEach((item,i)=>{pack.quick[i]=refFor(pack,item);});
+  if (!source || saved.appleDefault===true) pendingApple.add(g);
+  else pendingApple.delete(g);
+  g.pack=pack;
+  bindCounters(g);
+  return syncInventory(g);
+}
+
+export function syncInventory(g) {
+  if (!g.pack) return restoreInventory(g);
+  if (g.knownRecipes) for (const cell of g.pack.cells) if (cell) discoverMaterial(g, cell.item);
+  if (pendingApple.has(g) && !g.pack.quick[4]) g.pack.quick[4]=refFor(g.pack,'apple');
+  if (g.h && g.quickSlot>=0 && !g.pack.quick[g.quickSlot]) resetSelection(g);
+  return g.pack;
+}
+
+export function addStock(g,item,n) {
+  const moved=insert(g.pack,item,n);
+  if (moved) discoverMaterial(g,item);
+  if (moved && item==='apple') syncInventory(g);
+  return moved;
+}
+
+export function removeStock(g,item,n,slot) {
+  const moved=withdraw(g.pack,item,n,slot,g.quickSlot);
+  if (moved) syncInventory(g);
+  return moved;
+}
+
+export function activateTool(g, item) {
+  g.h.tool = toolFor(item);
+  g.quickSlot = g.pack.quick.findIndex((_, i) => quickItem(g,i) === item);
+}
+
+export function resetSelection(g) {
+  activateTool(g, g.gear?.mainHand ?? g.gear?.offHand ?? 'sword');
+}
+
+export function inventoryView(g) {
+  const pack=g.pack ?? restoreInventory(g);
+  return {
+    cells:pack.cells.map(cell=>cell && copyStack(cell)),
+    quick:pack.quick.map(ref=>ref && {...ref}),
+  };
+}
+
+export function saveInventory(g) {
+  const view=inventoryView(g);
+  return {version:3,appleDefault:pendingApple.has(g),capacity:view.cells.length,...view};
+}
+
+// Only omit a layout when the legacy fields reconstruct exactly the same cells.
+export function inventoryDelta(g) {
+  const layout=saveInventory(g);
+  if (layout.capacity!==BASE_SLOTS || !layout.appleDefault) return layout;
+  if (layout.cells.some(c => c && !c.instanceId && !Object.hasOwn(ITEMS,c.item) && !Object.hasOwn(fields,c.item))) return layout;
+  const ids=[...materials.filter(item=>stockCount(g,item)>0),...equipment];
+  if (layout.cells.some((cell,i)=>cell?.item!==ids[i] || cell?.favorite || (cell?.instanceId &&
+      (cell.instanceId!=='starter:'+cell.item || cell.rarity!==undefined || cell.properties || cell.flags)))) return layout;
+  for (const [i,ref] of layout.quick.entries()) {
+    const item=ref && layout.cells[ref.slot]?.item;
+    if (item!==(defaults[i] && refFor(layout,defaults[i]) ? defaults[i] : null)) return layout;
+  }
+  return null;
+}
+
+export function itemName(id) { return Object.hasOwn(ITEMS, id) ? ITEMS[id].name : Object.hasOwn(names, id) ? names[id] : String(id ?? ''); }
+export function toolFor(id) { return Object.hasOwn(tools, id) ? tools[id] : null; }
+
+// A hot-path read: do not normalize or change layout here.
+export function quickItem(g, index) {
+  if (!Number.isInteger(index) || index < 0 || index >= QUICK_SLOTS || !g.pack) return null;
+  const ref = g.pack.quick?.[index];
+  if (!validRef(g.pack, ref)) return null;
+  const id = g.pack.cells[ref.slot]?.item;
+  return toolFor(id) !== null ? id : null;
+}
+
+export function moveItem(g, from, to) {
+  const pack = syncInventory(g);
+  if (!from || !to) return false;
+  const result = move(pack, from, to);
+  if (result === pack) return false;
+  g.pack = result;
+  return true;
+}
+
+export function bindQuick(g, index, ref) {
+  const pack = syncInventory(g);
+  if (!Number.isInteger(index) || index < 0 || index >= QUICK_SLOTS) return false;
+  if (ref === null) {
+    pack.quick[index] = null;
+    if (index === 4) pendingApple.delete(g);
+    return true;
+  }
+  if (!validRef(pack, ref) || toolFor(pack.cells[ref.slot]?.item) === null) return false;
+  const result = assignQuick(pack, index, ref);
+  if (result === pack) return false;
+  g.pack = result;
+  if (index === 4) {
+    if (pack.cells[ref.slot].item === 'apple') pendingApple.add(g);
+    else pendingApple.delete(g);
+  }
+  return true;
+}

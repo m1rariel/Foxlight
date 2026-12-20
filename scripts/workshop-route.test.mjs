@@ -1,0 +1,105 @@
+import { stationNames } from '../game/workshop.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame, snapshot, STEP, tick, promptFor, growth, beds } from '../game/world.js';
+import { stockCount, addStock } from '../game/inventory.js';
+import { RECIPES, makeFixture } from '../game/craft.js';
+import { placeStation } from '../game/chest-placement.js';
+import { recipePageEntries, editPack } from '../game/pack-controls.js';
+
+const world = (seed=147,size='small') => createGame(undefined,'fox',{seed,size,generatorVersion:7});
+const find = (g,item) => g.workshopSites.find(s=>s.item===item);
+function stand(g,{x,y}) {
+  Object.assign(g.h,{x,y,vx:0,vy:0,grounded:true});
+}
+function wait(g,seconds) {
+  for(let i=0;i<seconds/STEP;i++) tick(g,STEP);
+}
+function interact(g,item) {
+  const site=find(g,item);
+  stand(g,site);
+  assert.equal(promptFor(g)?.entity,site);
+  tick(g,STEP,{press:true,use:true});
+  wait(g,0.75);
+}
+
+test('All nine workshop sites can be targeted on each map size',()=>{
+  for(const size of ['small','medium','large']) for(const seed of [0,1,42,999999]) {
+    const g=world(seed,size);
+    assert.equal(new Set(g.workshopSites.map(s=>s.item)).size,9);
+    for(const site of g.workshopSites) {
+      stand(g,site);
+      assert.equal(promptFor(g)?.entity,site);
+      const zone={crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
+      assert.equal(g.map.biomeAt(site.x,site.y),zone[site.item]??'valley');
+    }
+  }
+});
+
+test('Gathering, cooldowns and discoveries persist across reload',()=>{
+  let g=world();
+  for(const item of ['berry','fiber','crystal','sand']) {
+    interact(g,item);
+    assert.equal(stockCount(g,item),1,item);
+    assert.ok(find(g,item).cooldown>51);
+    assert.notEqual(promptFor(g)?.entity,find(g,item));
+  }
+  for(const item of ['altar','sample','forgeRuin']) interact(g,item);
+  stand(g,find(g,'fiber'));
+  g=createGame(snapshot(g));
+  for(const id of ['R010','R011','R021','R031','R032','R160']) assert.ok(g.knownRecipes.has(id),id);
+  for(const item of ['berry','fiber','crystal','sand']) assert.ok(find(g,item).cooldown>40);
+  wait(g,52);
+  for(const item of ['berry','fiber','crystal','sand']) {
+    interact(g,item);
+    assert.equal(stockCount(g,item),2);
+  }
+});
+
+test('Villagers require a berry and a harvest and never charge twice',()=>{
+  const g=world();
+  interact(g,'farmer');
+  interact(g,'herbalist');
+  assert.ok(!g.knownRecipes.has('R124')&&!g.knownRecipes.has('R129'));
+  interact(g,'berry');
+  interact(g,'herbalist');
+  assert.equal(stockCount(g,'berry'),0);
+  assert.ok(g.knownRecipes.has('R124'));
+  addStock(g,'berry',1);
+  interact(g,'herbalist');
+  assert.equal(stockCount(g,'berry'),1);
+  stand(g,{x:beds[0],y:g.map.ground(beds[0])});
+  tick(g,STEP,{press:true,use:true});
+  wait(g,growth+1);
+  assert.equal(promptFor(g).type,'pick');
+  tick(g,STEP,{press:true,use:true});
+  wait(g,1);
+  interact(g,'farmer');
+  assert.ok(g.knownRecipes.has('R129'));
+});
+
+test('Craft and install seven kits by a workbench, reload and use only their own recipe',()=>{
+  for(const kit of RECIPES.filter(r=>r.id>='R005'&&r.id<='R011')) {
+    const item=kit.output.item;
+    let g=createGame({...snapshot(world()),x:264,y:208,workbenches:[{x:280,y:208}],knownRecipes:[kit.id]});
+    for(const cost of kit.inputs) assert.ok(addStock(g,cost.item,cost.count));
+    assert.ok(makeFixture(g,item),item);
+    stand(g,{x:264,y:208});
+    g.h.face=-1;
+    assert.ok(placeStation(g,item));
+    g=createGame(snapshot(g));
+    assert.deepEqual(g.stations,[{item,x:248,y:208}]);
+    const app={chestOpen:true,chestCraft:true,selectedStation: stationNames[item]};
+    const {entries}=recipePageEntries(g,app);
+    assert.equal(entries.length,1);
+    const {recipe}=entries[0];
+    g.knownRecipes.add(recipe.id);
+    for(const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));
+    addStock(g,'wood',6);
+    assert.equal(editPack(g,app,'make:R002'),false);
+    assert.equal(stockCount(g,'wood'),6);
+    editPack(g,app,'recipe:'+recipe.id);
+    assert.ok(editPack(g,app,'make:'+recipe.id));
+    assert.equal(stockCount(g,recipe.output.item),recipe.output.count,item);
+  }
+});

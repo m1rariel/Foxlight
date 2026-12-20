@@ -1,0 +1,183 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createBackpack,
+  expand,
+  put,
+  stackAt,
+  move,
+  assignQuick,
+  useQuick,
+  serialize,
+  restore,
+  BASE_SLOTS,
+  MAX_SLOTS,
+  QUICK_SLOTS,
+  MAX_STACK,
+} from '../game/backpack.js';
+
+test('New backpack has 30 slots: 10 materials + 10 equipment + 10 quick', () => {
+  const pack = createBackpack();
+  assert.equal(pack.materials.length, 10);
+  assert.equal(pack.equipment.length, 10);
+  assert.equal(pack.quick.length, 10);
+});
+
+test('Backpack base slots constant', () => {
+  assert.equal(BASE_SLOTS, 30);
+});
+
+test('Expand backpack to 60 slots, content preserved', () => {
+  let pack = createBackpack();
+  pack = put(pack, 'materials', 0, { item: 'stone', count: 5 });
+  pack = put(pack, 'equipment', 0, { item: 'wood', count: 3 });
+  pack = put(pack, 'quick', 0, { item: 'crop', count: 1 });
+
+  const expanded = expand(pack);
+
+  assert.equal(expanded.materials.length, 20);
+  assert.equal(expanded.equipment.length, 20);
+  assert.equal(expanded.quick.length, 20);
+
+  // Original content preserved
+  assert.equal(stackAt(expanded, 'materials', 0).item, 'stone');
+  assert.equal(stackAt(expanded, 'materials', 0).count, 5);
+  assert.equal(stackAt(expanded, 'equipment', 0).item, 'wood');
+  assert.equal(stackAt(expanded, 'equipment', 0).count, 3);
+  assert.equal(stackAt(expanded, 'quick', 0).item, 'crop');
+});
+
+test('Expand beyond 60 is impossible', () => {
+  const pack = createBackpack();
+  const expanded = expand(pack); // 30 → 60
+  const twice = expand(expanded); // should be no-op
+  assert.equal(twice.materials.length, 20);
+  assert.equal(twice.equipment.length, 20);
+  assert.equal(twice.quick.length, 20);
+});
+
+test('Assign quick slot and use consumes one unit', () => {
+  let pack = createBackpack();
+  pack = put(pack, 'materials', 0, { item: 'stone', count: 5 });
+
+  // Assign materials[0] to quick slot 0
+  let assigned = assignQuick(pack, 0, { section: 'materials', slot: 0 });
+  assert.equal(assigned.quick[0].section, 'materials');
+  assert.equal(assigned.quick[0].slot, 0);
+
+  // Use quick slot 0 — should consume one unit
+  let used = useQuick(assigned, 0);
+  assert.equal(stackAt(used, 'materials', 0).count, 4);
+
+  // Use again — consume another
+  let used2 = useQuick(used, 0);
+  assert.equal(stackAt(used2, 'materials', 0).count, 3);
+});
+
+test('Use quick from tenth cell (index 9) consumes one unit', () => {
+  let pack = createBackpack();
+  pack = put(pack, 'materials', 9, { item: 'spark', count: 3 });
+
+  let assigned = assignQuick(pack, 9, { section: 'materials', slot: 9 });
+  let used = useQuick(assigned, 9);
+  assert.equal(stackAt(used, 'materials', 9).count, 2);
+});
+
+test('Use quick from empty cell — refusal', () => {
+  const pack = createBackpack();
+  const used = useQuick(pack, 0);
+  // Pack unchanged — quick[0] was null, nothing consumed
+  assert.deepEqual(used, pack);
+});
+
+test('Move does not leave source with item after moving', () => {
+  let pack = createBackpack();
+  pack = put(pack, 'materials', 0, { item: 'stone', count: 5 });
+
+  const moved = move(pack, { section: 'materials', slot: 0 }, { section: 'materials', slot: 1 });
+  // Source should be empty after move
+  assert.equal(stackAt(moved, 'materials', 0).count, 0);
+  // Destination should have the item
+  assert.equal(stackAt(moved, 'materials', 1).count, 5);
+});
+
+test('Move does not substitute the item', () => {
+  const pack = createBackpack();
+  pack = put(pack, 'materials', 0, { item: 'stone', count: 5 });
+  pack = put(pack, 'materials', 1, { item: 'wood', count: 3 });
+
+  // Try to move stone into slot that has wood — should be refused
+  const moved = move(pack, { section: 'materials', slot: 0 }, { section: 'materials', slot: 1 });
+  // Slot 1 should still have wood, source should still have stone
+  assert.equal(stackAt(moved, 'materials', 1).item, 'wood');
+  assert.equal(stackAt(moved, 'materials', 0).item, 'stone');
+});
+
+test('Move merges same-item stacks by MAX_STACK rule', () => {
+  let pack = createBackpack();
+  pack = put(pack, 'materials', 0, { item: 'stone', count: 3 });
+  pack = put(pack, 'materials', 1, { item: 'stone', count: 4 });
+
+  const moved = move(pack, { section: 'materials', slot: 0 }, { section: 'materials', slot: 1 });
+  // Should merge: 3 + 4 = 7
+  assert.equal(stackAt(moved, 'materials', 1).count, 7);
+  // Source should be empty
+  assert.equal(stackAt(moved, 'materials', 0).count, 0);
+});
+
+test('Move refusal when target has different item — no changes', () => {
+  const pack = createBackpack();
+  pack = put(pack, 'materials', 0, { item: 'stone', count: 5 });
+  pack = put(pack, 'materials', 1, { item: 'wood', count: 3 });
+
+  const moved = move(pack, { section: 'materials', slot: 0 }, { section: 'materials', slot: 1 });
+
+  assert.equal(stackAt(moved, 'materials', 0).item, 'stone'); // unchanged
+  assert.equal(stackAt(moved, 'materials', 1).item, 'wood'); // unchanged
+});
+
+test('Serialize and restore preserves content', () => {
+  let pack = createBackpack();
+  pack = put(pack, 'materials', 0, { item: 'crop', count: 4 });
+  pack = put(pack, 'equipment', 0, { item: 'stone', count: 1 });
+  pack = assignQuick(pack, 0, { section: 'materials', slot: 0 });
+
+  const data = serialize(pack);
+  const restored = restore(data);
+
+  assert.equal(stackAt(restored, 'materials', 0).item, 'crop');
+  assert.equal(stackAt(restored, 'materials', 0).count, 4);
+  assert.equal(stackAt(restored, 'equipment', 0).item, 'stone');
+  assert.equal(stackAt(restored, 'equipment', 0).count, 1);
+  assert.equal(restored.quick[0].section, 'materials');
+  assert.equal(restored.quick[0].slot, 0);
+});
+
+test('Serialize and restore survives round trip', () => {
+  let pack = createBackpack();
+  pack = put(pack, 'materials', 0, { item: 'wood', count: 10 });
+  pack = put(pack, 'equipment', 5, { item: 'spark', count: 2 });
+  pack = assignQuick(pack, 3, { section: 'equipment', slot: 2 });
+
+  const data = serialize(pack);
+  const round1 = restore(data);
+  const data2 = serialize(round1);
+  const round2 = restore(data2);
+
+  assert.equal(stackAt(round2, 'materials', 0).item, 'wood');
+  assert.equal(stackAt(round2, 'materials', 0).count, 10);
+  assert.equal(stackAt(round2, 'equipment', 5).item, 'spark');
+  assert.equal(stackAt(round2, 'equipment', 5).count, 2);
+});
+
+test('Broken data restores to safe state', () => {
+  for (const broken of [null, undefined, 'nope', 42, [], {}, { backpack: 'nope' }]) {
+    const pack = restore(broken);
+    assert.equal(pack.materials.length, 10);
+    assert.equal(pack.equipment.length, 10);
+    assert.equal(pack.quick.length, 10);
+    for (const slot of pack.materials) assert.deepEqual(slot, null);
+    for (const slot of pack.equipment) assert.deepEqual(slot, null);
+    for (const slot of pack.quick) assert.deepEqual(slot, null);
+  }
+});

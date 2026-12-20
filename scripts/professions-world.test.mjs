@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame, tick, snapshot, growth, STEP } from '../game/world.js';
+import { itemCount } from '../game/catalog.js';
+import { MAX_LEVEL, MAX_XP, WOODCUT_XP, HARVEST_XP, levelFor } from '../game/professions.js';
+
+function advance(g, seconds, input = {}) {
+  for (let i = 0; i < Math.round(seconds / STEP); i++)
+    tick(g, STEP, i ? { ...input, press: false, jump: false } : input);
+}
+function roundtrip(g) {
+  return createGame(JSON.parse(JSON.stringify(snapshot(g))));
+}
+test('Felling a tree grants woodcutting practice, mining ore does not', () => {
+  const g = createGame();
+  g.h.x = -67;
+  g.h.tool = 2;
+  advance(g, 2.6, { press: true, attack: true });
+  assert.equal(itemCount(g.bag, 'wood'), 1);
+  assert.equal(g.professions.woodcutting.xp, WOODCUT_XP);
+  g.h.x = -96;
+  g.h.tool = 1;
+  const before = g.professions.woodcutting.xp;
+  advance(g, 2.6, { press: true, attack: true });
+  assert.equal(itemCount(g.bag, 'stone'), 1);
+  assert.equal(g.professions.woodcutting.xp, before);
+  assert.equal(g.professions.mining.xp, 5);
+});
+test('Athletics grows while running and jumping, not while standing still', () => {
+  const g = createGame();
+  advance(g, 1);
+  assert.equal(g.professions.athletics.xp, 0);
+  advance(g, 1, { right: true });
+  const ran = g.professions.athletics.xp;
+  assert.ok(ran > 0, 'running grants athletics experience');
+  advance(g, 0.5, { jump: true });
+  assert.ok(g.professions.athletics.xp > ran, 'jumping adds more');
+});
+test('Practice at level ten does not raise the profession', () => {
+  const g = createGame();
+  g.professions.athletics.xp = MAX_XP;
+  assert.equal(levelFor(g.professions.athletics.xp), MAX_LEVEL);
+  advance(g, 1.5, { right: true });
+  advance(g, 0.5, { jump: true });
+  assert.equal(g.professions.athletics.xp, MAX_XP);
+});
+test('Each new harvest grants farming practice and progress survives save/load', () => {
+  let g = createGame();
+  g.h.x = 201;
+  for (let cycle = 1; cycle <= 2; cycle++) {
+    advance(g, 0.55, { press: true, use: true });
+    advance(g, growth + 0.4);
+    advance(g, 0.5, { press: true, use: true });
+    assert.equal(g.professions.farming.xp, HARVEST_XP * cycle, 'harvest cycle ' + cycle);
+  }
+  g = roundtrip(g);
+  assert.equal(g.professions.farming.xp, HARVEST_XP * 2);
+  advance(g, 0.55, { press: true, use: true });
+  advance(g, growth + 0.4);
+  advance(g, 0.5, { press: true, use: true });
+  assert.equal(g.professions.farming.xp, HARVEST_XP * 3, 'replanting after load grants practice again');
+});
+test('Old saves without professions load with fresh progress', () => {
+  const save = snapshot(createGame());
+  delete save.professions;
+  delete save.cropSeq;
+  delete save.cropKeys;
+  const g = createGame(JSON.parse(JSON.stringify(save)));
+  assert.equal(g.used, true);
+  assert.equal(g.professions.athletics.xp, 0);
+  assert.equal(levelFor(g.professions.woodcutting.xp), 1);
+});
+
+test('Quest shows practice and level changes for all three active professions after loading', async () => {
+  const { surface } = await import('../game/art.js');
+  const { hud } = await import('../game/ui.js');
+  const g = createGame();
+  function draw() {
+    const screen = surface(512, 288);
+    hud(screen, roundtrip(g), 0, { mode: 'quest' });
+    return screen.data;
+  }
+  for (const id of ['woodcutting', 'farming', 'athletics']) {
+    const zero = draw();
+    g.professions[id].xp = 5;
+    const halfway = draw();
+    assert.ok(halfway.some((pixel, i) => pixel !== zero[i]), id);
+    g.professions[id].xp = 10;
+    assert.ok(draw().some((pixel, i) => pixel !== zero[i]), id);
+    g.professions[id].xp = MAX_XP;
+    assert.ok(draw().some((pixel, i) => pixel !== halfway[i]), id);
+  }
+});

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foxlight • Ход разработки</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--bg:#141322;--panel:#1d1b2e;--line:#343048;--muted:#b0adc5;--cream:#fff5e3;--orange:#ffc27b;--green:#73e0c1;--lav:#bbabff;--pink:#ffa0ad}
+body{margin:0;background:var(--bg);color:var(--cream);font:15px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1340px;padding:0 4% 55px;margin:auto}button,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 13px}button{cursor:pointer}button:hover,select:hover{border-color:var(--lav);background:#29253d}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+nav,.heading,.row,.filters,.line,.tagline{display:flex;align-items:center;gap:12px}nav{padding:18px 0;justify-content:space-between;font-size:13px;color:var(--muted)}nav b{font-size:19px;color:var(--cream);letter-spacing:.3px}nav img{width:45px}
+.hero{position:relative;background:linear-gradient(90deg,#251d36 32%,#251d36d9 48%,transparent 80%),url('data:image/png;base64,SCENE64') right 39%/max(68%,620px) auto no-repeat #251d36;border:1px solid #443751;border-radius:17px;padding:26px 30px;image-rendering:pixelated;overflow:hidden}
+.hero h1{font-size:clamp(23px,3vw,34px);line-height:1.15;letter-spacing:-.7px;margin:6px 0 17px}.kicker{color:var(--orange);font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase}.hero .line{font-size:14px;color:#e5ddec}.hero b{color:var(--green);font-size:22px}
+.track{background:#494057;overflow:hidden;height:6px;border-radius:4px;width:min(385px,100%);margin-top:9px}.track span{display:block;height:100%;background:var(--green)}
+.stats{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:16px 0}.stats button{font-size:13px;text-align:left;color:var(--muted);padding:11px 14px;line-height:1.28}.stats strong{display:block;font-size:24px;color:var(--c,var(--cream));font-variant-numeric:tabular-nums;margin-bottom:3px}button[aria-pressed=true]{border-color:var(--c,var(--orange));background:#322b41;color:var(--cream)}
+details{background:#1b192a;border-radius:9px;padding:12px 16px;color:#d4cee5;font-size:14px}summary{cursor:pointer;color:var(--cream);font-weight:550}details p{max-width:940px}
+.layout{display:grid;grid-template-columns:minmax(210px,23%) minmax(0,1fr);gap:25px;margin-top:24px}aside h2,.filters{margin:0 0 14px}h2{font-size:18px}aside button{display:flex;align-items:center;text-align:left;gap:10px;width:100%;background:transparent;border:1px solid transparent;font-size:14px;line-height:1.4;padding:11px 9px}aside button span{color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap}aside i,.num{font:12px ui-monospace,Menlo,monospace;color:var(--muted)}
+.filters{flex-wrap:wrap;gap:8px}.filters input{flex:1;min-width:170px}.filters select{max-width:100%}.filters button{font-size:14px;color:var(--muted)}.heading{justify-content:space-between;color:var(--muted);font-size:13px;margin:15px 0 10px}.list{background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.row{width:100%;padding:15px 17px;text-align:left;border:none;border-bottom:1px solid var(--line);border-radius:0}.row:last-child{border-bottom:0}.row .title{flex:1;min-width:0;font-weight:550;line-height:1.35}.sub{color:var(--muted);display:block;font-size:12px;font-weight:400;margin-top:5px}.num{width:36px}.state{display:inline-flex;align-items:center;color:var(--c,var(--muted));gap:7px;white-space:nowrap;font-size:12px;font-weight:550}.state:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}.arr{color:var(--muted);font-size:19px}.empty{padding:35px;color:var(--muted);text-align:center}
+dialog{background:#201d31;border:1px solid #504761;border-radius:18px;width:min(680px,95vw);max-height:90dvh;color:inherit;padding:23px 26px;box-shadow:0 25px 100px #0009;overflow:auto}dialog::backdrop{background:#0b0817c9;backdrop-filter:blur(3px)}dialog h2{font-size:23px;line-height:1.26;margin:17px 0}dialog h3{font-size:14px;color:var(--orange);margin-top:23px}dialog p,dialog li{color:#e2ddec}dialog li{margin:9px 0}dialog ul{padding-left:20px}dialog .heading{margin-top:0}dialog .heading button{padding:4px 10px}.notice{padding:14px;border:1px solid #624b50;background:#372835;border-radius:10px;margin:16px 0;color:#ffcf95;overflow-wrap:anywhere}.link{display:block;padding:9px 12px;width:100%;text-align:left;margin-bottom:5px;font-size:14px}.link .state{margin-left:8px}footer{margin-top:18px;color:var(--muted);font-size:12px}
+@media(max-width:980px){.stats{grid-template-columns:repeat(4,1fr)}.layout{grid-template-columns:1fr}aside{display:flex;gap:4px;overflow-x:auto;padding-bottom:7px}aside h2{display:none}aside button{flex:none;width:auto}aside button span{margin-left:6px}.layout{gap:7px}.hero{background-size:cover,auto 140%}}
+@media(max-width:620px){main{padding:0 12px 30px}.hero{padding:18px;background-position:center,60% 35%;background-image:linear-gradient(90deg,#20192feb,#211b2e99),url('data:image/png;base64,SCENE64')}nav{font-size:11px}nav .tagline{gap:4px}nav b{font-size:16px}.stats{gap:5px;grid-template-columns:repeat(3,1fr)}.stats button{padding:8px 9px;font-size:12px}.stats strong{font-size:19px}.row{display:grid;grid-template-columns:30px 1fr;gap:5px 10px;padding:13px}.row .state{grid-column:2}.arr{display:none}.filters input{flex-basis:100%}dialog{padding:17px}.tagline span{display:none}}
+.manualbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;color:var(--muted);font-size:13px}
+.manualbar span{flex:1;min-width:215px}.manualbar button{font-weight:600;color:var(--green)}
+.testbox{border:1px solid #406a69;background:#1a3037;border-radius:12px;padding:15px;margin-top:18px}
+.testbox strong{color:var(--green)}.testbox p{margin:5px 0 0;font-size:14px;line-height:1.55}
+.testbox .control{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}
+.ok{background:var(--green);color:#15272e;font-weight:650;border:1px solid var(--green)}
+.ok:hover{background:#a5f4dd;color:#14282e}.testbox button:disabled{opacity:.55;cursor:default}
+.testbox .error{color:#ffb4b4}.badge{color:var(--green)}
+</style>
+<main>
+<nav><div class="tagline"><img alt="" src="data:image/png;base64,ICON64"><b>Foxlight</b><span> / Лисий огонь</span></div><div id="updated"></div></nav>
+<section class="hero"><div class="kicker">Проект игры · macOS</div><h1>Ход разработки</h1><div id="progress" class="line"></div><div class="track"><span id="bar"></span></div></section>
+<div class="stats" id="stats"></div>
+<div class="manualbar"><button id="manualOnly" aria-pressed="false">Ручные проверки</button><span id="mode"></span><button id="refresh" hidden>Обновить</button></div>
+<details id="baseline"><summary>Что было готово до заведения задач</summary>
+<p>В прототипе есть долина, движение и прыжки, анимация ударов, слизни, добыча, грядки и задание у маяка. Подготовлено ТЗ по Q1–Q41. Эти результаты предшествуют текущей приёмке.</p>
+<p>Для macOS уже есть сборка. Проверка без окна подтвердила прохождение демо и восстановление сохранения. При заведении задач запуск из Finder, ввод в реальном окне и звук в графическом сеансе ещё не были проверены. Состояние новых проверок смотрите в разделе macOS.</p>
+<p>Счётчик учитывает только задачи с подтверждением проверяющего. Блокировки вычисляются по состоянию предшественников. Задачи с открытым вопросом видны в разделе «Уточнить», даже если ждут другие задачи.</p></details>
+<div class="layout"><aside id="stages"></aside><section>
+<div class="filters"><input id="query" type="search" aria-label="Поиск задач" placeholder="Поиск по названию, номеру, Q или G"><select id="state" aria-label="Статус"></select><button id="clear">Сбросить</button></div>
+<div class="heading" id="found" aria-live="polite"></div><div class="list" id="list"></div></section></div>
+<footer id="footer"></footer>
+</main><dialog id="card" aria-label="Подробности задачи"></dialog>
+<script>
+const data=/*DATA*/null;
+const {tickets,stages}=data;
+const states={all:'Все задачи',ready:'К старту',active:'В работе',review:'На проверке',rework:'Доработка',info:'Уточнить',blocked:'Зависимости',done:'Принято',human:'Нужен человек',triage:'Оценить',skip:'Исключено'};
+const colors={ready:'#7de6c8',done:'#7de6c8',info:'#ffd097',review:'#c3aeff',active:'#95ceff',rework:'#ff9caa',blocked:'#b7b1ca'};
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const map=new Map(tickets.map(t=>[t.id,t]));
+const count=(a,s)=>a.filter(t=>s==='all'||t.state===s).length;
+const label=t=>'<span class="state" style="--c:'+(colors[t.state]||'#e4dbf7')+'">'+states[t.state]+'</span>';
+let stage=0,filter='all',back=[],manualOnly=false;
+const bridge=globalThis.webkit?.messageHandlers?.foxlight;
+const reopen=/*REOPEN*/null;
+const storeKey='foxlight.manual.v1.';
+function localDone(t,time) {
+  if(t.state==='done'){
+    t.manualProof='Только в этой копии. '+time;
+    t.canConfirm=false;
+    return;
+  }
+  t.owner=t.owner||t.buildBy;
+  t.reviewer='Пользователь';
+  t.proof='Все критерии подтверждены вручную. Только в этой копии.';
+  t.history.push(time+' · '+t.proof);
+  t.checks.forEach(c=>{c.ok=true});
+  t.flow=t.state='done';
+  t.canConfirm=false;
+}
+function restoreLocal(){
+  if(bridge)return;
+  for(const t of tickets){
+    if(t.state==='blocked'){
+      t.wait=t.wait.filter(id=>map.get(id).state!=='done');
+      if(!t.wait.length){
+        t.state=t.label==='ready-for-agent'?'ready':t.label==='ready-for-human'?'human':'triage';
+        t.canConfirm=t.state==='ready'&&t.manual==='prototype'&&!!t.buildBy&&t.buildBy!=='Пользователь';
+      }
+    }
+    if(!t.canConfirm)continue;
+    try{
+      const time=globalThis.localStorage?.getItem(storeKey+t.revision);
+      if(time)localDone(t,time);
+    }catch{}
+  }
+}
+restoreLocal();
+$('mode').textContent=bridge?'Подтверждения записываются в задачи проекта.':'Копия HTML · Для записи в проект откройте Foxlight-Tracker.app. Здесь отметки хранятся только в браузере.';
+$('refresh').hidden=!bridge;
+$('footer').textContent=bridge?'Данные проекта · Нажмите ⌘R после внешних изменений.':'Локальная копия · При очистке данных браузера личные отметки исчезнут.';
+function totals(){
+const total=tickets.length,n=count(tickets,'done');
+$('updated').textContent='Обновлено '+new Date(data.updated).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Yekaterinburg'})+' · Уфа';
+$('progress').innerHTML='<b>'+n+' / '+total+'</b> принято · '+Math.round(n*100/total)+'%';
+$('bar').style.width=n*100/total+'%';
+$('state').innerHTML=Object.entries(states).filter(([k])=>!['triage','human','skip'].includes(k)||count(tickets,k)).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+}
+function render(){
+  totals();
+  const scope=manualOnly?tickets.filter(t=>t.manual).map(t=>t.state==='done'&&t.canConfirm?{...t,state:'review'}:t)
+    .sort((a,b)=>Number(b.canConfirm)-Number(a.canConfirm)):tickets;
+  const pool=scope.filter(t=>!stage||t.stage===stage);
+  $('manualOnly').textContent='Ручные проверки · доступно '+tickets.filter(t=>t.canConfirm).length;
+  $('manualOnly').setAttribute?.('aria-pressed',String(manualOnly));
+  const words=$('query').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const rows=pool.filter(t=>{
+    if(filter!=='all'&&t.state!==filter)return false;
+    const line=[t.title,t.body,stages[t.stage-1],t.refs,'план '+t.plan,t.owner,t.question,t.answer,...t.checks.map(x=>x.text)].join(' ').toLowerCase();
+    return words.every(w=>/^#?\d+$/.test(w)?Number(t.id)===Number(w.replace('#','')):/^[qmg]\d+$/.test(w)?t.refs.toLowerCase().split(/[, ]+/).includes(w):line.includes(w));
+  });
+  $('state').value=filter;
+  $('stats').innerHTML=['ready','active','review','rework','info','blocked','done'].map(s=>'<button data-status="'+s+'" style="--c:'+(colors[s]||'#eee')+'" aria-pressed="'+(filter===s)+'"><strong>'+count(pool,s)+'</strong>'+states[s]+'</button>').join('');
+  $('stages').innerHTML='<h2>Этапы</h2>'+['Все этапы',...stages].map((s,i)=>{
+    const a=scope.filter(t=>!i||t.stage===i);
+    return '<button data-stage="'+i+'" aria-pressed="'+(i===stage)+'"><i>'+(i?String(i).padStart(2,'0'):'✦')+'</i>'+esc(s)+'<span>'+count(a,'done')+' / '+a.length+'</span></button>';
+  }).join('');
+  $('found').innerHTML='<span>'+(stage?esc(stages[stage-1]):'Все этапы')+' · '+states[filter]+'</span><span>Найдено '+rows.length+' из '+pool.length+'</span>';
+  $('list').innerHTML=rows.map(t=>'<button class="row" data-card="'+t.id+'"><span class="num">#'+t.id+'</span><span class="title">'+esc(t.title)+'<span class="sub">'+esc(stages[t.stage-1])+(t.manual?'<span class="badge"> · '+(t.canConfirm?'Можно подтвердить':'Ручная проверка')+'</span>':'')+(t.wait.length?' · Ждёт '+t.wait.length:'')+(t.owner?' · '+esc(t.owner):'')+'</span></span>'+label(t)+'<span class="arr">›</span></button>').join('')||'<div class="empty">С такими фильтрами задач нет. Сбросьте фильтры или выберите другой этап.</div>';
+}
+const links=arr=>arr.map(x=>'<button class="link" data-card="'+x.id+'">#'+x.id+' · '+esc(x.title)+' '+label(x)+'</button>').join('');
+function testPanel(t){
+  if(!t.manual)return '';
+  let note='',control='';
+  if(t.state==='done'&&!t.canConfirm)note='✓ Проверка принята'+(t.manualProof?' · '+t.manualProof:'');
+  else if(t.wait.length)note='Сначала завершите задачи '+t.wait.map(x=>'#'+x).join(', ')+'.';
+  else if(!t.canConfirm)note='Кнопка станет доступна, когда исполнитель передаст результат на проверку.';
+  else{
+    note=bridge?'Проверьте все пункты на Mac. Подтверждение закроет задачу и обновит зависимости в проекте.':'Сохранится только в этом браузере. Для записи в проект используйте Foxlight-Tracker.app.';
+    if(t.request)note=t.request+' '+(bridge?'Подтверждение сохранится отдельно от технической приёмки.':note);
+    control='<div id="actions" class="control"><button class="ok" data-ask>Подтвердить проверку</button></div>';
+  }
+  return '<section class="testbox"><strong>Ручная проверка</strong><p role="status">'+esc(note)+'</p>'+control+'<p class="error" role="alert" id="failure"></p></section>';
+}
+function confirmTest(t,btn){
+  if(!t?.canConfirm || btn.disabled)return;
+  btn.disabled=true;
+  try{
+    if(bridge){
+      bridge.postMessage({action:'confirm',id:t.id,revision:t.revision});
+      return;
+    }
+    const key=storeKey+t.revision, now=new Date().toISOString();
+    globalThis.localStorage.setItem(key,now);
+    if(globalThis.localStorage.getItem(key)!==now)throw Error();
+    localDone(t,now);
+    restoreLocal();render();show(t.id);
+  }catch{
+    btn.disabled=false;
+    $('failure').textContent='Не удалось сохранить. Откройте Foxlight-Tracker.app из папки проекта.';
+  }
+}
+function show(id){
+  const t=map.get(id),d=$('card'),after=tickets.filter(x=>x.deps.includes(id));
+  d.innerHTML='<div class="heading">'+(back.length?'<button data-back>← Назад</button>':'')+'<span>#'+id+' · '+esc(stages[t.stage-1])+'</span><button aria-label="Закрыть" data-close>✕</button></div>'+label(manualOnly&&t.request&&t.canConfirm?{...t,state:'review'}:t)+'<h2>'+esc(t.title)+'</h2><p>'+esc(t.body)+'</p>'+
+   (t.owner?'<p>Исполнитель · '+esc(t.owner)+'</p>':'')+
+   (t.answer?'<p>Решение · '+esc(t.answer)+'</p>':t.question?'<div class="notice"><b>Нужно уточнить</b><br>'+esc(t.question)+'</div>':'')+
+   '<h3>Критерии приёмки</h3><ul>'+t.checks.map(c=>'<li>'+(c.ok?'✓ ':'')+esc(c.text)+'</li>').join('')+'</ul>'+
+   testPanel(t)+
+   (t.proof?'<p>Подтвердил '+esc(t.reviewer)+' · '+esc(t.proof)+'</p>':'')+
+   '<h3>Зависимости · '+t.deps.length+'</h3>'+(links(t.deps.map(x=>map.get(x)))||'Предшественников нет')+
+   (after.length?'<h3>Следом · '+after.length+'</h3>'+links(after):'')+
+   '<h3>Техническое задание</h3>'+esc(t.refs)+(t.plan?'<p>Исходный план · '+esc(t.plan)+'</p>':'')+
+   (t.history.length?'<h3>История и замечания</h3>'+t.history.map(x=>'<p>'+esc(x)+'</p>').join(''):'');
+  d.dataset.id=id;if(!d.open)d.showModal();d.scrollTop=0;d.querySelector('[data-close]').focus();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b){if(e.target===$('card')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}return}
+  const a=b.dataset;
+  if(b.id==='refresh'){bridge?.postMessage({action:'refresh'});return}
+  if(b.id==='manualOnly'){manualOnly=!manualOnly;stage=0;filter='all';$('query').value=''}
+  if('ask' in a){
+    const t=map.get($('card').dataset.id);if(!t?.canConfirm)return;
+    const question=t.request?'Сценарий проверки #'+t.id+' выполнен?':'Все пункты проверки #'+t.id+' выполнены?';
+    $('actions').innerHTML='<b>'+question+'</b><button class="ok" data-yes>Да, всё проверено</button><button data-cancel>Отмена</button>';
+    $('actions').querySelector('[data-yes]').focus();return
+  }
+  if('cancel' in a){show($('card').dataset.id);return}
+  if('yes' in a){confirmTest(map.get($('card').dataset.id),b);return}
+  if(a.card){if($('card').open)back.push($('card').dataset.id);else back=[];show(a.card);return}
+  if('close' in a){$('card').close();return}
+  if('back' in a){show(back.pop());return}
+  if(a.status)filter=filter===a.status?'all':a.status;
+  if(a.stage)stage=Number(a.stage);
+  if(b.id==='clear'){manualOnly=false;filter='all';stage=0;$('query').value=''}
+  render();
+});
+$('query').oninput=render;$('state').onchange=e=>{filter=e.target.value;render()};render();
+if(reopen&&map.has(reopen))show(reopen);
+</script></html>

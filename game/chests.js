@@ -1,0 +1,49 @@
+import { MAX_STACK } from './backpack.js';
+import { materials } from './inventory.js';
+import { CELL } from './grid.js';
+
+export function chestName(value) {
+  return typeof value === 'string' ? value.replace(/[^а-яёa-z0-9 -]/gi, '').slice(0,16) : '';
+}
+
+export const CHEST_SIZE = 40;
+const distance = (g, chest) => Math.hypot(g.h.x - chest.x, g.h.y - chest.y);
+
+export function validChestStack(stack) {
+  return materials.includes(stack?.item) && Number.isInteger(stack.count) &&
+    stack.count > 0 && stack.count <= MAX_STACK;
+}
+
+export function nearbyChests(g) {
+  return g.chests.filter(c => distance(g,c) <= 6 * CELL)
+    .sort((a,b) => distance(g,a) - distance(g,b) || a.id - b.id);
+}
+
+function restoreSlots(raw) {
+  return Array.from({length:CHEST_SIZE}, (_,i) => {
+    const stack = Array.isArray(raw) && raw[i];
+    return validChestStack(stack) ? {item:stack.item, count:stack.count, ...(stack.favorite === true ? {favorite:true} : {})} : null;
+  });
+}
+
+export function chestDelta(g) {
+  if (!g.chests.length) return {};
+  return {chests:g.chests.map(({id,x,y,slots,name}) => ({
+    id, x, y, ...(name ? {name} : {}), slots:slots.map(s => s && {...s}),
+  }))};
+}
+
+export function restoreChests(map, raw) {
+  const chests = [];
+  if (!Array.isArray(raw)) return chests;
+  const seen = new Set();
+  for (const chest of raw) {
+    if (!Number.isSafeInteger(chest?.id) || chest.id < 1 || seen.has(chest.id) ||
+        !Number.isFinite(chest.x) || chest.x < map.west || chest.x >= map.east ||
+        !Number.isFinite(chest.y) || chest.y < map.top || chest.y > map.bottom) continue;
+    seen.add(chest.id);
+    const name = chestName(chest.name).trim();
+    chests.push({...(name ? {name} : {}),id:chest.id,x:chest.x,y:chest.y,slots:restoreSlots(chest.slots)});
+  }
+  return chests;
+}

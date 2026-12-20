@@ -1,0 +1,23 @@
+node_modules/
+pixelfx/records/
+pixelfx/sheets/
+
+# macOS, local settings and credentials
+.DS_Store
+*.app/
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+*.log
+
+# Build products, previews and temporary files
+/output/
+/outputs/
+/tmp/
+/work/*
+!/work/tickets/
+/work/tickets/unpacked/
+__pycache__/

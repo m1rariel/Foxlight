@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foxlight · Прототип крафта</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+<header><h1>Мастерская</h1><input type="search" placeholder="Поиск рецепта" aria-label="Поиск рецепта"><select aria-label="Станция"></select><button id="ready">Доступные</button></header>
+<section></section>
+<footer><span id="notice" role="status"></span><button id="stock"></button></footer>
+</main>
+<dialog><button id="close">Закрыть</button><h2>Запасы</h2><p>Сначала расходуются материалы из рюкзака, затем из ближайших сундуков.</p><div id="contents"></div></dialog>
+<nav aria-label="Прототип"><button id="prev" aria-label="Предыдущий вариант">←</button><strong></strong><button id="next" aria-label="Следующий вариант">→</button><select id="scene" aria-label="Условия прототипа"><option>У верстака</option><option>В пути</option><option>Рюкзак полон</option></select><button id="reset">Сбросить</button></nav>
+<script src="/ui.js"></script>
+</html>
