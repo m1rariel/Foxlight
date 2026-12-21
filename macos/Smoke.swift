@@ -319,7 +319,7 @@ func selfTest() throws {
     do {
         let isolated = SaveStore(dir.appendingPathComponent("backpack"))
         var initial = created
-        initial["hp"] = 3
+        initial["hp"] = 60
         initial["bag"] = [1, 999, 100, 1]
         initial["dirt"] = 99
         initial["ore"] = 7
@@ -371,7 +371,7 @@ func selfTest() throws {
         let shortcut = (layout?["quick"] as? [Any])?[9] as? [String:Any]
         try check(layout?["version"] as? Int == 3 && layout?["capacity"] as? Int == 60 && shortcut?["slot"] as? Int == 59,
                   "Expanded backpack and moved shortcut after filters and reload")
-        try check(saved["hp"] as? Int == 5 && saved["fruit"] as? Int == 1 &&
+        try check(saved["hp"] as? Int == 100 && saved["fruit"] as? Int == 1 &&
                   saved["bag"] as? [Int] == [1, 999, 100, 1], "Tenth shortcut consumes one apple")
         next.send("pointerDown", 0, 286, 208, false, false, ["altKey":true])
         next.send("release", 0)
@@ -540,7 +540,7 @@ func selfTest() throws {
         session.send("save")
         let progress = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
         try check(progress["mana"] as? Int == expected && progress["stamina"] as? Int == 5 &&
-                  progress["hp"] as? Int == 5, "Independent reserves after " + name)
+                  progress["hp"] as? Int == 100, "Independent reserves after " + name)
     }
     try cast(visit, 1033, "spark", 4)
     let mage = try Engine(store: store, silent: true)
@@ -854,6 +854,8 @@ private func checkPackMigration(_ dir: URL, _ key: String, _ original: [String:A
         let store = SaveStore(dir.appendingPathComponent(name))
         let total = version == 1 ? 999 * 27 + 7 : 1005
         var save = original
+        save["hp"] = 5
+        save.removeValue(forKey: "hpUnit")
         save["bag"] = [0, total, 0, 0]
         save["gear"] = gear
         var materials = [Any](repeating: NSNull(), count: 15)
@@ -878,6 +880,7 @@ private func checkPackMigration(_ dir: URL, _ key: String, _ original: [String:A
             engine.send("save")
             let raw = Data(store.read(key).utf8)
             guard let loaded = try JSONSerialization.jsonObject(with: raw) as? [String:Any],
+                  loaded["hp"] as? Int == 100, loaded["hpUnit"] as? String == "hp",
                   loaded["gear"] as? [String:String] == gear,
                   let pack = loaded["inventory"] as? NSDictionary, pack["version"] as? Int == 3,
                   let cells = pack["cells"] as? [Any], cells.count == (version == 1 ? 60 : 30),

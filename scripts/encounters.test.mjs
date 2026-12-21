@@ -113,14 +113,14 @@ test('Heavy charge removes two hearts once; contact while warning is harmless',(
   g.slimes=[m];
   Object.assign(g.h,{x:548,y:208});
   advance(g,100);
-  assert.equal(g.h.hp,5);
+  assert.equal(g.h.hp,100);
   assert.ok(m.warning);
   advance(g,45);
-  assert.equal(g.h.hp,3);
+  assert.equal(g.h.hp,60);
   assert.ok(m.didHit);
   g.h.inv=0;
   advance(g,24);
-  assert.equal(g.h.hp,3);
+  assert.equal(g.h.hp,60);
 });
 
 test('Actual spawns on v7 are outside both viewports and have empty bodies',()=>{
@@ -254,12 +254,12 @@ test('All 29 new species warn before first real damage and respect their damage 
     g.slimes=[m];
     Object.assign(g.h,{x:id==='golem'?540:528,y:208,face:1});
     let warning=0;
-    for(let i=0;i<650 && g.h.hp===5;i++) {
+    for(let i=0;i<650 && g.h.hp===100;i++) {
       tick(g,STEP);
       if(m.warning)warning+=STEP;
     }
     assert.ok(warning+STEP>=stats.windup,id);
-    assert.equal(g.h.hp,5-stats.damage,id);
+    assert.equal(g.h.hp,100-20*stats.damage,id);
     assert.equal(m.didHit,true,id);
   }
 });

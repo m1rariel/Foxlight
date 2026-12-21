@@ -1,6 +1,14 @@
 import { max, min } from './art.js';
 
-export const maxVitals = Object.freeze({ hp: 5, mana: 5, stamina: 5 });
+export const heartHP = 20;
+export const maxVitals = Object.freeze({ hp: 5 * heartHP, mana: 5, stamina: 5 });
+
+// Both valley and generated worlds used to store HP in hearts.
+export function savedHealth(save) {
+  if (!Number.isFinite(save?.hp) || save.hp < 1) return null;
+  const hp = save.hpUnit === undefined ? save.hp * heartHP : save.hpUnit === 'hp' ? save.hp : NaN;
+  return hp <= maxVitals.hp ? hp : null;
+}
 export const dashCost = 1;
 const manaInterval = 5;
 

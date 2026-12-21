@@ -26,7 +26,7 @@ function harvest(g) {
   }
   assert.equal(g.bag[2], before + 1);
   assert.ok(tree.respawn > 0);
-  assert.equal(g.h.hp, 5, 'The gathering route stays safe without healing or enemy edits');
+  assert.equal(g.h.hp, 100, 'The gathering route stays safe without healing or enemy edits');
 }
 function refused(g, app, id) {
   const before = JSON.stringify(snapshot(g));

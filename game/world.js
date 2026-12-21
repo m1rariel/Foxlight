@@ -19,7 +19,7 @@ import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked 
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
 import { SPAWN, BEACON, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
-import { dashCost, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, spend } from './vitals.js';
+import { dashCost, heartHP, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
   createProfessions,
@@ -193,6 +193,7 @@ export function createGame(save, species, spec) {
   const legacy = save?.version === 1 && !generated && (save.grid === undefined || readableGrid);
   const sane = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
   if (legacy || save?.version === 2 && generated && readableGrid) {
+    const hp = savedHealth(save);
     const valid = (xs, n, a, b) => Array.isArray(xs) && xs.length === n && xs.every((x) => sane(x, a, b));
     if (
       Array.isArray(save.bag) && readableInventory(save) &&
@@ -201,7 +202,7 @@ export function createGame(save, species, spec) {
       save.bag.every((v) => sane(v, 0, maxResourceCount)) &&
       valid(save.crops, 3, -1, growth) &&
       sane(save.x, g.map.west + 12, g.map.east - 12) &&
-      sane(save.hp, 1, maxVitals.hp) &&
+      hp !== null &&
       sane(save.clock, 0, 1e9) &&
       sane(save.fruit, 0, maxResourceCount)
     ) {
@@ -221,7 +222,7 @@ export function createGame(save, species, spec) {
       if (Number.isInteger(save.chestKits) && sane(save.chestKits,0,maxResourceCount)) g.chestKits = save.chestKits;
       g.clock = save.clock;
       hero.species = characterFor(save.species).id;
-      hero.hp = save.hp;
+      hero.hp = hp;
       if (hero.species==='cat') g.lives=remainingLives(save.lives);
       loadAbilityReserves(hero, save);
       hero.x = save.x;
@@ -319,6 +320,7 @@ export function snapshot(g) {
     ...(g.rareOre ? { rareOre: g.rareOre } : {}),
     ...(g.ore ? { ore: g.ore } : {}),
     hp: h.hp || maxVitals.hp,
+    hpUnit: 'hp',
     mana: h.hp > 0 ? h.mana : maxVitals.mana,
     manaRecovery: h.hp > 0 ? h.manaRecovery : 0,
     stamina: h.hp > 0 ? h.stamina : maxVitals.stamina,
@@ -548,7 +550,7 @@ function interact(g, h, a) {
     if (a.tool === 4) {
       if (h.hp === maxVitals.hp) tell(g, 'Здоровье полное');
       else if (removeStock(g, 'apple', 1)) {
-        h.hp = min(maxVitals.hp, h.hp + 2);
+        h.hp = min(maxVitals.hp, h.hp + 2 * heartHP);
         sound(g, 'eat');
         fx(g, 'loot', h.x, h.y);
       } else tell(g, 'Нет яблок');
@@ -1012,7 +1014,7 @@ function hitHero(g,m,dx,damage) {
       h.hp<=0 || m.hurt>0 || m.freeze>0) return;
   if (h.action && h.action.tool === 0 && h.action.t < 0.23 && dx * h.face >= -8) return;
   m.didHit = true;
-  h.hp = max(0, h.hp - damage);
+  h.hp = max(0, h.hp - damage * heartHP);
   h.hurt = 0.27;
   h.knock = (sign(dx) || 1) * 185;
   h.vy = -100;
