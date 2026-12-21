@@ -1,5 +1,6 @@
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { mobStats, tickMob } from './mob-ai.js';
+import { healMobOutOfCombat, mobLineOfSight, updateMobPerception } from './mob-perception.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
@@ -848,8 +849,9 @@ function canSenseHero(g, m) {
 function alertMobs(g, x, y) {
   for (const m of g.slimes) {
     if (m.respawn > 0 || !canSenseHero(g, m)) continue;
+    if (m.id && m.id !== 'slime' && mobStats[m.id]?.sense !== 'sound') continue;
     if (Math.hypot(x - m.x, y - (m.y - hop(m))) <= 8 * CELL)
-      m.heard = {x, until: g.t + 1.8};
+      m.heard = {x, y, until: g.t + 1.8};
   }
 }
 
@@ -863,6 +865,7 @@ function wallAhead(g, body, dir) {
 }
 
 function settleSlime(g, m) {
+  m.perception = null;
   m.heard = null;
   m.waiting = false;
   m.jumpClip = null;
@@ -897,7 +900,12 @@ function tickDrops(g, dt) {
   });
 }
 
-function tickMobs(g, dt) {
+// Check sight from the top of the jumping slime, above a single step.
+function slimeSight(g,m) {
+  return mobLineOfSight(g,m.x,m.y-hop(m)-slimeHeight,g.h.x,g.h.y-slimeHeight);
+}
+
+function tickMobs(g, dt, night) {
   const h = g.h;
   for (let m of g.slimes) {
     if (m.respawn > 0) {
@@ -909,29 +917,33 @@ function tickMobs(g, dt) {
       continue;
     }
     if (m.id && m.id!=='slime') {
-      if (tickMob(g,m,dt)) hitHero(g,m,h.x-m.x,mobStats[m.id].damage);
+      if (tickMob(g,m,dt,night)) hitHero(g,m,h.x-m.x,mobStats[m.id].damage);
       continue;
     }
     const previousPhase = m.phase;
     const body = { x: m.x, y: m.y - hop(m) };
     const stunned=m.freeze>0;
     m.freeze=max(0,m.freeze-dt);
-    if (!stunned) m.phase = mod(m.phase + dt, 1.8);
     m.hurt = max(0, m.hurt - dt);
     const dx = h.x - m.x;
-    const visible = canSenseHero(g, m);
-    const awake = visible && abs(dx) < 94 && abs(h.x - m.home) < 148;
+    const sense = updateMobPerception(g,m,dt,night,{lineOfSight:slimeSight,feetY:body.y});
+    const awake = sense.visible;
+    // Night shortens preparation only. The physical jump keeps its duration.
+    const preparing = awake && m.grounded && m.phase <= takeoff;
+    if (!stunned) m.phase = mod(m.phase + (preparing ? dt / sense.reaction : dt), 1.8);
     const repelled = g.lit && abs(m.x - BEACON) < 82;
-    if (!visible || repelled || awake || g.t >= m.heard?.until) m.heard = null;
+    if (repelled || awake) m.heard = null;
+    healMobOutOfCombat(m,dt,3);
     // A roaming slime chooses a jump before takeoff. The beacon tutorial
     // and old fixed encounters keep their original idle behaviour.
-    if (m.patrolDir && !awake && !m.heard && !repelled && m.grounded && m.phase<=takeoff) {
+    const patrol = m.patrolDir && !sense.engaged && !sense.returning && !m.heard;
+    if (patrol && !repelled && m.grounded && m.phase<=takeoff) {
       const next=m.x+m.patrolDir*24;
       if (Math.abs(next-m.home)>9*CELL || (m.home<0 && next>-slimeWidth) ||
           (m.home>=0 && next<270+slimeWidth) || wallAhead(g,body,m.patrolDir) ||
           (g.lit && Math.abs(next-BEACON)<96)) m.patrolDir*=-1;
     }
-    const target = awake ? h.x : m.heard?.x ?? (m.patrolDir ? m.home+m.patrolDir*9*CELL : m.home);
+    const target = sense.engaged ? sense.targetX : patrol ? m.home+m.patrolDir*9*CELL : m.home;
     const direction = awake || abs(target - m.x) > 7 ? sign(target - m.x) : 0;
     if (m.grounded && previousPhase <= takeoff)
       m.waiting = !repelled && wallAhead(g, body, direction);
@@ -945,7 +957,10 @@ function tickMobs(g, dt) {
       m.dir = direction;
     }
     if (!m.waiting && m.phase > takeoff && m.phase < takeoff + flight && m.hurt <= 0) m.x += m.dir * dt * (awake ? 76 : 36);
-    m.x = limit(m.x + m.knock * dt, m.home === 354 ? 285 : m.home - 164, m.home + 164);
+    // Perception controls the chase distance. Only the protected home is a hard boundary.
+    m.x += m.knock * dt;
+    if (m.home > 270) m.x = max(m.x, 270 + slimeWidth);
+    if (m.home < 0) m.x = min(m.x, -slimeWidth);
     m.x = horizontal(g, body, limit(m.x, g.map.west + slimeWidth, g.map.east - slimeWidth), slimeWidth, slimeHeight);
     body.x = m.x;
     m.knock *= Math.exp(-dt * 8.6);
@@ -1062,7 +1077,8 @@ export function tick(g, dt, input = {}) {
   if (g.noclip) fly(g, dt, input);
   else tickPlayer(g, dt, input);
   if (g.sparks.length) tickSparks(g, dt);
-  tickMobs(g, dt);
+  const night = dark(g) >= 0.5;
+  tickMobs(g, dt, night);
   tickDrops(g, dt);
   for (let p of g.particles) {
     p.life -= dt;
@@ -1083,5 +1099,5 @@ export function tick(g, dt, input = {}) {
   // A long fall must not outrun the camera.
   g.camY = limit(g.camY + (depth - g.camY) * follow,
     limit(g.h.y - 214, g.map.top, g.map.bottom - H), min(g.map.bottom - H, g.h.y - 32));
-  tickEncounters(g,dt,dark(g)>=.5);
+  tickEncounters(g,dt,night);
 }

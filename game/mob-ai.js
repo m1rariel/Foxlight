@@ -1,6 +1,7 @@
 import { CELL } from './grid.js';
 import { blocked, horizontal, vertical, solid } from './terrain.js';
 import { BEACON } from './valley.js';
+import { updateMobPerception, healMobOutOfCombat, mobProtected, mobLineOfSight } from './mob-perception.js';
 
 // #206: approved first-version actions; light reactions belong to #85.
 const rows = {
@@ -24,18 +25,7 @@ const width=12, height=17, gravity=520;
 const stationary = ['claw','overhead','point','slam','stretch','tentacles','uppercut','spores'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function safe(g,m,x=m.x) {
-  return (x+width>=0 && x-width<=270) || (g.lit && Math.abs(x-BEACON)<82+width);
-}
-function clear(g,x,y,tx,ty) {
-  const n=Math.max(1,Math.ceil(Math.hypot(tx-x,ty-y)/4));
-  for(let i=1;i<=n;i++) if(solid(g,x+(tx-x)*i/n,y+(ty-y)*i/n)) return false;
-  return true;
-}
-function sees(g,m,s) {
-  const h=g.h;
-  return !g.noclip && !(g.respawn>0) && h.hp>0 && !(h.shadow>0) && !safe(g,m,h.x) &&
-    Math.hypot(h.x-m.x,h.y-16-(m.y-height/2))<=(s.sense==='ambush'?3:6)*CELL &&
-    clear(g,m.x,m.y-height/2,h.x,h.y-16);
+  return mobProtected(g,x,width);
 }
 function stage(m,state) {
   m.ai.state=state; m.ai.time=0;
@@ -85,7 +75,7 @@ function launch(g,m,s) {
 }
 function contact(g,m,s) {
   const a=m.ai,h=g.h,dx=(h.x-m.x)*a.dir;
-  if(m.didHit || safe(g,m,h.x) || safe(g,m) || !clear(g,m.x,m.y-8,h.x,h.y-16)) return false;
+  if(m.didHit || safe(g,m,h.x) || safe(g,m) || !mobLineOfSight(g,m.x,m.y-8,h.x,h.y-16)) return false;
   const verticalOverlap=h.y>=m.y-height && h.y-32<=m.y;
   if(s.action==='spores') return !a.pulsed && Math.hypot(h.x-m.x,h.y-16-(m.y-8))<=s.reach;
   if(s.action==='tentacles') return Math.abs(h.x-m.x)<=14 && h.y>=m.y && h.y-32<=m.y+s.reach;
@@ -97,7 +87,7 @@ function contact(g,m,s) {
   if(['jump','hop'].includes(s.action) && m.vy<=0) return false;
   return Math.abs(h.x-m.x)<18 && verticalOverlap;
 }
-function advance(g,m,s,dt) {
+function advance(g,m,s,dt,night) {
   const a=m.ai,h=g.h;
   a.time+=dt; a.moving=false;
   m.hurt=Math.max(0,(m.hurt||0)-dt);
@@ -105,13 +95,12 @@ function advance(g,m,s,dt) {
   if(frozen) { a.time-=dt; m.attacking=m.warning=false; return false; }
   if(m.hurt>0 && ['attack','warning'].includes(a.state)) finish(m);
   m.attacking=a.state==='attack'; m.warning=a.state==='warning';
-  const visible=sees(g,m,s);
-  if(g.t>=m.heard?.until || safe(g,m,h.x) || h.shadow>0 || g.noclip) m.heard=null;
-  const away=Math.hypot(m.x-m.home,m.y-(m.homeY??m.y))>10*CELL;
-  if(away && a.state!=='recover' && a.state!=='return') stage(m,'return');
+  const perception=updateMobPerception(g,m,dt,night,{fly:s.fly});
+  const visible=perception.visible;
+  if(perception.returning && a.state!=='recover' && a.state!=='return') stage(m,'return');
   if(a.state==='warning') {
     if(!visible) finish(m);
-    else if(a.time>=s.windup) launch(g,m,s);
+    else if(a.time>=s.windup*perception.reaction) launch(g,m,s);
   } else if(a.state==='attack') {
     let wall=false;
     const activeStep=Math.min(dt,Math.max(0,a.duration-(a.time-dt)));
@@ -131,8 +120,9 @@ function advance(g,m,s,dt) {
         if(m.id==='owl') tx=h.x-(h.face||1)*2*CELL;
         if(m.id==='magpie' && m.hp<=1) { tx=m.x-Math.sign(h.x-m.x)*3*CELL; ty=m.y-CELL; }
         if(m.id==='dragonfly') ty=h.y-2*CELL;
-      } else if(a.state!=='return' && s.sense==='sound' && m.heard) tx=m.heard.x;
-      const patrolling=a.state==='idle' && !visible && !(s.sense==='sound' && m.heard) &&
+      } else if(a.state!=='return' && perception.engaged) {tx=perception.targetX;ty=perception.targetY;}
+      if(!perception.engaged && !perception.returning && a.state==='return') stage(m,'idle');
+      const patrolling=a.state==='idle' && !perception.engaged && !perception.returning &&
         s.sense!=='ambush' && (m.patrolDir===-1 || m.patrolDir===1);
       if(patrolling) {
         if((m.x-m.home)*m.patrolDir>=9*CELL) m.patrolDir*=-1;
@@ -148,7 +138,7 @@ function advance(g,m,s,dt) {
       const supported=s.fly || vertical(g,m,m.y,width,height)===m.y;
       const ready=visible && supported && !retreat && a.state!=='return' && Math.abs(h.x-m.x)<=range && lined;
       if(ready) { stage(m,'warning'); m.dir=Math.sign(h.x-m.x)||m.dir||1; }
-      else if(s.sense!=='ambush' || a.state==='return') {
+      else if(s.sense!=='ambush' || a.state==='return' || perception.searching) {
         const speed=s.heavy?24:42;
         m.dir=direction||m.dir||1;
         const dx=patrolling?direction*Math.min(speed*dt,Math.abs(tx-m.x)):direction*speed*dt;
@@ -173,18 +163,19 @@ function advance(g,m,s,dt) {
   if(m.knock) { move(g,m,m.knock*dt,0); m.knock*=Math.exp(-dt*8.6); }
   const hit=a.state==='attack' && contact(g,m,s);
   if(a.state==='attack' && s.action==='spores') a.pulsed=true;
+  healMobOutOfCombat(m,dt,m.maxHp??s.hp);
   return hit;
 }
 
 // Substeps preserve collision and contact for frame stalls without skipping tells.
-export function tickMob(g,m,dt) {
+export function tickMob(g,m,dt,night=false) {
   const s=mobStats[m.id];
   if(!s || !Number.isFinite(dt) || dt<=0 || m.respawn>0 || m.hp<=0) return false;
   if(!m.ai) { m.ai={state:'idle',time:0,moving:false}; m.warning=m.attacking=false; }
   let hit=false;
   for(let remaining=dt;remaining>1e-8;) {
     const step=Math.min(remaining,1/120); remaining-=step;
-    hit=advance(g,m,s,step)||hit;
+    hit=advance(g,m,s,step,night)||hit;
   }
   return hit;
 }
