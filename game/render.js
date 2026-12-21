@@ -178,6 +178,24 @@ export function renderer() {
             b.line(x+d*5,feet-11,x+d*10,feet-14,'b1c95d');
           }
         }
+        if (m.id==='leech' && m.warning) {
+          for (let i=0;i<3;i++) {
+            const lift=round(mod(m.ai.time*38+i*7,21));
+            const u=x+m.dir*(4+i*4),v=feet-7-lift;
+            b.oval(u,v,2,2,'244059');
+            b.oval(u,v,1,1,'60e2cd');
+            b.r(u-1,v-1,1,1,'ecfffa');
+          }
+        }
+        if (h.grab?.mob===m) {
+          const u=round(h.x-cam),v=round(h.y)-13;
+          b.line(x,feet-9,u,v,'452445',4);
+          b.line(x,feet-10,u,v-1,'e67b92',2);
+          for(let i=0;i<2;i++) {
+            b.oval(u-4+i*8,v-29,3,3,'342541');
+            b.oval(u-4+i*8,v-29,2,2,i<Math.max(h.grab.jumps,h.grab.hits)?'93efb9':'e97689');
+          }
+        }
         if (m.ai?.state==='shell') {
           // A closed carapace and a moving highlight, below the health strip.
           b.oval(x,feet-12,14,11,'20304d');

@@ -1,6 +1,7 @@
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
 import { mobStats, tickMob } from './mob-ai.js';
+import { beginGrab, tickGrab, jumpGrab, hitGrab, releaseGrab } from './mob-grab.js';
 import { coordinatePack, separatePack } from './mob-pack.js';
 import { runSpeed, strideLength, shellDamage } from './mob-tactics.js';
 import { healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
@@ -431,12 +432,14 @@ function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
   power=shellDamage(m,power);
   m.hp -= power;
+  if (m.id==='leech' && m.warning) m.hurt=.23;
   if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
     // Cancel the jump without moving the physical body to its animation anchor.
     m.y-=hop(m);
     m.phase=0;
     m.jumpClip=null;
   }
+  hitGrab(g,m);
   fx(g, 'hit', m.x, y + 6, dir);
   sound(g, 'hit');
   number(g, m.x, y - 28, power ? '-'+power : 'Блок', 'fff7e2');
@@ -706,6 +709,7 @@ export function toggleNoclip(g) {
     tell(g, 'Noclip выкл', 1);
     return;
   }
+  releaseGrab(g);
   g.noclip = {x:h.x, y:h.y};
   g.drop = 0;
   Object.assign(h, {vx:0, vy:0, grounded:false, dash:0, wall:0, leap:null, highJump:false,
@@ -759,6 +763,7 @@ function tickPlayer(g, dt, input) {
     if (h.species==='rabbit') h.leap=h.y;
     h.vy = -282;
     jumped = true;
+    jumpGrab(g);
     h.grounded = false;
     h.coyote = 0;
     h.buffer = 0;
@@ -937,6 +942,11 @@ function tickMobs(g, dt, night) {
       continue;
     }
     if (m.hp<=0) continue;
+    if (h.grab?.mob===m) {
+      m.knock=0;
+      m.hurt=max(0,m.hurt-dt);
+      continue;
+    }
     const stunned=m.freeze>0 || m.stun>0;
     if (m.id && m.id!=='slime') {
       const attack=tickMob(g,m,dt,night);
@@ -1048,6 +1058,12 @@ function hitHero(g,m,attack) {
   h.vy=-98;
   h.grounded=false;
   h.inv=0.7;
+  if (attack && m.id==='leech' && h.hp>0 && beginGrab(g,m)) {
+    m.warning=m.attacking=false;
+    m.ai.state='recover';
+    m.ai.time=0;
+    tell(g,'Захват · Два прыжка или два удара',2);
+  }
   g.shake = 0.13;
   sound(g, 'hurt');
   chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
@@ -1057,6 +1073,7 @@ function hitHero(g,m,attack) {
     tell(g,'Девять жизней  ·  Осталось '+g.lives);
   }
   if (h.hp <= 0) {
+    releaseGrab(g);
     for (const enemy of g.slimes) enemy.observation=null;
     g.respawn = 1.25;
     h.vx = 0;
@@ -1119,6 +1136,7 @@ export function tick(g, dt, input = {}) {
   }
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) g.crops[i] = min(growth, g.crops[i] + dt);
   recoverMana(g.h, dt);
+  tickGrab(g,dt);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.noclip) fly(g, dt, input);
   else tickPlayer(g, dt, input);
