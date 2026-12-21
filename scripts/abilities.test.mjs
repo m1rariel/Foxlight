@@ -12,7 +12,7 @@ function run(g,n,input={}) {
 }
 function enemy(g,dx=0) {
   const x=g.h.x+dx;
-  const m={...g.slimes[0],x,home:x,y:g.h.y,phase:0,hp:3,respawn:0,freeze:0,hurt:0,knock:0,vy:0,grounded:true};
+  const m={...g.slimes[0],perception:null,x,home:x,y:g.h.y,phase:0,hp:3,respawn:0,freeze:0,hurt:0,knock:0,vy:0,grounded:true};
   g.slimes=[m];
   return m;
 }

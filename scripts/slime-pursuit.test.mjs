@@ -21,6 +21,9 @@ function advance(g,m,seconds) {
 
 test('A wall blocks pursuit until the upper block is mined, then the slime hops over the step',()=>{
   const {g,m} = setup();
+  // Establish pursuit before the wall breaks sight.
+  tick(g,STEP);
+  assert.ok(m.warning);
   for (const y of [192,176])
     assert.ok(place(g.grid,384,y,'stone','front',g.map.baseAt).ok);
   advance(g,m,1.8);
@@ -51,3 +54,34 @@ for (const dir of [-1,1]) {
     assert.ok(Math.abs(g.h.x-m.x)<18);
   });
 }
+
+test('An unseen hero behind a wall cannot start pursuit; a single step allows sight',()=>{
+  const {g,m}=setup();
+  // The hero stands one step higher, so cover even the apex of an idle hop.
+  for (const y of [192,176,160])
+    assert.ok(place(g.grid,384,y,'stone','front',g.map.baseAt).ok);
+  for(let i=0;i<432;i++) {
+    tick(g,STEP);
+    assert.equal(m.x,m.home);
+    assert.ok(!m.warning && !m.attacking);
+  }
+  assert.ok(mine(g.grid,384,160,'front',g.map.baseAt).ok);
+  assert.ok(mine(g.grid,384,176,'front',g.map.baseAt).ok);
+  advance(g,m,3.6);
+  assert.ok(m.x-12>=400);
+});
+
+test('A visible runner draws a slime past the former 164 px limit, then it breaks pursuit',()=>{
+  const {g,m}=setup();
+  g.map={...g.map,ground:()=>208,baseAt:(_x,y)=>y>=208?'stone':null};
+  Object.assign(m,{x:600,home:600,y:208});
+  let farthest=m.x;
+  for(let i=0;i<30/STEP;i++){
+    Object.assign(g.h,{x:m.x+70,y:208});
+    tick(g,STEP);
+    farthest=Math.max(farthest,m.x);
+  }
+  assert.ok(farthest-m.home>=22*16);
+  assert.ok(m.x<farthest-16);
+  assert.ok(!m.warning && !m.attacking);
+});

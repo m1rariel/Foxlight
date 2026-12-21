@@ -370,3 +370,34 @@ test('198210: stationary at either map boundary, new arrivals enter both clamped
     assert.ok(entered,JSON.stringify({west,width}));
   }
 });
+
+test('World clock expands surface detection at night without affecting the same underground chase',()=>{
+  for(const night of [false,true]) for(const underground of [false,true]) {
+    const g=createGame(), y=underground?320:208;
+    g.map={...g.map,ground:()=>208,baseAt:(_x,h)=>h>=y?'stone':null};
+    g.clock=night?65:0;
+    const m=creature('boar',480,y,'valley');
+    g.slimes=[m];
+    Object.assign(g.h,{x:765,y});
+    advance(g,60);
+    assert.equal(m.x>480,night&&!underground);
+  }
+});
+
+test('Injured enemies heal only after losing the hero and completing their search',()=>{
+  for(const [id,seconds] of [['slime',5],['cobra',5],['boar',8]]) {
+    const g=createGame();
+    g.map={...g.map,ground:()=>208,baseAt:(_x,y)=>y>=208?'stone':null};
+    const m=creature(id,480,208,'valley');
+    m.hp=1;
+    g.slimes=[m];
+    Object.assign(g.h,{x:502,y:208,inv:100});
+    advance(g,6/STEP);
+    assert.equal(m.hp,1,id);
+    g.h.x=1200;
+    advance(g,(seconds+5)/STEP-2);
+    assert.equal(m.hp,1,id);
+    advance(g,3);
+    assert.equal(m.hp,2,id);
+  }
+});

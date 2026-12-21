@@ -253,8 +253,8 @@ test('patrol keeps ambushes still, sound pursuit active and return tether author
   }
   const {g,m}=setup('boar');g.h.x=1800;m.patrolDir=-1;m.heard={x:550,until:20};
   run(g,m,.5);assert.ok(m.x>500);assert.equal(m.patrolDir,-1);
-  m.x=680;run(g,m,.1);assert.equal(m.ai.state,'return');assert.ok(m.x<680);
-  run(g,m,8);assert.ok(m.x<m.home+9*16);
+  m.x=1100;run(g,m,.1);assert.equal(m.ai.state,'return');assert.ok(m.x<1100);
+  run(g,m,24);assert.ok(m.x<m.home+9*16);
 });
 test('detecting a hero interrupts patrol for the normal warning and attack',()=>{
   const {g,m}=setup('cobra');g.h.x=1800;m.patrolDir=-1;run(g,m,.5);
@@ -276,10 +276,10 @@ test('patrol turns before a lit beacon and can traverse a supported single-block
   assert.ok(stairs.m.x>560);assert.equal(stairs.m.y,192);
 });
 test('return finishes before an unseen mob resumes its stored patrol',()=>{
-  const {g,m}=setup('hedgehog');g.h.x=1800;m.patrolDir=-1;m.x=680;
+  const {g,m}=setup('hedgehog');g.h.x=1800;m.patrolDir=-1;m.x=900;
   run(g,m,.1);assert.equal(m.ai.state,'return');assert.equal(m.patrolDir,-1);
   let resumed=false;
-  for(let i=0;i<1200;i++) {
+  for(let i=0;i<1800;i++) {
     run(g,m,1/120);
     if(m.ai.state==='idle' && m.x<500) {resumed=true;break;}
   }
