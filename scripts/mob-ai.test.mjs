@@ -175,7 +175,7 @@ test('puffball emits one radial pulse per attack, with no lasting damage cloud',
   g.h.x=510;assert.equal(run(g,m,.2).hits,0);
   assert.equal(m.x,500);assert.equal(m.y,208);
 });
-test('fungal attacks respect cover, concealment, freeze and hurt cancellation',()=>{
+test('fungal attacks respect cover, concealment, freeze and species vulnerability',()=>{
   for(const id of fungal) {
     const wall=setup(id,(x,y)=>y>=208||(x>=544&&x<560)?'stone':null);
     wall.g.h.x=580;const hidden=run(wall.g,wall.m,2);
@@ -187,7 +187,7 @@ test('fungal attacks respect cover, concealment, freeze and hurt cancellation',(
     assert.equal(m.warning,true,id);
     const elapsed=m.ai.time;m.freeze=.2;run(g,m,.1);
     assert.equal(m.ai.time,elapsed,id);m.freeze=0;m.hurt=.2;run(g,m,.01);
-    assert.equal(m.ai.state,'recover',id);
+    assert.equal(m.ai.state,['snail','mantis'].includes(id)?'warning':'recover',id);
   }
 });
 

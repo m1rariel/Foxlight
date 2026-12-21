@@ -1,5 +1,6 @@
 import { mobWidth as width, mobHeight as height, mobGravity as gravity,
   ceilingGrip, climb, checkProgress, dropAhead, iceUnderfoot, jumpVelocity, waypoint } from './mob-navigation.js';
+import { vulnerable } from './poise.js';
 import { CELL } from './grid.js';
 import { blocked, horizontal, vertical, solid } from './terrain.js';
 import { BEACON } from './valley.js';
@@ -138,7 +139,16 @@ function advance(g,m,s,dt,night) {
   m.hurt=Math.max(0,(m.hurt||0)-dt);
   const frozen=m.freeze>0; m.freeze=Math.max(0,(m.freeze||0)-dt);
   if(frozen) { a.time-=dt; m.attacking=m.warning=false; return false; }
-  if(m.hurt>0 && ['attack','warning'].includes(a.state)) finish(m);
+  if (m.stun>0) {
+    m.warning=m.attacking=false;
+    if (!s.fly) {
+      const dy=(m.vy||0)*dt+gravity*dt*dt/2;
+      m.vy=(m.vy||0)+gravity*dt;
+      move(g,m,0,dy);
+    }
+    return false;
+  }
+  if(m.hurt>0 && vulnerable(m,s) && ['attack','warning'].includes(a.state)) finish(m);
   m.attacking=a.state==='attack'; m.warning=a.state==='warning';
   const perception=updateMobPerception(g,m,dt,night,{fly:s.fly});
   const visible=perception.visible;

@@ -1,4 +1,4 @@
-import { createFrame, clearFrame, createFx, composite } from 'pixelfx';
+import { createFrame, clearFrame, createFx, composite, Bits, B, Rng } from 'pixelfx';
 import * as slash from 'pixelfx/fx/melee/sword-slash';
 import * as spark from 'pixelfx/fx/impacts/hit-spark';
 import * as poof from 'pixelfx/fx/spawn/poof';
@@ -6,10 +6,32 @@ import * as loot from 'pixelfx/fx/pickups/collect-burst';
 import * as bonfire from 'pixelfx/fx/fire/campfire';
 import * as fireball from 'pixelfx/fx/fire/fireball';
 import * as manaBurst from 'pixelfx/fx/arcane/mana-burst';
+import * as stunned from 'pixelfx/fx/status/stunned';
 import { surface, abs, floor, round, mod, min, max, mix } from './art.js';
 import { sparkSpeed } from './world.js';
 
+// Shards use PixelFX's Sprite Fusion debris toolkit, MIT License,
+// Copyright (c) 2026 Hugo Duprez. Upstream attribution remains in pixelfx/src/core/sim.js.
+const poiseBreak = {
+  meta: { size: [96, 72], origin: [48, 60], fps: 30, duration: 0.5, loop: false, options: { seed: 211 } },
+  create(o) {
+    const rng = new Rng(o.seed), bits = new Bits({ ground: () => 0 });
+    for (let i = 0; i < 12; i++) {
+      const a = rng.range(-Math.PI, 0), speed = rng.range(45, 95);
+      bits.add({ kind: B.SHARD, x: rng.range(-8, 8), y: rng.range(-23, -10),
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, g: 0.4, drag: 0.8,
+        a: rng.range(0, Math.PI), va: rng.range(-14, 14), s: rng.range(2, 4),
+        life: rng.range(0.3, 0.49), c: rng.pick(['#d58a48', '#ffe091', '#fff2cd']) });
+    }
+    return { update(dt) { bits.update(dt); }, draw(p) { bits.draw(p); } };
+  },
+};
+
 const settings = {
+  // Keep the ring above the mob HP strip (feet -39..-35). The custom actor
+  // describes only the ring anchor; no stock character is rendered.
+  stun: [stunned, 0.7, { actor: { y: -37, w: 24 }, light: 0.35 }],
+  poise: [poiseBreak, 1, {}],
   slash: [
     slash,
     1,
@@ -90,6 +112,17 @@ export function effect(b, id, x, y, t, dir = 1, flash = false) {
   if (x < -100 || x > b.w + 100) return;
   const f = frameAt(id, t);
   if (f) b.blit(f.sprite, x - (dir < 0 ? f.sprite.w - f.cx - 1 : f.cx), y - f.cy, dir < 0, flash);
+}
+
+// Remaining gameplay time owns the lifetime: no extra particles or local timer
+// can leave the stun signal behind after the actor recovers.
+export function drawStun(b, x, feet, remaining, duration, broken = false) {
+  if (!(remaining > 0)) return;
+  const age = max(0, duration - remaining);
+  b.glow(x, feet - 18, 23, 'ffcf77', 0.22);
+  // Move the finished sprite, preserving the upstream 60x64 sampling canvas.
+  effect(b, 'stun', x, feet - 23, age);
+  if (broken) effect(b, 'poise', x, feet, age);
 }
 
 export function drawProjectile(b, { x, y, dx, dy, age }, cam) {

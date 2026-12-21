@@ -142,7 +142,7 @@ export function tickEncounters(g,dt,night=false) {
       if (m.respawn<=24-12/16) g.slimes.splice(i,1);
       continue;
     }
-    if (m.tutorial || m.attacking || m.warning || m.hurt>0 || m.heard || m.freeze>0) m.away=0;
+    if (m.tutorial || m.attacking || m.warning || m.hurt>0 || m.heard || m.freeze>0 || m.stun>0) m.away=0;
     else {
       view ??= viewport(g,g.viewWidth,g.viewHeight);
       if(!offscreen(m,view))m.away=0;

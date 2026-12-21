@@ -1,4 +1,5 @@
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
+import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
 import { mobStats, tickMob } from './mob-ai.js';
 import { healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
 import { checkProgress, dropAhead } from './mob-navigation.js';
@@ -112,6 +113,8 @@ function makeHero(species) {
     land: 0,
     hurt: 0,
     inv: 0,
+    stun: 0,
+    stunGuard: 0,
     tool: 0,
     shadow: 0,
     ambush: false,
@@ -425,6 +428,12 @@ function gain(g, id, x, y) {
 function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
   m.hp -= power;
+  if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
+    // Cancel the jump without moving the physical body to its animation anchor.
+    m.y-=hop(m);
+    m.phase=0;
+    m.jumpClip=null;
+  }
   fx(g, 'hit', m.x, y + 6, dir);
   sound(g, 'hit');
   number(g, m.x, y - 28, '-'+power, 'fff7e2');
@@ -444,8 +453,10 @@ function hurtMobs(g, h, power) {
     const d = (m.x - h.x) * h.face,
       y = m.y - hop(m);
     if (d < -13 || d > 59 || abs(y - 10 - (h.y - 17)) > 31) continue;
-    m.knock = h.face * 129;
-    m.hurt = 0.23;
+    if (vulnerable(m,mobStats[m.id])) {
+      m.knock = h.face * 129;
+      m.hurt = 0.23;
+    }
     g.shake = 0.115;
     g.stop = 0.061;
     damageMob(g, m, y, h.face, power);
@@ -868,6 +879,7 @@ function wallAhead(g, body, dir) {
 }
 
 function settleSlime(g, m) {
+  m.stun=m.stunGuard=m.poiseDamage=0;
   m.perception = null;
   m.progress = null;
   m.heard = null;
@@ -921,7 +933,7 @@ function tickMobs(g, dt, night) {
       continue;
     }
     if (m.hp<=0) continue;
-    const stunned=m.freeze>0;
+    const stunned=m.freeze>0 || m.stun>0;
     if (m.id && m.id!=='slime') {
       const attack=tickMob(g,m,dt,night);
       if (!stunned) hitHero(g,m,attack);
@@ -1020,6 +1032,7 @@ function hitHero(g,m,attack) {
   h.hp=max(0,h.hp-(attack ? damage : max(1,damage/2)));
   if (attack) {
     m.didHit=true;
+    stunHero(h,stats);
     h.hurt=0.27;
     h.action=null;
   }
@@ -1043,6 +1056,8 @@ function hitHero(g,m,attack) {
   }
 }
 export function tick(g, dt, input = {}) {
+  if (g.stop<=0 && g.respawn<=0) tickStun(g.h,dt);
+  if (g.h.stun>0 && !g.noclip) input={};
   if (g.h.shadow>0 && g.stop<=0) {
     g.h.shadow-=dt;
     if (g.h.shadow<1e-8) { g.h.shadow=0; g.h.ambush=false; }
@@ -1096,6 +1111,7 @@ export function tick(g, dt, input = {}) {
   }
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) g.crops[i] = min(growth, g.crops[i] + dt);
   recoverMana(g.h, dt);
+  for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.noclip) fly(g, dt, input);
   else tickPlayer(g, dt, input);
   if (g.sparks.length) tickSparks(g, dt);
