@@ -13,7 +13,7 @@ import { blockTarget, vertical } from './terrain.js';
 import { Screen, W, H, abs, min, max, round, mod, sin, cos, limit, random } from './art.js';
 import { ground, makeSky, makeLand } from './valley.js';
 import { drawHero } from './hero.js';
-import { effect, drawProjectile } from './effects.js';
+import { effect, drawProjectile, drawStun } from './effects.js';
 import { paintGrove, paintObjects, paintRunes, beacon } from './props.js';
 import { awakeningAge, awakeningNight, drawAwakening } from './magic-art.js';
 import { hud } from './ui.js';
@@ -165,6 +165,7 @@ export function renderer() {
         drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
         if (m.freeze>0) b.star(x,feet-32,4,'ffdd84');
+        drawStun(b,x,feet,m.stun,0.5,true);
         const full = health(m.id);
         if (m.hp < full) {
           const y = feet - 39;
@@ -185,6 +186,7 @@ export function renderer() {
         b.star(x+sin(a)*14,y-17+cos(a)*17,2,'d2a9fa');
       }
     } else if (h.inv <= 0 || h.hurt > 0.01 || mod(t, 0.12) > 0.036) drawHero(b, h, x, y, t);
+    drawStun(b,x,y,h.stun,0.4);
     for (const a of g.effects)
       effect(
         b,
