@@ -1,6 +1,7 @@
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
 import { mobStats, tickMob } from './mob-ai.js';
+import { coordinatePack, separatePack } from './mob-pack.js';
 import { runSpeed, strideLength, shellDamage } from './mob-tactics.js';
 import { healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
 import { checkProgress, dropAhead } from './mob-navigation.js';
@@ -925,6 +926,7 @@ function slimeSight(g,m) {
 
 function tickMobs(g, dt, night) {
   const h = g.h;
+  coordinatePack(g,night,dt);
   for (let m of g.slimes) {
     if (m.respawn > 0) {
       m.respawn -= dt;
@@ -946,7 +948,7 @@ function tickMobs(g, dt, night) {
     m.freeze=max(0,m.freeze-dt);
     m.hurt = max(0, m.hurt - dt);
     const dx = h.x - m.x;
-    const sense = updateMobPerception(g,m,dt,night,{lineOfSight:slimeSight,feetY:body.y});
+    const sense = m.packSense ?? updateMobPerception(g,m,dt,night,{lineOfSight:slimeSight,feetY:body.y});
     const awake = sense.visible;
     // Night shortens preparation only. The physical jump keeps its duration.
     const preparing = awake && m.grounded && m.phase <= takeoff;
@@ -966,7 +968,9 @@ function tickMobs(g, dt, night) {
     }
     const target = withdrawing ? m.perception.shelterX :
       sense.engaged ? sense.targetX : patrol ? m.home+m.patrolDir*9*CELL : m.home;
-    const direction = awake || abs(target - m.x) > 7 ? sign(target - m.x) : 0;
+    const holding=awake && m.pack && !m.pack.canAttack;
+    const direction = holding ? sign(m.pack.x-m.x) :
+      awake || abs(target - m.x) > 7 ? sign(target - m.x) : 0;
     if (m.grounded && previousPhase <= takeoff) {
       const reach = (awake ? 76 : 36) * flight;
       const landing = { x:body.x + direction*(reach-slimeWidth), y:body.y };
@@ -977,7 +981,7 @@ function tickMobs(g, dt, night) {
     if (awake && (m.waiting || abs(dx)<8 && h.y<body.y-34))
       checkProgress(m,dt,target,sense.targetY);
     else m.progress=null;
-    m.warning = awake && !m.waiting && !repelled && !stunned && m.grounded && m.phase <= takeoff;
+    m.warning = awake && !holding && !m.waiting && !repelled && !stunned && m.grounded && m.phase <= takeoff;
     if (m.phase < previousPhase) m.jumpClip = null;
     if (stunned) m.dir=0;
     else if (repelled) {
@@ -998,7 +1002,7 @@ function tickMobs(g, dt, night) {
     m.grounded = m.grounded && vertical(g, body, body.y, slimeWidth, slimeHeight) === body.y;
     let fallTime = dt;
     if (!m.waiting && m.grounded && previousPhase <= takeoff && m.phase > takeoff && m.hurt <= 0) {
-      m.attacking = awake && !repelled;
+      m.attacking = awake && !holding && !repelled;
       m.jumpClip = m.attacking ? 'attack' : 'move';
       m.didHit = false;
       fallTime = m.phase - takeoff;
@@ -1019,6 +1023,7 @@ function tickMobs(g, dt, night) {
       h.y>=feet-slimeHeight && h.y-34<=feet;
     if (!stunned) hitHero(g,m,attack);
   }
+  separatePack(g);
 }
 
 // Resolve one source once. Only the attack consumes its per-swing hit marker.

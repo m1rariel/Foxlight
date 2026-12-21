@@ -164,6 +164,20 @@ export function renderer() {
         if (m.respawn <= 0 && !mobStats[m.id]?.fly) b.oval(x, m.y, 12 - round(hop(m) * 0.22), 2, '3c2946');
         drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
+        if (m.howlUntil>g.t) {
+          const r=round(5+mod((g.t-m.howlUntil)*28,11));
+          for(const d of [-1,1]) {
+            b.line(x+d*r,feet-33,x+d*(r+3),feet-29,'fff1b5');
+            b.line(x+d*(r+3),feet-29,x+d*r,feet-25,'fff1b5');
+          }
+        }
+        if (m.id==='stump' && !m.perception?.engaged && !m.attacking && !m.stun) {
+          for(const d of [-1,1]) {
+            b.oval(x+d*7,feet-9,8,6,'375746');
+            b.oval(x+d*8,feet-12,6,3,'769044');
+            b.line(x+d*5,feet-11,x+d*10,feet-14,'b1c95d');
+          }
+        }
         if (m.ai?.state==='shell') {
           // A closed carapace and a moving highlight, below the health strip.
           b.oval(x,feet-12,14,11,'20304d');
