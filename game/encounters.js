@@ -42,6 +42,8 @@ export function startEncounters(g,save) {
         g.map.biomeAt(a.home,a.homeY-1)!==a.zone || !Number.isInteger(a.hp) ||
         !valid(a.hp,1,health(a.id)) || blocked(g,a.x,a.y,12,17)) continue;
     const m=creature(a.id,a.x,a.y,a.zone);
+    if(a.id==='crab' && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
+      m.shellRemainder=a.shellRemainder;
     Object.assign(m,{home:a.home,homeY:a.homeY,hp:a.hp,dir:a.dir===0?0:a.dir===1?1:-1,
       tutorial:a.tutorial===true && a.id==='slime' && a.home===tutorialX,
       away:valid(a.away,0,30)?a.away:0,grounded:vertical(g,m,m.y,12,17)===m.y});
@@ -55,6 +57,7 @@ export function saveEncounters(g) {
   const {version,remaining,cursor,rng,avoid,initial}=g.encounters;
   const live=g.slimes.filter(m=>m.respawn<=0).map(m=>({
     id:m.id,zone:m.zone,x:m.x,y:m.y-hop(m),home:m.home,homeY:m.homeY,hp:m.hp,
+    ...(m.shellRemainder ? {shellRemainder:m.shellRemainder} : {}),
     dir:m.dir,patrolDir:m.patrolDir,away:m.away,tutorial:!!m.tutorial,
   }));
   return {version,remaining,cursor,rng,initial,avoid:avoid.map(p=>({...p})),live};

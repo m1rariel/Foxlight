@@ -1,6 +1,7 @@
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
 import { mobStats, tickMob } from './mob-ai.js';
+import { runSpeed, strideLength, shellDamage } from './mob-tactics.js';
 import { healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
 import { checkProgress, dropAhead } from './mob-navigation.js';
 import { hop, takeoff, flight } from './slime-motion.js';
@@ -427,6 +428,7 @@ function gain(g, id, x, y) {
 }
 function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
+  power=shellDamage(m,power);
   m.hp -= power;
   if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
     // Cancel the jump without moving the physical body to its animation anchor.
@@ -436,7 +438,7 @@ function damageMob(g, m, y, dir, power) {
   }
   fx(g, 'hit', m.x, y + 6, dir);
   sound(g, 'hit');
-  number(g, m.x, y - 28, '-'+power, 'fff7e2');
+  number(g, m.x, y - 28, power ? '-'+power : 'Блок', 'fff7e2');
   if (m.hp <= 0) {
     m.respawn = 24;
     fx(g, 'poof', m.x, y);
@@ -742,7 +744,7 @@ function tickPlayer(g, dt, input) {
   h.inv = h.inv <= dt + 1e-9 ? 0 : h.inv - dt;
   if (h.dash > 0) {
     h.dash = max(0, h.dash - dt);
-    if (h.dash === 0) h.vx = limit(h.vx, -140, 140);
+    if (h.dash === 0) h.vx = limit(h.vx, -runSpeed, runSpeed);
   }
   if (input.jump) h.buffer = 0.14;
   if (h.grounded) h.coyote = 0.09;
@@ -786,7 +788,7 @@ function tickPlayer(g, dt, input) {
     if (a.t >= actionTime[a.tool]) h.action = null;
   }
   const accel = h.grounded ? 960 : 602;
-  const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : 140);
+  const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : runSpeed);
   if (h.dash > 0) h.vx = h.face * dashSpeed;
   else {
     h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
@@ -807,7 +809,7 @@ function tickPlayer(g, dt, input) {
   h.x = nx;
   if (h.grounded) {
     const last = Math.floor(h.stride * 2);
-    h.stride += (abs(h.vx) * dt) / 41;
+    h.stride += (abs(h.vx) * dt) / strideLength;
     if (last !== Math.floor(h.stride * 2)) {
       chips(g, h.x - h.face * 4, h.y - 1, ['fbdb96', 'bfb13b'], 3, 24);
       sound(g, 'step');
@@ -1050,6 +1052,7 @@ function hitHero(g,m,attack) {
     tell(g,'Девять жизней  ·  Осталось '+g.lives);
   }
   if (h.hp <= 0) {
+    for (const enemy of g.slimes) enemy.observation=null;
     g.respawn = 1.25;
     h.vx = 0;
     tell(g, 'Возвращение домой', 1.25);
