@@ -187,7 +187,8 @@ function advance(g,m,s,dt,night) {
       }
 
       const retreat=m.id==='magpie' && m.hp<=1;
-      const range=stationary.includes(s.action)?s.reach:3*CELL;
+      // The uppercut reaches the hero's near edge before the bodies overlap.
+      const range=s.action==='uppercut'?s.reach+6:stationary.includes(s.action)?s.reach:3*CELL;
       const lined=(m.id!=='heron'||(Math.abs(h.x-m.x)<14 && m.y<h.y-24)) &&
         (m.id!=='jelly'||(Math.abs(h.x-m.x)<=14 && Math.abs(m.y-ty)<6)) &&
         (m.id!=='owl'||((m.x-h.x)*(h.face||1)<-CELL)) &&
