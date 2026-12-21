@@ -1,6 +1,6 @@
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { mobStats, tickMob } from './mob-ai.js';
-import { healMobOutOfCombat, mobLineOfSight, updateMobPerception } from './mob-perception.js';
+import { healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
 import { checkProgress, dropAhead } from './mob-navigation.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
@@ -728,7 +728,7 @@ function tickPlayer(g, dt, input) {
   g.drop = max(0, g.drop - dt);
   h.land = max(0, h.land - dt);
   h.hurt = max(0, h.hurt - dt);
-  h.inv = max(0, h.inv - dt);
+  h.inv = h.inv <= dt + 1e-9 ? 0 : h.inv - dt;
   if (h.dash > 0) {
     h.dash = max(0, h.dash - dt);
     if (h.dash === 0) h.vx = limit(h.vx, -140, 140);
@@ -920,13 +920,15 @@ function tickMobs(g, dt, night) {
       }
       continue;
     }
+    if (m.hp<=0) continue;
+    const stunned=m.freeze>0;
     if (m.id && m.id!=='slime') {
-      if (tickMob(g,m,dt,night)) hitHero(g,m,h.x-m.x,mobStats[m.id].damage);
+      const attack=tickMob(g,m,dt,night);
+      if (!stunned) hitHero(g,m,attack);
       continue;
     }
     const previousPhase = m.phase;
     const body = { x: m.x, y: m.y - hop(m) };
-    const stunned=m.freeze>0;
     m.freeze=max(0,m.freeze-dt);
     m.hurt = max(0, m.hurt - dt);
     const dx = h.x - m.x;
@@ -999,27 +1001,33 @@ function tickMobs(g, dt, night) {
     m.grounded = landed;
     m.y = feet + hop(m);
     if (landed || m.phase >= takeoff + flight || m.phase <= takeoff) m.attacking = false;
-    if (!m.attacking || stunned ||
-      abs(dx) > 18 ||
-      h.y < m.y - hop(m) - 17 ||
-      h.y - 34 > m.y - hop(m)
-    )
-      continue;
-    hitHero(g,m,dx,1);
+    const attack=m.attacking && !m.didHit && abs(h.x-m.x)<=18 &&
+      h.y>=feet-slimeHeight && h.y-34<=feet;
+    if (!stunned) hitHero(g,m,attack);
   }
 }
-function hitHero(g,m,dx,damage) {
+
+// Resolve one source once. Only the attack consumes its per-swing hit marker.
+// Touching a live body remains dangerous between swings and during recoil.
+function hitHero(g,m,attack) {
   const h=g.h;
-  if (g.noclip || m.didHit || h.shadow>0 || h.inv>0 || h.dash>0 || h.hurt>0 ||
-      h.hp<=0 || m.hurt>0 || m.freeze>0) return;
-  if (h.action && h.action.tool === 0 && h.action.t < 0.23 && dx * h.face >= -8) return;
-  m.didHit = true;
-  h.hp = max(0, h.hp - damage * heartHP);
-  h.hurt = 0.27;
-  h.knock = (sign(dx) || 1) * 185;
-  h.vy = -100;
-  h.inv = 1.5;
-  h.action = null;
+  if (g.noclip || h.shadow>0 || h.inv>0 || h.dash>0 || h.hp<=0 ||
+      mobProtected(g,h.x) || mobProtected(g,m.x)) return;
+  const dx=h.x-m.x, feet=m.y-hop(m);
+  if (!attack && (abs(dx)>=6+slimeWidth || h.y<=feet-slimeHeight || h.y-32>=feet)) return;
+  const stats=mobStats[m.id];
+  const damage=(stats?.damage ?? 1)*heartHP;
+  h.hp=max(0,h.hp-(attack ? damage : max(1,damage/2)));
+  if (attack) {
+    m.didHit=true;
+    h.hurt=0.27;
+    h.action=null;
+  }
+  // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
+  h.knock=(sign(dx) || -h.face)*(attack && stats?.heavy ? 365 : 155);
+  h.vy=-98;
+  h.grounded=false;
+  h.inv=0.7;
   g.shake = 0.13;
   sound(g, 'hurt');
   chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);

@@ -114,8 +114,10 @@ test('Damage, invulnerability window, revival and resources', () => {
   assert.equal(g.h.hp, 20);
   advance(g, 0.2);
   assert.equal(g.h.hp, 20);
-  // Meet the next attacking jump after immunity has expired.
+  // Stay clear of body damage until the next attacking jump.
+  g.h.x=434;
   advance(g, 1.55);
+  for(let i=0;i<12 && m.phase<.9-STEP;i++) tick(g,STEP);
   Object.assign(g.h, {x:m.x,y:ground(m.x),vx:0,vy:0,knock:0});
   assert.equal(g.h.inv,0);
   advance(g, 1.36);
