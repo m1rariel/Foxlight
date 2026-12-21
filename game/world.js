@@ -1,6 +1,7 @@
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { mobStats, tickMob } from './mob-ai.js';
 import { healMobOutOfCombat, mobLineOfSight, updateMobPerception } from './mob-perception.js';
+import { checkProgress, dropAhead } from './mob-navigation.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
@@ -866,6 +867,7 @@ function wallAhead(g, body, dir) {
 
 function settleSlime(g, m) {
   m.perception = null;
+  m.progress = null;
   m.heard = null;
   m.waiting = false;
   m.jumpClip = null;
@@ -936,17 +938,27 @@ function tickMobs(g, dt, night) {
     healMobOutOfCombat(m,dt,3);
     // A roaming slime chooses a jump before takeoff. The beacon tutorial
     // and old fixed encounters keep their original idle behaviour.
-    const patrol = m.patrolDir && !sense.engaged && !sense.returning && !m.heard;
+    const withdrawing = m.perception.withdraw > 0;
+    const patrol = m.patrolDir && !withdrawing && !sense.engaged && !sense.returning && !m.heard;
     if (patrol && !repelled && m.grounded && m.phase<=takeoff) {
       const next=m.x+m.patrolDir*24;
       if (Math.abs(next-m.home)>9*CELL || (m.home<0 && next>-slimeWidth) ||
           (m.home>=0 && next<270+slimeWidth) || wallAhead(g,body,m.patrolDir) ||
           (g.lit && Math.abs(next-BEACON)<96)) m.patrolDir*=-1;
     }
-    const target = sense.engaged ? sense.targetX : patrol ? m.home+m.patrolDir*9*CELL : m.home;
+    const target = withdrawing ? m.perception.shelterX :
+      sense.engaged ? sense.targetX : patrol ? m.home+m.patrolDir*9*CELL : m.home;
     const direction = awake || abs(target - m.x) > 7 ? sign(target - m.x) : 0;
-    if (m.grounded && previousPhase <= takeoff)
-      m.waiting = !repelled && wallAhead(g, body, direction);
+    if (m.grounded && previousPhase <= takeoff) {
+      const reach = (awake ? 76 : 36) * flight;
+      const landing = { x:body.x + direction*(reach-slimeWidth), y:body.y };
+      m.waiting = !repelled && (wallAhead(g,body,direction) ||
+        (direction!==0 && dropAhead(g,landing,direction)));
+      if (patrol && m.waiting) m.patrolDir*=-1;
+    }
+    if (awake && (m.waiting || abs(dx)<8 && h.y<body.y-34))
+      checkProgress(m,dt,target,sense.targetY);
+    else m.progress=null;
     m.warning = awake && !m.waiting && !repelled && !stunned && m.grounded && m.phase <= takeoff;
     if (m.phase < previousPhase) m.jumpClip = null;
     if (stunned) m.dir=0;

@@ -40,7 +40,8 @@ export function updateMobPerception(g,m,dt,night=false,options={}) {
   const injured=m.hp<p.previousHP || m.hurt>0 || (Number.isFinite(m.hitAt)&&m.hitAt>(p.lastHitAt??-Infinity));
   if(injured) {p.provoked=true;p.lastHitAt=m.hitAt;p.healTime=0;}
   p.previousHP=m.hp;
-  const eligible=!g.noclip && !(g.respawn>0) && h.hp>0 && !mobProtected(g,h.x);
+  if (p.withdraw>0) p.withdraw=Math.max(0,p.withdraw-dt);
+  const eligible=!(p.withdraw>0) && !g.noclip && !(g.respawn>0) && h.hp>0 && !mobProtected(g,h.x);
   const homeX=m.home??m.x,homeY=m.homeY??mobY;
   // Ground creatures return to their home column; terrain edits may change its height.
   const atHome=Math.abs(m.x-homeX)<8 && (!options.fly || Math.abs(mobY-homeY)<8);
