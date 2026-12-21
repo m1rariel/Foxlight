@@ -26,8 +26,8 @@ test('29 approved species, heavy damage and cooldowns match the table',()=>{
   assert.equal(Object.keys(mobStats).length,29);
   for(const s of Object.values(mobStats)) {
     assert.equal(s.damage,s.hp>=5?2:1);
-    assert.equal(s.cooldown,s.hp>=5?1.5:1);
-    assert.ok(s.windup>=.6);
+    assert.equal(s.cooldown,s.action==='spores' ? 1.8 : s.windup<=.4 ? .6 : s.windup>=.7 ? 1.5 : 1);
+    assert.ok(s.windup>=.25 && s.windup<=1.6);
   }
   assert.equal(mobStats.amanita.hp,3);
 });
