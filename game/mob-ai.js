@@ -162,7 +162,8 @@ function advance(g,m,s,dt,night) {
   }
   if(m.hurt>0 && vulnerable(m,s) && ['attack','warning'].includes(a.state)) finish(m);
   m.attacking=a.state==='attack'; m.warning=a.state==='warning';
-  const perception=updateMobPerception(g,m,dt,night,{fly:s.fly});
+  const perception=m.packSense ?? updateMobPerception(g,m,dt,night,{fly:s.fly});
+  m.packSense=null;
   const visible=perception.visible;
   const seen=observeHero(m,h,perception,dt);
   const retreat=visible && ['magpie','vulture'].includes(m.id) && m.hp<=1;
@@ -237,7 +238,12 @@ function advance(g,m,s,dt,night) {
       const supported=s.fly || vertical(g,m,m.y,width,height)===m.y;
       const heightOK=s.fly || (h.y-m.y<=CELL && m.y-h.y<=
         (['jump','hop','uppercut'].includes(s.action)?2*CELL:CELL));
-      const ready=visible && heightOK && (supported || a.gripping) && !retreat && a.state!=='return' && Math.abs(h.x-m.x)<=range && lined;
+      const holding=visible && m.pack && !m.pack.canAttack;
+      if(holding && !retreat) {
+        tx=m.pack.x;
+        ty=m.pack.y;
+      }
+      const ready=visible && !holding && heightOK && (supported || a.gripping) && !retreat && a.state!=='return' && Math.abs(h.x-m.x)<=range && lined;
       if(ready) {
         m.progress=null; a.route=null; a.replan=0;
         if (a.walkVx) { a.slide=a.walkVx; a.walkVx=0; }

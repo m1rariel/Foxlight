@@ -45,6 +45,10 @@ export function sample(name) {
         play(t + j * 0.75 + 0.285, 1.45, f, f, 0.011, 'bell', 0.03);
       }
     }
+  } else if (name === 'howl') {
+    play(0, .52, 238, 454, .18, 'sine', .12);
+    play(.18, .84, 406, 281, .15, 'sine', .13);
+    play(.2, .73, 810, 560, .052, 'sine', .13);
   } else if (name === 'jump') play(0, 0.24, 310, 840, 0.113, 'chip');
   else if (name === 'swing') {
     play(0, 0.2, 600, 100, 0.32, 'noise', 0.04);
