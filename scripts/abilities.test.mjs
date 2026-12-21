@@ -42,7 +42,7 @@ test('Cat holds a wall and reaches a ledge higher than a normal jump',()=>{
     assert.equal(g.h.y,floor-80);
     assert.ok(!blocked(g,g.h.x,g.h.y));
     run(g,120,{left:true});
-    assert.equal(g.h.hp,5);
+    assert.equal(g.h.hp,100);
   }
 });
 
@@ -61,11 +61,11 @@ test('Shadow hides for four seconds, does not refresh, and only the opening swin
   tick(timed,STEP,{ability:true});
   run(timed,479);
   timed.h.x=320; enemy(timed).phase=0.9;
-  assert.equal(timed.h.hp,5);
+  assert.equal(timed.h.hp,100);
   assert.ok(timed.h.shadow>0);
   tick(timed,STEP);
   assert.equal(timed.h.shadow,0);
-  assert.equal(timed.h.hp,4);
+  assert.equal(timed.h.hp,80);
 });
 
 test('Missed attacks consume the ambush, a refused spell does not',()=>{
@@ -99,7 +99,7 @@ test('Nine lethal hits survive reloads, then normal respawn never refills the co
     assert.ok(g.respawn>0);
     assert.equal(snapshot(g).lives,0);
     run(g,152);
-    assert.equal(g.h.hp,5);
+    assert.equal(g.h.hp,100);
     assert.equal(g.lives,0);
   }
   const old=snapshot(createGame(undefined,'cat'));

@@ -5,7 +5,7 @@ import { drawHero, equipment } from './hero.js';
 import { apple, sprout } from './props.js';
 import { time, promptFor, ready } from './world.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
-import { dashCost, maxVitals } from './vitals.js';
+import { dashCost, heartHP, maxVitals } from './vitals.js';
 import { PROFESSIONS, LEVEL_THRESHOLDS, MAX_LEVEL, levelFor } from './professions.js';
 import { characters } from './characters.js';
 import { names as biomeNames, landscapeAt } from './biomes.js';
@@ -46,7 +46,7 @@ function pill(b, x, y, w, h) {
   cut(b, x + 1, y + 1, w - 2, h - 2, '523143');
   cut(b, x + 1, y + 1, w - 2, h - 3, '39283b');
 }
-function heart(b, x, y, full) {
+function heart(b, x, y, hp) {
   const map = [
     '..###..###..',
     '.##ww##rr##.',
@@ -60,10 +60,13 @@ function heart(b, x, y, full) {
     '....orb#....',
     '.....##.....',
   ];
-  const colors = full
-    ? { '#': dark, w: 'fff9e3', l: 'ffb39e', o: 'ec4043', r: 'ff484d', b: 'b42442' }
-    : { '#': dark, w: '664359', l: '664359', o: '39243b', r: '54334d', b: '3e283f' };
-  b.stamp(x, y, map, colors);
+  const full = { '#': dark, w: 'fff9e3', l: 'ffb39e', o: 'ec4043', r: 'ff484d', b: 'b42442' };
+  const empty = { '#': dark, w: '664359', l: '664359', o: '39243b', r: '54334d', b: '3e283f' };
+  b.stamp(x, y, map, hp >= heartHP ? full : empty);
+  if (hp > 0 && hp < heartHP) {
+    const rows = Math.ceil(9 * hp / heartHP);
+    b.stamp(x, y + 10 - rows, map.slice(10 - rows, 10), full);
+  }
 }
 function reserve(b, x, y, label, value, capacity, color) {
   text(b, label, x, y, cream);
@@ -132,7 +135,9 @@ function top(b, g, app) {
     x = 11,
     y = 10;
   panel(b, x, y, 134, 47);
-  for (let i = 0; i < maxVitals.hp; i++) heart(b, x + 28 + i * 16, y + 7, i < g.h.hp);
+  text(b, String(Math.ceil(g.h.hp)), x + 24, y + 9, 'ff9283', 1);
+  for (let i = 0; i < maxVitals.hp / heartHP; i++)
+    heart(b, x + 28 + i * 16, y + 7, g.h.hp - i * heartHP);
   reserve(b, x + 8, y + 23, 'Мана', g.h.mana, maxVitals.mana, 'a495ff');
   reserve(b, x + 8, y + 34, 'Выносливость', g.h.stamina, maxVitals.stamina, '8bdd83');
   if (g.h.species==='cat') text(b,'x'+g.lives,x+112,y+9,'dfbbff');
