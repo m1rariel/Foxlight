@@ -1,3 +1,5 @@
+import { mobWidth as width, mobHeight as height, mobGravity as gravity,
+  ceilingGrip, climb, checkProgress, dropAhead, iceUnderfoot, jumpVelocity, waypoint } from './mob-navigation.js';
 import { CELL } from './grid.js';
 import { blocked, horizontal, vertical, solid } from './terrain.js';
 import { BEACON } from './valley.js';
@@ -21,7 +23,7 @@ export const mobStats = Object.freeze(Object.fromEntries(Object.entries(rows).ma
   hp:r[0], windup:r[1], action:r[2], reach:r[3]*CELL, fly:!!r[4], sense:r[5] || 'sight',
   heavy:r[0]>=5, damage:r[0]>=5?2:1, cooldown:r[0]>=5?1.5:1,
 })])));
-const width=12, height=17, gravity=520;
+
 const stationary = ['claw','overhead','point','slam','stretch','tentacles','uppercut','spores'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function safe(g,m,x=m.x) {
@@ -34,7 +36,7 @@ function stage(m,state) {
 function move(g,m,dx,dy,step=false,ledge=false) {
   const oldX=m.x, oldY=m.y;
   let next=horizontal(g,m,clamp(m.x+dx,g.map.west+width,g.map.east-width),width,height);
-  // Only a supported, clear one-block step is traversable; never climb walls.
+  // Ordinary steps need support and headroom. Wall grip is handled separately.
   if(step && m.x+dx>=g.map.west+width && m.x+dx<=g.map.east-width &&
       next!==m.x+dx && vertical(g,m,m.y,width,height)===m.y &&
       !blocked(g,m.x,m.y-CELL,width,height) && !blocked(g,m.x+dx,m.y-CELL,width,height)) {
@@ -87,6 +89,49 @@ function contact(g,m,s) {
   if(['jump','hop'].includes(s.action) && m.vy<=0) return false;
   return Math.abs(h.x-m.x)<18 && verticalOverlap;
 }
+function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
+  const a=m.ai;
+  const speed=s.heavy?24:42;
+  const pursuing=perception.engaged || perception.returning;
+  const detour=pursuing && !retreat && (s.fly?
+    (a.route?.length || !mobLineOfSight(g,m.x,m.y-8,tx,ty-8) || a.obstructed):
+    supported && Math.abs(ty-m.y)>CELL);
+  const point=detour && waypoint(g,m,tx,ty,s.fly,dt);
+  if (!detour) { a.route=null; a.replan=0; }
+  const goalX=point?point.x:tx,goalY=point?point.y:ty;
+  const direction=patrolling?m.patrolDir:Math.abs(goalX-m.x)>(point?1:5)?Math.sign(goalX-m.x):0;
+  m.dir=direction||m.dir||1;
+  let dx=direction*Math.min(speed*dt,Math.abs(goalX-m.x));
+  if (s.heavy && supported && iceUnderfoot(g,m)) {
+    // Reversing a heavy creature on ice takes time, even at walking speed.
+    const vx=a.walkVx||0;
+    a.walkVx=vx+clamp(direction*speed-vx,-100*dt,100*dt);
+    dx=a.walkVx*dt;
+  } else a.walkVx=0;
+  if(!patrolling || supported || a.gripping) {
+    const heading=Math.sign(dx);
+    const cliff=!s.fly && supported && heading && dropAhead(g,m,heading);
+    const leap=cliff && pursuing && heading===direction && jumpVelocity(g,m,direction);
+    if (leap) {
+      a.jump=leap.vx; m.vy=leap.vy;
+    } else if (cliff) {
+      a.walkVx=0;
+      if (patrolling) m.patrolDir*=-1;
+    } else {
+      const dy=s.fly?clamp(goalY-m.y,-speed*dt,speed*dt):0;
+      const stopped=move(g,m,dx,dy,!s.fly && supported,patrolling&&!s.fly&&!a.gripping);
+      if (stopped) a.walkVx=0;
+      a.obstructed=stopped || (s.fly && Math.abs(goalY-m.y)>1 && !a.moving);
+      if (patrolling && stopped) m.patrolDir*=-1;
+      if (pursuing && stopped && climb(g,m,direction,speed*dt)) {
+        a.gripping=true;
+        move(g,m,0,-speed*dt);
+      }
+    }
+  }
+  if (pursuing && !a.jump) checkProgress(m,dt,tx,ty);
+}
+
 function advance(g,m,s,dt,night) {
   const a=m.ai,h=g.h;
   a.time+=dt; a.moving=false;
@@ -97,24 +142,34 @@ function advance(g,m,s,dt,night) {
   m.attacking=a.state==='attack'; m.warning=a.state==='warning';
   const perception=updateMobPerception(g,m,dt,night,{fly:s.fly});
   const visible=perception.visible;
+  if (!visible) m.progress=null;
   if(perception.returning && a.state!=='recover' && a.state!=='return') stage(m,'return');
-  if(a.state==='warning') {
+  a.gripping=ceilingGrip(g,m);
+  if (a.gripping) m.vy=0;
+  if (a.jump) {
+    if (m.hurt>0 || move(g,m,a.jump*dt,0)) a.jump=0;
+  } else if(a.state==='warning') {
     if(!visible) finish(m);
     else if(a.time>=s.windup*perception.reaction) launch(g,m,s);
   } else if(a.state==='attack') {
     let wall=false;
     const activeStep=Math.min(dt,Math.max(0,a.duration-(a.time-dt)));
     if(!stationary.includes(s.action))
-      wall=move(g,m,a.vx*activeStep,s.fly?a.vy*activeStep:0,false,m.id==='ibex');
+      wall=move(g,m,a.vx*activeStep,s.fly?a.vy*activeStep:0,false,
+        !s.fly && m.id!=='boar' && !['jump','hop'].includes(s.action));
     if(s.action==='overhead' && a.time<=.14) move(g,m,a.vx*dt,0,true);
-    if(a.time>=a.duration || wall) finish(m);
+    if(a.time>=a.duration || wall) {
+      if (!wall && s.heavy && !stationary.includes(s.action) && m.grounded && iceUnderfoot(g,m))
+        a.slide=a.vx*.6;
+      finish(m);
+    }
   } else {
     if(a.state==='recover' && a.time>=s.cooldown) stage(m,'idle');
     if(a.state!=='recover') {
       let tx=m.home,ty=m.homeY??m.y;
       if(a.state==='return' && Math.abs(tx-m.x)<8 && (!s.fly||Math.abs(ty-m.y)<8)) stage(m,'idle');
       if(a.state!=='return' && visible) {
-        tx=h.x; ty=h.y-40;
+        tx=h.x; ty=s.fly?h.y-40:h.y;
         if(['heron','jelly'].includes(m.id)) ty=h.y-3*CELL;
         if(['magpie','bat'].includes(m.id)) ty=h.y-8;
         if(m.id==='owl') tx=h.x-(h.face||1)*2*CELL;
@@ -122,13 +177,15 @@ function advance(g,m,s,dt,night) {
         if(m.id==='dragonfly') ty=h.y-2*CELL;
       } else if(a.state!=='return' && perception.engaged) {tx=perception.targetX;ty=perception.targetY;}
       if(!perception.engaged && !perception.returning && a.state==='return') stage(m,'idle');
-      const patrolling=a.state==='idle' && !perception.engaged && !perception.returning &&
+      const withdrawing=m.perception.withdraw>0;
+      if (withdrawing) tx=m.perception.shelterX;
+      const patrolling=!withdrawing && a.state==='idle' && !perception.engaged && !perception.returning &&
         s.sense!=='ambush' && (m.patrolDir===-1 || m.patrolDir===1);
       if(patrolling) {
         if((m.x-m.home)*m.patrolDir>=9*CELL) m.patrolDir*=-1;
         tx=m.home+m.patrolDir*9*CELL;
       }
-      let direction=patrolling?m.patrolDir:Math.abs(tx-m.x)>5?Math.sign(tx-m.x):0;
+
       const retreat=m.id==='magpie' && m.hp<=1;
       const range=stationary.includes(s.action)?s.reach:3*CELL;
       const lined=(m.id!=='heron'||(Math.abs(h.x-m.x)<14 && m.y<h.y-24)) &&
@@ -136,16 +193,16 @@ function advance(g,m,s,dt,night) {
         (m.id!=='owl'||((m.x-h.x)*(h.face||1)<-CELL)) &&
         (!['dragonfly','magpie','bat'].includes(m.id)||Math.abs(m.y-ty)<6);
       const supported=s.fly || vertical(g,m,m.y,width,height)===m.y;
-      const ready=visible && supported && !retreat && a.state!=='return' && Math.abs(h.x-m.x)<=range && lined;
-      if(ready) { stage(m,'warning'); m.dir=Math.sign(h.x-m.x)||m.dir||1; }
-      else if(s.sense!=='ambush' || a.state==='return' || perception.searching) {
-        const speed=s.heavy?24:42;
-        m.dir=direction||m.dir||1;
-        const dx=patrolling?direction*Math.min(speed*dt,Math.abs(tx-m.x)):direction*speed*dt;
-        if(!patrolling || supported) {
-          const stopped=move(g,m,dx,s.fly?clamp(ty-m.y,-speed,speed)*dt:0,!s.fly,(patrolling&&!s.fly)||m.id==='ibex');
-          if(patrolling && stopped) m.patrolDir*=-1;
-        }
+      const heightOK=s.fly || (h.y-m.y<=CELL && m.y-h.y<=
+        (['jump','hop','uppercut'].includes(s.action)?2*CELL:CELL));
+      const ready=visible && heightOK && (supported || a.gripping) && !retreat && a.state!=='return' && Math.abs(h.x-m.x)<=range && lined;
+      if(ready) {
+        m.progress=null; a.route=null; a.replan=0;
+        if (a.walkVx) { a.slide=a.walkVx; a.walkVx=0; }
+        stage(m,'warning'); m.dir=Math.sign(h.x-m.x)||m.dir||1;
+      }
+      else if(s.sense!=='ambush' || a.state==='return' || perception.searching || withdrawing) {
+        travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat);
       }
     }
     if(a.state==='recover' && s.fly) {
@@ -154,11 +211,16 @@ function advance(g,m,s,dt,night) {
     }
     if(a.state==='recover' && m.id==='leech') move(g,m,clamp(m.home-m.x,-70,70)*dt,0,true);
   }
+  if (a.slide) {
+    if (!m.grounded || !iceUnderfoot(g,m) || move(g,m,a.slide*dt,0,false,true)) a.slide=0;
+    else a.slide=Math.sign(a.slide)*Math.max(0,Math.abs(a.slide)-320*dt);
+  }
   // Ground bodies continue to fall during every state, including recovery.
-  if(!s.fly) {
+  if(!s.fly && !a.gripping) {
     const dy=(m.vy||0)*dt+gravity*dt*dt/2;
     m.vy=(m.vy||0)+gravity*dt;
     move(g,m,0,dy);
+    if(m.grounded) a.jump=0;
   }
   if(m.knock) { move(g,m,m.knock*dt,0); m.knock*=Math.exp(-dt*8.6); }
   const hit=a.state==='attack' && contact(g,m,s);
