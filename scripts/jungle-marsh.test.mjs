@@ -88,13 +88,13 @@ test('Released bubble survives its caster and sword swings, but jumping and a wa
   }
 });
 
-test('Bubbles stop at protected areas, including a newly lit beacon',()=>{
-  for(const x of [270,823]) {
+test('Mud and bubbles stop at protected areas, including a newly lit beacon',()=>{
+  for(const kind of ['mud','bubble']) for(const x of [270,823]) {
     const {g,h,m}=scene('frog');
     g.slimes=[];
     h.x=x;
     m.x=x+110;
-    shoot(g,m,'bubble',h.x,h.y-16);
+    shoot(g,m,kind,h.x,h.y-16);
     g.lit=true;
     run(g,240);
     assert.equal(h.hp,100);
@@ -152,14 +152,15 @@ test('A missed lunge retreats under the surface without another strike',()=>{
   assert.ok(!h.grab && h.hp===100);
 });
 
-test('Jungle species render their tell and death, with no attack from a defeated body',()=>{
+test('All six jungle species render their tell and death, with no attack from a defeated body',()=>{
   const draw=renderer(),app={mode:'play',px:-1,py:-1};
-  for(const id of ['frog','leech','dragonfly','heron']) {
+  for(const id of ['frog','leech','crab','doll','dragonfly','heron']) {
     const {g,h,m}=scene(id,32);
     if(id==='dragonfly'||id==='heron') m.y=m.homeY=172;
     until(g,()=>m.warning);
     draw(g,app);
     m.hp=1;
+    if(id==='crab') until(g,()=>m.ai.state==='opening');
     until(g,()=>m.respawn>0,100,{slash:true});
     assert.equal(slimePose(m,g.t)?.state,'death',id);
     draw(g,app);

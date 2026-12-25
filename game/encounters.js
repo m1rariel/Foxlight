@@ -44,6 +44,8 @@ export function startEncounters(g,save) {
     const m=creature(a.id,a.x,a.y,a.zone);
     if(['crab','hedgehog','stump'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
       m.shellRemainder=a.shellRemainder;
+    if(a.id==='crab' && Number.isInteger(a.armorRemainder) && valid(a.armorRemainder,-50,49))
+      m.armorRemainder=a.armorRemainder;
     Object.assign(m,{home:a.home,homeY:a.homeY,hp:a.hp,dir:a.dir===0?0:a.dir===1?1:-1,
       tutorial:a.tutorial===true && a.id==='slime' && a.home===tutorialX,
       away:valid(a.away,0,30)?a.away:0,grounded:vertical(g,m,m.y,12,17)===m.y});
@@ -58,6 +60,7 @@ export function saveEncounters(g) {
   const {version,remaining,cursor,rng,avoid,initial}=g.encounters;
   const live=g.slimes.filter(m=>m.respawn<=0).map(m=>({
     id:m.id,zone:m.zone,x:m.x,y:m.y-hop(m),home:m.home,homeY:m.homeY,hp:m.hp,
+    ...(m.armorRemainder ? {armorRemainder:m.armorRemainder} : {}),
     ...(m.shellRemainder ? {shellRemainder:m.shellRemainder} : {}),
     dir:m.dir,patrolDir:m.patrolDir,away:m.away,tutorial:!!m.tutorial,
   }));
