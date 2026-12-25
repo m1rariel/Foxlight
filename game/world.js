@@ -1,3 +1,4 @@
+import { forestDamage } from './valley-forest.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
 import { mobStats, tickMob } from './mob-ai.js';
@@ -430,7 +431,7 @@ function gain(g, id, x, y) {
 }
 function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
-  power=shellDamage(m,power);
+  power=m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
   m.hp -= power;
   if (m.id==='leech' && m.warning) m.hurt=.23;
   if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
@@ -1057,13 +1058,13 @@ function hitHero(g,m,attack) {
   h.hp=max(0,h.hp-(attack ? damage : max(1,damage/2)));
   if (attack) {
     m.didHit=true;
-    stunHero(h,stats);
+    if(m.id!=='boar' || !m.ai?.move || m.ai.move==='charge') stunHero(h,stats);
     h.hurt=0.27;
     h.action=null;
   }
   // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
   h.knock=(sign(dx) || -h.face)*(attack && stats?.heavy ? 365 : 155);
-  h.vy=-98;
+  h.vy=attack && m.id==='boar' && m.ai?.move==='uppercut' ? -220 : -98;
   h.grounded=false;
   h.inv=0.7;
   if (attack && m.id==='leech' && h.hp>0 && beginGrab(g,m)) {

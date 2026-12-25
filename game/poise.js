@@ -2,7 +2,10 @@
 export function poiseLimit(m, stats) {
   if (m.id==='mimic') return 10;
   if (m.elite) return stats?.heavy ? 10 : 7;
-  if (stats?.heavy) return m.id==='boar' && (m.warning || m.attacking) ? 6 : 5;
+  if (stats?.heavy) {
+    const charging=m.id==='boar' && (!m.ai?.move || m.ai.move==='charge');
+    return charging && (m.warning || m.attacking) ? 6 : 5;
+  }
   if (stats?.hp===4) return 3;
   return stats?.hp===2 ? 1 : 2;
 }
