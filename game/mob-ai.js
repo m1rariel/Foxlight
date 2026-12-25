@@ -1,6 +1,7 @@
 import { mobWidth as width, mobHeight as height, mobGravity as gravity,
   ceilingGrip, climb, checkProgress, dropAhead, iceUnderfoot, jumpVelocity, waypoint } from './mob-navigation.js';
 import { airStep, airContact } from './valley-air.js';
+import { forestStep, forestContact } from './valley-forest.js';
 import { thornStep, thornContact } from './valley-thorn.js';
 import { vulnerable, wallStun } from './poise.js';
 import { observeHero } from './mob-observation.js';
@@ -148,7 +149,8 @@ function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
 
 const ops={move,stage,finish,launch,travel,wallStun};
 const air={step:airStep,contact:airContact};
-const actions={wasp:air,magpie:air,hedgehog:{step:thornStep,contact:thornContact}};
+const forest={step:forestStep,contact:forestContact};
+const actions={wasp:air,magpie:air,boar:forest,stump:forest,hedgehog:{step:thornStep,contact:thornContact}};
 
 function advance(g,m,s,dt,night) {
   const a=m.ai,h=g.h;

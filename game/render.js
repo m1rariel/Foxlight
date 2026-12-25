@@ -1,4 +1,5 @@
 import { drawAir } from './valley-air.js';
+import { drawForest } from './valley-forest.js';
 import { drawThorn } from './valley-thorn.js';
 import { swampBounds, swampHabitat } from './encounter-sites.js';
 import { solid } from './terrain.js';
@@ -168,6 +169,7 @@ export function renderer() {
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
           if(m.id==='wasp'||m.id==='magpie') drawAir(b,m,x,feet,cam,g);
+          if(m.id==='boar'||m.id==='stump') drawForest(b,m,x,feet,cam,g);
           if(!m.id || m.id==='slime') drawHop(b,m,x,feet);
           if(m.id==='hedgehog') drawThorn(b,m,x,feet);
         }
