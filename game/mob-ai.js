@@ -1,3 +1,5 @@
+import { marshStep, marshContact } from './jungle-marsh.js';
+import { shoot } from './jungle-shots.js';
 import { mobWidth as width, mobHeight as height, mobGravity as gravity,
   ceilingGrip, climb, checkProgress, dropAhead, iceUnderfoot, jumpVelocity, waypoint } from './mob-navigation.js';
 import { airStep, airContact } from './valley-air.js';
@@ -147,10 +149,12 @@ function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
   if (pursuing && !a.jump) checkProgress(m,dt,tx,ty);
 }
 
-const ops={move,stage,finish,launch,travel,wallStun};
+const ops={shoot,move,stage,finish,launch,travel,wallStun};
 const air={step:airStep,contact:airContact};
 const forest={step:forestStep,contact:forestContact};
-const actions={wasp:air,magpie:air,boar:forest,stump:forest,hedgehog:{step:thornStep,contact:thornContact}};
+const marsh={step:marshStep,contact:marshContact};
+const actions={
+  frog:marsh,leech:marsh,wasp:air,magpie:air,boar:forest,stump:forest,hedgehog:{step:thornStep,contact:thornContact}};
 
 function advance(g,m,s,dt,night) {
   const a=m.ai,h=g.h;
@@ -321,6 +325,13 @@ export function mobPose(m,now) {
   if(!a) return {state:'idle',seconds:now};
   if (a.state==='warning') return {state:'tell',seconds:a.time/a.windup*12/(m.id==='mimic'?40:18)};
   if (a.state==='attack') {
+    // The frog sheet peaks at frame five. Drive it from physical flight, then
+    // hold the landing pose while the acid spreads instead of replaying takeoff.
+    if(m.id==='frog' && a.move==='leap')
+      return {state:'attack',seconds:Math.min(10,1+8*a.time/a.duration)/24};
+    if(m.id==='frog' && a.move==='splash') return {state:'attack',seconds:(9+2*a.time/.2)/24};
+    if(m.id==='leech' || m.id==='frog')
+      return {state:'attack',seconds:.5*a.time/a.duration};
     const pace=rushPace(m,mobStats[m.id]);
     const rate=pace?pace.rate*runSpeed/strideLength*12/(m.id==='mimic'?40:24):1;
     return {state:'attack',seconds:a.time*rate};

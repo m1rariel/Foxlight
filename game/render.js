@@ -1,3 +1,5 @@
+import { drawMarshAttack } from './jungle-marsh.js';
+import { drawShots } from './jungle-shots.js';
 import { drawAfflictions } from './condition-art.js';
 import { drawAir } from './valley-air.js';
 import { drawForest } from './valley-forest.js';
@@ -166,9 +168,12 @@ export function renderer() {
         if (!pose) continue;
         const feet = round(m.y-hop(m));
         if (m.respawn <= 0 && !mobStats[m.id]?.fly) b.oval(x, m.y, 12 - round(hop(m) * 0.22), 2, '3c2946');
-        drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
+        const hidden=(m.id==='leech' && m.ai?.move==='hide' && m.ai.state==='recover') &&
+          !m.stun && !m.freeze && !m.hurt && m.respawn<=0;
+        if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
+          if(m.id==='frog'||m.id==='leech') drawMarshAttack(b,m,x,feet);
           if(m.id==='wasp'||m.id==='magpie') drawAir(b,m,x,feet,cam,g);
           if(m.id==='boar'||m.id==='stump') drawForest(b,m,x,feet,cam,g);
           if(!m.id || m.id==='slime') drawHop(b,m,x,feet);
@@ -249,6 +254,7 @@ export function renderer() {
         a.t,
         a.dir,
       );
+    drawShots(b,g,cam);
     for (const spark of g.sparks) drawProjectile(b, spark, cam);
     for (const p of g.particles) {
       const r = round(p.r * limit(p.life * 8));
