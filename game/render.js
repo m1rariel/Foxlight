@@ -1,3 +1,4 @@
+import { drawJungleAir } from './jungle-air.js';
 import { drawMarshAttack } from './jungle-marsh.js';
 import { drawShots } from './jungle-shots.js';
 import { drawAfflictions } from './condition-art.js';
@@ -173,6 +174,7 @@ export function renderer() {
         if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
+          if(m.id==='heron'||m.id==='dragonfly') drawJungleAir(b,m,x,feet,cam,g);
           if(m.id==='frog'||m.id==='leech') drawMarshAttack(b,m,x,feet);
           if(m.id==='wasp'||m.id==='magpie') drawAir(b,m,x,feet,cam,g);
           if(m.id==='boar'||m.id==='stump') drawForest(b,m,x,feet,cam,g);

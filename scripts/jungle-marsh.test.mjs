@@ -154,8 +154,9 @@ test('A missed lunge retreats under the surface without another strike',()=>{
 
 test('Jungle species render their tell and death, with no attack from a defeated body',()=>{
   const draw=renderer(),app={mode:'play',px:-1,py:-1};
-  for(const id of ['frog','leech']) {
+  for(const id of ['frog','leech','dragonfly','heron']) {
     const {g,h,m}=scene(id,32);
+    if(id==='dragonfly'||id==='heron') m.y=m.homeY=172;
     until(g,()=>m.warning);
     draw(g,app);
     m.hp=1;
