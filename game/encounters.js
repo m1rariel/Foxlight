@@ -24,7 +24,7 @@ export function startEncounters(g,save) {
     initial:!data?1:valid(data.initial,0,1)?data.initial:0};
   g.slimes=[];
   if (!data) {
-    g.slimes.push({...creature('slime',tutorialX,g.map.ground(tutorialX),'valley'),tutorial:true});
+    g.slimes.push({...creature('slime',tutorialX,g.map.ground(tutorialX),'valley'),tutorial:true,elite:false});
     return;
   }
   if (Number.isSafeInteger(data.cursor) && data.cursor>=0) state.cursor=data.cursor;
@@ -42,12 +42,13 @@ export function startEncounters(g,save) {
         g.map.biomeAt(a.home,a.homeY-1)!==a.zone || !Number.isInteger(a.hp) ||
         !valid(a.hp,1,health(a.id)) || blocked(g,a.x,a.y,12,17)) continue;
     const m=creature(a.id,a.x,a.y,a.zone);
-    if(a.id==='crab' && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
+    if(['crab','hedgehog'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
       m.shellRemainder=a.shellRemainder;
     Object.assign(m,{home:a.home,homeY:a.homeY,hp:a.hp,dir:a.dir===0?0:a.dir===1?1:-1,
       tutorial:a.tutorial===true && a.id==='slime' && a.home===tutorialX,
       away:valid(a.away,0,30)?a.away:0,grounded:vertical(g,m,m.y,12,17)===m.y});
-    if(!m.tutorial)m.patrolDir=a.patrolDir===1 || a.patrolDir===-1?a.patrolDir:(m.x>g.h.x?-1:1);
+    if(m.tutorial) m.elite=false;
+    else m.patrolDir=a.patrolDir===1 || a.patrolDir===-1?a.patrolDir:(m.x>g.h.x?-1:1);
     g.slimes.push(m);
   }
 }

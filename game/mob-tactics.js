@@ -30,10 +30,10 @@ export function defensiveMove(m,seen,s) {
   if (seen.flurry && ['cobra','leopard'].includes(m.id)) return 'evade';
 }
 
-// Carry fractional damage from the hermit's 85% shell reduction across hits.
+// Accumulate fractional damage so repeated light attacks still wear down armour.
 export function shellDamage(m,power) {
   if(m.ai?.state!=='shell') return power;
-  const total=(m.shellRemainder||0)+power*15;
+  const total=(m.shellRemainder||0)+power*(m.id==='hedgehog'?30:15);
   m.shellRemainder=total%100;
   return Math.floor(total/100);
 }

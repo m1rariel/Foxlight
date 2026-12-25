@@ -1,6 +1,7 @@
 import { mobWidth as width, mobHeight as height, mobGravity as gravity,
   ceilingGrip, climb, checkProgress, dropAhead, iceUnderfoot, jumpVelocity, waypoint } from './mob-navigation.js';
-import { vulnerable } from './poise.js';
+import { thornStep, thornContact } from './valley-thorn.js';
+import { vulnerable, wallStun } from './poise.js';
 import { observeHero } from './mob-observation.js';
 import { aim, defensiveMove, pursuitPace, rushPace, runSpeed, strideLength } from './mob-tactics.js';
 import { CELL } from './grid.js';
@@ -82,6 +83,8 @@ function launch(m,s) {
 function contact(g,m,s) {
   const a=m.ai,h=g.h,dx=(h.x-m.x)*a.dir;
   if(m.didHit || safe(g,m,h.x) || safe(g,m) || !mobLineOfSight(g,m.x,m.y-8,h.x,h.y-16)) return false;
+  const custom=actions[m.id]?.contact(g,m,s);
+  if(custom!==undefined) return custom;
   const verticalOverlap=h.y>=m.y-height && h.y-32<=m.y;
   if(s.action==='spores') return !a.pulsed && Math.hypot(h.x-m.x,h.y-16-(m.y-8))<=s.reach;
   if(s.action==='tentacles') return Math.abs(h.x-m.x)<=14 && h.y>=m.y && h.y-32<=m.y+s.reach;
@@ -142,6 +145,9 @@ function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
   if (pursuing && !a.jump) checkProgress(m,dt,tx,ty);
 }
 
+const ops={move,stage,finish,launch,travel,wallStun};
+const actions={hedgehog:{step:thornStep,contact:thornContact}};
+
 function advance(g,m,s,dt,night) {
   const a=m.ai,h=g.h;
   a.time+=dt; a.moving=false; a.moveRate=0;
@@ -179,6 +185,17 @@ function advance(g,m,s,dt,night) {
   }
   if (!visible) m.progress=null;
   if(perception.returning && a.state!=='recover' && a.state!=='return') stage(m,'return');
+  const handled=actions[m.id]?.step(g,m,s,dt,perception,seen,ops);
+  if(!handled) ordinaryStep(g,m,s,dt,perception,seen,retreat);
+  completeMotion(g,m,s,dt);
+  const hit=a.state==='attack' && contact(g,m,s);
+  if(a.state==='attack' && s.action==='spores') a.pulsed=true;
+  healMobOutOfCombat(m,dt,m.maxHp??s.hp);
+  return hit;
+}
+
+function ordinaryStep(g,m,s,dt,perception,seen,retreat) {
+  const a=m.ai,h=g.h,visible=perception.visible;
   a.gripping=ceilingGrip(g,m);
   if (a.gripping) m.vy=0;
   if (a.jump) {
@@ -263,6 +280,10 @@ function advance(g,m,s,dt,night) {
     }
     if(a.state==='recover' && m.id==='leech') move(g,m,clamp(m.home-m.x,-70,70)*dt,0,true);
   }
+}
+
+function completeMotion(g,m,s,dt) {
+  const a=m.ai;
   if (a.slide) {
     if (!m.grounded || !iceUnderfoot(g,m) || move(g,m,a.slide*dt,0,false,true)) a.slide=0;
     else a.slide=Math.sign(a.slide)*Math.max(0,Math.abs(a.slide)-320*dt);
@@ -276,10 +297,7 @@ function advance(g,m,s,dt,night) {
   }
   if(m.knock) { move(g,m,m.knock*dt,0); m.knock*=Math.exp(-dt*8.6); }
   if(a.moving && a.moveRate) a.stride=(a.stride||0)+dt*a.moveRate*runSpeed/strideLength;
-  const hit=a.state==='attack' && contact(g,m,s);
-  if(a.state==='attack' && s.action==='spores') a.pulsed=true;
-  healMobOutOfCombat(m,dt,m.maxHp??s.hp);
-  return hit;
+
 }
 
 // Substeps preserve collision and contact for frame stalls without skipping tells.
