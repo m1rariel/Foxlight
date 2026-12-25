@@ -1,3 +1,4 @@
+import { armorDamage } from './jungle-armor.js';
 import { tickShots } from './jungle-shots.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { forestDamage } from './valley-forest.js';
@@ -437,9 +438,11 @@ function gain(g, id, x, y) {
 }
 function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
-  power=m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
-  m.hp -= power;
-  if (m.warning && (m.id==='leech' || m.ai?.move==='bubble')) m.hurt=.23;
+  power=m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
+  if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (g.h.x-m.x)*m.dir>=0)))
+    chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
+  m.hp = max(0,m.hp-power);
+  if (m.warning && (m.id==='leech' || m.ai?.move==='grab' || m.ai?.move==='bubble')) m.hurt=.23;
   if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
     // Cancel the jump without moving the physical body to its animation anchor.
     m.y-=hop(m);
@@ -1066,6 +1069,7 @@ function hitHero(g,m,attack) {
 function shotHit(g,p) {
   const h=g.h;
   if (h.inv>0 || h.dash>0 || mobProtected(g,h.x)) return;
+  if (p.kind==='mud') applyCondition(h,'slow');
   applyHit(g,null,true,p.vx);
 }
 
@@ -1078,7 +1082,8 @@ function applyHit(g,m,attack,dx) {
     if (m) m.didHit=true;
     if (m && ((m.id==='scorpion' && stats.action==='point') ||
         (m.id==='centipede' && stats.action==='stretch'))) applyCondition(h,'poison');
-    if(m && (m.id!=='boar' || !m.ai?.move || m.ai.move==='charge')) stunHero(h,stats);
+    if(m && (m.id!=='boar' || !m.ai?.move || m.ai.move==='charge') &&
+       (m.id!=='doll' || m.ai?.move==='overhead')) stunHero(h,stats);
     h.hurt=0.27;
     h.action=null;
   }
@@ -1087,7 +1092,7 @@ function applyHit(g,m,attack,dx) {
   h.vy=attack && m?.id==='boar' && m.ai?.move==='uppercut' ? -220 : -98;
   h.grounded=false;
   h.inv=0.7;
-  if (attack && m?.id==='leech' && h.hp>0 && beginGrab(g,m)) {
+  if (attack && (m?.id==='leech' || m?.ai?.move==='grab') && h.hp>0 && beginGrab(g,m)) {
     m.warning=m.attacking=false;
     m.ai.state='recover';
     m.ai.time=0;

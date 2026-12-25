@@ -1,4 +1,5 @@
 import { drawJungleAir } from './jungle-air.js';
+import { drawArmor } from './jungle-armor.js';
 import { drawMarshAttack } from './jungle-marsh.js';
 import { drawShots } from './jungle-shots.js';
 import { drawAfflictions } from './condition-art.js';
@@ -169,12 +170,14 @@ export function renderer() {
         if (!pose) continue;
         const feet = round(m.y-hop(m));
         if (m.respawn <= 0 && !mobStats[m.id]?.fly) b.oval(x, m.y, 12 - round(hop(m) * 0.22), 2, '3c2946');
-        const hidden=(m.id==='leech' && m.ai?.move==='hide' && m.ai.state==='recover') &&
+        const hidden=((m.id==='leech' && m.ai?.move==='hide' && m.ai.state==='recover') ||
+          (m.id==='doll' && m.ai?.camouflaged)) &&
           !m.stun && !m.freeze && !m.hurt && m.respawn<=0;
         if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
           if(m.id==='heron'||m.id==='dragonfly') drawJungleAir(b,m,x,feet,cam,g);
+          if(m.id==='crab'||m.id==='doll') drawArmor(b,m,x,feet,cam,g);
           if(m.id==='frog'||m.id==='leech') drawMarshAttack(b,m,x,feet);
           if(m.id==='wasp'||m.id==='magpie') drawAir(b,m,x,feet,cam,g);
           if(m.id==='boar'||m.id==='stump') drawForest(b,m,x,feet,cam,g);

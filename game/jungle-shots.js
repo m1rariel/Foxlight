@@ -1,12 +1,13 @@
 import { blocked } from './terrain.js';
 import { mobProtected } from './mob-perception.js';
 
-// Aim once. A bubble drifts at a fixed speed.
+// Aim once. A bubble drifts at a fixed speed, mud reaches the marked point in 0.65 s.
 export function shoot(g,m,kind,tx,ty) {
   const x=m.x, y=m.y-14, dx=tx-x, dy=ty-y;
-  const flight= Math.max(.1,Math.hypot(dx,dy)/72);
-  (g.enemyShots??=[]).push({kind,x,y,vx:dx/flight,vy:dy/flight,
-    gravity:0,life:3});
+  const mud=kind==='mud', gravity=mud?520:0;
+  const flight=mud ? .65 : Math.max(.1,Math.hypot(dx,dy)/72);
+  (g.enemyShots??=[]).push({kind,x,y,vx:dx/flight,vy:dy/flight-gravity*flight/2,
+    gravity,life:mud?1.4:3});
 }
 
 export function tickShots(g,dt,onHit) {
@@ -33,11 +34,18 @@ export function tickShots(g,dt,onHit) {
 export function drawShots(b,g,cam) {
   for(const p of g.enemyShots??[]) {
     const x=Math.round(p.x-cam), y=Math.round(p.y);
-    b.oval(x,y,5,5,'20413a');
-    b.oval(x,y,4,4,'aad943');
-    b.oval(x,y,3,3,'477b43');
-    b.r(x-2,y-3,3,1,'f4ffaf');
-    b.r(x-3,y-2,1,2,'f4ffaf');
-    b.p(x+2,y+2,'dfff6e');
+    if(p.kind==='mud') {
+      for(let i=1;i<=3;i++) b.oval(x-Math.round(p.vx*i*.025),y-Math.round(p.vy*i*.025),4-i,3-i,'8e6342');
+      b.oval(x,y,5,4,'452f35');
+      b.oval(x,y-1,4,3,'956643');
+      b.r(x-2,y-3,3,1,'e7bc71');
+    } else {
+      b.oval(x,y,5,5,'20413a');
+      b.oval(x,y,4,4,'aad943');
+      b.oval(x,y,3,3,'477b43');
+      b.r(x-2,y-3,3,1,'f4ffaf');
+      b.r(x-3,y-2,1,2,'f4ffaf');
+      b.p(x+2,y+2,'dfff6e');
+    }
   }
 }
