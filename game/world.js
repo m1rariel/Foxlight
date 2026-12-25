@@ -790,10 +790,10 @@ function tickPlayer(g, dt, input) {
     if (a.t >= actionTime[a.tool]) h.action = null;
   }
   const accel = h.grounded ? 960 : 602;
-  const speed = dir * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : 140);
+  const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : 140);
   if (h.dash > 0) h.vx = h.face * dashSpeed;
   else {
-    h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
+    h.vx += limit(speed * movementRate(h) - h.vx, -accel * dt, accel * dt);
     if (h.hurt > 0.14) h.vx = 0;
   }
   let nx = limit(h.x + (h.vx + h.knock) * dt, g.map.west + 12, g.map.east - 12);
@@ -1060,8 +1060,8 @@ function resolveDefeat(g) {
     tell(g,'Девять жизней  ·  Осталось '+g.lives);
   }
   if (h.hp <= 0) {
-    h.conditions=null;
     g.respawn = 1.25;
+    h.conditions=null;
     h.vx = 0;
     tell(g, 'Возвращение домой', 1.25);
   }
