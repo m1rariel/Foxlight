@@ -1,3 +1,4 @@
+import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
 import { mobStats, tickMob } from './mob-ai.js';
@@ -115,6 +116,7 @@ function makeHero(species) {
     inv: 0,
     stun: 0,
     stunGuard: 0,
+    conditions: null,
     tool: 0,
     shadow: 0,
     ambush: false,
@@ -226,6 +228,7 @@ export function createGame(save, species, spec) {
       g.clock = save.clock;
       hero.species = characterFor(save.species).id;
       hero.hp = hp;
+      hero.conditions = copyConditions(save.conditions);
       if (hero.species==='cat') g.lives=remainingLives(save.lives);
       loadAbilityReserves(hero, save);
       hero.x = save.x;
@@ -324,6 +327,7 @@ export function snapshot(g) {
     ...(g.ore ? { ore: g.ore } : {}),
     hp: h.hp || maxVitals.hp,
     hpUnit: 'hp',
+    ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     mana: h.hp > 0 ? h.mana : maxVitals.mana,
     manaRecovery: h.hp > 0 ? h.manaRecovery : 0,
     stamina: h.hp > 0 ? h.stamina : maxVitals.stamina,
@@ -774,7 +778,7 @@ function tickPlayer(g, dt, input) {
   const a = h.action;
   if (a) {
     const was = a.t;
-    a.t += dt;
+    a.t += a.tool === 0 ? dt * attackRate(h) : dt;
     if (a.tool === 0 && was < 0.12 && a.t >= 0.12) {
       fx(g, 'slash', h.x, h.y + 5, h.face);
       sound(g, 'swing');
@@ -789,7 +793,7 @@ function tickPlayer(g, dt, input) {
   const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : 140);
   if (h.dash > 0) h.vx = h.face * dashSpeed;
   else {
-    h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
+    h.vx += limit(speed * movementRate(h) - h.vx, -accel * dt, accel * dt);
     if (h.hurt > 0.14) h.vx = 0;
   }
   let nx = limit(h.x + (h.vx + h.knock) * dt, g.map.west + 12, g.map.east - 12);
@@ -1029,9 +1033,11 @@ function hitHero(g,m,attack) {
   if (!attack && (abs(dx)>=6+slimeWidth || h.y<=feet-slimeHeight || h.y-32>=feet)) return;
   const stats=mobStats[m.id];
   const damage=(stats?.damage ?? 1)*heartHP;
-  h.hp=max(0,h.hp-(attack ? damage : max(1,damage/2)));
+  h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
   if (attack) {
     m.didHit=true;
+    if ((m.id==='scorpion' && stats.action==='point') ||
+        (m.id==='centipede' && stats.action==='stretch')) applyCondition(h,'poison');
     stunHero(h,stats);
     h.hurt=0.27;
     h.action=null;
@@ -1044,6 +1050,10 @@ function hitHero(g,m,attack) {
   g.shake = 0.13;
   sound(g, 'hurt');
   chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
+  resolveDefeat(g);
+}
+function resolveDefeat(g) {
+  const h=g.h;
   if (h.hp<=0 && h.species==='cat' && g.lives>0) {
     h.hp=1;
     g.lives--;
@@ -1051,6 +1061,7 @@ function hitHero(g,m,attack) {
   }
   if (h.hp <= 0) {
     g.respawn = 1.25;
+    h.conditions=null;
     h.vx = 0;
     tell(g, 'Возвращение домой', 1.25);
   }
@@ -1113,7 +1124,15 @@ export function tick(g, dt, input = {}) {
   recoverMana(g.h, dt);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.noclip) fly(g, dt, input);
-  else tickPlayer(g, dt, input);
+  else {
+    tickPlayer(g, dt, input);
+    const damage = tickConditions(g.h, dt);
+    if (damage) {
+      g.h.hp = max(0, g.h.hp - damage);
+      number(g, g.h.x, g.h.y - 37, '-' + damage, 'cc91ff');
+      resolveDefeat(g);
+    }
+  }
   if (g.sparks.length) tickSparks(g, dt);
   const night = dark(g) >= 0.5;
   tickMobs(g, dt, night);

@@ -1,3 +1,4 @@
+import { drawAfflictions } from './condition-art.js';
 import { swampBounds, swampHabitat } from './encounter-sites.js';
 import { solid } from './terrain.js';
 import { mobPose, mobStats } from './mob-ai.js';
@@ -224,6 +225,7 @@ export function renderer() {
         if (chest) text(b,chest.name,limit(chest.x-cam,60,width-60),max(chest.y-30,3-b.offsetY),'fff2c5',0.5,1,2);
       }
     }
+    drawAfflictions(b,h,x,y,t);
     b.offsetY = 0;
     if (g.respawn > 0) b.shade(0, 0, width, height, '301c40', 0.42);
     hud(b, g, cam, app);

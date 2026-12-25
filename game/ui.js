@@ -1,3 +1,4 @@
+import { drawConditions } from './condition-art.js';
 import { W, H, round, abs, floor, cos, sin, max, limit, mix, surface } from './art.js';
 import { width, text } from './type.js';
 import { BEACON } from './valley.js';
@@ -134,13 +135,15 @@ function top(b, g, app) {
     center = floor(b.w / 2),
     x = 11,
     y = 10;
-  panel(b, x, y, 134, 47);
-  text(b, String(Math.ceil(g.h.hp)), x + 24, y + 9, 'ff9283', 1);
+  const active = !!g.h.conditions;
+  const healthY = active ? 15 : y;
+  panel(b, x, active ? 17 : y, 134, active ? 42 : 47);
+  text(b, String(Math.ceil(g.h.hp)), x + 24, healthY + 9, 'ff9283', 1);
   for (let i = 0; i < maxVitals.hp / heartHP; i++)
-    heart(b, x + 28 + i * 16, y + 7, g.h.hp - i * heartHP);
-  reserve(b, x + 8, y + 23, 'Мана', g.h.mana, maxVitals.mana, 'a495ff');
-  reserve(b, x + 8, y + 34, 'Выносливость', g.h.stamina, maxVitals.stamina, '8bdd83');
-  if (g.h.species==='cat') text(b,'x'+g.lives,x+112,y+9,'dfbbff');
+    heart(b, x + 28 + i * 16, healthY + 7, g.h.hp - i * heartHP);
+  reserve(b, x + 8, healthY + 21 + (active ? 0 : 2), 'Мана', g.h.mana, maxVitals.mana, 'a495ff');
+  reserve(b, x + 8, healthY + 31 + (active ? 0 : 3), 'Выносливость', g.h.stamina, maxVitals.stamina, '8bdd83');
+  if (g.h.species==='cat') text(b,'x'+g.lives,x+112,healthY+9,'dfbbff');
   if (g.h.shadow>0) caption(b,'Тень '+Math.ceil(g.h.shadow)+(g.h.ambush?'  x3':''),edge+446,43,'dfbbff');
   const a = button(b, app, 'quest', x, y + 51, 134, 18, 'thin');
   for (const [i, id] of BEACON_ITEMS.entries())
@@ -179,6 +182,7 @@ function top(b, g, app) {
     b.p(u + 21 * s, 20, cream);
   }
   if (g.h.tool === 1 && !app.demo) blockMaterials(b, g, app);
+  if (active) drawConditions(b, g.h, x, 1, app);
 }
 
 function blockMaterials(b, g, app) {
