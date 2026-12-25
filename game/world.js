@@ -1,3 +1,4 @@
+import { tickShots } from './jungle-shots.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { forestDamage } from './valley-forest.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
@@ -179,6 +180,7 @@ export function createGame(save, species, spec) {
     lit: false,
     knowsSpark: false,
     sparks: [],
+    enemyShots: [],
     win: 0,
     toast: '',
     toastTime: 0,
@@ -437,7 +439,7 @@ function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
   power=m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
   m.hp -= power;
-  if (m.id==='leech' && m.warning) m.hurt=.23;
+  if (m.warning && (m.id==='leech' || m.ai?.move==='bubble')) m.hurt=.23;
   if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
     // Cancel the jump without moving the physical body to its animation anchor.
     m.y-=hop(m);
@@ -1057,23 +1059,35 @@ function hitHero(g,m,attack) {
       mobProtected(g,h.x) || mobProtected(g,m.x)) return;
   const dx=h.x-m.x, feet=m.y-hop(m);
   if (!attack && (abs(dx)>=6+slimeWidth || h.y<=feet-slimeHeight || h.y-32>=feet)) return;
-  const stats=mobStats[m.id];
+  applyHit(g,m,attack,dx);
+}
+
+// A launched projectile is independent of its source, including after death or concealment.
+function shotHit(g,p) {
+  const h=g.h;
+  if (h.inv>0 || h.dash>0 || mobProtected(g,h.x)) return;
+  applyHit(g,null,true,p.vx);
+}
+
+function applyHit(g,m,attack,dx) {
+  const h=g.h;
+  const stats=mobStats[m?.id];
   const damage=(stats?.damage ?? 1)*heartHP;
   h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
   if (attack) {
-    m.didHit=true;
-    if ((m.id==='scorpion' && stats.action==='point') ||
-        (m.id==='centipede' && stats.action==='stretch')) applyCondition(h,'poison');
-    if(m.id!=='boar' || !m.ai?.move || m.ai.move==='charge') stunHero(h,stats);
+    if (m) m.didHit=true;
+    if (m && ((m.id==='scorpion' && stats.action==='point') ||
+        (m.id==='centipede' && stats.action==='stretch'))) applyCondition(h,'poison');
+    if(m && (m.id!=='boar' || !m.ai?.move || m.ai.move==='charge')) stunHero(h,stats);
     h.hurt=0.27;
     h.action=null;
   }
   // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
   h.knock=(sign(dx) || -h.face)*(attack && stats?.heavy ? 365 : 155);
-  h.vy=attack && m.id==='boar' && m.ai?.move==='uppercut' ? -220 : -98;
+  h.vy=attack && m?.id==='boar' && m.ai?.move==='uppercut' ? -220 : -98;
   h.grounded=false;
   h.inv=0.7;
-  if (attack && m.id==='leech' && h.hp>0 && beginGrab(g,m)) {
+  if (attack && m?.id==='leech' && h.hp>0 && beginGrab(g,m)) {
     m.warning=m.attacking=false;
     m.ai.state='recover';
     m.ai.time=0;
@@ -1082,6 +1096,18 @@ function hitHero(g,m,attack) {
   g.shake = 0.13;
   sound(g, 'hurt');
   chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
+  resolveDefeat(g);
+}
+function drainHero(g,m) {
+  const h=g.h;
+  const loss=min(h.hp,incomingDamage(h,1));
+  h.hp-=loss;
+  number(g,h.x,h.y-37,'-'+loss,'cc91ff');
+  const gain=min(loss,(m.maxHp??mobStats[m.id].hp)-m.hp);
+  if (gain>0) {
+    m.hp+=gain;
+    number(g,m.x,m.y-26,'+'+gain,'93efb9');
+  }
   resolveDefeat(g);
 }
 function resolveDefeat(g) {
@@ -1156,8 +1182,9 @@ export function tick(g, dt, input = {}) {
   }
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) g.crops[i] = min(growth, g.crops[i] + dt);
   recoverMana(g.h, dt);
-  tickGrab(g,dt);
+  tickGrab(g,dt,drainHero);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
+  if (g.respawn>0) return;
   if (g.noclip) fly(g, dt, input);
   else {
     tickPlayer(g, dt, input);
@@ -1170,6 +1197,7 @@ export function tick(g, dt, input = {}) {
   }
   if (g.sparks.length) tickSparks(g, dt);
   const night = dark(g) >= 0.5;
+  if (g.enemyShots.length) tickShots(g,dt,shotHit);
   tickMobs(g, dt, night);
   tickDrops(g, dt);
   for (let p of g.particles) {

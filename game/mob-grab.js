@@ -14,7 +14,7 @@ function linked(g, m) {
     mobLineOfSight(g, m.x, m.y - 8.5, h.x, h.y - 16);
 }
 
-// Called only after an actual leech lunge has damaged the hero.
+// Called only after a successful grabbing lunge has damaged the hero.
 export function beginGrab(g, m) {
   const h = g.h;
   if (h.grab || h.grabGuard > 0 || !linked(g, m)) return false;
@@ -30,7 +30,7 @@ export function releaseGrab(g) {
   return true;
 }
 
-export function tickGrab(g, dt) {
+export function tickGrab(g, dt, drain) {
   const h = g.h;
   h.grabGuard = elapsed(h.grabGuard || 0, dt);
   const grab = h.grab;
@@ -44,7 +44,14 @@ export function tickGrab(g, dt) {
   if (mobProtected(g, free)) { releaseGrab(g); return; }
   h.x = free;
   if (free !== next) { releaseGrab(g); return; }
-  grab.remaining = elapsed(grab.remaining, dt);
+  const before = grab.remaining;
+  grab.remaining = elapsed(before, dt);
+  if (drain && grab.mob.id === 'leech') {
+    for (const mark of [2, 1, 0]) {
+      if (before > mark + 1e-9 && grab.remaining <= mark + 1e-9) drain(g, grab.mob);
+      if (h.grab !== grab) return;
+    }
+  }
   if (grab.remaining === 0) {
     releaseGrab(g);
     // Protection starts at the instant of release, including oversized steps.
