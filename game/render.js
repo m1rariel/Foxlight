@@ -1,10 +1,11 @@
+import { drawThorn } from './valley-thorn.js';
 import { swampBounds, swampHabitat } from './encounter-sites.js';
 import { solid } from './terrain.js';
 import { mobPose, mobStats } from './mob-ai.js';
 import { health } from './encounters.js';
 import { viewport } from './viewport.js';
 import { drawCreature } from './creature-art.js';
-import { slimePose } from './slime-motion.js';
+import { slimePose, drawHop } from './slime-motion.js';
 import { chestTarget } from './chest-placement.js';
 import { paintDiscoveries } from './discovery-art.js';
 import { drawSenses } from './sense-art.js';
@@ -164,6 +165,10 @@ export function renderer() {
         if (m.respawn <= 0 && !mobStats[m.id]?.fly) b.oval(x, m.y, 12 - round(hop(m) * 0.22), 2, '3c2946');
         drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
+        if(!m.stun && !m.freeze) {
+          if(!m.id || m.id==='slime') drawHop(b,m,x,feet);
+          if(m.id==='hedgehog') drawThorn(b,m,x,feet);
+        }
         if (m.howlUntil>g.t) {
           const r=round(5+mod((g.t-m.howlUntil)*28,11));
           for(const d of [-1,1]) {
@@ -196,7 +201,7 @@ export function renderer() {
             b.oval(u-4+i*8,v-29,2,2,i<Math.max(h.grab.jumps,h.grab.hits)?'93efb9':'e97689');
           }
         }
-        if (m.ai?.state==='shell') {
+        if (m.id==='crab' && m.ai?.state==='shell') {
           // A closed carapace and a moving highlight, below the health strip.
           b.oval(x,feet-12,14,11,'20304d');
           b.oval(x,feet-13,12,9,'397585');

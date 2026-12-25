@@ -6,7 +6,7 @@ import { coordinatePack, separatePack } from './mob-pack.js';
 import { runSpeed, strideLength, shellDamage } from './mob-tactics.js';
 import { healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
 import { checkProgress, dropAhead } from './mob-navigation.js';
-import { hop, takeoff, flight } from './slime-motion.js';
+import { hop, takeoff, flight, planHop } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
 import { chestDelta, restoreChests } from './chests.js';
@@ -893,6 +893,7 @@ function settleSlime(g, m) {
   m.heard = null;
   m.waiting = false;
   m.jumpClip = null;
+  m.hopVx=m.splat=0;
   m.attacking = m.warning = m.didHit = false;
   m.vy = 0;
   m.y = g.map.ground(m.home);
@@ -954,6 +955,7 @@ function tickMobs(g, dt, night) {
       continue;
     }
     const previousPhase = m.phase;
+    if(!stunned) m.splat=max(0,(m.splat||0)-dt);
     const body = { x: m.x, y: m.y - hop(m) };
     m.freeze=max(0,m.freeze-dt);
     m.hurt = max(0, m.hurt - dt);
@@ -962,7 +964,8 @@ function tickMobs(g, dt, night) {
     const awake = sense.visible;
     // Night shortens preparation only. The physical jump keeps its duration.
     const preparing = awake && m.grounded && m.phase <= takeoff;
-    if (!stunned) m.phase = mod(m.phase + (preparing ? dt / sense.reaction : dt), 1.8);
+    const tempo=preparing ? (m.hp<3 ? 1.35 : 1)/sense.reaction : 1;
+    if (!stunned) m.phase = mod(m.phase + dt*tempo, 1.8);
     const repelled = g.lit && abs(m.x - BEACON) < 82;
     if (repelled || awake) m.heard = null;
     healMobOutOfCombat(m,dt,3);
@@ -980,9 +983,10 @@ function tickMobs(g, dt, night) {
       sense.engaged ? sense.targetX : patrol ? m.home+m.patrolDir*9*CELL : m.home;
     const holding=awake && m.pack && !m.pack.canAttack;
     const direction = holding ? sign(m.pack.x-m.x) :
-      awake || abs(target - m.x) > 7 ? sign(target - m.x) : 0;
+      awake ? sign(planHop(dx,h.vx)) : abs(target-m.x)>7 ? sign(target-m.x) : 0;
     if (m.grounded && previousPhase <= takeoff) {
-      const reach = (awake ? 76 : 36) * flight;
+      m.hopVx=awake && !holding ? planHop(dx,h.vx) : direction*36;
+      const reach = abs(m.hopVx)*flight;
       const landing = { x:body.x + direction*(reach-slimeWidth), y:body.y };
       m.waiting = !repelled && (wallAhead(g,body,direction) ||
         (direction!==0 && dropAhead(g,landing,direction)));
@@ -997,10 +1001,13 @@ function tickMobs(g, dt, night) {
     else if (repelled) {
       m.dir = sign(m.x - BEACON) || 1;
       m.x += dt * m.dir * 72;
-    } else if (m.phase < 0.92) {
+    } else if (previousPhase <= takeoff && m.grounded) {
       m.dir = direction;
     }
-    if (!m.waiting && m.phase > takeoff && m.phase < takeoff + flight && m.hurt <= 0) m.x += m.dir * dt * (awake ? 76 : 36);
+    if (!stunned && !repelled && !m.waiting && m.phase > takeoff && m.phase < takeoff + flight && m.hurt <= 0) {
+      const airborne=Math.min(dt, m.phase-takeoff);
+      m.x += (m.hopVx??0)*airborne;
+    }
     // Perception controls the chase distance. Only the protected home is a hard boundary.
     m.x += m.knock * dt;
     if (m.home > 270) m.x = max(m.x, 270 + slimeWidth);
@@ -1025,6 +1032,7 @@ function tickMobs(g, dt, night) {
     const landed = Number.isFinite(boundary) && nextY >= body.y && nextY >= boundary;
     const ceiling = Number.isFinite(boundary) && nextY < body.y && nextY <= boundary;
     const feet = landed || ceiling ? boundary : nextY;
+    if (landed && !m.grounded && m.jumpClip==='attack') m.splat=.22;
     if (landed || ceiling) m.vy = 0;
     m.grounded = landed;
     m.y = feet + hop(m);

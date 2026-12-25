@@ -35,13 +35,24 @@ export function strikePoise(m,stats) {
   if (m.hp<=0 || m.stun>0 || m.stunGuard>0) return false;
   m.poiseDamage=(m.poiseDamage||0)+1;
   if (m.poiseDamage+1e-9<poiseLimit(m,stats)) return false;
+  stunMob(m);
+  m.ai=null;
+  return true;
+}
+
+function stunMob(m) {
   m.poiseDamage=0;
   m.stun=.5;
   m.stunGuard=1;
   m.warning=m.attacking=false;
-  m.ai=null;
   m.knock=0;
-  return true;
+}
+
+export function wallStun(m) {
+  if(!m.stunGuard) stunMob(m);
+  m.ai.state='recover';
+  m.ai.time=0;
+  m.warning=m.attacking=false;
 }
 
 export function stunHero(h,stats) {
