@@ -1,3 +1,4 @@
+import { mimicItems } from './gear.js';
 // Canonical names double as station requirements in the recipe book.
 export const stationNames = Object.freeze({
   workbench:'верстак', furnace:'печь', anvil:'наковальня', sawmill:'лесопилка', loom:'ткацкий станок',
@@ -17,6 +18,10 @@ export const workshopNames = {
 export const workshopCategories = {fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
   soup:'produce', lens:'building', deepAlloy:'ores', enchantBlank:'alchemy'};
+for (const [id,item] of Object.entries(mimicItems)) {
+  workshopNames[id]=item.name;
+  workshopCategories[id]='weapons';
+}
 for (const [id,label] of Object.entries(stationNames)) {
   workshopNames[id] = label[0].toUpperCase()+label.slice(1);
   workshopCategories[id] = 'fixtures';

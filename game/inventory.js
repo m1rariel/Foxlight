@@ -1,3 +1,5 @@
+import { syncMimicGear } from './vitals.js';
+import { gearItems } from './gear.js';
 import { workshopNames } from './workshop.js';
 import { discoverMaterial } from './recipe-discovery.js';
 import { ITEMS } from './catalog.js';
@@ -12,8 +14,9 @@ const pendingApple = new WeakSet();
 const names = { ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
   plank:'Доска', furnace:'Печь', anvil:'Наковальня', ironOre:'Железная руда', iron:'Железо', nail:'Гвозди',
   fence:'Забор', paving:'Мощение', campfire:'Костёр', apple:'Яблоко', dirt:'Земля', ore:'Руда', rareOre:'Редкая руда', chest:'Сундук', workbench:'Верстак' };
-const tools = { sword:0, pickaxe:1, axe:2, seeds:3, apple:4, dirt:1, stone:1 };
+const tools = { fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, apple:4, dirt:1, stone:1 };
 export const itemSection = id => equipment.includes(id) ? 'equipment' : materials.includes(id) ? 'materials' : null;
+export const packSection = id => Object.hasOwn(gearItems,id)?'equipment':itemSection(id);
 const fields = {dirt:'dirt',ore:'ore',rareOre:'rareOre',apple:'fruit',chest:'chestKits',workbench:'workbenchKits'};
 const starter = item => ({item,count:1,instanceId:'starter:'+item});
 
@@ -137,6 +140,7 @@ export function restoreInventory(g, saved) {
 
 export function syncInventory(g) {
   if (!g.pack) return restoreInventory(g);
+  syncMimicGear(g);
   if (g.knownRecipes) for (const cell of g.pack.cells) if (cell) discoverMaterial(g, cell.item);
   if (pendingApple.has(g) && !g.pack.quick[4]) g.pack.quick[4]=refFor(g.pack,'apple');
   if (g.h && g.quickSlot>=0 && !g.pack.quick[g.quickSlot]) resetSelection(g);

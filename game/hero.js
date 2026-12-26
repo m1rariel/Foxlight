@@ -109,7 +109,7 @@ function limb(b, x, y, u, v, thick, c, edge = dark) {
   b.line(x, y, u, v, edge, thick + 2);
   b.line(x, y, u, v, c, thick);
 }
-export function equipment(b, x, y, a, tool, k = 1) {
+export function equipment(b, x, y, a, tool, k = 1, fangBlade = false) {
   const tip = (d, side = 0) => [x + k * (cos(a) * d - sin(a) * side), y + k * (sin(a) * d + cos(a) * side)];
   const line = (i, j, s, col) => b.line(...tip(i), ...tip(j), col, max(1, round(s * k)));
   const edge = (i, j, h, col, s = 1) => b.line(...tip(i, h), ...tip(j, h), col, s);
@@ -122,7 +122,11 @@ export function equipment(b, x, y, a, tool, k = 1) {
     blade(dark, [20, -3], [31, 0], [20, 4]);
     blade('679cc0', [6, -2], [21, -2], [28, 0], [21, 2], [6, 2]);
     blade('efffff', [6, -2], [21, -2], [28, 0], [6, 0]);
-    edge(10, 21, 0, '75e8ed');
+    edge(10, 21, 0, fangBlade ? 'ffbd4a' : '75e8ed');
+    if(fangBlade)for(const d of [11,17,23]) {
+      blade(dark,[d-3,1],[d+2,1],[d-3,6]);
+      blade('fff0bf',[d-2,1],[d+1,1],[d-2,4]);
+    }
     for (let i of [5, 6]) {
       b.line(...tip(i, -5), ...tip(i, 5), dark, 3);
       b.line(...tip(i, -4), ...tip(i, 4), 'f8b937', 2);
@@ -333,8 +337,8 @@ export function drawHero(b, h, x, y, t) {
     limb(q, kneeX, kneeY, fx, fy - 3, 3, '32546c');
     q.r(fx - 3, fy - 5, 6, 5, dark);
     q.r(fx - 2, fy - 4, 7, 4, dark);
-    q.r(fx - 2, fy - 4, 4, 3, front ? 'a95339' : '7c3640');
-    q.r(fx, fy - 3, 4, 2, front ? 'd88540' : 'a45338');
+    q.r(fx - 2, fy - 4, 4, 3, h.springBoots ? '296787' : front ? 'a95339' : '7c3640');
+    q.r(fx, fy - 3, 4, 2, h.springBoots ? '65d8d1' : front ? 'd88540' : 'a45338');
     q.r(fx - 2, fy - 5, 5, 1, 'f6a449');
   }
   foot(false);
@@ -356,7 +360,8 @@ export function drawHero(b, h, x, y, t) {
     q.line(u - 4, shoulder, elbowX, elbowY, sleeve[1], 2);
     limb(q, elbowX, elbowY, handX, handY, 4, '81363b');
     q.line(elbowX, elbowY - 1, handX, handY - 1, 'de7335', 2);
-    if (held < 3) equipment(q, handX, handY, ang, held);
+    if (held < 3) equipment(q, handX, handY, ang, held, 1, h.fangBlade);
+    if(h.goldGlove)q.oval(handX,handY,2,2,'ffcd53');
     q.oval(handX, handY, 3, 3, dark);
     q.oval(handX, handY, 2, 2, 'a15738');
     q.r(handX - 1, handY - 2, 3, 2, 'fbc468');

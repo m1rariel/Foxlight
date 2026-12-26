@@ -1,3 +1,4 @@
+import { syncMimicGear } from './vitals.js';
 import { locateRecipe, markRecipesRead, navigateBook, recipePageEntries, resetBook } from './recipe-book.js';
 export { markRecipesRead, recipePageEntries } from './recipe-book.js';
 import { isStationKit } from './workshop.js';
@@ -9,7 +10,7 @@ import { cursorClick } from './stack-cursor.js';
 import { stash } from './chest-transfer.js';
 import { changeGear, gearItems } from './gear.js';
 import { expand, sortBackpack } from './backpack.js';
-import { activateTool, itemSection, itemName, bindQuick, quickItem, resetSelection, toolFor } from './inventory.js';
+import { activateTool, packSection, itemName, bindQuick, quickItem, resetSelection, toolFor } from './inventory.js';
 
 // Quick slots select existing actions. Costs and timing stay in the simulation.
 export function selectSlot(g, app, index) {
@@ -46,6 +47,7 @@ function editGear(g, app, id, secondary) {
     return false;
   }
   g.gear = next;
+  syncMimicGear(g);
   if (hand && item) activateTool(g, item);
   else if (hand && g.h.tool === toolFor(old)) resetSelection(g);
   app.packSelection = null;
@@ -245,6 +247,6 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
   const slot = Number(id.slice(5));
   if (slot>=g.pack.cells.length) return false;
   const stack = g.pack.cells[slot];
-  if (stack && app.packFilter && app.packFilter !== 'all' && itemSection(stack.item)!==app.packFilter) return false;
+  if (stack && app.packFilter && app.packFilter !== 'all' && packSection(stack.item)!==app.packFilter) return false;
   return cursorClick(g,app,null,false,slot,secondary,modifiers);
 }

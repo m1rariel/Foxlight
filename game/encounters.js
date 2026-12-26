@@ -14,7 +14,7 @@ const offscreen=(p,v)=>p.x<v.x-48||p.x>v.x+v.width+48||p.y<v.y-48||p.y>v.y+v.hei
 export const health=id=>id && id!=='slime' ? mobStats[id].hp : 3;
 
 export function creature(id,x,y,zone) {
-  return {id,x,y,home:x,homeY:y,zone,hp:health(id),dir:-1,phase:0,vy:0,
+  return {id,x,y,home:x,homeY:y,zone,hp:health(id),maxHp:health(id),dir:-1,phase:0,vy:0,
     grounded:!mobStats[id]?.fly,respawn:0,hurt:0,freeze:0,knock:0,heard:null,away:0};
 }
 
@@ -53,6 +53,7 @@ export function startEncounters(g,save) {
     }
     if(['crab','hedgehog','stump','scarab','snail','mimic'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
       m.shellRemainder=a.shellRemainder;
+    if(Number.isInteger(a.swordRemainder) && valid(a.swordRemainder,-500,499))m.swordRemainder=a.swordRemainder;
     if(a.id==='crab' && Number.isInteger(a.armorRemainder) && valid(a.armorRemainder,-50,49))
       m.armorRemainder=a.armorRemainder;
     Object.assign(m,{home:a.home,homeY:a.homeY,hp:a.hp,dir:a.dir===0?0:a.dir===1?1:-1,
@@ -70,6 +71,7 @@ export function saveEncounters(g) {
   const live=g.slimes.filter(m=>m.respawn<=0).map(m=>({
     id:m.id,zone:m.zone,x:m.x,y:m.y-hop(m),home:m.home,homeY:m.homeY,hp:m.hp,
     ...(m.id==='mimic'?{awake:!!m.awake,elite:!!m.elite}:{}),
+    ...(m.swordRemainder ? {swordRemainder:m.swordRemainder} : {}),
     ...(m.armorRemainder ? {armorRemainder:m.armorRemainder} : {}),
     ...(m.shellRemainder ? {shellRemainder:m.shellRemainder} : {}),
     dir:m.dir,patrolDir:m.patrolDir,away:m.away,tutorial:!!m.tutorial,

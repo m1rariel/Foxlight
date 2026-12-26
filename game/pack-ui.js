@@ -2,7 +2,7 @@ import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
 import { MAX_SLOTS } from './backpack.js';
-import { inventoryView, itemName, itemSection } from './inventory.js';
+import { inventoryView, itemName, packSection } from './inventory.js';
 import { RARITIES, rarityFor } from './rarity.js';
 import { text } from './type.js';
 import { gearPanel } from './gear-ui.js';
@@ -146,7 +146,7 @@ function packGrid(b, pack, app, button, filter, x, y) {
   for (const [slot, source] of pack.cells.entries()) {
     const cx = x + (slot % columns) * columnPitch;
     const cy = y + floor(slot / columns) * rowPitch;
-    if (source && filter !== 'all' && itemSection(source.item) !== filter) {
+    if (source && filter !== 'all' && packSection(source.item) !== filter) {
       b.shade(cx, cy, cellWidth, cellHeight, '181222', 0.68);
       b.r(cx + 1, cy + cellHeight - 1, cellWidth - 2, 1, '4c3548');
       continue;
