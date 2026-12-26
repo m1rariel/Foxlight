@@ -1,3 +1,4 @@
+import { drawHunter } from './frost-hunters.js';
 import { drawFrostAir } from './frost-air.js';
 import { drawHeavy } from './frost-heavy.js';
 import { drawMantis } from './fungal-mantis.js';
@@ -186,6 +187,7 @@ export function renderer() {
         if(m.id==='ibex'||m.id==='golem') drawHeavy(b,m,x,feet,cam,g);
         if(!m.stun && !m.freeze) {
           if(m.id==='owl'||m.id==='bat') drawFrostAir(b,m,x,feet,cam,g);
+          if(m.id==='leopard'||m.id==='centipede') drawHunter(b,m,x,feet,cam,g);
           if(m.id==='mantis') drawMantis(b,m,x,feet,cam,g);
           if(m.id==='mole') drawMole(b,m,x,feet,cam,g);
           if(m.id==='snail'||m.id==='jelly') drawCanopy(b,m,x,feet);

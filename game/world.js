@@ -1,3 +1,4 @@
+import { hunterDamage } from './frost-hunters.js';
 import { heavyDamage } from './frost-heavy.js';
 import { parrySword } from './fungal-mantis.js';
 import { snailDamage, tickTrail } from './fungal-canopy.js';
@@ -441,9 +442,10 @@ function gain(g, id, x, y) {
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
   return true;
 }
-function damageMob(g, m, y, dir, power) {
+function damageMob(g, m, y, dir, power, impactX=g.h.x) {
   m.hitAt = g.t;
   power=m.id==='golem' ? heavyDamage(m,power) :
+    m.id==='centipede' ? hunterDamage(m,power,impactX) :
     m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
   if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (g.h.x-m.x)*m.dir>=0)))
     chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
@@ -550,7 +552,7 @@ function tickSparks(g, dt) {
     }
     if (crossesGround(g, spark, impact)) return false;
     if (hit) {
-      damageMob(g, hit, hitY, sign(spark.dx) || 1, spark.power);
+      damageMob(g, hit, hitY, sign(spark.dx) || 1, spark.power,spark.x+spark.dx*impact);
       return false;
     }
     spark.x += spark.dx * distance;
@@ -1097,7 +1099,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
     if (m) m.didHit=true;
     if (m?.id==='bat' && m.ai?.frostAirMove==='wave') applyCondition(h,'slow');
     if (m && ((m.id==='scorpion' && stats.action==='point') ||
-        (m.id==='centipede' && stats.action==='stretch'))) applyCondition(h,'poison');
+        (m.id==='centipede' && m.ai?.hunterMove==='jaws'))) applyCondition(h,'poison');
     if(m && (m.id!=='boar' || !m.ai?.move || m.ai.move==='charge') &&
        (m.id!=='doll' || m.ai?.move==='overhead')) stunHero(h,stats);
     h.hurt=0.27;

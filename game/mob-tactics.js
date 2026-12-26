@@ -4,7 +4,7 @@ const slow={speed:.55,rate:.75}, normal={speed:.85,rate:1}, fast={speed:1.08,rat
 const predator={speed:1.25,rate:1.55}, rush={speed:1.8,rate:2};
 
 export function pursuitPace(m,s,seen) {
-  if(m.id==='leopard') return m.hp<=s.hp*.3 ? predator : fast;
+  if(m.id==='leopard') return m.hp<=(m.maxHp??s.hp)*.3 ? predator : fast;
   if(m.id==='hound') return seen.retreating ? predator : fast;
   if(m.id==='doll' && m.hp<=s.hp*.5) return fast;
   if(['wasp','dragonfly','magpie','bat'].includes(m.id)) return fast;
