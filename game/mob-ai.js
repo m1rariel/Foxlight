@@ -1,3 +1,4 @@
+import { canopyStep, canopyContact } from './fungal-canopy.js';
 import { sporeRate } from './spores.js';
 import { capStep, capContact } from './fungal-caps.js';
 import { jungleAirStep, jungleAirContact } from './jungle-air.js';
@@ -160,7 +161,8 @@ const marsh={step:marshStep,contact:marshContact};
 const jungleAir={step:jungleAirStep,contact:jungleAirContact};
 const armor={step:armorStep,contact:armorContact};
 const caps={step:capStep,contact:capContact};
-const actions={amanita:caps,puffball:caps,heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
+const canopy={step:canopyStep,contact:canopyContact};
+const actions={snail:canopy,jelly:canopy,amanita:caps,puffball:caps,heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
   frog:marsh,leech:marsh,wasp:air,magpie:air,boar:forest,stump:forest,hedgehog:{step:thornStep,contact:thornContact}};
 
 function advance(g,m,s,dt,night) {
@@ -337,7 +339,7 @@ export function mobPose(m,now) {
     if((m.id==='frog' && a.move==='leap') || m.id==='amanita')
       return {state:'attack',seconds:Math.min(10,1+8*a.time/a.duration)/24};
     if(m.id==='frog' && a.move==='splash') return {state:'attack',seconds:(9+2*a.time/.2)/24};
-    if(m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
+    if(a.canopyMove || m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
       return {state:'attack',seconds:.5*a.time/a.duration};
     const pace=rushPace(m,mobStats[m.id]);
     const rate=pace?pace.rate*runSpeed/strideLength*12/(m.id==='mimic'?40:24):1;
