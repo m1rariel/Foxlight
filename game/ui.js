@@ -6,7 +6,7 @@ import { drawHero, equipment } from './hero.js';
 import { apple, sprout } from './props.js';
 import { time, promptFor, ready } from './world.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
-import { dashCost, heartHP, maxVitals } from './vitals.js';
+import { dashCost, heartHP, maxVitals, healthLimit } from './vitals.js';
 import { PROFESSIONS, LEVEL_THRESHOLDS, MAX_LEVEL, levelFor } from './professions.js';
 import { characters } from './characters.js';
 import { names as biomeNames, landscapeAt } from './biomes.js';
@@ -139,7 +139,7 @@ function top(b, g, app) {
   const healthY = active ? 15 : y;
   panel(b, x, active ? 17 : y, 134, active ? 42 : 47);
   text(b, String(Math.ceil(g.h.hp)), x + 24, healthY + 9, 'ff9283', 1);
-  for (let i = 0; i < maxVitals.hp / heartHP; i++)
+  for (let i = 0; i < healthLimit(g.h) / heartHP; i++)
     heart(b, x + 28 + i * 16, healthY + 7, g.h.hp - i * heartHP);
   reserve(b, x + 8, healthY + 21 + (active ? 0 : 2), 'Мана', g.h.mana, maxVitals.mana, 'a495ff');
   reserve(b, x + 8, healthY + 31 + (active ? 0 : 3), 'Выносливость', g.h.stamina, maxVitals.stamina, '8bdd83');

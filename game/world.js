@@ -1,3 +1,4 @@
+import { swordDamage, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { lostHound } from './desert-hound.js';
 import { tickBalls } from './desert-ball.js';
 import { parrySword } from './fungal-mantis.js';
@@ -32,7 +33,7 @@ import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked 
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
 import { SPAWN, BEACON, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
-import { dashCost, heartHP, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, savedHealth, spend } from './vitals.js';
+import { dashCost, heartHP, healthLimit, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
   createProfessions,
@@ -102,7 +103,7 @@ function makeSlimes() {
     phase: mod(0.06 + i * 0.43, 1.8),
     knock: 0,
     hurt: 0,
-    hp: 3,
+    hp: 3, maxHp:3,
     dir: -1,
     respawn: 0,
     freeze: 0,
@@ -174,6 +175,7 @@ export function createGame(save, species, spec) {
     stations: [],
     recipeNotice: 0,
     chestKits: 0,
+    combatSeed: requested?.seed ?? 115,
     coins: 0,
     coinDrops: [],
     shake: 0,
@@ -226,6 +228,8 @@ export function createGame(save, species, spec) {
       sane(save.fruit, 0, maxResourceCount)
     ) {
       g.gear = restoreGear(save.gear);
+      if(Number.isInteger(save.combatSeed) && sane(save.combatSeed,0,0xffffffff)) g.combatSeed=save.combatSeed;
+      if(Number.isInteger(save.coinFifths) && save.coinFifths>0 && save.coinFifths<5) g.coinFifths=save.coinFifths;
       if (Number.isInteger(save.workbenchKits) && sane(save.workbenchKits,0,maxResourceCount))
         g.workbenchKits = save.workbenchKits;
       if (Array.isArray(save.workbenches)) {
@@ -250,7 +254,7 @@ export function createGame(save, species, spec) {
       if (Number.isSafeInteger(save.coins) && save.coins >= 0) g.coins = save.coins;
       if (Array.isArray(save.coinDrops)) {
         g.coinDrops = save.coinDrops.filter(d => sane(d?.x,g.map.west,g.map.east) &&
-          sane(d.y,g.map.top+8,g.map.bottom) && (d.coin !== false || d.spark === true))
+          sane(d.y,g.map.top+8,g.map.bottom) && (d.coin !== false || d.spark === true || savedTreasure(d).treasure))
           .map(d => ({...savedDrop(d),vy:0}));
       }
       if (Number.isInteger(save.dirt) && sane(save.dirt, 0, maxResourceCount)) g.dirt = save.dirt;
@@ -312,8 +316,9 @@ export function createGame(save, species, spec) {
   if (!g.encounters) for (const m of g.slimes) settleSlime(g, m);
   return g;
 }
-function savedDrop({x,y,coin,spark}) {
-  return {x,y,...(coin === false && {coin:false}),...(spark === true && {spark:true})};
+function savedDrop(drop) {
+  const {x,y,coin,spark}=drop;
+  return {x,y,...savedTreasure(drop),...(coin === false && {coin:false}),...(spark === true && {spark:true})};
 }
 export function snapshot(g) {
   const { h } = g;
@@ -335,11 +340,13 @@ export function snapshot(g) {
     ...(g.stations.length && {stations:g.stations.map(s=>({...s}))}),
     ...(g.chestKits && {chestKits:g.chestKits}),
     ...(Object.keys(g.gear).length && {gear:{...g.gear}}),
+    combatSeed:g.combatSeed,
+    ...(g.coinFifths && {coinFifths:g.coinFifths}),
     ...(g.coins && {coins:g.coins}),
     ...(g.coinDrops.length && {coinDrops:g.coinDrops.map(savedDrop)}),
     ...(g.rareOre ? { rareOre: g.rareOre } : {}),
     ...(g.ore ? { ore: g.ore } : {}),
-    hp: h.hp || maxVitals.hp,
+    hp: h.hp || healthLimit(h),
     hpUnit: 'hp',
     ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     mana: h.hp > 0 ? h.mana : maxVitals.mana,
@@ -437,7 +444,7 @@ function gain(g, id, x, y) {
     tell(g, 'В рюкзаке нет места');
     return;
   }
-  number(g, x, y - 37, '+1 ' + ITEMS[id].name);
+  number(g, x, y - 37, '+1 ' + itemName(id));
   fx(g, 'loot', x, y + 8);
   sound(g, 'loot');
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
@@ -467,8 +474,12 @@ function damageMob(g, m, y, dir, power) {
     fx(g, 'poof', m.x, y);
     recordDefeat(g,m,y);
     const spark = (!m.id || m.id==='slime') && !gain(g, 'spark', m.x, y);
-    if (mobStats[m.id]?.heavy) g.coinDrops.push({x:m.x-5,y,vy:0});
-    g.coinDrops.push({x:m.x, y, vy:0, ...(spark && {spark:true})});
+    victoryHeal(g);
+    if(m.id==='mimic') g.coinDrops.push(mimicDrop(g,m.x,y));
+    else {
+      if (mobStats[m.id]?.heavy) g.coinDrops.push({x:m.x-5,y,vy:0});
+      g.coinDrops.push({x:m.x, y, vy:0, ...(spark && {spark:true})});
+    }
     chips(g, m.x, y - 13, ['9cfdf8', 'ffc644', 'ec89ff'], 15);
   }
 }
@@ -490,7 +501,7 @@ function hurtMobs(g, h, power) {
     }
     g.shake = 0.115;
     g.stop = 0.061;
-    damageMob(g, m, y, h.face, power);
+    damageMob(g, m, y, h.face, swordDamage(m,power,h));
   }
 }
 function castSpark(g, { x: aimX, y: aimY }) {
@@ -590,9 +601,9 @@ function interact(g, h, a) {
   }
   if (!target) {
     if (a.tool === 4) {
-      if (h.hp === maxVitals.hp) tell(g, 'Здоровье полное');
+      if (h.hp === healthLimit(h)) tell(g, 'Здоровье полное');
       else if (removeStock(g, 'apple', 1)) {
-        h.hp = min(maxVitals.hp, h.hp + 2 * heartHP);
+        h.hp = min(healthLimit(h), h.hp + 2 * heartHP);
         sound(g, 'eat');
         fx(g, 'loot', h.x, h.y);
       } else tell(g, 'Нет яблок');
@@ -786,7 +797,7 @@ function tickPlayer(g, dt, input) {
       h.face=-wall;
     }
     if (h.species==='rabbit') h.leap=h.y;
-    h.vy = -282;
+    h.vy = jumpVelocity(h,-282);
     jumped = true;
     jumpGrab(g);
     h.grounded = false;
@@ -807,7 +818,7 @@ function tickPlayer(g, dt, input) {
   const a = h.action;
   if (a) {
     const was = a.t;
-    a.t += a.tool === 0 ? dt * attackRate(h) : dt;
+    a.t += a.tool === 0 ? dt * attackRate(h) * gloveRate(h) : dt;
     if (a.tool === 0 && was < 0.12 && a.t >= 0.12) {
       fx(g, 'slash', h.x, h.y + 5, h.face);
       sound(g, 'swing');
@@ -941,12 +952,14 @@ function tickDrops(g, dt) {
         abs(h.x - drop.x) > 18 || abs(h.y - 16 - (drop.y - 4)) > 20) return true;
     if (drop.coin !== false && g.coins < Number.MAX_SAFE_INTEGER) {
       drop.coin = false;
-      g.coins++;
-      number(g,drop.x,drop.y - 25,'+1 монета','ffcb62');
+      const paid=enemyCoins(g,drop.amount??1);
+      delete drop.amount;
+      number(g,drop.x,drop.y - 25,'+'+paid+' мон.','ffcb62');
       sound(g,'loot');
     }
     if (drop.spark && stockRoom(g, 'spark') && gain(g, 'spark', drop.x, drop.y)) delete drop.spark;
-    return drop.coin !== false || drop.spark === true;
+    if(drop.treasure && stockRoom(g,drop.treasure) && gain(g,drop.treasure,drop.x,drop.y))delete drop.treasure;
+    return drop.coin !== false || drop.spark === true || !!drop.treasure;
   });
 }
 
@@ -962,7 +975,7 @@ function tickMobs(g, dt, night) {
     if (m.respawn > 0) {
       m.respawn -= dt;
       if (m.respawn <= 0) {
-        Object.assign(m, { x: m.home, hp: 3, hurt: 0, knock: 0, freeze: 0 });
+        Object.assign(m, { x: m.home, hp: 3, swordRemainder:0, hurt: 0, knock: 0, freeze: 0 });
         settleSlime(g, m);
       }
       continue;

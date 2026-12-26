@@ -92,16 +92,17 @@ test('Real sword kills award coins by weight, only slimes supply the Spark, no r
     tick(g,STEP,{press:true,attack:true});
     advance(g,60);
     assert.equal(m.hp,0,id);
-    const count=mobStats[id]?.heavy?2:1;
+    const count=id==='mimic'?1:mobStats[id]?.heavy?2:1;
     assert.equal(g.coinDrops.length,count,id);
     assert.equal(g.bag[3],id==='slime'?1:0,id);
     const loaded=createGame(snapshot(g));
     assert.equal(loaded.slimes.length,0);
     assert.equal(loaded.encounters.avoid.length,1);
     for(let i=0;i<45;i++) tick(loaded,STEP,{right:true});
-    assert.equal(loaded.coins,count,id);
+    const coins=id==='mimic'?g.coinDrops[0].amount:count;
+    assert.equal(loaded.coins,coins,id);
     assert.equal(loaded.coinDrops.length,0);
-    assert.equal(createGame(snapshot(loaded)).coins,count);
+    assert.equal(createGame(snapshot(loaded)).coins,coins);
   }
 });
 

@@ -17,7 +17,17 @@ export const gearSlots = [
   { id: 'backpack', label: 'Рюкзак' },
 ];
 
+export const mimicItems = {
+  greedRing: { name: 'Кольцо жадности', effect: '+20% монет с врагов', slots: ['ring1', 'ring2'] },
+  springBoots: { name: 'Прыгучие сапоги', effect: '+15% к высоте прыжка', slots: ['feet'] },
+  fangBlade: { name: 'Зубастый клинок', effect: '+25% по раненым', slots: ['mainHand', 'offHand'] },
+  mimicNecklace: { name: 'Ожерелье мимика', effect: '10% на +10 HP за победу', slots: ['amulet'] },
+  goldGlove: { name: 'Золотая перчатка', effect: '+10% к скорости атак', slots: ['gloves'] },
+  mimicHeart: { name: 'Сердце мимика', effect: '+20 HP', slots: ['accessory1', 'accessory2', 'accessory3'] },
+};
+
 export const gearItems = {
+  ...mimicItems,
   sword: { name: 'Меч', effect: 'Удар мечом', slots: ['mainHand', 'offHand'] },
   pickaxe: { name: 'Кирка', effect: 'Добыча камня', slots: ['mainHand', 'offHand'] },
   axe: { name: 'Топор', effect: 'Рубка деревьев', slots: ['mainHand', 'offHand'] },

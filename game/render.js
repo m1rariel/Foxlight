@@ -1,3 +1,4 @@
+import { craftIcon } from './discovery-art.js';
 import { drawDisguise, drawMimic } from './desert-mimic.js';
 import { drawHound } from './desert-hound.js';
 import { drawRuins } from './desert-ruins.js';
@@ -161,6 +162,7 @@ export function renderer() {
     for (const drop of g.coinDrops) {
       const x = round(drop.x - cam), y = round(drop.y) - 5;
       if (x < -5 || x > width + 5) continue;
+      if(drop.treasure) craftIcon(b,x,y-(drop.coin===false?0:12),drop.treasure);
       if (drop.coin !== false) {
         b.oval(x,y,4,5,'54283a');
         b.oval(x,y,3,4,'ef902a');
