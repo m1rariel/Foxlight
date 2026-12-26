@@ -125,7 +125,7 @@ export function ruinsContact(g,m) {
   return hit;
 }
 
-export function drawRuins(b, m, x, feet, cam, g) {
+export function drawRuins(b, m, x, feet, cam, g, trails=true) {
   if (!belongs(m) || m.hp <= 0 || m.respawn > 0 || m.freeze > 0 || m.stun > 0) return;
   const a = m.ai;
   if (!a?.ruinsMove) return;
@@ -140,7 +140,7 @@ export function drawRuins(b, m, x, feet, cam, g) {
       b.line(x + d * 6, feet - 17, x + d * 10, feet - 11, c);
     } else if (m.attacking) {
       b.line(x + d * 3, feet - 7, x + d * 19, feet - 2, c, 2);
-      for (let i = 0; i < 3; i++) b.line(x - d * (12 + i * 6), feet - 2 + i * 2, x - d * (17 + i * 6), feet + i * 2, "b49560");
+      if(trails) for (let i = 0; i < 3; i++) b.line(x - d * (12 + i * 6), feet - 2 + i * 2, x - d * (17 + i * 6), feet + i * 2, "b49560");
     }
   } else if (a.state === "shell") {
     b.line(x - 14, feet - 5, x - 10, feet - 20, c, 2);

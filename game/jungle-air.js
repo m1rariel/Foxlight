@@ -131,7 +131,7 @@ export function jungleAirContact(g,m) {
   return hit;
 }
 
-export function drawJungleAir(b,m,x,feet,cam,g) {
+export function drawJungleAir(b,m,x,feet,cam,g,trails=true) {
   if(!['heron','dragonfly'].includes(m.id) || m.respawn>0 || m.hp<=0 || m.stun>0 || m.freeze>0) return;
   const a=m.ai;if(!a?.jungleMove) return;
   const dir=a.dir||m.dir||1,color=m.id==='heron'?'dcebd3':'f5eaa1';
@@ -156,7 +156,7 @@ export function drawJungleAir(b,m,x,feet,cam,g) {
       }
     } else {
       const speed=Math.hypot(a.vx,a.vy)||1;
-      for(let i=0;i<3;i++) b.line(x-a.vx/speed*(12+i*5),feet-8-a.vy/speed*(12+i*5),
+      if(trails) for(let i=0;i<3;i++) b.line(x-a.vx/speed*(12+i*5),feet-8-a.vy/speed*(12+i*5),
         x-a.vx/speed*(17+i*5),feet-8-a.vy/speed*(17+i*5),i?'7d9e91':color);
       b.line(x+dir*6,feet-8,x+dir*19,feet-5,color);
     }

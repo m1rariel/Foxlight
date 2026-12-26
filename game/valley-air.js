@@ -157,7 +157,7 @@ export function airContact(g,m) {
   return undefined;
 }
 
-export function drawAir(b,m,x,feet,cam,g) {
+export function drawAir(b,m,x,feet,cam,g,trails=true) {
   if(!['wasp','magpie'].includes(m.id) || m.respawn>0 || m.hp<=0 || m.stun>0 || m.freeze>0) return;
   const a=m.ai;
   if(!a?.airMove) return;
@@ -181,7 +181,7 @@ export function drawAir(b,m,x,feet,cam,g) {
       b.line(x+dir*24,feet-7,x+dir*31,feet-14,'bfa6d5');
     } else {
       const speed=Math.hypot(a.vx,a.vy)||1;
-      for(let i=0;i<3;i++) b.line(x-a.vx/speed*(12+i*4),feet-8-a.vy/speed*(12+i*4),
+      if(trails) for(let i=0;i<3;i++) b.line(x-a.vx/speed*(12+i*4),feet-8-a.vy/speed*(12+i*4),
         x-a.vx/speed*(18+i*4),feet-8-a.vy/speed*(18+i*4),i? '887590':color);
       if(wasp && a.airMove!=='feint') b.line(x+dir*8,feet-6,x+dir*16,feet-3,'fff1b5');
     }

@@ -1,3 +1,4 @@
+import { heroNumber } from './combat-numbers.js';
 import { healthLimit } from './vitals.js';
 import { mimicItems } from './gear.js';
 
@@ -48,6 +49,7 @@ export function victoryHeal(g) {
   if(!h.mimicNecklace || h.hp<=0 || combatRoll(g)>=.1)return 0;
   const gain=Math.min(10,healthLimit(h)-h.hp);
   h.hp+=gain;
+  heroNumber(g,gain,'heal');
   return gain;
 }
 

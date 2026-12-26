@@ -32,7 +32,7 @@ export function tickShots(g,dt,onHit) {
   });
 }
 
-export function drawShots(b,g,cam) {
+export function drawShots(b,g,cam,trails=true) {
   for(const p of g.enemyShots??[]) {
     const x=Math.round(p.x-cam), y=Math.round(p.y);
     if(p.kind==='shard') {
@@ -42,12 +42,12 @@ export function drawShots(b,g,cam) {
       b.poly('c47c49',x-dx,y-dy,x-dy*.6,y+dx*.6,x+dx,y+dy);
       b.r(x-1,y-1,2,1,'ffd382');
     } else if(p.kind==='venom' || p.kind==='venomArc') {
-      b.line(x,y,x-p.vx*.055,y-p.vy*.055,'6d9436',3);
+      if(trails)b.line(x,y,x-p.vx*.055,y-p.vy*.055,'6d9436',3);
       b.oval(x,y,4,3,'35422a');
       b.oval(x,y-1,3,2,'b4ea39');
       b.p(x-1,y-2,'ffffb2');
     } else if(p.kind==='mud') {
-      for(let i=1;i<=3;i++) b.oval(x-Math.round(p.vx*i*.025),y-Math.round(p.vy*i*.025),4-i,3-i,'8e6342');
+      if(trails) for(let i=1;i<=3;i++) b.oval(x-Math.round(p.vx*i*.025),y-Math.round(p.vy*i*.025),4-i,3-i,'8e6342');
       b.oval(x,y,5,4,'452f35');
       b.oval(x,y-1,4,3,'956643');
       b.r(x-2,y-3,3,1,'e7bc71');

@@ -275,7 +275,7 @@ function drawTail(b, id, u, v, tail, ax, ay) {
 
 
 const sprite = surface(121, 85);
-export function drawHero(b, h, x, y, t) {
+export function drawHero(b, h, x, y, t, flashes=true) {
   const id = characterFor(h.species).id;
   const { height, width, coat, sleeve, scarf } = outfits[id];
   const q = sprite;
@@ -413,5 +413,5 @@ export function drawHero(b, h, x, y, t) {
   q.r(u - 9 - width, collar + 1, 4, 4, id === 'fox' ? 'b0263a' : scarf[2]);
   q.r(u - 8 - width, collar, 3, 2, 'ffe363');
   if (hx >= 0) arm();
-  b.blit(q, x - X, y - Y, h.face < 0, h.hurt > 0.21);
+  b.blit(q, x - X, y - Y, h.face < 0, flashes && h.hurt > 0.21);
 }

@@ -19,6 +19,7 @@ final class SaveStore {
         case "foxlight.world.v2": name = "world-v2.json"
         case "foxlight.active": name = "active.txt"
         case "foxlight.valley.v1.mute": name = "mute.txt"
+        case "foxlight.combat.v1": name = "combat-v1.json"
         default: name = "valley-v1.json"
         }
         return directory.appendingPathComponent(name)

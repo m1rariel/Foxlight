@@ -1,4 +1,5 @@
-import { mobImpact, parryImpact } from './combat-feedback.js';
+import { combatNumber, heroNumber } from './combat-numbers.js';
+import { mobBarOffset, mobImpact, parryImpact } from './combat-feedback.js';
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
 import { swordDamage, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { lostHound } from './desert-hound.js';
@@ -473,8 +474,9 @@ function damageMob(g, m, y, dir, power, swingHit) {
   hitGrab(g,m);
   fx(g, 'hit', m.x, y + 6, dir);
   sound(g, 'hit');
-  const color=!power || armored?'acb4c1':swingHit?.critical?'ffce52':'fff7e2';
-  number(g, m.x, y - 28, power ? '-'+power : 'Блок', color);
+  if(power>0)m.damagedAt=g.t;
+  const kind=!power || armored?'armor':swingHit?.critical?'critical':'normal';
+  combatNumber(g,m.x,y-mobBarOffset(m)-16,power,kind);
   if (m.hp <= 0) {
     if(m.id==='puffball') lastBurst(g,m);
     if(m.id==='hound') lostHound(g,m);
@@ -611,7 +613,9 @@ function interact(g, h, a) {
     if (a.tool === 4) {
       if (h.hp === healthLimit(h)) tell(g, 'Здоровье полное');
       else if (removeStock(g, 'apple', 1)) {
-        h.hp = min(healthLimit(h), h.hp + 2 * heartHP);
+        const gain=min(healthLimit(h)-h.hp,2*heartHP);
+        h.hp+=gain;
+        heroNumber(g,gain,'heal');
         sound(g, 'eat');
         fx(g, 'loot', h.x, h.y);
       } else tell(g, 'Нет яблок');
@@ -667,12 +671,15 @@ function interact(g, h, a) {
       tell(g, 'Ещё ' + Math.ceil(growth - g.crops[n]) + ' с');
       break;
     case 'home':
-    case 'fire':
+    case 'fire': {
+      const previous=h.hp;
       restoreVitals(h);
+      heroNumber(g,h.hp-previous,'heal');
       fx(g, 'loot', h.x, h.y);
       tell(g, 'Запасы восстановлены');
       sound(g, 'eat');
       break;
+    }
     case 'workshop':
       if (abs(h.y-y)<=12 && abs(h.x-x)<=22 && !blocked(g,x,y,4,12)) tell(g,useWorkshopSite(g,n),2);
       break;
@@ -993,7 +1000,7 @@ function tickMobs(g, dt, night) {
     if (m.respawn > 0) {
       m.respawn -= dt;
       if (m.respawn <= 0) {
-        Object.assign(m, { x: m.home, hp: 3, swordRemainder:0, hurt: 0, knock: 0, freeze: 0 });
+        Object.assign(m, { x: m.home, hp: 3, damagedAt:undefined, lastCombatAt:undefined, swordRemainder:0, hurt: 0, knock: 0, freeze: 0 });
         settleSlime(g, m);
       }
       continue;
@@ -1004,9 +1011,11 @@ function tickMobs(g, dt, night) {
       m.hurt=max(0,m.hurt-dt);
       continue;
     }
+    const beforeHeal=m.hp;
     const stunned=m.freeze>0 || m.stun>0;
     if (m.id && m.id!=='slime') {
       const attack=tickMob(g,m,dt,night);
+      if(m.hp>beforeHeal)combatNumber(g,m.x,m.y-mobBarOffset(m)-16,m.hp-beforeHeal,'heal');
       updateSporeBoost(g,m);
       if (!stunned && !m.ai?.buried) hitHero(g,m,attack);
       continue;
@@ -1026,6 +1035,7 @@ function tickMobs(g, dt, night) {
     const repelled = g.lit && abs(m.x - BEACON) < 82;
     if (repelled || awake) m.heard = null;
     healMobOutOfCombat(m,dt,m.maxHp??3);
+    if(m.hp>beforeHeal)combatNumber(g,m.x,m.y-mobBarOffset(m)-16,m.hp-beforeHeal,'heal');
     // A roaming slime chooses a jump before takeoff. The beacon tutorial
     // and old fixed encounters keep their original idle behaviour.
     const withdrawing = m.perception.withdraw > 0;
@@ -1135,6 +1145,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   const loss=defend(g,m,stats,attack,dx,incomingDamage(h,attack ? Math.round(damage) : max(1,Math.round(damage/2))));
   if(!loss)return;
   h.hp=max(0,h.hp-loss);
+  heroNumber(g,loss);
   if (attack) {
     if (m) m.didHit=true;
     if (m && ((m.id==='scorpion' && m.ai?.venomMove==='sting') ||
@@ -1166,11 +1177,11 @@ function drainHero(g,m) {
   const loss=min(h.hp,incomingDamage(h,1));
   h.hp-=loss;
   if(loss>0)g.heroHitAt=g.t;
-  number(g,h.x,h.y-37,'-'+loss,'cc91ff');
+  heroNumber(g,loss,'periodic');
   const gain=min(loss,(m.maxHp??mobStats[m.id].hp)-m.hp);
   if (gain>0) {
     m.hp+=gain;
-    number(g,m.x,m.y-26,'+'+gain,'93efb9');
+    combatNumber(g,m.x,m.y-mobBarOffset(m)-16,gain,'heal');
   }
   resolveDefeat(g);
 }
@@ -1258,7 +1269,7 @@ export function tick(g, dt, input = {}) {
     if (damage) {
       g.h.hp = max(0, g.h.hp - damage);
       g.heroHitAt=g.t;
-      number(g, g.h.x, g.h.y - 37, '-' + damage, 'cc91ff');
+      heroNumber(g,damage,'periodic');
       resolveDefeat(g);
     }
   }
@@ -1269,6 +1280,8 @@ export function tick(g, dt, input = {}) {
   if (g.enemyShots.length) tickShots(g,dt,shotHit);
   if (g.balls.length) tickBalls(g,dt,shotHit);
   tickMobs(g, dt, night);
+  for(const m of g.slimes)
+    if(Number.isFinite(m.damagedAt) && (m.perception?.engaged || m.attacking || m.warning))m.lastCombatAt=g.t;
   tickDrops(g, dt);
   for (let p of g.particles) {
     p.life -= dt;
