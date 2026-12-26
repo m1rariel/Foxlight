@@ -45,6 +45,9 @@ export function sample(name) {
         play(t + j * 0.75 + 0.285, 1.45, f, f, 0.011, 'bell', 0.03);
       }
     }
+  } else if (name === 'spore') {
+    play(0,.75,110,660,.18,'noise',.12);
+    for (const start of [0,.31,.59]) play(start,.29,750,230,.17,'sine',.01);
   } else if (name === 'howl') {
     play(0, .52, 238, 454, .18, 'sine', .12);
     play(.18, .84, 406, 281, .15, 'sine', .13);

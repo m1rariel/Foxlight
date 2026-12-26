@@ -1,3 +1,4 @@
+import { tickSpores, lastBurst, sporeRate, updateSporeBoost } from './spores.js';
 import { armorDamage } from './jungle-armor.js';
 import { tickShots } from './jungle-shots.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
@@ -181,6 +182,7 @@ export function createGame(save, species, spec) {
     lit: false,
     knowsSpark: false,
     sparks: [],
+    spores: [], sporeSeeds: [], bursts: [],
     enemyShots: [],
     win: 0,
     toast: '',
@@ -442,7 +444,7 @@ function damageMob(g, m, y, dir, power) {
   if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (g.h.x-m.x)*m.dir>=0)))
     chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
   m.hp = max(0,m.hp-power);
-  if (m.warning && (m.id==='leech' || m.ai?.move==='grab' || m.ai?.move==='bubble')) m.hurt=.23;
+  if (m.warning && (m.id==='leech' || m.ai?.move==='grab' || m.ai?.move==='bubble' || (m.id==='puffball' && m.ai?.move==='open'))) m.hurt=.23;
   if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
     // Cancel the jump without moving the physical body to its animation anchor.
     m.y-=hop(m);
@@ -454,6 +456,7 @@ function damageMob(g, m, y, dir, power) {
   sound(g, 'hit');
   number(g, m.x, y - 28, power ? '-'+power : 'Блок', 'fff7e2');
   if (m.hp <= 0) {
+    if(m.id==='puffball') lastBurst(g,m);
     m.respawn = 24;
     fx(g, 'poof', m.x, y);
     recordDefeat(g,m,y);
@@ -961,6 +964,7 @@ function tickMobs(g, dt, night) {
     const stunned=m.freeze>0 || m.stun>0;
     if (m.id && m.id!=='slime') {
       const attack=tickMob(g,m,dt,night);
+      updateSporeBoost(g,m);
       if (!stunned) hitHero(g,m,attack);
       continue;
     }
@@ -1076,7 +1080,7 @@ function shotHit(g,p) {
 function applyHit(g,m,attack,dx) {
   const h=g.h;
   const stats=mobStats[m?.id];
-  const damage=(stats?.damage ?? 1)*heartHP;
+  const damage=(stats?.damage ?? 1)*heartHP*sporeRate(m);
   h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
   if (attack) {
     if (m) m.didHit=true;
@@ -1202,6 +1206,7 @@ export function tick(g, dt, input = {}) {
   }
   if (g.sparks.length) tickSparks(g, dt);
   const night = dark(g) >= 0.5;
+  tickSpores(g,dt);
   if (g.enemyShots.length) tickShots(g,dt,shotHit);
   tickMobs(g, dt, night);
   tickDrops(g, dt);
