@@ -75,33 +75,10 @@ function mimic(p,s) {
 }
 
 function scorpion(p,s) {
-  const y=-12+sin(s.phase), glow='bcfa63'
-  // Tail keys run from the abdomen through the hard ridge to the venom sac.
-  const rest=[[-14,-15],[-21,-19],[-24,-26],[-24,-34],[-22,-42],[-17,-48],[-10,-49]]
-  const arch=[[-14,-15],[-20,-21],[-20,-30],[-15,-37],[-6,-41],[4,-42],[13,-39]]
-  const lash=[[-14,-15],[-8,-22],[-2,-28],[6,-30],[14,-30],[22,-28],[29,-23]]
+  const y=-12+sin(s.phase)
   const tension=s.clip==='attack'?[1,1,1,1,1,1,.95,.8,.55,.3,.1,0][s.i]:s.wind
   const strike=s.hit
-  let u=-10,v=y
-  for(let i=0;i<rest.length;i++) {
-    const mix=k=>rest[i][k]*(1-tension)+arch[i][k]*(tension-strike)+lash[i][k]*strike
-    const x=mix(0)+sin(s.phase+i*.25)*i*.25*(1-strike), h=mix(1)+cos(s.phase)*(1-strike)
-    p.line(u,v,x,h,ink,6)
-    p.line(u,v,x,h,clay[1],3)
-    p.orb(x,h,5,5,night)
-    shape(p,x,h,clay[1],[-4,-2],[-1,-5],[4,-2],[3,2],[-2,3])
-    p.line(x-4,h-2,x-1,h-4,sand[2],2)
-    p.line(x-1,h-4,x+3,h-2,clay[2])
-    p.rect(x-1,h-1,2,3,gold)
-    u=x;v=h
-  }
-  p.orb(u,v,6,5,jade)
-  p.orb(u+2,v+1,3,3,[jade[1],jade[2],glow])
-  const tip=u+7, drop=v+10
-  shape(p,u,v,jade[0],[1,-3],[7,-1],[9,4],[7,10],[4,4],[0,2])
-  p.line(u+5,v,u+7,v+4,glow,2)
-  p.line(u+7,v+4,tip,drop,glow)
-  p.dot(tip,drop,white)
+  if (!s.bodyOnly) scorpionTail(p,s,y,tension,strike)
 
   function legs(side) {
     for(let i=0;i<4;i++) {
@@ -142,6 +119,34 @@ function scorpion(p,s) {
   p.eye(6,y-3,gold,s.blink)
   p.dot(2,y-4,gold)
   claw(1)
+}
+
+function scorpionTail(p,s,y,tension,strike) {
+  const glow='bcfa63'
+  // Tail keys run from the abdomen through the hard ridge to the venom sac.
+  const rest=[[-14,-15],[-21,-19],[-24,-26],[-24,-34],[-22,-42],[-17,-48],[-10,-49]]
+  const arch=[[-14,-15],[-20,-21],[-20,-30],[-15,-37],[-6,-41],[4,-42],[13,-39]]
+  const lash=[[-14,-15],[-8,-22],[-2,-28],[6,-30],[14,-30],[22,-28],[29,-23]]
+  let u=-10,v=y
+  for(let i=0;i<rest.length;i++) {
+    const mix=k=>rest[i][k]*(1-tension)+arch[i][k]*(tension-strike)+lash[i][k]*strike
+    const x=mix(0)+sin(s.phase+i*.25)*i*.25*(1-strike), h=mix(1)+cos(s.phase)*(1-strike)
+    p.line(u,v,x,h,ink,6)
+    p.line(u,v,x,h,clay[1],3)
+    p.orb(x,h,5,5,night)
+    shape(p,x,h,clay[1],[-4,-2],[-1,-5],[4,-2],[3,2],[-2,3])
+    p.line(x-4,h-2,x-1,h-4,sand[2],2)
+    p.line(x-1,h-4,x+3,h-2,clay[2])
+    p.rect(x-1,h-1,2,3,gold)
+    u=x;v=h
+  }
+  p.orb(u,v,6,5,jade)
+  p.orb(u+2,v+1,3,3,[jade[1],jade[2],glow])
+  const tip=u+7, drop=v+10
+  shape(p,u,v,jade[0],[1,-3],[7,-1],[9,4],[7,10],[4,4],[0,2])
+  p.line(u+5,v,u+7,v+4,glow,2)
+  p.line(u+7,v+4,tip,drop,glow)
+  p.dot(tip,drop,white)
 }
 
 function cobra(p,s) {

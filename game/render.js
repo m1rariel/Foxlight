@@ -1,3 +1,5 @@
+import { articulated } from './scorpion-tail.js';
+import { drawVenom } from './desert-venom.js';
 import { drawMantis } from './fungal-mantis.js';
 import { drawMole } from './fungal-mole.js';
 import { drawCanopy, drawTrail } from './fungal-canopy.js';
@@ -170,20 +172,21 @@ export function renderer() {
     }
     drawTrail(b,g,cam);
     for (let m of g.slimes)
-      if (abs(m.x - cam - width / 2) < width / 2 + 54) {
+      if (abs(m.x - cam - width / 2) < width / 2 + (m.id==='scorpion'?90:54)) {
         const x = round(m.x - cam);
         const pose = mobStats[m.id] && m.respawn<=0 && m.hurt<=0 ? mobPose(m,g.t) : slimePose(m,g.t);
         if (!pose) continue;
         const feet = round(m.y-hop(m));
         if (m.respawn <= 0 && !mobStats[m.id]?.fly) b.oval(x, m.y, 12 - round(hop(m) * 0.22), 2, '3c2946');
-        const hidden=(m.ai?.buried || (m.id==='leech' && m.ai?.move==='hide' && m.ai.state==='recover') ||
+        const hidden=(m.ai?.hiddenSand || m.ai?.buried || (m.id==='leech' && m.ai?.move==='hide' && m.ai.state==='recover') ||
           (m.id==='doll' && m.ai?.camouflaged)) &&
           !m.stun && !m.freeze && !m.hurt && m.respawn<=0;
-        if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
+        if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true,articulated(m));
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
           if(m.id==='mantis') drawMantis(b,m,x,feet,cam,g);
           if(m.id==='mole') drawMole(b,m,x,feet,cam,g);
+          if(m.id==='scorpion'||m.id==='cobra') drawVenom(b,m,x,feet,cam,g);
           if(m.id==='snail'||m.id==='jelly') drawCanopy(b,m,x,feet);
           if(m.id==='amanita'||m.id==='puffball') drawCaps(b,m,x,feet);
           if(m.sporeBoost) b.star(x,feet-31,3,'77dbff');
