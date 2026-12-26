@@ -1,3 +1,4 @@
+import { hunterStep, hunterContact } from './frost-hunters.js';
 import { frostAirStep, frostAirContact } from './frost-air.js';
 import { heavyStep, heavyContact } from './frost-heavy.js';
 import { mantisStep, mantisContact } from './fungal-mantis.js';
@@ -168,7 +169,9 @@ const caps={step:capStep,contact:capContact};
 const canopy={step:canopyStep,contact:canopyContact};
 const frostHeavy={step:heavyStep,contact:heavyContact};
 const frostAir={step:frostAirStep,contact:frostAirContact};
-const actions={owl:frostAir,bat:frostAir,
+const hunters={step:hunterStep,contact:hunterContact};
+const actions={leopard:hunters,centipede:hunters,
+  owl:frostAir,bat:frostAir,
   ibex:frostHeavy,golem:frostHeavy,
   mantis:{step:mantisStep,contact:mantisContact},
   mole:{step:moleStep,contact:moleContact},snail:canopy,jelly:canopy,amanita:caps,puffball:caps,heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
@@ -350,7 +353,7 @@ export function mobPose(m,now) {
     if((m.id==='frog' && a.move==='leap') || m.id==='amanita' || a.mantisMove==='jump')
       return {state:'attack',seconds:Math.min(10,1+8*a.time/a.duration)/24};
     if(m.id==='frog' && a.move==='splash') return {state:'attack',seconds:(9+2*a.time/.2)/24};
-    if(a.heavyMove || a.frostAirMove || a.mantisMove || a.moleMove || a.canopyMove || m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
+    if(a.heavyMove || a.frostAirMove || a.hunterMove || a.mantisMove || a.moleMove || a.canopyMove || m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
       return {state:'attack',seconds:.5*a.time/a.duration};
     const pace=rushPace(m,mobStats[m.id]);
     const rate=pace?pace.rate*runSpeed/strideLength*12/(m.id==='mimic'?40:24):1;
