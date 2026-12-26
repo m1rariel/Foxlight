@@ -43,7 +43,7 @@ await build({ entryPoints: ['macos/entry.js'], bundle: true, format: 'iife', pla
   target: 'safari16', charset: 'utf8', legalComments: 'inline', outfile: res + '/valley.js' });
 
 // Prepare native, uncompressed mono PCM from the game's own score.
-for (const id of 'music click jump swing hit hurt mine chop step land plant win loot eat howl'.split(' ')) {
+for (const id of 'music click jump swing hit hurt mine chop step land plant win loot eat howl parry'.split(' ')) {
   const samples = sample(id), size = samples.length * 2, wav = Buffer.alloc(44 + size);
   wav.write('RIFF'); wav.writeUInt32LE(36 + size, 4); wav.write('WAVEfmt ', 8);
   wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);

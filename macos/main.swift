@@ -9,7 +9,7 @@ final class GameView: NSView {
     private var tracking: NSTrackingArea?
     private var scroll = 0.0
     static let keys: [UInt16: String] = [
-        0:"KeyA", 2:"KeyD", 1:"KeyS", 13:"KeyW", 14:"KeyE", 38:"KeyJ", 7:"KeyX",
+        0:"KeyA", 2:"KeyD", 1:"KeyS", 13:"KeyW", 14:"KeyE", 38:"KeyJ", 7:"KeyX", 5:"KeyG",
         45:"KeyN", 11:"KeyB", 48:"Tab", 8:"KeyC", 40:"KeyK", 15:"KeyR",
         12:"KeyQ", 9:"KeyV", 46:"KeyM", 3:"KeyF", 35:"KeyP", 4:"KeyH", 44:"Slash",
         123:"ArrowLeft", 124:"ArrowRight", 125:"ArrowDown", 126:"ArrowUp", 49:"Space",
@@ -57,6 +57,11 @@ final class GameView: NSView {
             failed = true
             DispatchQueue.main.async { [weak self] in self?.onFrameError(error) }
         }
+    }
+    override func flagsChanged(with e: NSEvent) {
+        guard e.keyCode == 56 || e.keyCode == 60 else { return }
+        // AppKit reports the combined state of both Shift keys.
+        engine.send(e.modifierFlags.contains(.shift) ? "keyDown" : "release", "ShiftLeft")
     }
     override func keyDown(with e: NSEvent) {
         guard !e.isARepeat, e.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return }

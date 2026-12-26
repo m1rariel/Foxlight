@@ -96,6 +96,23 @@ const swing = [
   [0.34, 12, -11, 0.38, 3, 3, 3],
   [0.455, 8, -14, -0.43, 0, 0, 0],
 ];
+const reverseSwing = [
+  [0, 8,-14,-.43,0,0,0],
+  [.09, 6,-6,.71,-3,5,2],
+  [.12, 10,-6,.86,-2,6,3],
+  [.18, 19,-18,-.52,5,1,5],
+  [.25, 14,-27,-1.16,4,-1,5],
+  [.455, 8,-14,-.43,0,0,0],
+];
+const overheadSwing = [
+  [0, 8,-14,-.43,0,0,0],
+  [.11,-5,-32,-2.18,-5,3,2],
+  [.15, 9,-33,-1.43,0,-1,4],
+  [.18, 20,-14,.12,6,6,7],
+  [.25, 18,-7,.7,6,7,7],
+  [.42, 15,-9,.43,3,6,5],
+  [.635, 8,-14,-.43,0,0,0],
+];
 const chop = [
   [0, 8, -14, -0.65, 0, 0, 0],
   [0.11, -9, -28, -2.1, -3, 1, 1],
@@ -263,7 +280,7 @@ export function drawHero(b, h, x, y, t) {
   const { height, width, coat, sleeve, scarf } = outfits[id];
   const q = sprite;
   q.data.fill(0);
-  const a = h.action,
+  const a = h.charge ? {tool:0,t:.11,strong:true} : h.action,
     ground = h.grounded,
     run = ground && abs(h.vx) > 8;
   const phase = round(h.stride * 10) / 10,
@@ -273,7 +290,7 @@ export function drawHero(b, h, x, y, t) {
   let pose = [0, 9, -14 + bob, h.tool === 0 ? -0.44 : -0.87, run ? 2 : 0, bob, 0];
   const held = a ? a.tool : h.tool;
   if (a) {
-    if (held <= 2) pose = frame(held === 0 ? swing : chop, a.t);
+    if (held <= 2) pose = frame(held!==0 ? chop : a.strong ? overheadSwing : a.index===2 ? reverseSwing : swing, a.t);
     else
       pose = frame(
         [
@@ -362,6 +379,11 @@ export function drawHero(b, h, x, y, t) {
     q.line(elbowX, elbowY - 1, handX, handY - 1, 'de7335', 2);
     if (held < 3) equipment(q, handX, handY, ang, held, 1, h.fangBlade);
     if(h.goldGlove)q.oval(handX,handY,2,2,'ffcd53');
+    if (h.charge) {
+      q.r(X-10,Y-48,21,4,dark);
+      q.r(X-9,Y-47,round(19*h.charge/.7),2,h.charge>=.7?'fff59d':'ec962f');
+      if(h.charge>=.7) q.star(handX-5,handY-7,3,'fff5bd');
+    }
     q.oval(handX, handY, 3, 3, dark);
     q.oval(handX, handY, 2, 2, 'a15738');
     q.r(handX - 1, handY - 2, 3, 2, 'fbc468');

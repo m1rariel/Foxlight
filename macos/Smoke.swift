@@ -52,6 +52,39 @@ func selfTest() throws {
         let saved = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
         try check((saved["y"] as! Double) < (created["y"] as! Double) - 10, "Held flight")
     }
+    for jumpKey in ["KeyW", "Space"] {
+        let isolated = SaveStore(dir.appendingPathComponent("dash-" + jumpKey))
+        try check(isolated.write("valley", store.read("valley")), "Prepare dash")
+        let runner = try Engine(store: isolated, silent: true)
+        _ = try runner.frame(1)
+        runner.send("keyDown", jumpKey)
+        runner.send("keyDown", "KeyC")
+        for i in 1...5 { _ = try runner.frame(1 + Double(i)*40) }
+        runner.send("release", jumpKey)
+        runner.send("release", "KeyC")
+        runner.send("save")
+        let dashSave = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(abs((dashSave["x"] as! Double)-320) < 0.01 && (dashSave["y"] as! Double) < 190 &&
+                  dashSave["stamina"] as? Int == 4, "Jump and dash " + jumpKey)
+        let resumed = try Engine(store: isolated, silent: true)
+        _ = try resumed.frame(1)
+        resumed.send("keyDown", "KeyC")
+        for i in 1...5 { _ = try resumed.frame(1 + Double(i)*40) }
+        resumed.send("release", "KeyC")
+        resumed.send("save")
+        let again = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(again["stamina"] as? Int == 3, "Repeat dash after reload")
+        resumed.send("keyDown", "ShiftLeft")
+        for i in 6...59 { _ = try resumed.frame(1 + Double(i)*40) }
+        resumed.send("save")
+        let guarded = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(guarded["stamina"] as? Int == 3, "Shift suspends stamina recovery")
+        resumed.send("release", "ShiftLeft")
+        for i in 60...113 { _ = try resumed.frame(1 + Double(i)*40) }
+        resumed.send("save")
+        let rested = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(rested["stamina"] as? Int == 5, "Dash recovery after reload")
+    }
     // Both targets are within reach, so the active slot decides which one is hit.
     do {
         let isolated = SaveStore(dir.appendingPathComponent("tools"))

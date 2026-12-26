@@ -7,6 +7,8 @@ import { snailDamage, tickTrail } from './fungal-canopy.js';
 import { tickSpores, lastBurst, sporeRate, updateSporeBoost } from './spores.js';
 import { armorDamage } from './jungle-armor.js';
 import { tickShots } from './jungle-shots.js';
+import { defend, updateGuard } from './defense.js';
+import { swing, canCancelSwing, chargeWeapon } from './sword.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { forestDamage } from './valley-forest.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
@@ -34,7 +36,7 @@ import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked 
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
 import { SPAWN, BEACON, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
-import { dashCost, heartHP, healthLimit, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, savedHealth, spend } from './vitals.js';
+import { dashTime, dashProtected, recoverStamina, dashCost, heartHP, healthLimit, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
   createProfessions,
@@ -63,8 +65,7 @@ export const ledges = [
 export const STEP = 1 / 120;
 export const actionTime = [0.455, 0.55, 0.55, 0.46, 0.46];
 const contact = [0.18, 0.26, 0.26, 0.15, 0.15];
-const dashTime = 0.18;
-const dashSpeed = 340;
+const dashSpeed = 4*CELL/dashTime;
 export const sparkSpeed = 300;
 export const awakeningDuration = 5;
 const sparkLife = 0.8;
@@ -141,7 +142,9 @@ function makeHero(species) {
     knock: 0,
     queue: 0,
     dash: 0,
+    guarding:false, guardHeld:false, parryTime:0, guardFlash:0, parryFlash:0,
     manaRecovery: 0,
+    staminaRecovery: 0,
     ...maxVitals,
   };
 }
@@ -329,6 +332,7 @@ export function snapshot(g) {
     species: h.species,
     ...(h.species==='cat' ? {lives:g.lives} : {}),
     clock: g.clock,
+    combatSeed: g.combatSeed,
     x: h.hp > 0 ? (g.noclip?.x ?? h.x) : SPAWN,
     y: h.hp > 0 ? (g.noclip?.y ?? h.y) : ground(SPAWN),
     grid: serializeGrid(g.grid),
@@ -341,7 +345,6 @@ export function snapshot(g) {
     ...(g.stations.length && {stations:g.stations.map(s=>({...s}))}),
     ...(g.chestKits && {chestKits:g.chestKits}),
     ...(Object.keys(g.gear).length && {gear:{...g.gear}}),
-    combatSeed:g.combatSeed,
     ...(g.coinFifths && {coinFifths:g.coinFifths}),
     ...(g.coins && {coins:g.coins}),
     ...(g.coinDrops.length && {coinDrops:g.coinDrops.map(savedDrop)}),
@@ -351,6 +354,7 @@ export function snapshot(g) {
     hpUnit: 'hp',
     ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     mana: h.hp > 0 ? h.mana : maxVitals.mana,
+    staminaRecovery: h.hp > 0 ? h.staminaRecovery : 0,
     manaRecovery: h.hp > 0 ? h.manaRecovery : 0,
     stamina: h.hp > 0 ? h.stamina : maxVitals.stamina,
     lit: g.lit,
@@ -451,7 +455,7 @@ function gain(g, id, x, y) {
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
   return true;
 }
-function damageMob(g, m, y, dir, power) {
+function damageMob(g, m, y, dir, power, swingHit) {
   m.hitAt = g.t;
   power=eliteIncoming(m,power);
   power=m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
@@ -459,7 +463,7 @@ function damageMob(g, m, y, dir, power) {
     chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
   m.hp = max(0,m.hp-power);
   if (m.warning && (m.id==='leech' || m.ai?.move==='grab' || m.ai?.move==='bubble' || (m.id==='puffball' && m.ai?.move==='open'))) m.hurt=.23;
-  if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
+  if (strikePoise(m,mobStats[m.id],swingHit?.poise) && (!m.id || m.id==='slime')) {
     // Cancel the jump without moving the physical body to its animation anchor.
     m.y-=hop(m);
     m.phase=0;
@@ -485,7 +489,7 @@ function damageMob(g, m, y, dir, power) {
     chips(g, m.x, y - 13, ['9cfdf8', 'ffc644', 'ec89ff'], 15);
   }
 }
-function hurtMobs(g, h, power) {
+function hurtMobs(g, h, swingHit) {
   for (const m of g.slimes) {
     if (m.respawn > 0) continue;
     const d = (m.x - h.x) * h.face,
@@ -504,7 +508,8 @@ function hurtMobs(g, h, power) {
     }
     g.shake = 0.115;
     g.stop = 0.061;
-    damageMob(g, m, y, h.face, swordDamage(m,power,h));
+    damageMob(g,m,y,h.face,swordDamage(m,swingHit.power,h),swingHit);
+    if(swingHit.strong && m.hp>0)m.knock=h.face*270;
   }
 }
 function castSpark(g, { x: aimX, y: aimY }) {
@@ -599,7 +604,7 @@ function interact(g, h, a) {
     return;
   }
   if (a.tool === 0) {
-    hurtMobs(g, h, a.power);
+    hurtMobs(g, h, a);
     return;
   }
   if (!target) {
@@ -728,7 +733,7 @@ function begin(g, input) {
     active = target.slot;
     if (abs(target.x - h.x) > 2) h.face = sign(target.x - h.x);
   } else if (input.aim != null) h.face = sign(input.aim - h.x) || h.face;
-  h.action = { t: 0, tool: active, target, face: h.face, power:active===0 ? attackPower(h) : 1 };
+  h.action = active===0 ? swing(g) : {t:0,tool:active,target,face:h.face};
   h.queue = 0;
 }
 function queueAction(h, { use, aim, slash, dash, block }) {
@@ -786,10 +791,6 @@ function tickPlayer(g, dt, input) {
   h.land = max(0, h.land - dt);
   h.hurt = max(0, h.hurt - dt);
   h.inv = h.inv <= dt + 1e-9 ? 0 : h.inv - dt;
-  if (h.dash > 0) {
-    h.dash = max(0, h.dash - dt);
-    if (h.dash === 0) h.vx = limit(h.vx, -runSpeed, runSpeed);
-  }
   if (input.jump) h.buffer = 0.14;
   if (h.grounded) h.coyote = 0.09;
   h.coyote = max(0, h.coyote - dt);
@@ -811,10 +812,17 @@ function tickPlayer(g, dt, input) {
   }
   h.buffer = max(0, h.buffer - dt);
   if (dir && !h.action && !h.dash && h.hurt < 0.05) h.face = dir;
-  if (input.press || input.dash || input.block) queueAction(h, input);
+  h.comboLeft=max(0,(h.comboLeft||0)-dt);
+  if(input.dash && canCancelSwing(h.action) && h.stamina>=dashCost && h.hurt<.16) {
+    h.action=null;h.combo=0;
+  }
+  if(input.dash && h.charge) { h.charge=0;h.chargeBlocked=true; }
+  if(h.guarding) input={...input,charge:false,press:false,attack:false,slash:false,use:false,block:null};
+  chargeWeapon(g,input.charge,dt);
+  if (!h.charge && (input.press || input.dash || input.block)) queueAction(h,input);
   const repeat =
     input.slash || (input.attack && h.tool <= 2) || (input.use && [1, 2].includes(promptFor(g)?.slot));
-  if (!h.action && !h.dash && h.hurt < 0.16 && (h.queue > 0 || repeat)) {
+  if (!h.charge && !h.action && !h.dash && h.hurt < 0.16 && (h.queue > 0 || repeat)) {
     begin(g, h.queue > 0 ? h.waiting : input);
   }
   h.queue = max(0, h.queue - dt);
@@ -830,11 +838,14 @@ function tickPlayer(g, dt, input) {
     // jump carries the hero beyond the reach of a normal pick strike.
     const key = a.block?.place ? 0.12 : contact[a.tool];
     if (was < key && a.t >= key) interact(g, h, a);
-    if (a.t >= actionTime[a.tool]) h.action = null;
+    if (a.t >= actionTime[a.tool]+(a.strong?.18:0)) {
+      if(a.tool===0) h.comboLeft=.8;
+      h.action = null;
+    }
   }
   const accel = h.grounded ? 960 : 602;
-  const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : runSpeed);
-  if (h.dash > 0) h.vx = h.face * dashSpeed;
+  const speed = dir * (h.guarding ? .5 : 1) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed);
+  if (h.dash > 0) h.vx = h.face * dashSpeed * min(1,h.dash/dt);
   else {
     h.vx += limit(speed * movementRate(h) - h.vx, -accel * dt, accel * dt);
     if (h.hurt > 0.14) h.vx = 0;
@@ -860,6 +871,10 @@ function tickPlayer(g, dt, input) {
       sound(g, 'step');
       if (dir && !a && !h.dash && h.x !== prevX) alertMobs(g, h.x, h.y);
     }
+  }
+  if(h.dash>0) {
+    h.dash=max(0,h.dash-dt);
+    if(h.dash<1e-9) { h.dash=0; h.vx=0; }
   }
   h.vy = h.wall ? 0 : h.vy + 696 * dt;
   let old = h.y;
@@ -1091,8 +1106,9 @@ function tickMobs(g, dt, night) {
 // Resolve one source once. Only the attack consumes its per-swing hit marker.
 // Touching a live body remains dangerous between swings and during recoil.
 function hitHero(g,m,attack) {
+  if(m.parriedUntil>g.t+1e-9)return;
   const h=g.h;
-  if (g.noclip || h.shadow>0 || h.inv>0 || h.dash>0 || h.hp<=0 ||
+  if (g.noclip || h.shadow>0 || h.inv>0 || dashProtected(h) || h.hp<=0 ||
       mobProtected(g,h.x) || mobProtected(g,m.x)) return;
   const dx=h.x-m.x, feet=m.y-hop(m);
   if (!attack && (abs(dx)>=6+slimeWidth*eliteSize(m) || h.y<=feet-slimeHeight*eliteSize(m) || h.y-32>=feet)) return;
@@ -1102,7 +1118,7 @@ function hitHero(g,m,attack) {
 // A launched projectile is independent of its source, including after death or concealment.
 function shotHit(g,p) {
   const h=g.h;
-  if (h.inv>0 || h.dash>0 || mobProtected(g,h.x)) return;
+  if (h.inv>0 || dashProtected(h) || mobProtected(g,h.x)) return;
   if (p.kind==='mud') applyCondition(h,'slow');
   if (p.kind==='venom' || p.kind==='venomArc') applyCondition(h,'poison');
   const power=p.kind==='ball'?mobStats.scarab.damage:1;
@@ -1115,7 +1131,10 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   const heavySting=attack && m?.id==='scorpion' && m.ai?.venomMove==='sting' && m.ai.venomHeavy;
   const enragedBite=attack && m?.id==='mimic' && m.hp<(m.maxHp??15)*.3 && m.ai?.mimicMove==='bite';
   const damage=(stats?.damage ?? shotPower)*heartHP*eliteDamage(g,m)*sporeRate(m)*(heavySting || enragedBite?1.5:1);
-  h.hp=max(0,h.hp-incomingDamage(h, attack ? Math.round(damage) : max(1,Math.round(damage/2))));
+  if(h.charge) {h.charge=0;h.chargeBlocked=true;}
+  const loss=defend(g,m,stats,attack,dx,incomingDamage(h,attack ? Math.round(damage) : max(1,Math.round(damage/2))));
+  if(!loss)return;
+  h.hp=max(0,h.hp-loss);
   if (attack) {
     if (m) m.didHit=true;
     if (m && ((m.id==='scorpion' && m.ai?.venomMove==='sting') ||
@@ -1123,7 +1142,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
     if(m && (m.id!=='boar' || !m.ai?.move || m.ai.move==='charge') &&
        (m.id!=='doll' || m.ai?.move==='overhead')) stunHero(h,stats);
     h.hurt=0.27;
-    h.action=null;
+    if(!h.action?.heavy) h.action=null;
   }
   // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
   h.knock=(sign(dx) || -h.face)*(heavySting || (attack && stats?.heavy) ? 365 : 155);
@@ -1190,7 +1209,7 @@ export function tick(g, dt, input = {}) {
     return;
   }
   g.t += dt;
-  if (input.ability || input.block || input.left || input.right || input.jump || input.press || input.use || input.attack || input.slash || input.dash)
+  if (input.guard || input.ability || input.block || input.left || input.right || input.jump || input.press || input.use || input.attack || input.slash || input.dash)
     g.used = true;
   if (g.used) g.clock += dt;
   g.toastTime -= dt;
@@ -1226,6 +1245,8 @@ export function tick(g, dt, input = {}) {
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) g.crops[i] = min(growth, g.crops[i] + dt);
   recoverMana(g.h, dt);
   tickGrab(g,dt,drainHero);
+  updateGuard(g.h,g.noclip?{}:input,dt);
+  recoverStamina(g.h,dt);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.respawn>0) return;
   if (g.noclip) fly(g, dt, input);

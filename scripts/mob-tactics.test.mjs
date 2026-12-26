@@ -90,7 +90,7 @@ test('Sword series prompts a shell, then a punishable opening. A single swing is
   assert.equal(m.hp,4);
   assert.equal(m.shellRemainder,15);
   for(let i=0;i<90 && m.hp===4;i++)tick(g,STEP,{slash:true});
-  assert.equal(m.hp,3);
+  assert.equal(m.hp,2); // Third swing in the opening includes the series bonus.
   assert.equal(m.ai.state,'opening');
   assert.equal(h.hp,100);
   const shell={ai:{state:'shell'}};

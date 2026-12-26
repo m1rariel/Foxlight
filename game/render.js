@@ -33,6 +33,7 @@ import { drawTerrain, drawTarget } from './grid-art.js';
 import { blockTarget, vertical } from './terrain.js';
 import { Screen, W, H, abs, min, max, round, mod, sin, cos, limit, random } from './art.js';
 import { ground, makeSky, makeLand } from './valley.js';
+import { drawGuard } from './defense.js';
 import { drawHero } from './hero.js';
 import { effect, drawProjectile, drawStun } from './effects.js';
 import { paintGrove, paintObjects, paintRunes, beacon } from './props.js';
@@ -276,6 +277,7 @@ export function renderer() {
         b.star(x+sin(a)*14,y-17+cos(a)*17,2,'d2a9fa');
       }
     } else if (h.inv <= 0 || h.hurt > 0.01 || mod(t, 0.12) > 0.036) drawHero(b, h, x, y, t);
+    drawGuard(b,h,x,y);
     drawStun(b,x,y,h.stun,0.4);
     for (const a of g.effects)
       effect(

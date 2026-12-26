@@ -56,6 +56,10 @@ export function sample(name) {
     play(0, .52, 238, 454, .18, 'sine', .12);
     play(.18, .84, 406, 281, .15, 'sine', .13);
     play(.2, .73, 810, 560, .052, 'sine', .13);
+  } else if (name === 'parry') {
+    play(0,.28,1560,1490,.18);
+    play(.012,.18,3240,3070,.09);
+    play(0,.05,870,300,.15,'noise');
   } else if (name === 'jump') play(0, 0.24, 310, 840, 0.113, 'chip');
   else if (name === 'swing') {
     play(0, 0.2, 600, 100, 0.32, 'noise', 0.04);

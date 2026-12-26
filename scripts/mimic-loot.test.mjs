@@ -38,9 +38,10 @@ function collect(g) {
   for(let i=0;i<15;i++)tick(g,STEP);
 }
 
+// The sword rolls for a critical hit before choosing the reward.
 for(const [item,seed,amount] of [
-  ['springBoots',0,19],['fangBlade',251,15],['mimicNecklace',682,17],
-  ['goldGlove',1112,17],['mimicHeart',1542,17],['greedRing',1972,17],
+  ['springBoots',0,28],['fangBlade',1,23],['mimicNecklace',3,28],
+  ['goldGlove',5,18],['mimicHeart',7,24],['greedRing',8,19],
 ])test(item+' drops once, survives reload, equips from B and comes off',()=>{
   let g=reload(victory(seed,seed%2===1));
   assert.equal(g.coinDrops[0].treasure,item);
@@ -64,10 +65,10 @@ for(const [item,seed,amount] of [
 });
 
 test('full backpack leaves the exact prize on the ground, coins are never repeated',()=>{
-  let g=victory(1542,true);
+  let g=victory(7,true);
   g.pack.cells=g.pack.cells.map(c=>c??{item:'stone',count:1});
   collect(g);
-  assert.equal(g.coins,17);
+  assert.equal(g.coins,24);
   assert.equal(g.coinDrops[0].coin,false);
   assert.equal(stockCount(g,'mimicHeart'),0);
   g=reload(reload(g));
@@ -75,7 +76,7 @@ test('full backpack leaves the exact prize on the ground, coins are never repeat
   removeStock(g,'stone',1);
   collect(g);
   g=reload(g);
-  assert.equal(g.coins,17);
+  assert.equal(g.coins,24);
   assert.equal(stockCount(g,'mimicHeart'),1);
   assert.deepEqual(g.coinDrops,[]);
 });
@@ -159,7 +160,7 @@ test('boots change actual apex, glove changes attack clock, blade applies only a
 });
 
 test('necklace rolls once on victory and respects maximum HP',()=>{
-  assert.equal(victory(1972,false,true).h.hp,88);
+  assert.equal(victory(8,false,true).h.hp,88);
   assert.equal(victory(1,false,true).h.hp,78);
   const g=createGame();
   addStock(g,'mimicNecklace',1);wear(g,'mimicNecklace');
