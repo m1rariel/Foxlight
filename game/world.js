@@ -1,3 +1,4 @@
+import { swing, swordDamage, canCancelSwing, chargeWeapon } from './sword.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
@@ -182,6 +183,7 @@ export function createGame(save, species, spec) {
     effects: [],
     particles: [],
     texts: [],
+    combatSeed: requested?.seed ?? 115,
     random: random(115),
     sounds: [],
     auto: 0,
@@ -227,6 +229,7 @@ export function createGame(save, species, spec) {
       if (Number.isInteger(save.chestKits) && sane(save.chestKits,0,maxResourceCount)) g.chestKits = save.chestKits;
       g.clock = save.clock;
       hero.species = characterFor(save.species).id;
+      if(Number.isInteger(save.combatSeed) && sane(save.combatSeed,0,0xffffffff)) g.combatSeed=save.combatSeed;
       hero.hp = hp;
       hero.conditions = copyConditions(save.conditions);
       if (hero.species==='cat') g.lives=remainingLives(save.lives);
@@ -309,6 +312,7 @@ export function snapshot(g) {
     species: h.species,
     ...(h.species==='cat' ? {lives:g.lives} : {}),
     clock: g.clock,
+    combatSeed: g.combatSeed,
     x: h.hp > 0 ? (g.noclip?.x ?? h.x) : SPAWN,
     y: h.hp > 0 ? (g.noclip?.y ?? h.y) : ground(SPAWN),
     grid: serializeGrid(g.grid),
@@ -429,10 +433,10 @@ function gain(g, id, x, y) {
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
   return true;
 }
-function damageMob(g, m, y, dir, power) {
+function damageMob(g, m, y, dir, power, swingHit) {
   m.hitAt = g.t;
-  m.hp -= power;
-  if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
+  m.hp = max(0,m.hp-power);
+  if (strikePoise(m,mobStats[m.id],swingHit?.poise) && (!m.id || m.id==='slime')) {
     // Cancel the jump without moving the physical body to its animation anchor.
     m.y-=hop(m);
     m.phase=0;
@@ -451,7 +455,7 @@ function damageMob(g, m, y, dir, power) {
     chips(g, m.x, y - 13, ['9cfdf8', 'ffc644', 'ec89ff'], 15);
   }
 }
-function hurtMobs(g, h, power) {
+function hurtMobs(g, h, swingHit) {
   for (const m of g.slimes) {
     if (m.respawn > 0) continue;
     const d = (m.x - h.x) * h.face,
@@ -463,7 +467,8 @@ function hurtMobs(g, h, power) {
     }
     g.shake = 0.115;
     g.stop = 0.061;
-    damageMob(g, m, y, h.face, power);
+    damageMob(g,m,y,h.face,swordDamage(m,swingHit.power),swingHit);
+    if(swingHit.strong && m.hp>0)m.knock=h.face*270;
   }
 }
 function castSpark(g, { x: aimX, y: aimY }) {
@@ -558,7 +563,7 @@ function interact(g, h, a) {
     return;
   }
   if (a.tool === 0) {
-    hurtMobs(g, h, a.power);
+    hurtMobs(g, h, a);
     return;
   }
   if (!target) {
@@ -687,7 +692,7 @@ function begin(g, input) {
     active = target.slot;
     if (abs(target.x - h.x) > 2) h.face = sign(target.x - h.x);
   } else if (input.aim != null) h.face = sign(input.aim - h.x) || h.face;
-  h.action = { t: 0, tool: active, target, face: h.face, power:active===0 ? attackPower(h) : 1 };
+  h.action = active===0 ? swing(g) : {t:0,tool:active,target,face:h.face};
   h.queue = 0;
 }
 function queueAction(h, { use, aim, slash, dash, block }) {
@@ -768,10 +773,16 @@ function tickPlayer(g, dt, input) {
   }
   h.buffer = max(0, h.buffer - dt);
   if (dir && !h.action && !h.dash && h.hurt < 0.05) h.face = dir;
-  if (input.press || input.dash || input.block) queueAction(h, input);
+  h.comboLeft=max(0,(h.comboLeft||0)-dt);
+  if(input.dash && canCancelSwing(h.action) && h.stamina>=dashCost && h.hurt<.16) {
+    h.action=null;h.combo=0;
+  }
+  if(input.dash && h.charge) { h.charge=0;h.chargeBlocked=true; }
+  chargeWeapon(g,input.charge,dt);
+  if (!h.charge && (input.press || input.dash || input.block)) queueAction(h,input);
   const repeat =
     input.slash || (input.attack && h.tool <= 2) || (input.use && [1, 2].includes(promptFor(g)?.slot));
-  if (!h.action && !h.dash && h.hurt < 0.16 && (h.queue > 0 || repeat)) {
+  if (!h.charge && !h.action && !h.dash && h.hurt < 0.16 && (h.queue > 0 || repeat)) {
     begin(g, h.queue > 0 ? h.waiting : input);
   }
   h.queue = max(0, h.queue - dt);
@@ -787,7 +798,10 @@ function tickPlayer(g, dt, input) {
     // jump carries the hero beyond the reach of a normal pick strike.
     const key = a.block?.place ? 0.12 : contact[a.tool];
     if (was < key && a.t >= key) interact(g, h, a);
-    if (a.t >= actionTime[a.tool]) h.action = null;
+    if (a.t >= actionTime[a.tool]+(a.strong?.18:0)) {
+      if(a.tool===0) h.comboLeft=.8;
+      h.action = null;
+    }
   }
   const accel = h.grounded ? 960 : 602;
   const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : 140);
@@ -931,7 +945,7 @@ function tickMobs(g, dt, night) {
     if (m.respawn > 0) {
       m.respawn -= dt;
       if (m.respawn <= 0) {
-        Object.assign(m, { x: m.home, hp: 3, hurt: 0, knock: 0, freeze: 0 });
+        Object.assign(m, { x: m.home, hp: 3, hurt: 0, knock: 0, freeze: 0, swordRemainder:0 });
         settleSlime(g, m);
       }
       continue;
@@ -1033,6 +1047,7 @@ function hitHero(g,m,attack) {
   if (!attack && (abs(dx)>=6+slimeWidth || h.y<=feet-slimeHeight || h.y-32>=feet)) return;
   const stats=mobStats[m.id];
   const damage=(stats?.damage ?? 1)*heartHP;
+  if(h.charge) {h.charge=0;h.chargeBlocked=true;}
   h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
   if (attack) {
     m.didHit=true;
@@ -1040,7 +1055,7 @@ function hitHero(g,m,attack) {
         (m.id==='centipede' && stats.action==='stretch')) applyCondition(h,'poison');
     stunHero(h,stats);
     h.hurt=0.27;
-    h.action=null;
+    if(!h.action?.heavy) h.action=null;
   }
   // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
   h.knock=(sign(dx) || -h.face)*(attack && stats?.heavy ? 365 : 155);

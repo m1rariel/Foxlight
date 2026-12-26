@@ -141,6 +141,7 @@ function advance(g,m,s,dt,night) {
   if(frozen) { a.time-=dt; m.attacking=m.warning=false; return false; }
   if (m.stun>0) {
     m.warning=m.attacking=false;
+    if(m.knock) { move(g,m,m.knock*dt,0); m.knock*=Math.exp(-dt*8.6); }
     if (!s.fly) {
       const dy=(m.vy||0)*dt+gravity*dt*dt/2;
       m.vy=(m.vy||0)+gravity*dt;

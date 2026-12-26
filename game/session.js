@@ -88,6 +88,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   function clear() {
     packRepeat = null;
     gearDrag = null;
+    if(game) {game.h.charge=0;game.h.chargeBlocked=false;}
     held.clear();
     casts.length = 0;
     blocks.length = 0;
@@ -284,6 +285,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     ArrowDown: 'down',
     KeyJ: 'attack',
     KeyX: 'slash',
+    KeyG: 'charge',
     KeyE: 'use',
     KeyC: 'dash',
   };
