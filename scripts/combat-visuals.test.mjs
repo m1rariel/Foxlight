@@ -5,7 +5,7 @@ import { creature } from '../game/encounters.js';
 import { renderer } from '../game/render.js';
 import { Screen, c } from '../game/art.js';
 import { drawMimic } from '../game/desert-mimic.js';
-import { drawImpact } from '../game/combat-feedback.js';
+import { drawTail } from '../game/scorpion-tail.js';import { mobBarOffset, drawImpact } from '../game/combat-feedback.js';
 import { viewport } from '../game/viewport.js';
 
 const minimum={numbers:false,bars:false,elite:false,flashes:false,trails:false,edges:false,shake:0,particles:'off'};
@@ -89,4 +89,19 @@ test('particle density reduces armor and critical sprays without changing the si
   });
   assert.ok(high>low && low>off);
   assert.equal(off,0);
+});
+
+test('the health strip stays above the scorpion tail throughout both windups',()=>{
+  const b=new Screen(192,96);
+  for(const venomMove of ['sting','arc'])for(const venomHeavy of [false,true]) {
+    const m={id:'scorpion',hp:1,warning:true,ai:{state:'warning',windup:100,venomMove,venomHeavy}};
+    const top=88-mobBarOffset(m);
+    for(let time=0;time<=100;time++) {
+      m.ai.time=time;
+      b.data.fill(0);
+      drawTail(b,m,96,88);
+      for(let y=top;y<top+5;y++)
+        assert.ok(!b.data.subarray(y*b.w+84,y*b.w+109).some(Boolean),venomMove+' '+time);
+    }
+  }
 });

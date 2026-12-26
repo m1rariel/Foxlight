@@ -1,6 +1,6 @@
 import { eliteSize } from './elite.js';
 
-export const mobBarOffset=m=>Math.ceil((m.id==='mimic'?45:39)*eliteSize(m));
+export const mobBarOffset=m=>Math.ceil((['scorpion','cobra'].includes(m.id)?71:m.id==='mimic'?45:39)*eliteSize(m));
 
 export const particleCount=(quality,count)=>quality==='off'?0:quality==='low'?Math.ceil(count/3):count;
 

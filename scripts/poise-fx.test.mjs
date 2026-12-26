@@ -57,7 +57,7 @@ test('Renderer follows hopping feet, retains mob HP, signals an invulnerability 
   g.t = 0.01; // hero is hidden in the existing invulnerability blink
   g.h.inv = 0.6; g.h.hurt = 0; g.h.stun = 0;
   const m = creature('slime', g.h.x + 60, 205, 'valley');
-  m.phase = 1.17; m.hp = 2; m.stun = 0;
+  m.phase = 1.17; m.hp = 2; m.damagedAt = g.t; m.stun = 0;
   g.slimes = [m];
   const baseline = draw(g, app).data.slice(), lights = [];
   const glow = Screen.prototype.glow;
