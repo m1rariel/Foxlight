@@ -56,6 +56,8 @@ test('Four pursuit cadences and a committed rush track hero speed and stride',()
 
 test('A visible run leads the dive; a late reversal cannot redirect it',()=>{
   const {h,m,run}=scene('vulture',65);
+  run(2,.35);
+  h.action={tool:0}; // The vulture takes the opening while the hero is busy.
   for(let i=0;i<110&&!m.warning;i++)run(1,.35);
   assert.ok(m.warning);
   close(m.ai.targetX-h.x,.35*120*.16);
