@@ -599,6 +599,35 @@ func selfTest() throws {
     digger.send("save")
     let blockedMine = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
     try check(blockedMine["dirt"] as? Int == 0 && blockedMine["y"] as? Int == 208, "Mining through ground")
+    // Hold the native pointer bridge across successive targets, then release.
+    // An unreachable initial click must still select accessible ground on hold.
+    do {
+        let holdStore = SaveStore(dir.appendingPathComponent("mining-hold"))
+        try check(holdStore.write("valley", String(decoding: mineData, as: UTF8.self)), "Prepare held mining")
+        let heldMiner = try Engine(store: holdStore, silent: true)
+        _ = try heldMiner.frame(1)
+        heldMiner.send("keyDown", "Digit2")
+        heldMiner.send("release", "Digit2")
+        heldMiner.send("pointerDown", 0, 256, 280, false, false)
+        for i in 1...40 { _ = try heldMiner.frame(1 + Double(i) * 80) }
+        heldMiner.send("release", 0)
+        for i in 41...52 { _ = try heldMiner.frame(1 + Double(i) * 80) }
+        heldMiner.send("save")
+        let heldSave = try JSONSerialization.jsonObject(with: Data(holdStore.read("valley").utf8)) as! [String:Any]
+        let count = (heldSave["dirt"] as? Int ?? 0) + ((heldSave["bag"] as? [Int])?[1] ?? 0)
+        try check(count > 2 && (heldSave["y"] as? Int ?? 0) > 208, "Held mining selects successive targets")
+        for i in 53...72 { _ = try heldMiner.frame(1 + Double(i) * 80) }
+        heldMiner.send("save")
+        let stoppedSave = try JSONSerialization.jsonObject(with: Data(holdStore.read("valley").utf8)) as! [String:Any]
+        try check(NSDictionary(dictionary: heldSave["grid"] as? [String:Any] ?? [:]) ==
+                  NSDictionary(dictionary: stoppedSave["grid"] as? [String:Any] ?? [:]), "Held mining stops on release")
+        let restoredMiner = try Engine(store: holdStore, silent: true)
+        for i in 1...20 { _ = try restoredMiner.frame(Double(i) * 80) }
+        restoredMiner.send("save")
+        let restoredSave = try JSONSerialization.jsonObject(with: Data(holdStore.read("valley").utf8)) as! [String:Any]
+        try check(NSDictionary(dictionary: heldSave["grid"] as? [String:Any] ?? [:]) ==
+                  NSDictionary(dictionary: restoredSave["grid"] as? [String:Any] ?? [:]), "Reload does not restore held mining")
+    }
     for aim in [216, 200, 184, 168, 168, 168, 168] {
         digger.send("pointerDown", 0, 256, aim, false, false)
         digger.send("release", 0)

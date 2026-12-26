@@ -1,3 +1,4 @@
+import { miningHold } from './mining-hold.js';
 import { stationNames } from './workshop.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
@@ -67,6 +68,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   const held = new Map();
   const casts = [];
   const blocks = [];
+  const mining = miningHold();
   let packRepeat = null;
   let gearDrag = null;
   let fresh = {},
@@ -85,7 +87,19 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       app.persistence = false;
     }
   }
+  function stopMining() {
+    mining.stop();
+    app.miningTarget = null;
+    if (game.h.action?.block && !game.h.action.block.place) game.h.action = null;
+    if (game.h.waiting?.block && !game.h.waiting.block.place) {
+      game.h.queue = 0;
+      game.h.waiting = null;
+    }
+    for (let i = blocks.length - 1; i >= 0; i--) if (!blocks[i].place) blocks.splice(i, 1);
+  }
   function clear() {
+
+    stopMining();
     packRepeat = null;
     gearDrag = null;
     held.clear();
@@ -182,6 +196,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function ui(id, secondary = false, modifiers = {}) {
+    if (id.startsWith('slot') || id.startsWith('block-')) stopMining();
     if (app.mode === 'worlds') return worldMenu(id);
     if (id === 'pack' && !app.demo) {
       if (app.mode === 'play') {
@@ -266,6 +281,9 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     fresh = {};
     if (casts.length) input.cast = casts.shift();
     if (blocks.length) input.block = blocks.shift();
+    if (!input.block && !app.movingChest && !app.stashMenu && app.px >= 0 && app.py >= 0) {
+      input.block = mining.next(game, { x: app.px + app.cam, y: app.py - app.viewTop }, STEP);
+    }
     for (let { key, aim } of held.values()) {
       input[key] = true;
       if (aim != null) input.aim = aim;
@@ -437,6 +455,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (app.mode === 'pack' && (app.px !== x || app.py !== y)) app.packHint = '';
     app.px = x;
     app.py = y;
+    if (x < 0 || y < 0) mining.stop();
     const hit = app.hits.find(v => includes(v, x, y));
     if (packRepeat && packTarget(hit?.id) !== packTarget(packRepeat.id)) packRepeat = null;
     return hit;
@@ -450,6 +469,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     start();
     packRepeat = null;
     gearDrag = null;
+    mining.stop();
     secondary = !!(secondary || modifiers.ctrlKey);
     const hit = point(x, y);
     if (isTouch) app.touch = true;
@@ -488,6 +508,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       if (game.h.tool === 1) {
         const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, material: app.blockMaterial };
         if (secondary || blockTarget(game, request)?.ok) blocks.push(request);
+        if (!secondary && !isTouch) mining.start(idKey, game.quickSlot);
       } else press(idKey, secondary ? 'use' : 'attack', x + app.cam);
     }
   }
@@ -497,6 +518,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       return;
     }
     if (app.mode !== 'play' || app.demo || !delta) return;
+    stopMining();
     for (let step=1;step<=QUICK_SLOTS;step++) {
       const i = mod(game.quickSlot + Math.sign(delta) * step, QUICK_SLOTS);
       if (selectSlot(game, app, i)) break;
@@ -546,6 +568,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           // A depleted shortcut can switch back to the sword. A held click
           // from the previous tool must not turn into a new attack.
           if (previous !== game.quickSlot) {
+            mining.stop();
             for (const [id, input] of held) if (input.key === 'attack') held.delete(id);
           }
         }
@@ -558,12 +581,15 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     const world = app.demo?.world || game;
     if (!app.mute && started) for (const fx of world.sounds) sound.play(fx);
     world.sounds.length = 0;
+    app.miningTarget = mining.active() && !game.h.action?.block?.place ? game.h.action?.block : null;
     const frame = draw(world, app, width, height);
     pointerReady = true;
     return frame.bytes;
   }
   return { frame, save, blur, keyDown, point, pointerDown, wheel,
     release: (id, x = app.px, y = app.py) => {
+      mining.stop(id);
+      if (!mining.active()) app.miningTarget = null;
       if (gearDrag?.idKey === id) {
         const {selection} = gearDrag;
         gearDrag = null;

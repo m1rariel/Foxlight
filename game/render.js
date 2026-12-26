@@ -168,8 +168,9 @@ export function renderer() {
     for (const n of g.texts) text(b, n.str, n.x - cam, n.y, n.col, 0.5, 1, 2);
     if (h.tool === 1 && app.mode === 'play' && !app.demo && app.px >= 0 && app.py >= 0) {
       const cursor = { x: app.px + cam, y: app.py - b.offsetY, material: app.blockMaterial };
-      const target = blockTarget(g, cursor);
-      drawTarget(b, cam, target?.material ? target : blockTarget(g, { ...cursor, place: true }));
+      const target = blockTarget(g, app.miningTarget ?? cursor);
+      drawTarget(b, cam, app.miningTarget ? (target?.ok ? target : null)
+        : target?.material ? target : blockTarget(g, { ...cursor, place: true }));
     }
     if (app.px >= 0 && app.py >= 0) {
       const px = app.px + cam, py = app.py - b.offsetY;
