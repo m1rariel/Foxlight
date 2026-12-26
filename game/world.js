@@ -1096,7 +1096,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   const heavySting=attack && m?.id==='scorpion' && m.ai?.venomMove==='sting' && m.ai.venomHeavy;
   const enragedBite=attack && m?.id==='mimic' && m.hp<(m.maxHp??15)*.3 && m.ai?.mimicMove==='bite';
   const damage=(stats?.damage ?? shotPower)*heartHP*sporeRate(m)*(heavySting || enragedBite?1.5:1);
-  h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
+  h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,Math.round(damage/2))));
   if (attack) {
     if (m) m.didHit=true;
     if (m && ((m.id==='scorpion' && m.ai?.venomMove==='sting') ||
