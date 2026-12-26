@@ -1,5 +1,5 @@
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
-import { swordDamage, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
+import { swordDamage, coinReward, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { lostHound } from './desert-hound.js';
 import { tickBalls } from './desert-ball.js';
 import { parrySword } from './fungal-mantis.js';
@@ -478,10 +478,7 @@ function damageMob(g, m, y, dir, power) {
     const spark = (!m.id || m.id==='slime') && !gain(g, 'spark', m.x, y);
     victoryHeal(g);
     if(m.id==='mimic') g.coinDrops.push(mimicDrop(g,m.x,y));
-    else {
-      if (mobStats[m.id]?.heavy) g.coinDrops.push({x:m.x-5,y,vy:0});
-      g.coinDrops.push({x:m.x, y, vy:0, ...(spark && {spark:true})});
-    }
+    else g.coinDrops.push({x:m.x,y,vy:0,amount:coinReward(g,m,mobStats[m.id]?.heavy),...(spark && {spark:true})});
     chips(g, m.x, y - 13, ['9cfdf8', 'ffc644', 'ec89ff'], 15);
   }
 }

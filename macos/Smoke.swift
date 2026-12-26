@@ -410,8 +410,10 @@ func selfTest() throws {
         }
         let drop = try walkOrFight("KeyJ", 38, "coin-drop")
         try check((drop["coinDrops"] as? [Any])?.count == 1 && drop["coins"] == nil, "One uncollected coin")
+        let amount = (drop["coinDrops"] as? [[String:Any]])?.first?["amount"] as? Int ?? 0
+        try check((1...2).contains(amount), "Valley coin reward")
         let wallet = try walkOrFight("KeyD", 9, "coin-wallet")
-        try check(wallet["coins"] as? Int == 1 && wallet["coinDrops"] == nil, "Pickup after reload")
+        try check(wallet["coins"] as? Int == amount && wallet["coinDrops"] == nil, "Pickup after reload")
     }
     for species in ["cat", "rabbit"] {
         let isolated = SaveStore(dir.appendingPathComponent(species))

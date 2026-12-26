@@ -1,3 +1,4 @@
+import {rates} from '../game/encounter-rates.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,tick,snapshot,STEP,toggleNoclip} from '../game/world.js';
@@ -79,7 +80,8 @@ test('A living tutorial slime stays available. A distant ordinary actor expires 
 test('Real sword kills award coins by weight, only slimes supply the Spark, no respawn on reload',()=>{
   for (const id of ['slime',...Object.keys(mobStats)]) {
     const g=fresh();
-    const m=creature(id,576,208,'valley');
+    const zone=Object.keys(rates).find(key=>Object.hasOwn(rates[key].weights,id));
+    const m=creature(id,576,208,zone);
     g.slimes=[m];
     m.hp=1;
     // Close in on fleeing birds and wait for the hermit's shell to open.
@@ -92,14 +94,14 @@ test('Real sword kills award coins by weight, only slimes supply the Spark, no r
     tick(g,STEP,{press:true,attack:true});
     advance(g,60);
     assert.equal(m.hp,0,id);
-    const count=id==='mimic'?1:mobStats[id]?.heavy?2:1;
-    assert.equal(g.coinDrops.length,count,id);
+    assert.equal(g.coinDrops.length,1,id);
     assert.equal(g.bag[3],id==='slime'?1:0,id);
     const loaded=createGame(snapshot(g));
     assert.equal(loaded.slimes.length,0);
     assert.equal(loaded.encounters.avoid.length,1);
     for(let i=0;i<45;i++) tick(loaded,STEP,{right:true});
-    const coins=id==='mimic'?g.coinDrops[0].amount:count;
+    const coins=g.coinDrops[0].amount;
+    assert.equal(snapshot(g).coinDrops[0].amount,coins);
     assert.equal(loaded.coins,coins,id);
     assert.equal(loaded.coinDrops.length,0);
     assert.equal(createGame(snapshot(loaded)).coins,coins);

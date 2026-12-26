@@ -23,11 +23,23 @@ export function swordDamage(m,power,h) {
   return damage;
 }
 
+const rewards={
+  valley:[[1,2],[3,4]], jungle:[[2,3],[4,6]], mushroom:[[3,5],[6,8]],
+  desert:[[4,7],[8,12]], frost:[[6,10],[12,16]],
+};
+
+export function coinReward(g,m,heavy) {
+  const ranges=Object.hasOwn(rewards,m.zone)?rewards[m.zone]:rewards.valley;
+  const [low,high]=ranges[heavy?1:0];
+  const factor=m.modifiers?.length===2?5:m.modifiers?.length===1?3:1;
+  return factor*(low+Math.floor(combatRoll(g)*(high-low+1)));
+}
+
 // The item and the coins may have been collected separately.
 export function savedTreasure({treasure,amount,coin}) {
   return {
     ...(treasures.includes(treasure) && {treasure}),
-    ...(coin!==false && Number.isInteger(amount) && amount>=15 && amount<=30 && {amount}),
+    ...(coin!==false && Number.isInteger(amount) && (treasure===undefined ? amount>=1 && amount<=80 : amount>=15 && amount<=30) && {amount}),
   };
 }
 
