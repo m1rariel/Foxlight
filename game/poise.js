@@ -31,9 +31,9 @@ export function tickPoise(m,dt,now) {
     m.poiseDamage=Math.max(0,m.poiseDamage-Math.min(dt,now-m.hitAt-2));
 }
 
-export function strikePoise(m,stats) {
+export function strikePoise(m,stats,amount=1) {
   if (m.hp<=0 || m.stun>0 || m.stunGuard>0) return false;
-  m.poiseDamage=(m.poiseDamage||0)+1;
+  m.poiseDamage=(m.poiseDamage||0)+amount;
   if (m.poiseDamage+1e-9<poiseLimit(m,stats)) return false;
   m.poiseDamage=0;
   m.stun=.5;

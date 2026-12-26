@@ -80,7 +80,7 @@ test('Held sword interrupts ball preparation but a charging boar strikes through
     assert.equal(m.ai.state,id==='scarab'?'recover':'warning');
     if(id==='boar'){
       for(let i=0;i<200 && h.hp===100;i++)tick(g,STEP,{slash:true});
-      assert.equal(m.hp,2);
+      assert.equal(m.hp,1); // The third swing rounds 3.6 cumulative damage to four.
       assert.equal(h.hp,60);
       assert.equal(h.stun,.4);
     }
@@ -114,14 +114,19 @@ test('Only four attacks stun, never contact. Input resumes on step 48 and immuni
 });
 
 test('An unmodified golem retaliates before the fifth sword hit breaks its poise',()=>{
-  const {g,h,m}=scene('golem',54);
+  const {g,h,m}=scene('golem',35);
+  // Space ordinary non-critical attacks beyond the combo but within poise decay.
+  g.combatSeed=1;
+  let started=-200;
   const hp=[];
-  for(let i=0;i<440 && !m.stun;i++){
+  for(let i=0;i<1100 && !m.stun;i++){
     const before=m.hp;
-    tick(g,STEP,{slash:true,right:h.x<454});
+    const action=h.action;
+    tick(g,STEP,{slash:i-started>=200,right:h.x<m.x-35});
+    if(!action && h.action)started=i;
     if(m.hp!==before)hp.push([m.hp,h.hp]);
   }
-  assert.deepEqual(hp,[[5,100],[4,100],[3,100],[2,60],[1,60]]);
+  assert.deepEqual(hp,[[5,100],[4,60],[3,60],[2,60],[1,60]]);
   assert.equal(m.stun,.5);
   assert.ok(!m.warning && !m.attacking);
 });
