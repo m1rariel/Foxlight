@@ -1,3 +1,5 @@
+import { sporeRate } from './spores.js';
+import { capStep, capContact } from './fungal-caps.js';
 import { jungleAirStep, jungleAirContact } from './jungle-air.js';
 import { armorStep, armorContact } from './jungle-armor.js';
 import { marshStep, marshContact } from './jungle-marsh.js';
@@ -105,8 +107,8 @@ function contact(g,m,s) {
 function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
   const a=m.ai;
   const pace=perception.visible?pursuitPace(m,s,m.observation):null;
-  const speed=pace?runSpeed*pace.speed:s.heavy?24:42;
-  a.moveRate=pace?.rate;
+  const speed=(pace?runSpeed*pace.speed:s.heavy?24:42)*sporeRate(m);
+  a.moveRate=pace && pace.rate*sporeRate(m);
   const pursuing=perception.engaged || perception.returning;
   const detour=pursuing && !retreat && (s.fly?
     (a.route?.length || !mobLineOfSight(g,m.x,m.y-8,tx,ty-8) || a.obstructed):
@@ -157,7 +159,8 @@ const forest={step:forestStep,contact:forestContact};
 const marsh={step:marshStep,contact:marshContact};
 const jungleAir={step:jungleAirStep,contact:jungleAirContact};
 const armor={step:armorStep,contact:armorContact};
-const actions={heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
+const caps={step:capStep,contact:capContact};
+const actions={amanita:caps,puffball:caps,heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
   frog:marsh,leech:marsh,wasp:air,magpie:air,boar:forest,stump:forest,hedgehog:{step:thornStep,contact:thornContact}};
 
 function advance(g,m,s,dt,night) {
@@ -225,7 +228,7 @@ function ordinaryStep(g,m,s,dt,perception,seen,retreat) {
     let wall=false;
     const activeStep=Math.min(dt,Math.max(0,a.duration-(a.time-dt)));
     if(!stationary.includes(s.action))
-      wall=move(g,m,a.vx*activeStep,s.fly?a.vy*activeStep:0,false,
+      wall=move(g,m,a.vx*activeStep*sporeRate(m),s.fly?a.vy*activeStep*sporeRate(m):0,false,
         !s.fly && m.id!=='boar' && !['jump','hop'].includes(s.action));
     if(s.action==='overhead' && a.time<=.14) move(g,m,a.vx*dt,0,true);
     if(a.time>=a.duration || wall) {
@@ -331,10 +334,10 @@ export function mobPose(m,now) {
   if (a.state==='attack') {
     // The frog sheet peaks at frame five. Drive it from physical flight, then
     // hold the landing pose while the acid spreads instead of replaying takeoff.
-    if(m.id==='frog' && a.move==='leap')
+    if((m.id==='frog' && a.move==='leap') || m.id==='amanita')
       return {state:'attack',seconds:Math.min(10,1+8*a.time/a.duration)/24};
     if(m.id==='frog' && a.move==='splash') return {state:'attack',seconds:(9+2*a.time/.2)/24};
-    if(a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
+    if(m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
       return {state:'attack',seconds:.5*a.time/a.duration};
     const pace=rushPace(m,mobStats[m.id]);
     const rate=pace?pace.rate*runSpeed/strideLength*12/(m.id==='mimic'?40:24):1;

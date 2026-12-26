@@ -4,6 +4,7 @@ const rules = {
   bleed: { duration: 3, interval: 1, damage: 4 },
   burn: { duration: 3, interval: 0.5, damage: 3 },
   slow: { duration: 2 },
+  fatigue: { duration: 2 },
   blind: { duration: 1.5 },
   vulnerable: { duration: 3 },
   frost: { duration: 3 },
@@ -43,7 +44,7 @@ export function copyConditions(source) {
 }
 
 export const movementRate = h => h.conditions?.slow ? 0.7 : 1 - 0.1 * (h.conditions?.frost?.level ?? 0);
-export const attackRate = h => h.conditions?.frost?.level === 3 ? 0.7 : 1;
+export const attackRate = h => h.conditions?.fatigue || h.conditions?.frost?.level === 3 ? 0.7 : 1;
 export const incomingDamage = (h, power) => h.conditions?.vulnerable ? Math.round(power * 1.2) : power;
 
 export function tickConditions(h, dt) {

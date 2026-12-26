@@ -1,3 +1,5 @@
+import { drawSpores } from './spores.js';
+import { drawCaps } from './fungal-caps.js';
 import { drawJungleAir } from './jungle-air.js';
 import { drawArmor } from './jungle-armor.js';
 import { drawMarshAttack } from './jungle-marsh.js';
@@ -176,6 +178,8 @@ export function renderer() {
         if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
+          if(m.id==='amanita'||m.id==='puffball') drawCaps(b,m,x,feet);
+          if(m.sporeBoost) b.star(x,feet-31,3,'77dbff');
           if(m.id==='heron'||m.id==='dragonfly') drawJungleAir(b,m,x,feet,cam,g);
           if(m.id==='crab'||m.id==='doll') drawArmor(b,m,x,feet,cam,g);
           if(m.id==='frog'||m.id==='leech') drawMarshAttack(b,m,x,feet);
@@ -259,6 +263,7 @@ export function renderer() {
         a.t,
         a.dir,
       );
+    drawSpores(b,g,cam);
     drawShots(b,g,cam);
     for (const spark of g.sparks) drawProjectile(b, spark, cam);
     for (const p of g.particles) {
