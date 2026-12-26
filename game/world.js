@@ -1,3 +1,4 @@
+import { mobImpact, parryImpact } from './combat-feedback.js';
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
 import { swordDamage, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { lostHound } from './desert-hound.js';
@@ -457,10 +458,10 @@ function gain(g, id, x, y) {
 }
 function damageMob(g, m, y, dir, power, swingHit) {
   m.hitAt = g.t;
+  const raw=power;
   power=eliteIncoming(m,power);
   power=m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
-  if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (g.h.x-m.x)*m.dir>=0)))
-    chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
+  const armored=mobImpact(g,m,y,dir,raw,power,swingHit,g.h.x);
   m.hp = max(0,m.hp-power);
   if (m.warning && (m.id==='leech' || m.ai?.move==='grab' || m.ai?.move==='bubble' || (m.id==='puffball' && m.ai?.move==='open'))) m.hurt=.23;
   if (strikePoise(m,mobStats[m.id],swingHit?.poise) && (!m.id || m.id==='slime')) {
@@ -472,7 +473,8 @@ function damageMob(g, m, y, dir, power, swingHit) {
   hitGrab(g,m);
   fx(g, 'hit', m.x, y + 6, dir);
   sound(g, 'hit');
-  number(g, m.x, y - 28, power ? '-'+power : 'Блок', 'fff7e2');
+  const color=!power || armored?'acb4c1':swingHit?.critical?'ffce52':'fff7e2';
+  number(g, m.x, y - 28, power ? '-'+power : 'Блок', color);
   if (m.hp <= 0) {
     if(m.id==='puffball') lastBurst(g,m);
     if(m.id==='hound') lostHound(g,m);
@@ -498,15 +500,13 @@ function hurtMobs(g, h, swingHit) {
     if(d < -13-13*extra || d > 59+13*extra || abs(y-10-(h.y-17)) > 31+23*extra)continue;
     if(m.ai?.buried) continue;
     if (parrySword(m)) {
-      chips(g,m.x,y-14,['fcffc2','dfa755','ffc45b'],6,55);
-      sound(g,'hit');
+      parryImpact(g,m,-h.face);
       continue;
     }
     if (vulnerable(m,mobStats[m.id])) {
       m.knock = h.face * 129;
       m.hurt = 0.23;
     }
-    g.shake = 0.115;
     g.stop = 0.061;
     damageMob(g,m,y,h.face,swordDamage(m,swingHit.power,h),swingHit);
     if(swingHit.strong && m.hp>0)m.knock=h.face*270;
@@ -1155,7 +1155,8 @@ function applyHit(g,m,attack,dx,shotPower=1) {
     m.ai.time=0;
     tell(g,'Захват · Два прыжка или два удара',2);
   }
-  g.shake = 0.13;
+  g.heroHitAt=g.t;
+  if(heavySting || (attack && stats?.heavy))g.shake=.13;
   sound(g, 'hurt');
   chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
   resolveDefeat(g);
@@ -1164,6 +1165,7 @@ function drainHero(g,m) {
   const h=g.h;
   const loss=min(h.hp,incomingDamage(h,1));
   h.hp-=loss;
+  if(loss>0)g.heroHitAt=g.t;
   number(g,h.x,h.y-37,'-'+loss,'cc91ff');
   const gain=min(loss,(m.maxHp??mobStats[m.id].hp)-m.hp);
   if (gain>0) {
@@ -1255,6 +1257,7 @@ export function tick(g, dt, input = {}) {
     const damage = tickConditions(g.h, dt);
     if (damage) {
       g.h.hp = max(0, g.h.hp - damage);
+      g.heroHitAt=g.t;
       number(g, g.h.x, g.h.y - 37, '-' + damage, 'cc91ff');
       resolveDefeat(g);
     }

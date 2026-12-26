@@ -33,7 +33,8 @@ import { drawTerrain, drawTarget } from './grid-art.js';
 import { blockTarget, vertical } from './terrain.js';
 import { Screen, W, H, abs, min, max, round, mod, sin, cos, limit, random } from './art.js';
 import { ground, makeSky, makeLand } from './valley.js';
-import { drawGuard } from './defense.js';
+import { impactCanvas, drawImpact, drawDamageEdges } from './combat-feedback.js';
+import { drawGuard, drawParry } from './defense.js';
 import { drawHero } from './hero.js';
 import { effect, drawProjectile, drawStun } from './effects.js';
 import { paintGrove, paintObjects, paintRunes, beacon } from './props.js';
@@ -179,6 +180,14 @@ export function renderer() {
       }
     }
     drawTrail(b,g,cam);
+    // Keep the silhouettes and the next attack tell above the weapon effects.
+    for(const a of g.effects){
+      if(a.id==='slash'){
+        const follow=a.t<.14;
+        effect(b,a.id,(follow?h.x:a.x)-cam,follow?h.y+5:a.y,a.t,a.dir);
+      }else if(a.id==='hit')effect(b,a.id,a.x-cam,a.y,a.t,a.dir);
+    }
+    for(const a of g.effects)if(a.id==='impact')drawImpact(b,a,cam);
     for (let m of g.slimes)
       if (abs(m.x - cam - width / 2) < width / 2 + (m.id==='scorpion'?90:54)) {
         const x = round(m.x - cam);
@@ -192,10 +201,13 @@ export function renderer() {
         if(m.id==='mimic' && !m.awake && m.respawn<=0) {
           drawDisguise(b,x,feet,g.t);continue;
         }
-        if(!hidden) drawEliteCreature(b,m,pose,x,feet,g.t,articulated(m));
+        if(!hidden) drawEliteCreature(impactCanvas(b,m,g.t),m,pose,x,feet,g.t,articulated(m));
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
-          if(m.id==='mantis') drawMantis(b,m,x,feet,cam,g);
+          if(m.id==='mantis') {
+            drawMantis(b,m,x,feet,cam,g);
+            if(g.t-m.parryAt<.2)drawParry(b,x,feet,m.parryDir,.2-(g.t-m.parryAt));
+          }
           if(m.id==='mole') drawMole(b,m,x,feet,cam,g);
           if(m.id==='vulture'||m.id==='scarab') drawRuins(b,m,x,feet,cam,g);
           if(m.id==='hound') drawHound(b,m,x,feet,g.t);
@@ -280,14 +292,7 @@ export function renderer() {
     drawGuard(b,h,x,y);
     drawStun(b,x,y,h.stun,0.4);
     for (const a of g.effects)
-      effect(
-        b,
-        a.id,
-        a.id === 'slash' && a.t < 0.14 ? x : a.x - cam,
-        a.id === 'slash' && a.t < 0.14 ? y + 5 : a.y,
-        a.t,
-        a.dir,
-      );
+      if(a.id!=='slash' && a.id!=='hit' && a.id!=='impact')effect(b,a.id,a.x-cam,a.y,a.t,a.dir);
     drawSpores(b,g,cam);
     drawShots(b,g,cam);
     drawBalls(b,g,cam);
@@ -321,6 +326,7 @@ export function renderer() {
     }
     drawAfflictions(b,h,x,y,t);
     b.offsetY = 0;
+    drawDamageEdges(b,g);
     if (g.respawn > 0) b.shade(0, 0, width, height, '301c40', 0.42);
     hud(b, g, cam, app);
     return b;
