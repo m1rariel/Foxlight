@@ -10,6 +10,7 @@ export function remainingLives(value) {
 export function attackPower(h) {
   if (!h.ambush || !(h.shadow>0)) return 1;
   h.ambush = false;
+  h.shadow = 0;
   return 3;
 }
 
