@@ -14,7 +14,7 @@ export function updateGuard(h,input,dt) {
     h.action=null;
     h.combo=0;
   }
-  h.guarding=held && !input.dash && !h.dash && !h.action && !h.stun && h.hp>0;
+  h.guarding=held && !input.dash && !h.dash && !h.action && !h.grab && !h.stun && h.hp>0;
   if(!h.guarding) {
     h.parryTime=-1;
     return;
@@ -27,7 +27,10 @@ export function updateGuard(h,input,dt) {
 // Only a melee attack with a source can be parried. Contact, projectiles
 // and area attacks still spend stamina on a successful frontal block.
 function melee(m,stats) {
-  return m.id!=='leech' && !['spores','slam'].includes(stats?.action);
+  const a=m.ai;
+  return m.id!=="leech" && !["spores","slam"].includes(stats?.action)
+    && !["splash","grab","pulse"].includes(a?.move)
+    && a?.canopyMove!=="pulse" && a?.mimicMove!=="tongue";
 }
 export function defend(g,m,stats,attack,dx,damage) {
   const h=g.h;
