@@ -58,6 +58,11 @@ final class GameView: NSView {
             DispatchQueue.main.async { [weak self] in self?.onFrameError(error) }
         }
     }
+    override func flagsChanged(with e: NSEvent) {
+        guard e.keyCode == 56 || e.keyCode == 60 else { return }
+        // AppKit reports the combined state of both Shift keys.
+        engine.send(e.modifierFlags.contains(.shift) ? "keyDown" : "release", "ShiftLeft")
+    }
     override func keyDown(with e: NSEvent) {
         guard !e.isARepeat, e.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return }
         let key = Self.keys[e.keyCode] ?? "Text"

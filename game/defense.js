@@ -1,0 +1,70 @@
+import { spend } from './vitals.js';
+import { strikePoise } from './poise.js';
+import { hop } from './slime-motion.js';
+
+export const guardCost=2;
+const parryWindow=.18;
+export function updateGuard(h,input,dt) {
+  const held=!!input.guard;
+  const pressed=held && !h.guardHeld;
+  h.guardHeld=held;
+  h.guardFlash=Math.max(0,(h.guardFlash||0)-dt);
+  h.parryFlash=Math.max(0,(h.parryFlash||0)-dt);
+  if(held && h.action?.tool===0 && !h.action.heavy && h.action.t>=.26) {
+    h.action=null;
+    h.combo=0;
+  }
+  h.guarding=held && !input.dash && !h.dash && !h.action && !h.stun && h.hp>0;
+  if(!h.guarding) {
+    h.parryTime=-1;
+    return;
+  }
+  h.parryTime=pressed ? parryWindow : (h.parryTime ?? -1)-dt;
+  h.queue=0;
+  if(h.charge) {h.charge=0;h.chargeBlocked=true;}
+}
+
+// Only a melee attack with a source can be parried. Contact, projectiles
+// and area attacks still spend stamina on a successful frontal block.
+function melee(m,stats) {
+  return m.id!=='leech' && !['spores','slam'].includes(stats?.action);
+}
+export function defend(g,m,stats,attack,dx,damage) {
+  const h=g.h;
+  if(!h.guarding || dx*h.face>=0) return damage;
+  if(h.stamina<guardCost) {
+    if(h.stamina>0) spend(h,'stamina',h.stamina);
+    h.parryTime=-1;
+    return damage;
+  }
+  spend(h,'stamina',guardCost);
+  if(attack && m && h.parryTime>=-1e-9 && melee(m,stats)) {
+    h.parryTime=-1;
+    h.parryFlash=.2;
+    m.didHit=true;
+    m.hitAt=g.t;
+    m.parriedUntil=g.t+.7;
+    if(strikePoise(m,stats,3) && (!m.id || m.id==='slime')) {
+      m.y-=hop(m);
+      m.phase=0;
+      m.jumpClip=null;
+    }
+    g.sounds.push('parry');
+    return 0;
+  }
+  h.guardFlash=.14;
+  return Math.max(1,Math.round(damage*.3));
+}
+
+export function drawGuard(b,h,x,y) {
+  if(!h.guarding && !h.parryFlash && !h.guardFlash) return;
+  const flash=h.parryFlash>0,dir=h.face;
+  const radius=flash?18+Math.round((.2-h.parryFlash)*40):13;
+  const edge=flash?'fff7ac':h.guardFlash?'ffffff':h.stamina<guardCost?'ce7767':'9be9fc';
+  for(let i=-10;i<=10;i++) {
+    const u=x+dir*(radius-Math.round(i*i/20)),v=y-17+i;
+    b.r(u-1,v,3,1,'263757');
+    b.r(u,v,flash?2:1,1,edge);
+  }
+  if(flash) for(const dy of [-12,0,12]) b.star(x+dir*(radius+3),y-17+dy,dy?2:4,edge);
+}

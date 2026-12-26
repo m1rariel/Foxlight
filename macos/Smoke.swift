@@ -74,7 +74,13 @@ func selfTest() throws {
         resumed.send("save")
         let again = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
         try check(again["stamina"] as? Int == 3, "Repeat dash after reload")
+        resumed.send("keyDown", "ShiftLeft")
         for i in 6...59 { _ = try resumed.frame(1 + Double(i)*40) }
+        resumed.send("save")
+        let guarded = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(guarded["stamina"] as? Int == 3, "Shift suspends stamina recovery")
+        resumed.send("release", "ShiftLeft")
+        for i in 60...113 { _ = try resumed.frame(1 + Double(i)*40) }
         resumed.send("save")
         let rested = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
         try check(rested["stamina"] as? Int == 5, "Dash recovery after reload")

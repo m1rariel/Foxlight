@@ -45,6 +45,10 @@ export function sample(name) {
         play(t + j * 0.75 + 0.285, 1.45, f, f, 0.011, 'bell', 0.03);
       }
     }
+  } else if (name === 'parry') {
+    play(0,.28,1560,1490,.18);
+    play(.012,.18,3240,3070,.09);
+    play(0,.05,870,300,.15,'noise');
   } else if (name === 'jump') play(0, 0.24, 310, 840, 0.113, 'chip');
   else if (name === 'swing') {
     play(0, 0.2, 600, 100, 0.32, 'noise', 0.04);

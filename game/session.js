@@ -88,7 +88,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   function clear() {
     packRepeat = null;
     gearDrag = null;
-    if(game) {game.h.charge=0;game.h.chargeBlocked=false;}
+    if(game) {
+      game.h.guarding=game.h.guardHeld=false;game.h.parryTime=0;
+      game.h.charge=0;game.h.chargeBlocked=false;
+    }
     held.clear();
     casts.length = 0;
     blocks.length = 0;
@@ -286,6 +289,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     KeyJ: 'attack',
     KeyX: 'slash',
     KeyG: 'charge',
+    ShiftLeft:'guard', ShiftRight:'guard',
     KeyE: 'use',
     KeyC: 'dash',
   };
