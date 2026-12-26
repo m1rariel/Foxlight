@@ -1,3 +1,4 @@
+import { lostHound } from './desert-hound.js';
 import { tickBalls } from './desert-ball.js';
 import { parrySword } from './fungal-mantis.js';
 import { snailDamage, tickTrail } from './fungal-canopy.js';
@@ -461,6 +462,7 @@ function damageMob(g, m, y, dir, power) {
   number(g, m.x, y - 28, power ? '-'+power : 'Блок', 'fff7e2');
   if (m.hp <= 0) {
     if(m.id==='puffball') lastBurst(g,m);
+    if(m.id==='hound') lostHound(g,m);
     m.respawn = 24;
     fx(g, 'poof', m.x, y);
     recordDefeat(g,m,y);

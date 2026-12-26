@@ -1,3 +1,4 @@
+import { callRange } from './desert-hound.js';
 import { CELL } from './grid.js';
 import { mobStats } from './mob-ai.js';
 import { mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
@@ -15,7 +16,7 @@ function howl(g,caller) {
   let answered=false;
   for(const ally of g.slimes) {
     if(ally===caller || ally.id!=='hound' || !alive(ally) || ally.stun>0 || ally.freeze>0 ||
-       Math.hypot(ally.x-caller.x,ally.y-caller.y)>20*CELL ||
+       Math.hypot(ally.x-caller.x,ally.y-caller.y)>callRange ||
        mobProtected(g,ally.x)) continue;
     if(!ally.perception?.visible) ally.heard={x:caller.x,y:caller.y,until:g.t+2};
     ally.called=true;
