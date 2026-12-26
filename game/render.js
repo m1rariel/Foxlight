@@ -1,3 +1,5 @@
+import { drawMantis } from './fungal-mantis.js';
+import { drawMole } from './fungal-mole.js';
 import { drawCanopy, drawTrail } from './fungal-canopy.js';
 import { drawSpores } from './spores.js';
 import { drawCaps } from './fungal-caps.js';
@@ -174,12 +176,14 @@ export function renderer() {
         if (!pose) continue;
         const feet = round(m.y-hop(m));
         if (m.respawn <= 0 && !mobStats[m.id]?.fly) b.oval(x, m.y, 12 - round(hop(m) * 0.22), 2, '3c2946');
-        const hidden=((m.id==='leech' && m.ai?.move==='hide' && m.ai.state==='recover') ||
+        const hidden=(m.ai?.buried || (m.id==='leech' && m.ai?.move==='hide' && m.ai.state==='recover') ||
           (m.id==='doll' && m.ai?.camouflaged)) &&
           !m.stun && !m.freeze && !m.hurt && m.respawn<=0;
         if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
+          if(m.id==='mantis') drawMantis(b,m,x,feet,cam,g);
+          if(m.id==='mole') drawMole(b,m,x,feet,cam,g);
           if(m.id==='snail'||m.id==='jelly') drawCanopy(b,m,x,feet);
           if(m.id==='amanita'||m.id==='puffball') drawCaps(b,m,x,feet);
           if(m.sporeBoost) b.star(x,feet-31,3,'77dbff');

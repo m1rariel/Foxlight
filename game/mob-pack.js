@@ -45,8 +45,10 @@ export function coordinatePack(g,night,dt) {
     const stats=mobStats[m.id];
     const feetY=m.y-hop(m);
     // Take the same perception sample all participants will use this tick.
+    const noise=m.id==='mole' && m.heard?.until>g.t ? m.heard : null;
     m.packSense=updateMobPerception(g,m,stats?Math.min(dt,1/120):dt,night,
       stats?{fly:stats.fly}:{feetY,lineOfSight:()=>mobLineOfSight(g,m.x,feetY-17,h.x,h.y-17)});
+    if(noise) m.packSense.moleNoise=noise;
     if(!m.packSense.engaged) m.called=false;
     const active=m.attacking || m.ai?.state==='attack';
     const visible=m.packSense.visible;

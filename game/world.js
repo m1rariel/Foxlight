@@ -1,3 +1,4 @@
+import { parrySword } from './fungal-mantis.js';
 import { snailDamage, tickTrail } from './fungal-canopy.js';
 import { tickSpores, lastBurst, sporeRate, updateSporeBoost } from './spores.js';
 import { armorDamage } from './jungle-armor.js';
@@ -473,6 +474,12 @@ function hurtMobs(g, h, power) {
     const d = (m.x - h.x) * h.face,
       y = m.y - hop(m);
     if (d < -13 || d > 59 || abs(y - 10 - (h.y - 17)) > 31) continue;
+    if(m.ai?.buried) continue;
+    if (parrySword(m)) {
+      chips(g,m.x,y-14,['fcffc2','dfa755','ffc45b'],6,55);
+      sound(g,'hit');
+      continue;
+    }
     if (vulnerable(m,mobStats[m.id])) {
       m.knock = h.face * 129;
       m.hurt = 0.23;
@@ -531,7 +538,7 @@ function tickSparks(g, dt) {
     let hit = null;
     let hitY;
     for (const slime of g.slimes) {
-      if (slime.respawn > 0) continue;
+      if (slime.respawn > 0 || slime.ai?.buried) continue;
       const y = slime.y - hop(slime);
       const contact = slimeContact(spark, slime.x, y, impact);
       if (contact === Infinity || (hit && contact >= impact)) continue;
@@ -966,7 +973,7 @@ function tickMobs(g, dt, night) {
     if (m.id && m.id!=='slime') {
       const attack=tickMob(g,m,dt,night);
       updateSporeBoost(g,m);
-      if (!stunned) hitHero(g,m,attack);
+      if (!stunned && !m.ai?.buried) hitHero(g,m,attack);
       continue;
     }
     const previousPhase = m.phase;
