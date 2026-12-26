@@ -5,7 +5,7 @@ import { mobProtected } from './mob-perception.js';
 export function shoot(g,m,kind,tx,ty) {
   const x=m.x, y=m.y-14, dx=tx-x, dy=ty-y;
   const arc=kind==='mud' || kind==='rock', gravity=arc?520:0;
-  const flight=arc ? .65 : Math.max(.1,Math.hypot(dx,dy)/72);
+  const flight=arc ? .65 : Math.max(.1,Math.hypot(dx,dy)/(kind==='feather'?145:72));
   (g.enemyShots??=[]).push({kind,x,y,vx:dx/flight,vy:dy/flight-gravity*flight/2,
     gravity,life:arc?1.4:3});
 }
@@ -34,7 +34,11 @@ export function tickShots(g,dt,onHit) {
 export function drawShots(b,g,cam) {
   for(const p of g.enemyShots??[]) {
     const x=Math.round(p.x-cam), y=Math.round(p.y);
-    if(p.kind==='rock') {
+    if(p.kind==='feather') {
+      b.line(x-p.vx*.07,y-p.vy*.07,x,y,'638ac5',3);
+      b.line(x-p.vx*.05,y-p.vy*.05,x,y,'c1f7ff');
+      b.star(x,y,2,'ffffff');
+    } else if(p.kind==='rock') {
       b.oval(x,y,5,5,'33374e');b.oval(x,y-1,4,3,'73788a');b.r(x-2,y-3,3,1,'c8e1e3');
     } else if(p.kind==='mud') {
       for(let i=1;i<=3;i++) b.oval(x-Math.round(p.vx*i*.025),y-Math.round(p.vy*i*.025),4-i,3-i,'8e6342');
