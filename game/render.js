@@ -1,3 +1,4 @@
+import { drawHound } from './desert-hound.js';
 import { drawRuins } from './desert-ruins.js';
 import { drawBalls } from './desert-ball.js';
 import { articulated } from './scorpion-tail.js';
@@ -189,6 +190,7 @@ export function renderer() {
           if(m.id==='mantis') drawMantis(b,m,x,feet,cam,g);
           if(m.id==='mole') drawMole(b,m,x,feet,cam,g);
           if(m.id==='vulture'||m.id==='scarab') drawRuins(b,m,x,feet,cam,g);
+          if(m.id==='hound') drawHound(b,m,x,feet,g.t);
           if(m.id==='scorpion'||m.id==='cobra') drawVenom(b,m,x,feet,cam,g);
           if(m.id==='snail'||m.id==='jelly') drawCanopy(b,m,x,feet);
           if(m.id==='amanita'||m.id==='puffball') drawCaps(b,m,x,feet);
