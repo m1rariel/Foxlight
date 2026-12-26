@@ -45,6 +45,10 @@ export function sample(name) {
         play(t + j * 0.75 + 0.285, 1.45, f, f, 0.011, 'bell', 0.03);
       }
     }
+  } else if (name === 'rattle') {
+    for(const start of [0,.085,.21]) play(start,.13,630,115,.23,'noise');
+  } else if (name === 'snap') {
+    play(0,.11,160,45,.3,'chip');play(.028,.14,970,160,.24,'noise');
   } else if (name === 'spore') {
     play(0,.75,110,660,.18,'noise',.12);
     for (const start of [0,.31,.59]) play(start,.29,750,230,.17,'sine',.01);

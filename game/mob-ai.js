@@ -1,3 +1,4 @@
+import { mimicStep, mimicContact } from './desert-mimic.js';
 import { houndStep, houndContact } from './desert-hound.js';
 import { ruinsStep, ruinsContact } from './desert-ruins.js';
 import { venomStep, venomContact } from './desert-venom.js';
@@ -32,14 +33,14 @@ const rows = {
   amanita:[3,.6,'hop',1], snail:[5,.9,'shell',1], jelly:[3,.8,'tentacles',3,true],
   mantis:[4,.6,'sickles',3,false,'ambush'], mole:[3,.7,'uppercut',1,false,'sound'],
   puffball:[3,1,'spores',2],
-  mimic:[5,.3,'lunge',2,false,'ambush'], scorpion:[4,.7,'point',2], cobra:[3,.6,'stretch',3],
+  mimic:[15,.3,'lunge',2,false,'ambush'], scorpion:[4,.7,'point',2], cobra:[3,.6,'stretch',3],
   vulture:[3,.8,'dive',4,true], scarab:[5,.9,'ball',4], hound:[4,.6,'jump',3,false,'sound'],
   ibex:[5,.8,'charge',5], owl:[3,.6,'dive',4,true], golem:[6,1.1,'slam',3,false,'sound'],
   leopard:[4,.6,'jump',4], bat:[2,.6,'sweep',4,true,'sound'], centipede:[4,.7,'stretch',3],
 };
 export const mobStats = Object.freeze(Object.fromEntries(Object.entries(rows).map(([id,r]) => [id,Object.freeze({
   hp:r[0], windup:r[1], action:r[2], reach:r[3]*CELL, fly:!!r[4], sense:r[5] || 'sight',
-  heavy:r[0]>=5, damage:r[0]>=5?2:1, cooldown:id==='puffball' ? 1.8 : r[1]<=.4 ? .6 : r[1]>=.7 ? 1.5 : 1,
+  heavy:r[0]>=5, damage:id==='mimic'?1.75:r[0]>=5?2:1, cooldown:id==='puffball' ? 1.8 : r[1]<=.4 ? .6 : r[1]>=.7 ? 1.5 : 1,
 })])));
 
 const stationary = ['claw','overhead','point','slam','stretch','tentacles','uppercut','spores'];
@@ -169,7 +170,7 @@ const caps={step:capStep,contact:capContact};
 const canopy={step:canopyStep,contact:canopyContact};
 const venom={step:venomStep,contact:venomContact};
 const ruins={step:ruinsStep,contact:ruinsContact};
-const actions={hound:{step:houndStep,contact:houndContact},vulture:ruins,scarab:ruins,scorpion:venom,cobra:venom,mantis:{step:mantisStep,contact:mantisContact},
+const actions={mimic:{step:mimicStep,contact:mimicContact},hound:{step:houndStep,contact:houndContact},vulture:ruins,scarab:ruins,scorpion:venom,cobra:venom,mantis:{step:mantisStep,contact:mantisContact},
   mole:{step:moleStep,contact:moleContact},snail:canopy,jelly:canopy,amanita:caps,puffball:caps,heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
   frog:marsh,leech:marsh,wasp:air,magpie:air,boar:forest,stump:forest,hedgehog:{step:thornStep,contact:thornContact}};
 
@@ -349,6 +350,7 @@ export function mobPose(m,now) {
     if((m.id==='frog' && a.move==='leap') || m.id==='amanita' || a.mantisMove==='jump' || ['leap','flank'].includes(a.houndMove))
       return {state:'attack',seconds:Math.min(10,1+8*a.time/a.duration)/24};
     if(m.id==='frog' && a.move==='splash') return {state:'attack',seconds:(9+2*a.time/.2)/24};
+    if(a.mimicMove) return {state:'attack',seconds:.3*Math.min(1,a.time/a.duration)};
     if(a.houndMove || a.ruinsMove || a.venomMove || a.mantisMove || a.moleMove || a.canopyMove || m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
       return {state:'attack',seconds:.5*a.time/a.duration};
     const pace=rushPace(m,mobStats[m.id]);

@@ -1,3 +1,4 @@
+import { drawDisguise, drawMimic } from './desert-mimic.js';
 import { drawHound } from './desert-hound.js';
 import { drawRuins } from './desert-ruins.js';
 import { drawBalls } from './desert-ball.js';
@@ -184,6 +185,9 @@ export function renderer() {
         const hidden=(m.ai?.hiddenSand || m.ai?.buried || (m.id==='leech' && m.ai?.move==='hide' && m.ai.state==='recover') ||
           (m.id==='doll' && m.ai?.camouflaged)) &&
           !m.stun && !m.freeze && !m.hurt && m.respawn<=0;
+        if(m.id==='mimic' && !m.awake && m.respawn<=0) {
+          drawDisguise(b,x,feet,g.t);continue;
+        }
         if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true,articulated(m));
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
@@ -249,7 +253,8 @@ export function renderer() {
         if (m.freeze>0) b.star(x,feet-32,4,'ffdd84');
         drawStun(b,x,feet,m.stun,0.5,true);
         const full = health(m.id);
-        if (m.hp < full) {
+        if(m.id==='mimic') drawMimic(b,m,x,feet,g.t);
+        else if (m.hp < full) {
           const y = feet - 39;
           b.r(x - 12, y, 25, 5, '1c1834');
           for (let i=0;i<full;i++)

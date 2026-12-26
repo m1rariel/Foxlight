@@ -24,8 +24,8 @@ function run(g,m,seconds,step=1/120) {
 
 test('29 approved species, heavy damage and cooldowns match the table',()=>{
   assert.equal(Object.keys(mobStats).length,29);
-  for(const s of Object.values(mobStats)) {
-    assert.equal(s.damage,s.hp>=5?2:1);
+  for(const [id,s] of Object.entries(mobStats)) {
+    assert.equal(s.damage,id==='mimic'?1.75:s.hp>=5?2:1);
     assert.equal(s.cooldown,s.action==='spores' ? 1.8 : s.windup<=.4 ? .6 : s.windup>=.7 ? 1.5 : 1);
     assert.ok(s.windup>=.25 && s.windup<=1.6);
   }
