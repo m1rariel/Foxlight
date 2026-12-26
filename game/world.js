@@ -1083,6 +1083,7 @@ function hitHero(g,m,attack) {
 function shotHit(g,p) {
   const h=g.h;
   if (h.inv>0 || h.dash>0 || mobProtected(g,h.x)) return;
+  if (p.kind==='feather') applyCondition(h,'frost');
   if (p.kind==='mud') applyCondition(h,'slow');
   applyHit(g,null,true,p.vx,p.kind==='rock'?mobStats.golem.damage:1);
 }
@@ -1094,6 +1095,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
   if (attack) {
     if (m) m.didHit=true;
+    if (m?.id==='bat' && m.ai?.frostAirMove==='wave') applyCondition(h,'slow');
     if (m && ((m.id==='scorpion' && stats.action==='point') ||
         (m.id==='centipede' && stats.action==='stretch'))) applyCondition(h,'poison');
     if(m && (m.id!=='boar' || !m.ai?.move || m.ai.move==='charge') &&
