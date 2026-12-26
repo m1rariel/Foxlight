@@ -48,7 +48,7 @@ export function spend(hero, pool, cost) {
 
 // Negative time is the post-spend delay. The first point takes another 0.7 s.
 export function recoverStamina(h,dt) {
-  if(h.stamina===maxVitals.stamina) return;
+  if(h.stamina===maxVitals.stamina || h.guarding) return;
   h.staminaRecovery+=dt;
   while(h.staminaRecovery>=.7-1e-9 && h.stamina<maxVitals.stamina) {
     h.stamina++;

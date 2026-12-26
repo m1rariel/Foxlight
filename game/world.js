@@ -1,3 +1,4 @@
+import { defend, updateGuard } from './defense.js';
 import { swing, swordDamage, canCancelSwing, chargeWeapon } from './sword.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
@@ -128,6 +129,7 @@ function makeHero(species) {
     knock: 0,
     queue: 0,
     dash: 0,
+    guarding:false, guardHeld:false, parryTime:0, guardFlash:0, parryFlash:0,
     manaRecovery: 0,
     staminaRecovery: 0,
     ...maxVitals,
@@ -775,6 +777,7 @@ function tickPlayer(g, dt, input) {
     h.action=null;h.combo=0;
   }
   if(input.dash && h.charge) { h.charge=0;h.chargeBlocked=true; }
+  if(h.guarding) input={...input,charge:false,press:false,attack:false,slash:false,use:false,block:null};
   chargeWeapon(g,input.charge,dt);
   if (!h.charge && (input.press || input.dash || input.block)) queueAction(h,input);
   const repeat =
@@ -801,7 +804,7 @@ function tickPlayer(g, dt, input) {
     }
   }
   const accel = h.grounded ? 960 : 602;
-  const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : 140);
+  const speed = dir * (h.guarding ? .5 : 1) * (a ? (a.tool === 0 ? 78 : 39) : 140);
   if (h.dash > 0) h.vx = h.face * dashSpeed * min(1,h.dash/dt);
   else {
     h.vx += limit(speed * movementRate(h) - h.vx, -accel * dt, accel * dt);
@@ -1041,6 +1044,7 @@ function tickMobs(g, dt, night) {
 // Resolve one source once. Only the attack consumes its per-swing hit marker.
 // Touching a live body remains dangerous between swings and during recoil.
 function hitHero(g,m,attack) {
+  if(m.parriedUntil>g.t+1e-9)return;
   const h=g.h;
   if (g.noclip || h.shadow>0 || h.inv>0 || dashProtected(h) || h.hp<=0 ||
       mobProtected(g,h.x) || mobProtected(g,m.x)) return;
@@ -1049,7 +1053,9 @@ function hitHero(g,m,attack) {
   const stats=mobStats[m.id];
   const damage=(stats?.damage ?? 1)*heartHP;
   if(h.charge) {h.charge=0;h.chargeBlocked=true;}
-  h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
+  const loss=defend(g,m,stats,attack,dx,incomingDamage(h,attack ? damage : max(1,damage/2)));
+  if(!loss)return;
+  h.hp=max(0,h.hp-loss);
   if (attack) {
     m.didHit=true;
     if ((m.id==='scorpion' && stats.action==='point') ||
@@ -1103,7 +1109,7 @@ export function tick(g, dt, input = {}) {
     return;
   }
   g.t += dt;
-  if (input.ability || input.block || input.left || input.right || input.jump || input.press || input.use || input.attack || input.slash || input.dash)
+  if (input.guard || input.ability || input.block || input.left || input.right || input.jump || input.press || input.use || input.attack || input.slash || input.dash)
     g.used = true;
   if (g.used) g.clock += dt;
   g.toastTime -= dt;
@@ -1138,6 +1144,7 @@ export function tick(g, dt, input = {}) {
   }
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) g.crops[i] = min(growth, g.crops[i] + dt);
   recoverMana(g.h, dt);
+  updateGuard(g.h,g.noclip?{}:input,dt);
   recoverStamina(g.h,dt);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.noclip) fly(g, dt, input);
