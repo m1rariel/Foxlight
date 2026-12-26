@@ -85,7 +85,7 @@ test('Real sword kills award coins by weight, only slimes supply the Spark, no r
     // Close in on fleeing birds and wait for the hermit's shell to open.
     const start={magpie:554,vulture:554,dragonfly:526};
     Object.assign(g.h,{x:start[id]??540,y:208,face:1});
-    if(id==='crab') {
+    if(id==='crab' || id==='scarab') {
       advance(g,70);
       assert.equal(m.ai.state,'opening');
     }

@@ -42,7 +42,7 @@ export function startEncounters(g,save) {
         g.map.biomeAt(a.home,a.homeY-1)!==a.zone || !Number.isInteger(a.hp) ||
         !valid(a.hp,1,health(a.id)) || blocked(g,a.x,a.y,12,17)) continue;
     const m=creature(a.id,a.x,a.y,a.zone);
-    if(['crab','hedgehog','stump','snail'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
+    if(['crab','hedgehog','stump','scarab','snail'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
       m.shellRemainder=a.shellRemainder;
     if(a.id==='crab' && Number.isInteger(a.armorRemainder) && valid(a.armorRemainder,-50,49))
       m.armorRemainder=a.armorRemainder;

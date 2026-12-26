@@ -1,3 +1,4 @@
+import { tickBalls } from './desert-ball.js';
 import { parrySword } from './fungal-mantis.js';
 import { snailDamage, tickTrail } from './fungal-canopy.js';
 import { tickSpores, lastBurst, sporeRate, updateSporeBoost } from './spores.js';
@@ -185,6 +186,7 @@ export function createGame(save, species, spec) {
     knowsSpark: false,
     sparks: [],
     spores: [], sporeSeeds: [], bursts: [],
+    balls: [],
     enemyShots: [],
     win: 0,
     toast: '',
@@ -1083,14 +1085,14 @@ function shotHit(g,p) {
   if (h.inv>0 || h.dash>0 || mobProtected(g,h.x)) return;
   if (p.kind==='mud') applyCondition(h,'slow');
   if (p.kind==='venom' || p.kind==='venomArc') applyCondition(h,'poison');
-  applyHit(g,null,true,p.vx);
+  applyHit(g,null,true,p.vx,p.kind==='ball'?mobStats.scarab.damage:1);
 }
 
-function applyHit(g,m,attack,dx) {
+function applyHit(g,m,attack,dx,shotPower=1) {
   const h=g.h;
   const stats=mobStats[m?.id];
   const heavySting=attack && m?.id==='scorpion' && m.ai?.venomMove==='sting' && m.ai.venomHeavy;
-  const damage=(stats?.damage ?? 1)*heartHP*sporeRate(m)*(heavySting?1.5:1);
+  const damage=(stats?.damage ?? shotPower)*heartHP*sporeRate(m)*(heavySting?1.5:1);
   h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
   if (attack) {
     if (m) m.didHit=true;
@@ -1219,6 +1221,7 @@ export function tick(g, dt, input = {}) {
   tickTrail(g,dt);
   tickSpores(g,dt);
   if (g.enemyShots.length) tickShots(g,dt,shotHit);
+  if (g.balls.length) tickBalls(g,dt,shotHit);
   tickMobs(g, dt, night);
   tickDrops(g, dt);
   for (let p of g.particles) {

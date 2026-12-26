@@ -34,7 +34,13 @@ export function tickShots(g,dt,onHit) {
 export function drawShots(b,g,cam) {
   for(const p of g.enemyShots??[]) {
     const x=Math.round(p.x-cam), y=Math.round(p.y);
-    if(p.kind==='venom' || p.kind==='venomArc') {
+    if(p.kind==='shard') {
+      const angle=p.life*16;
+      const dx=Math.cos(angle)*4,dy=Math.sin(angle)*4;
+      b.poly('562f34',x-dx,y-dy,x-dy*.8,y+dx*.8,x+dx,y+dy,x+dy*.5,y-dx*.5);
+      b.poly('c47c49',x-dx,y-dy,x-dy*.6,y+dx*.6,x+dx,y+dy);
+      b.r(x-1,y-1,2,1,'ffd382');
+    } else if(p.kind==='venom' || p.kind==='venomArc') {
       b.line(x,y,x-p.vx*.055,y-p.vy*.055,'6d9436',3);
       b.oval(x,y,4,3,'35422a');
       b.oval(x,y-1,3,2,'b4ea39');

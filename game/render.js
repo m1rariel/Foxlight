@@ -1,3 +1,5 @@
+import { drawRuins } from './desert-ruins.js';
+import { drawBalls } from './desert-ball.js';
 import { articulated } from './scorpion-tail.js';
 import { drawVenom } from './desert-venom.js';
 import { drawMantis } from './fungal-mantis.js';
@@ -186,6 +188,7 @@ export function renderer() {
         if(!m.stun && !m.freeze) {
           if(m.id==='mantis') drawMantis(b,m,x,feet,cam,g);
           if(m.id==='mole') drawMole(b,m,x,feet,cam,g);
+          if(m.id==='vulture'||m.id==='scarab') drawRuins(b,m,x,feet,cam,g);
           if(m.id==='scorpion'||m.id==='cobra') drawVenom(b,m,x,feet,cam,g);
           if(m.id==='snail'||m.id==='jelly') drawCanopy(b,m,x,feet);
           if(m.id==='amanita'||m.id==='puffball') drawCaps(b,m,x,feet);
@@ -275,6 +278,7 @@ export function renderer() {
       );
     drawSpores(b,g,cam);
     drawShots(b,g,cam);
+    drawBalls(b,g,cam);
     for (const spark of g.sparks) drawProjectile(b, spark, cam);
     for (const p of g.particles) {
       const r = round(p.r * limit(p.life * 8));
