@@ -111,7 +111,9 @@ test('An existing vulnerability increases real body contact and expires before a
 
 for (const id of ['scorpion', 'centipede']) {
   test(id + ': a second attack refreshes poison without delaying or duplicating pulses', () => {
-    const {g, h} = encounter(id);
+    const {g, h, m} = encounter(id);
+    // Wounded scorpions follow up with the sting, not the non-poisonous claws.
+    if (id==='scorpion') m.hp=2;
     receiveAttack(g);
     let elapsed = 0;
     while (h.hp > 60 && elapsed < 480) {

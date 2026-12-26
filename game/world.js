@@ -1082,17 +1082,19 @@ function shotHit(g,p) {
   const h=g.h;
   if (h.inv>0 || h.dash>0 || mobProtected(g,h.x)) return;
   if (p.kind==='mud') applyCondition(h,'slow');
+  if (p.kind==='venom' || p.kind==='venomArc') applyCondition(h,'poison');
   applyHit(g,null,true,p.vx);
 }
 
 function applyHit(g,m,attack,dx) {
   const h=g.h;
   const stats=mobStats[m?.id];
-  const damage=(stats?.damage ?? 1)*heartHP*sporeRate(m);
+  const heavySting=attack && m?.id==='scorpion' && m.ai?.venomMove==='sting' && m.ai.venomHeavy;
+  const damage=(stats?.damage ?? 1)*heartHP*sporeRate(m)*(heavySting?1.5:1);
   h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
   if (attack) {
     if (m) m.didHit=true;
-    if (m && ((m.id==='scorpion' && stats.action==='point') ||
+    if (m && ((m.id==='scorpion' && m.ai?.venomMove==='sting') ||
         (m.id==='centipede' && stats.action==='stretch'))) applyCondition(h,'poison');
     if(m && (m.id!=='boar' || !m.ai?.move || m.ai.move==='charge') &&
        (m.id!=='doll' || m.ai?.move==='overhead')) stunHero(h,stats);
@@ -1100,7 +1102,7 @@ function applyHit(g,m,attack,dx) {
     h.action=null;
   }
   // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
-  h.knock=(sign(dx) || -h.face)*(attack && stats?.heavy ? 365 : 155);
+  h.knock=(sign(dx) || -h.face)*(heavySting || (attack && stats?.heavy) ? 365 : 155);
   h.vy=attack && m?.id==='boar' && m.ai?.move==='uppercut' ? -220 : -98;
   h.grounded=false;
   h.inv=0.7;
