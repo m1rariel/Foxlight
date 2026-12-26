@@ -87,6 +87,17 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       app.persistence = false;
     }
   }
+  function stopHold(id) {
+    mining.stop(id);
+    if (mining.active()) return;
+    app.miningTarget = null;
+    // Exact clicks must still land after a quick release.
+    if (game.h.action?.block?.automatic) game.h.action = null;
+    if (game.h.waiting?.block?.automatic) {
+      game.h.queue = 0;
+      game.h.waiting = null;
+    }
+  }
   function stopMining() {
     mining.stop();
     app.miningTarget = null;
@@ -98,7 +109,6 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     for (let i = blocks.length - 1; i >= 0; i--) if (!blocks[i].place) blocks.splice(i, 1);
   }
   function clear() {
-
     stopMining();
     packRepeat = null;
     gearDrag = null;
@@ -283,6 +293,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (blocks.length) input.block = blocks.shift();
     if (!input.block && !app.movingChest && !app.stashMenu && app.px >= 0 && app.py >= 0) {
       input.block = mining.next(game, { x: app.px + app.cam, y: app.py - app.viewTop }, STEP);
+      if (input.block) input.block.automatic = true;
     }
     for (let { key, aim } of held.values()) {
       input[key] = true;
@@ -455,7 +466,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (app.mode === 'pack' && (app.px !== x || app.py !== y)) app.packHint = '';
     app.px = x;
     app.py = y;
-    if (x < 0 || y < 0) mining.stop();
+    if (x < 0 || y < 0) stopHold();
     const hit = app.hits.find(v => includes(v, x, y));
     if (packRepeat && packTarget(hit?.id) !== packTarget(packRepeat.id)) packRepeat = null;
     return hit;
@@ -469,7 +480,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     start();
     packRepeat = null;
     gearDrag = null;
-    mining.stop();
+    stopHold();
     secondary = !!(secondary || modifiers.ctrlKey);
     const hit = point(x, y);
     if (isTouch) app.touch = true;
@@ -568,7 +579,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           // A depleted shortcut can switch back to the sword. A held click
           // from the previous tool must not turn into a new attack.
           if (previous !== game.quickSlot) {
-            mining.stop();
+            stopHold();
             for (const [id, input] of held) if (input.key === 'attack') held.delete(id);
           }
         }
@@ -588,8 +599,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   }
   return { frame, save, blur, keyDown, point, pointerDown, wheel,
     release: (id, x = app.px, y = app.py) => {
-      mining.stop(id);
-      if (!mining.active()) app.miningTarget = null;
+      stopHold(id);
       if (gearDrag?.idKey === id) {
         const {selection} = gearDrag;
         gearDrag = null;

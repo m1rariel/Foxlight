@@ -142,3 +142,16 @@ test('Held mining highlights its accessible action target instead of the distant
   screen=draw(g,app,512,288);
   assert.notEqual(pixel(),c('d5f39a'));
 });
+
+for(const stop of ['release','leave']) test('Auto swing stops before first contact on '+stop,()=>{
+  const p=launch();
+  p.play.pointerDown(0,256,280,false,false);
+  p.advance(4);
+  const before=p.read();
+  assert.equal(before.dirt,0);
+  if(stop==='leave')p.play.point(-1,-1);
+  else p.play.release(0);
+  p.advance();
+  assert.deepEqual(p.read().grid,before.grid);
+  assert.equal(p.read().dirt,0);
+});
