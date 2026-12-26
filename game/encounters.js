@@ -1,3 +1,4 @@
+import { applyElite, rollElite } from './elite.js';
 import { availableRuin, mimicDay, ruinAt } from './desert-mimic.js';
 import { CELL } from './grid.js';
 import { blocked, vertical } from './terrain.js';
@@ -44,12 +45,19 @@ export function startEncounters(g,save) {
         (a.id!=='slime' && !Object.hasOwn(mobStats,a.id)) ||
         !inside(a.x,a.y) || !inside(a.home,a.homeY) ||
         g.map.biomeAt(a.home,a.homeY-1)!==a.zone || !Number.isInteger(a.hp) ||
-        !valid(a.hp,1,health(a.id)) || blocked(g,a.x,a.y,12,17)) continue;
+        blocked(g,a.x,a.y,12,17)) continue;
     const m=creature(a.id,a.x,a.y,a.zone);
+    m.tutorial=a.tutorial===true && a.id==='slime' && a.home===tutorialX;
+    // Older mimics had only a flag. Keep their original HP and a stable modifier.
+    applyElite(m,a.modifiers??(a.id==='mimic' && a.elite===true?['raging']:[]));
+    if(!valid(a.hp,1,m.maxHp))continue;
+    if(m.modifiers?.includes('armored') && Number.isInteger(a.eliteRemainder) && valid(a.eliteRemainder,1,99))
+      m.eliteRemainder=a.eliteRemainder;
     if(a.id==='mimic') {
       m.ruin=availableRuin(g,a.home);
       if(m.ruin===undefined) continue;
-      m.awake=a.awake===true;m.elite=a.elite===true;
+      m.awake=a.awake===true || a.hp<m.maxHp;
+      m.elite=!!m.elite;
     }
     if(['crab','hedgehog','stump','scarab','snail','mimic'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
       m.shellRemainder=a.shellRemainder;
@@ -57,7 +65,6 @@ export function startEncounters(g,save) {
     if(a.id==='crab' && Number.isInteger(a.armorRemainder) && valid(a.armorRemainder,-50,49))
       m.armorRemainder=a.armorRemainder;
     Object.assign(m,{home:a.home,homeY:a.homeY,hp:a.hp,dir:a.dir===0?0:a.dir===1?1:-1,
-      tutorial:a.tutorial===true && a.id==='slime' && a.home===tutorialX,
       away:valid(a.away,0,30)?a.away:0,grounded:vertical(g,m,m.y,12,17)===m.y});
     if(m.tutorial) m.elite=false;
     else m.patrolDir=a.patrolDir===1 || a.patrolDir===-1?a.patrolDir:(m.x>g.h.x?-1:1);
@@ -71,6 +78,8 @@ export function saveEncounters(g) {
   const live=g.slimes.filter(m=>m.respawn<=0).map(m=>({
     id:m.id,zone:m.zone,x:m.x,y:m.y-hop(m),home:m.home,homeY:m.homeY,hp:m.hp,
     ...(m.id==='mimic'?{awake:!!m.awake,elite:!!m.elite}:{}),
+    ...(m.modifiers?.length?{modifiers:[...m.modifiers]}:{}),
+    ...(m.eliteRemainder?{eliteRemainder:m.eliteRemainder}:{}),
     ...(m.swordRemainder ? {swordRemainder:m.swordRemainder} : {}),
     ...(m.armorRemainder ? {armorRemainder:m.armorRemainder} : {}),
     ...(m.shellRemainder ? {shellRemainder:m.shellRemainder} : {}),
@@ -154,7 +163,9 @@ function attempt(g,view,initial) {
   const close=choices.filter(p=>gap(p)<=gap(choices[0])+4*CELL);
   const {x,y}=close[Math.floor(random(s)*close.length)];
   const spawned={...creature(id,x,y,zone),patrolDir:x<h.x?1:-1};
-  if(id==='mimic') Object.assign(spawned,{ruin:ruinAt(g,x),elite:random(s)<.1,awake:false});
+  const mimicRoll=id==='mimic'?random(s):undefined;
+  if(id==='mimic') Object.assign(spawned,{ruin:ruinAt(g,x),elite:false,awake:false});
+  applyElite(spawned,rollElite(spawned,s.rng,mimicRoll));
   g.slimes.push(spawned);
   return {reason:'spawn',zone,id,x,y};
 }

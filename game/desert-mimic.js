@@ -1,3 +1,4 @@
+import { eliteSize } from './elite.js';
 import { CELL } from './grid.js';
 import { mobGravity } from './mob-navigation.js';
 import { solid } from './terrain.js';
@@ -117,9 +118,10 @@ export function drawDisguise(b, x, y, t) {
 
 export function drawMimic(b, m, x, y, t) {
   const a = m.ai;
-  b.r(x - 25, y - 45, 50, 6, "351e32");
-  b.r(x - 24, y - 44, Math.ceil(48 * Math.min(1, m.hp / (m.maxHp ?? 15))), 4, "df7244");
-  for (const n of [14, 29]) b.r(x - 24 + n, y - 44, 1, 4, "ffdf82");
+  const bar=y-45*eliteSize(m);
+  b.r(x - 25, bar, 50, 6, "351e32");
+  b.r(x - 24, bar + 1, Math.ceil(48 * Math.min(1, m.hp / (m.maxHp ?? 15))), 4, "df7244");
+  for (const n of [14, 29]) b.r(x - 24 + n, bar + 1, 1, 4, "ffdf82");
   if (!a || m.stun > 0 || m.freeze > 0) return;
   if (a.state === "shell") {
     drawDisguise(b, x, y, 0);

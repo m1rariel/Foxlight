@@ -1,3 +1,4 @@
+import { eliteDamage } from './elite.js';
 import { blocked } from './terrain.js';
 import { mobProtected } from './mob-perception.js';
 
@@ -7,7 +8,7 @@ export function shoot(g,m,kind,tx,ty) {
   const arc=kind==='mud' || kind==='venomArc', gravity=arc?520:0;
   const flight=arc ? .65 : Math.max(.1,Math.hypot(dx,dy)/(kind==='venom'?120:72));
   (g.enemyShots??=[]).push({kind,x,y,vx:dx/flight,vy:dy/flight-gravity*flight/2,
-    gravity,life:arc?1.4:3});
+    eliteDamage:eliteDamage(g,m),gravity,life:arc?1.4:3});
 }
 
 export function tickShots(g,dt,onHit) {

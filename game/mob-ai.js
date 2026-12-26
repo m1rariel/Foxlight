@@ -1,3 +1,4 @@
+import { eliteSpeed, eliteTempo, eliteDodge } from './elite.js';
 import { mimicStep, mimicContact } from './desert-mimic.js';
 import { houndStep, houndContact } from './desert-hound.js';
 import { ruinsStep, ruinsContact } from './desert-ruins.js';
@@ -114,8 +115,8 @@ function contact(g,m,s) {
 function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
   const a=m.ai;
   const pace=perception.visible?pursuitPace(m,s,m.observation):null;
-  const speed=(pace?runSpeed*pace.speed:s.heavy?24:42)*sporeRate(m);
-  a.moveRate=pace && pace.rate*sporeRate(m);
+  const speed=(pace?runSpeed*pace.speed:s.heavy?24:42)*sporeRate(m)*eliteSpeed(m);
+  a.moveRate=pace && pace.rate*sporeRate(m)*eliteSpeed(m);
   const pursuing=perception.engaged || perception.returning;
   const detour=pursuing && !retreat && (s.fly?
     (a.route?.length || !mobLineOfSight(g,m.x,m.y-8,tx,ty-8) || a.obstructed):
@@ -193,6 +194,8 @@ function advance(g,m,s,dt,night) {
     return false;
   }
   if(m.hurt>0 && vulnerable(m,s) && ['attack','warning'].includes(a.state)) finish(m);
+  // Accelerate preparation and recovery without shortening ballistic flight.
+  if(a.state==='warning' || a.state==='recover')a.time+=dt*(eliteTempo(m)-1);
   m.attacking=a.state==='attack'; m.warning=a.state==='warning';
   const noise=m.packSense?.moleNoise??m.heard;
   if(m.id==='mole' && noise?.until>g.t) a.moleNoise=noise;
@@ -200,6 +203,14 @@ function advance(g,m,s,dt,night) {
   m.packSense=null;
   const visible=perception.visible;
   const seen=observeHero(m,h,perception,dt);
+  if(visible && a.state==='idle' && !a.jump && !a.buried && !a.hiddenSand &&
+      (m.id!=='mimic' || m.awake) && eliteDodge(m,h,g.t)) {
+    const away=Math.sign(m.x-h.x)||-m.dir;
+    move(g,m,away*runSpeed*1.25*dt,0,false,!s.fly);
+    a.moveRate=1.25;
+    completeMotion(g,m,s,dt);
+    return false;
+  }
   const retreat=visible && ['magpie','vulture'].includes(m.id) && m.hp<=1;
   a.defenseDelay=Math.max(0,(a.defenseDelay||0)-dt);
   if(!perception.engaged) a.defenseDelay=0;

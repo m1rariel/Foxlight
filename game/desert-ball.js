@@ -1,4 +1,5 @@
 import { CELL } from './grid.js';
+import { eliteDamage } from './elite.js';
 import { blocked, horizontal, vertical } from './terrain.js';
 import { mobProtected, mobLineOfSight } from './mob-perception.js';
 
@@ -9,6 +10,7 @@ export function ballOrigin(g,m,dir) {
 
 export function rollBall(g,m,dir,pushed) {
   const ball={kind:'ball',x:ballOrigin(g,m,dir),y:m.y,vx:dir*(pushed?154:108),vy:0,angle:0,life:5};
+  ball.eliteDamage=eliteDamage(g,m);
   (g.balls??=[]).push(ball);
   return ball;
 }
@@ -16,7 +18,7 @@ export function rollBall(g,m,dir,pushed) {
 // Fragments fly back from the near face and stay dangerous after the scarab dies.
 function shatter(g,p) {
   for(const [speed,vy] of [[45,-175],[92,-132],[132,-73]])
-    (g.enemyShots??=[]).push({kind:'shard',x:p.x,y:p.y-radius,vx:-Math.sign(p.vx)*speed,vy,gravity:520,life:.75});
+    (g.enemyShots??=[]).push({kind:'shard',eliteDamage:p.eliteDamage,x:p.x,y:p.y-radius,vx:-Math.sign(p.vx)*speed,vy,gravity:520,life:.75});
 }
 
 function advance(g,p,dt,hit) {
