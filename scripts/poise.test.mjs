@@ -117,11 +117,11 @@ test('An unmodified golem retaliates before the fifth sword hit breaks its poise
   const {g,h,m}=scene('golem',54);
   const hp=[];
   for(let i=0;i<440 && !m.stun;i++){
-    const before=m.hp;
+    const before=m.hitAt;
     tick(g,STEP,{slash:true,right:h.x<454});
-    if(m.hp!==before)hp.push([m.hp,h.hp]);
+    if(m.hitAt!==before)hp.push([m.hp,h.hp]);
   }
-  assert.deepEqual(hp,[[5,100],[4,100],[3,100],[2,60],[1,60]]);
+  assert.deepEqual(hp,[[6,100],[5,100],[5,100],[4,60],[4,60]]);
   assert.equal(m.stun,.5);
   assert.ok(!m.warning && !m.attacking);
 });

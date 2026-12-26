@@ -1,3 +1,4 @@
+import { heavyDamage } from './frost-heavy.js';
 import { parrySword } from './fungal-mantis.js';
 import { snailDamage, tickTrail } from './fungal-canopy.js';
 import { tickSpores, lastBurst, sporeRate, updateSporeBoost } from './spores.js';
@@ -442,7 +443,8 @@ function gain(g, id, x, y) {
 }
 function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
-  power=m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
+  power=m.id==='golem' ? heavyDamage(m,power) :
+    m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
   if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (g.h.x-m.x)*m.dir>=0)))
     chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
   m.hp = max(0,m.hp-power);
@@ -1082,13 +1084,13 @@ function shotHit(g,p) {
   const h=g.h;
   if (h.inv>0 || h.dash>0 || mobProtected(g,h.x)) return;
   if (p.kind==='mud') applyCondition(h,'slow');
-  applyHit(g,null,true,p.vx);
+  applyHit(g,null,true,p.vx,p.kind==='rock'?mobStats.golem.damage:1);
 }
 
-function applyHit(g,m,attack,dx) {
+function applyHit(g,m,attack,dx,shotPower=1) {
   const h=g.h;
   const stats=mobStats[m?.id];
-  const damage=(stats?.damage ?? 1)*heartHP*sporeRate(m);
+  const damage=(stats?.damage ?? shotPower)*heartHP*sporeRate(m);
   h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
   if (attack) {
     if (m) m.didHit=true;
@@ -1102,6 +1104,7 @@ function applyHit(g,m,attack,dx) {
   // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
   h.knock=(sign(dx) || -h.face)*(attack && stats?.heavy ? 365 : 155);
   h.vy=attack && m?.id==='boar' && m.ai?.move==='uppercut' ? -220 : -98;
+  if(attack && m?.id==='ibex' && m.ai?.heavyMove==='horn') h.vy=-190;
   h.grounded=false;
   h.inv=0.7;
   if (attack && (m?.id==='leech' || m?.ai?.move==='grab') && h.hp>0 && beginGrab(g,m)) {
