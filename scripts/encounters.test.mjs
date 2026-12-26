@@ -91,6 +91,11 @@ test('Real sword kills award coins by weight, only slimes supply the Spark, no r
     }
     tick(g,STEP,{press:true,attack:true});
     advance(g,60);
+    if(id==='golem') {
+      assert.equal(m.shellRemainder,50);
+      tick(g,STEP,{press:true,attack:true});
+      advance(g,60);
+    }
     assert.equal(m.hp,0,id);
     const count=mobStats[id]?.heavy?2:1;
     assert.equal(g.coinDrops.length,count,id);

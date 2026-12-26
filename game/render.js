@@ -1,3 +1,4 @@
+import { drawHeavy } from './frost-heavy.js';
 import { drawMantis } from './fungal-mantis.js';
 import { drawMole } from './fungal-mole.js';
 import { drawCanopy, drawTrail } from './fungal-canopy.js';
@@ -181,6 +182,7 @@ export function renderer() {
           !m.stun && !m.freeze && !m.hurt && m.respawn<=0;
         if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
+        if(m.id==='ibex'||m.id==='golem') drawHeavy(b,m,x,feet,cam,g);
         if(!m.stun && !m.freeze) {
           if(m.id==='mantis') drawMantis(b,m,x,feet,cam,g);
           if(m.id==='mole') drawMole(b,m,x,feet,cam,g);
