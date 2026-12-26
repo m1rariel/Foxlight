@@ -1,3 +1,5 @@
+import { mantisStep, mantisContact } from './fungal-mantis.js';
+import { moleStep, moleContact } from './fungal-mole.js';
 import { canopyStep, canopyContact } from './fungal-canopy.js';
 import { sporeRate } from './spores.js';
 import { capStep, capContact } from './fungal-caps.js';
@@ -162,7 +164,8 @@ const jungleAir={step:jungleAirStep,contact:jungleAirContact};
 const armor={step:armorStep,contact:armorContact};
 const caps={step:capStep,contact:capContact};
 const canopy={step:canopyStep,contact:canopyContact};
-const actions={snail:canopy,jelly:canopy,amanita:caps,puffball:caps,heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
+const actions={mantis:{step:mantisStep,contact:mantisContact},
+  mole:{step:moleStep,contact:moleContact},snail:canopy,jelly:canopy,amanita:caps,puffball:caps,heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
   frog:marsh,leech:marsh,wasp:air,magpie:air,boar:forest,stump:forest,hedgehog:{step:thornStep,contact:thornContact}};
 
 function advance(g,m,s,dt,night) {
@@ -185,6 +188,8 @@ function advance(g,m,s,dt,night) {
   }
   if(m.hurt>0 && vulnerable(m,s) && ['attack','warning'].includes(a.state)) finish(m);
   m.attacking=a.state==='attack'; m.warning=a.state==='warning';
+  const noise=m.packSense?.moleNoise??m.heard;
+  if(m.id==='mole' && noise?.until>g.t) a.moleNoise=noise;
   const perception=m.packSense ?? updateMobPerception(g,m,dt,night,{fly:s.fly});
   m.packSense=null;
   const visible=perception.visible;
@@ -193,7 +198,7 @@ function advance(g,m,s,dt,night) {
   a.defenseDelay=Math.max(0,(a.defenseDelay||0)-dt);
   if(!perception.engaged) a.defenseDelay=0;
   if(retreat && a.state==='warning') stage(m,'idle');
-  const defense=visible && !a.defenseDelay && !a.jump &&
+  const defense=visible && !a.buried && !a.defenseDelay && !a.jump &&
     (a.state==='idle' || a.state==='warning') && defensiveMove(m,seen,s);
   if(defense) {
     stage(m,defense);
@@ -336,10 +341,10 @@ export function mobPose(m,now) {
   if (a.state==='attack') {
     // The frog sheet peaks at frame five. Drive it from physical flight, then
     // hold the landing pose while the acid spreads instead of replaying takeoff.
-    if((m.id==='frog' && a.move==='leap') || m.id==='amanita')
+    if((m.id==='frog' && a.move==='leap') || m.id==='amanita' || a.mantisMove==='jump')
       return {state:'attack',seconds:Math.min(10,1+8*a.time/a.duration)/24};
     if(m.id==='frog' && a.move==='splash') return {state:'attack',seconds:(9+2*a.time/.2)/24};
-    if(a.canopyMove || m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
+    if(a.mantisMove || a.moleMove || a.canopyMove || m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
       return {state:'attack',seconds:.5*a.time/a.duration};
     const pace=rushPace(m,mobStats[m.id]);
     const rate=pace?pace.rate*runSpeed/strideLength*12/(m.id==='mimic'?40:24):1;
