@@ -125,17 +125,17 @@ export function drawStun(b, x, feet, remaining, duration, broken = false) {
   if (broken) effect(b, 'poise', x, feet, age);
 }
 
-export function drawProjectile(b, { x, y, dx, dy, age }, cam) {
+export function drawProjectile(b, { x, y, dx, dy, age }, cam, trails=true) {
   x = round(x - cam);
   y = round(y);
   if (x < -80 || x >= b.w + 80 || y < -b.offsetY - 80 || y >= b.h - b.offsetY + 80) return;
 
   const { sprite, cx, cy } = frameAt('projectile', age);
   b.glow(x, y, 34, 'ff932d', 0.62);
-  b.glow(x - dx * 14, y - dy * 14, 21, 'ff683a', min(0.27, age * 5));
+  if(trails)b.glow(x - dx * 14, y - dy * 14, 21, 'ff683a', min(0.27, age * 5));
 
   // Sample the cached pixel art along the exact flight vector. The tail grows from the muzzle.
-  const tail = max(10, age * sparkSpeed);
+  const tail = trails ? max(10, age * sparkSpeed) : 10;
   const rx = max(cx, sprite.w - cx), ry = max(cy, sprite.h - cy);
   const width = Math.ceil(rx * abs(dx) + ry * abs(dy));
   const height = Math.ceil(rx * abs(dy) + ry * abs(dx));

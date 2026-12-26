@@ -1,3 +1,5 @@
+import { drawEliteFrame } from './elite-art.js';
+import { particleCount } from './combat-feedback.js';
 import { eliteSize } from './elite.js';
 import { CELL } from './grid.js';
 import { mobGravity } from './mob-navigation.js';
@@ -116,12 +118,15 @@ export function drawDisguise(b, x, y, t) {
   b.p(x, y - 10, "41212d");
 }
 
-export function drawMimic(b, m, x, y, t) {
+export function drawMimic(b, m, x, y, t, options={}) {
   const a = m.ai;
-  const bar=y-45*eliteSize(m);
-  b.r(x - 25, bar, 50, 6, "351e32");
-  b.r(x - 24, bar + 1, Math.ceil(48 * Math.min(1, m.hp / (m.maxHp ?? 15))), 4, "df7244");
-  for (const n of [14, 29]) b.r(x - 24 + n, bar + 1, 1, 4, "ffdf82");
+  if(options.bars!==false) {
+    const bar=y-45*eliteSize(m);
+    b.r(x - 25, bar, 50, 6, "351e32");
+    b.r(x - 24, bar + 1, Math.ceil(48 * Math.min(1, m.hp / (m.maxHp ?? 15))), 4, "df7244");
+    for (const n of [14, 29]) b.r(x - 24 + n, bar + 1, 1, 4, "ffdf82");
+    if(options.elite!==false)drawEliteFrame(b,m,x-25,bar,50,6);
+  }
   if (!a || m.stun > 0 || m.freeze > 0) return;
   if (a.state === "shell") {
     drawDisguise(b, x, y, 0);
@@ -139,9 +144,11 @@ export function drawMimic(b, m, x, y, t) {
   } else {
     for (let i = 0; i < 4; i++) {
       const u = x - d * (7 + 8 * i), v = y - 6 - Math.round(9 * Math.abs(Math.sin(t * 14 + i)));
-      b.oval(u, v, 2, 3, "ffb842");
-      b.p(u, v - 1, "fff59d");
-      if (a.vx) b.line(u, v + 6, u - 7 * d, v + 6, "dd8246");
+      if(i<particleCount(options.particles,4)) {
+        b.oval(u, v, 2, 3, "ffb842");
+        b.p(u, v - 1, "fff59d");
+      }
+      if (a.vx && options.trails!==false) b.line(u, v + 6, u - 7 * d, v + 6, "dd8246");
     }
   }
 }

@@ -1,3 +1,14 @@
+import { eliteSize } from './elite.js';
+
+export const mobBarOffset=m=>Math.ceil((m.id==='mimic'?45:39)*eliteSize(m));
+
+export const particleCount=(quality,count)=>quality==='off'?0:quality==='low'?Math.ceil(count/3):count;
+
+export function showMobBar(m,t) {
+  return Number.isFinite(m.damagedAt) && (m.perception?.engaged || m.warning || m.attacking ||
+    t-Math.max(m.damagedAt,m.lastCombatAt??0)<3);
+}
+
 // The AI also records hitAt for a parry. Only a real impact lights the body.
 export function impactCanvas(b,m,t) {
   if(!m || !(t>=m.impactAt && t-m.impactAt<.055))return b;
@@ -26,10 +37,11 @@ export function parryImpact(g,m,dir) {
 
 // Small directional spray behind the actors over the existing PixelFX
 // hit-spark (MIT, Copyright (c) 2026 Hugo Duprez). No gameplay RNG.
-export function drawImpact(b,a,cam) {
-  if(a.t>=.32)return;
+export function drawImpact(b,a,cam,particles='high') {
+  if(a.t>=.32 || particles==='off')return;
+  const step=particles==='low'?3:1;
   const x=a.x-cam, t=a.t;
-  if(a.critical)for(let i=0;i<9;i++) {
+  if(a.critical)for(let i=0;i<9;i+=step) {
     const f=t/(.23+.03*(i%4));
     if(f>=1)continue;
     const angle=i*2.4, radius=14+(16+i)*(2-f)*f;
@@ -37,7 +49,7 @@ export function drawImpact(b,a,cam) {
     b.star(u,v,f<.45?3:1,'ffb21f');
     b.p(u,v,'fff69c');
   }
-  if(a.armor)for(let i=0;i<7;i++) {
+  if(a.armor)for(let i=0;i<7;i+=step) {
     if(t>=.21+.017*i)continue;
     const dx=a.dir*(i%2?1:-1),u=x+dx*(11+(32+i*9)*t),v=a.y-(i*17%63+26)*t+240*t*t;
     const tilt=Math.round(Math.sin(i+25*t)*2);
