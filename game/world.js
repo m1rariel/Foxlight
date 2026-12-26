@@ -128,6 +128,7 @@ function makeHero(species) {
     conditions: null,
     tool: 0,
     shadow: 0,
+    shadowCooldown: 0,
     ambush: false,
     wall: 0,
     leap: null,
@@ -240,7 +241,10 @@ export function createGame(save, species, spec) {
       hero.species = characterFor(save.species).id;
       hero.hp = hp;
       hero.conditions = copyConditions(save.conditions);
-      if (hero.species==='cat') g.lives=remainingLives(save.lives);
+      if (hero.species==='cat') {
+        g.lives=remainingLives(save.lives);
+        if(sane(save.shadowCooldown,0,12)) hero.shadowCooldown=save.shadowCooldown;
+      }
       loadAbilityReserves(hero, save);
       hero.x = save.x;
       g.grid = restoreGrid(save.grid);
@@ -318,7 +322,7 @@ export function snapshot(g) {
   return {
     ...(g.mapSpec ? { version: 2, mapSpec: { ...g.mapSpec } } : { version: 1 }),
     species: h.species,
-    ...(h.species==='cat' ? {lives:g.lives} : {}),
+    ...(h.species==='cat' ? {lives:g.lives,shadowCooldown:h.shadowCooldown} : {}),
     clock: g.clock,
     x: h.hp > 0 ? (g.noclip?.x ?? h.x) : SPAWN,
     y: h.hp > 0 ? (g.noclip?.y ?? h.y) : ground(SPAWN),
@@ -440,10 +444,10 @@ function gain(g, id, x, y) {
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
   return true;
 }
-function damageMob(g, m, y, dir, power) {
+function damageMob(g, m, y, dir, power, impactX=g.h.x) {
   m.hitAt = g.t;
-  power=m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
-  if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (g.h.x-m.x)*m.dir>=0)))
+  power=m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,impactX) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
+  if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (impactX-m.x)*m.dir>=0)))
     chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
   m.hp = max(0,m.hp-power);
   if (m.warning && (m.id==='leech' || m.ai?.move==='grab' || m.ai?.move==='bubble' || (m.id==='puffball' && m.ai?.move==='open'))) m.hurt=.23;
@@ -474,7 +478,7 @@ function hurtMobs(g, h, power) {
     const d = (m.x - h.x) * h.face,
       y = m.y - hop(m);
     if (d < -13 || d > 59 || abs(y - 10 - (h.y - 17)) > 31) continue;
-    if(m.ai?.buried) continue;
+    if(m.ai?.buried || mobProtected(g,h.x) || mobProtected(g,m.x) || !mobLineOfSight(g,h.x,h.y-16,m.x,y-10))continue;
     if (parrySword(m)) {
       chips(g,m.x,y-14,['fcffc2','dfa755','ffc45b'],6,55);
       sound(g,'hit');
@@ -501,7 +505,7 @@ function castSpark(g, { x: aimX, y: aimY }) {
   const dx = aimX - x;
   const dy = aimY - y;
   const length = Math.hypot(dx, dy);
-  g.sparks.push({ x, y, power:attackPower(h), dx: length ? dx / length : h.face, dy: length ? dy / length : 0, age: 0 });
+  g.sparks.push({ x, y, protectedOrigin:mobProtected(g,x), power:attackPower(h), dx: length ? dx / length : h.face, dy: length ? dy / length : 0, age: 0 });
   g.used = true;
 }
 function slimeContact(spark, x, y, distance) {
@@ -527,7 +531,7 @@ function crossesGround(g, { x, y, dx, dy }, distance) {
   const steps = Math.max(1, Math.ceil(distance));
   for (let i = 0; i <= steps; i++) {
     const d = distance * i / steps;
-    if (y + dy * d >= 0 && solid(g, x + dx * d, y + dy * d)) return true;
+    if ((g.mapSpec || y + dy * d >= 0) && solid(g, x + dx * d, y + dy * d)) return true;
   }
   return false;
 }
@@ -548,7 +552,8 @@ function tickSparks(g, dt) {
     }
     if (crossesGround(g, spark, impact)) return false;
     if (hit) {
-      damageMob(g, hit, hitY, sign(spark.dx) || 1, spark.power);
+      if(!spark.protectedOrigin && !mobProtected(g,hit.x))
+        damageMob(g,hit,hitY,sign(spark.dx)||1,spark.power,spark.x+spark.dx*impact);
       return false;
     }
     spark.x += spark.dx * distance;
@@ -1074,6 +1079,7 @@ function hitHero(g,m,attack) {
       mobProtected(g,h.x) || mobProtected(g,m.x)) return;
   const dx=h.x-m.x, feet=m.y-hop(m);
   if (!attack && (abs(dx)>=6+slimeWidth || h.y<=feet-slimeHeight || h.y-32>=feet)) return;
+  if(!mobLineOfSight(g,m.x,feet-8,h.x,h.y-16))return;
   applyHit(g,m,attack,dx);
 }
 
@@ -1146,13 +1152,18 @@ function resolveDefeat(g) {
 export function tick(g, dt, input = {}) {
   if (g.stop<=0 && g.respawn<=0) tickStun(g.h,dt);
   if (g.h.stun>0 && !g.noclip) input={};
+  if (g.stop<=0 && g.h.shadowCooldown>0) {
+    g.h.shadowCooldown-=dt;
+    if(g.h.shadowCooldown<1e-8) g.h.shadowCooldown=0;
+  }
   if (g.h.shadow>0 && g.stop<=0) {
     g.h.shadow-=dt;
     if (g.h.shadow<1e-8) { g.h.shadow=0; g.h.ambush=false; }
   }
   if (!g.noclip && input.ability && g.h.species==='cat' && g.h.hp>0 && g.respawn<=0 &&
-      !g.h.shadow && !g.h.action && !g.h.dash && g.h.hurt<=0) {
+      !g.h.shadowCooldown && !g.h.shadow && !g.h.action && !g.h.dash && g.h.hurt<=0) {
     g.h.shadow=4;
+    g.h.shadowCooldown=12;
     g.h.ambush=true;
     g.used=true;
     tell(g,'Теневая походка');
