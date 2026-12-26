@@ -1,7 +1,8 @@
+import { elitePoise } from './elite.js';
 // #208. Use the existing species tiers, never the remaining HP of a wounded mob.
 export function poiseLimit(m, stats) {
-  if (m.id==='mimic') return 10;
-  if (m.elite) return stats?.heavy ? 10 : 7;
+  if (m.id==='mimic') return 10*elitePoise(m);
+  if (m.elite) return (stats?.heavy ? 10 : 7)*elitePoise(m);
   if (stats?.heavy) {
     const charging=m.id==='boar' && (!m.ai?.move || m.ai.move==='charge');
     return charging && (m.warning || m.attacking) ? 6 : 5;

@@ -1,3 +1,4 @@
+import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
 import { swordDamage, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { lostHound } from './desert-hound.js';
 import { tickBalls } from './desert-ball.js';
@@ -452,6 +453,7 @@ function gain(g, id, x, y) {
 }
 function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
+  power=eliteIncoming(m,power);
   power=m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
   if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (g.h.x-m.x)*m.dir>=0)))
     chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
@@ -488,7 +490,8 @@ function hurtMobs(g, h, power) {
     if (m.respawn > 0) continue;
     const d = (m.x - h.x) * h.face,
       y = m.y - hop(m);
-    if (d < -13 || d > 59 || abs(y - 10 - (h.y - 17)) > 31) continue;
+    const extra=eliteSize(m)-1;
+    if(d < -13-13*extra || d > 59+13*extra || abs(y-10-(h.y-17)) > 31+23*extra)continue;
     if(m.ai?.buried) continue;
     if (parrySword(m)) {
       chips(g,m.x,y-14,['fcffc2','dfa755','ffc45b'],6,55);
@@ -519,13 +522,13 @@ function castSpark(g, { x: aimX, y: aimY }) {
   g.sparks.push({ x, y, power:attackPower(h), dx: length ? dx / length : h.face, dy: length ? dy / length : 0, age: 0 });
   g.used = true;
 }
-function slimeContact(spark, x, y, distance) {
+function slimeContact(spark, x, y, distance, size) {
   // Clip the flight segment to the slime's hitbox on both axes.
   let near = 0;
   let far = distance;
   for (const [position, direction, low, high] of [
-    [spark.x, spark.dx, x - 13, x + 13],
-    [spark.y, spark.dy, y - 23, y + 2],
+    [spark.x, spark.dx, x - 13*size, x + 13*size],
+    [spark.y, spark.dy, y - 23*size, y + 2],
   ]) {
     if (!direction) {
       if (position < low || position > high) return Infinity;
@@ -555,7 +558,7 @@ function tickSparks(g, dt) {
     for (const slime of g.slimes) {
       if (slime.respawn > 0 || slime.ai?.buried) continue;
       const y = slime.y - hop(slime);
-      const contact = slimeContact(spark, slime.x, y, impact);
+      const contact = slimeContact(spark, slime.x, y, impact, eliteSize(slime));
       if (contact === Infinity || (hit && contact >= impact)) continue;
       impact = contact;
       hit = slime;
@@ -1003,11 +1006,11 @@ function tickMobs(g, dt, night) {
     const awake = sense.visible;
     // Night shortens preparation only. The physical jump keeps its duration.
     const preparing = awake && m.grounded && m.phase <= takeoff;
-    const tempo=preparing ? (m.hp<3 ? 1.35 : 1)/sense.reaction : 1;
+    const tempo=preparing ? (m.hp<(m.maxHp??3) ? 1.35 : 1)*eliteTempo(m)/sense.reaction : 1;
     if (!stunned) m.phase = mod(m.phase + dt*tempo, 1.8);
     const repelled = g.lit && abs(m.x - BEACON) < 82;
     if (repelled || awake) m.heard = null;
-    healMobOutOfCombat(m,dt,3);
+    healMobOutOfCombat(m,dt,m.maxHp??3);
     // A roaming slime chooses a jump before takeoff. The beacon tutorial
     // and old fixed encounters keep their original idle behaviour.
     const withdrawing = m.perception.withdraw > 0;
@@ -1025,6 +1028,8 @@ function tickMobs(g, dt, night) {
       awake ? sign(planHop(dx,h.vx)) : abs(target-m.x)>7 ? sign(target-m.x) : 0;
     if (m.grounded && previousPhase <= takeoff) {
       m.hopVx=awake && !holding ? planHop(dx,h.vx) : direction*36;
+      m.hopVx*=eliteSpeed(m);
+      if(awake && !holding && eliteDodge(m,h,g.t))m.hopVx=(Math.sign(m.x-h.x)||1)*110;
       const reach = abs(m.hopVx)*flight;
       const landing = { x:body.x + direction*(reach-slimeWidth), y:body.y };
       m.waiting = !repelled && (wallAhead(g,body,direction) ||
@@ -1090,7 +1095,7 @@ function hitHero(g,m,attack) {
   if (g.noclip || h.shadow>0 || h.inv>0 || h.dash>0 || h.hp<=0 ||
       mobProtected(g,h.x) || mobProtected(g,m.x)) return;
   const dx=h.x-m.x, feet=m.y-hop(m);
-  if (!attack && (abs(dx)>=6+slimeWidth || h.y<=feet-slimeHeight || h.y-32>=feet)) return;
+  if (!attack && (abs(dx)>=6+slimeWidth*eliteSize(m) || h.y<=feet-slimeHeight*eliteSize(m) || h.y-32>=feet)) return;
   applyHit(g,m,attack,dx);
 }
 
@@ -1100,7 +1105,8 @@ function shotHit(g,p) {
   if (h.inv>0 || h.dash>0 || mobProtected(g,h.x)) return;
   if (p.kind==='mud') applyCondition(h,'slow');
   if (p.kind==='venom' || p.kind==='venomArc') applyCondition(h,'poison');
-  applyHit(g,null,true,p.vx,p.kind==='ball'?mobStats.scarab.damage:1);
+  const power=p.kind==='ball'?mobStats.scarab.damage:1;
+  applyHit(g,null,true,p.vx,power*(p.eliteDamage??1));
 }
 
 function applyHit(g,m,attack,dx,shotPower=1) {
@@ -1108,8 +1114,8 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   const stats=mobStats[m?.id];
   const heavySting=attack && m?.id==='scorpion' && m.ai?.venomMove==='sting' && m.ai.venomHeavy;
   const enragedBite=attack && m?.id==='mimic' && m.hp<(m.maxHp??15)*.3 && m.ai?.mimicMove==='bite';
-  const damage=(stats?.damage ?? shotPower)*heartHP*sporeRate(m)*(heavySting || enragedBite?1.5:1);
-  h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,Math.round(damage/2))));
+  const damage=(stats?.damage ?? shotPower)*heartHP*eliteDamage(g,m)*sporeRate(m)*(heavySting || enragedBite?1.5:1);
+  h.hp=max(0,h.hp-incomingDamage(h, attack ? Math.round(damage) : max(1,Math.round(damage/2))));
   if (attack) {
     if (m) m.didHit=true;
     if (m && ((m.id==='scorpion' && m.ai?.venomMove==='sting') ||

@@ -23,7 +23,8 @@ import { solid } from './terrain.js';
 import { mobPose, mobStats } from './mob-ai.js';
 import { health } from './encounters.js';
 import { viewport } from './viewport.js';
-import { drawCreature } from './creature-art.js';
+import { drawEliteCreature } from './elite-art.js';
+import { eliteSize } from './elite.js';
 import { slimePose, drawHop } from './slime-motion.js';
 import { chestTarget } from './chest-placement.js';
 import { paintDiscoveries } from './discovery-art.js';
@@ -190,7 +191,7 @@ export function renderer() {
         if(m.id==='mimic' && !m.awake && m.respawn<=0) {
           drawDisguise(b,x,feet,g.t);continue;
         }
-        if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true,articulated(m));
+        if(!hidden) drawEliteCreature(b,m,pose,x,feet,g.t,articulated(m));
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
           if(m.id==='mantis') drawMantis(b,m,x,feet,cam,g);
@@ -254,10 +255,10 @@ export function renderer() {
         }
         if (m.freeze>0) b.star(x,feet-32,4,'ffdd84');
         drawStun(b,x,feet,m.stun,0.5,true);
-        const full = health(m.id);
+        const full = m.maxHp??health(m.id);
         if(m.id==='mimic') drawMimic(b,m,x,feet,g.t);
         else if (m.hp < full) {
-          const y = feet - 39;
+          const y = feet - Math.ceil(39*eliteSize(m));
           b.r(x - 12, y, 25, 5, '1c1834');
           for (let i=0;i<full;i++)
             b.r(x-11+floorBar(i),y+1,floorBar(i+1)-floorBar(i)-1,3,i<m.hp?'ff646f':'643855');
