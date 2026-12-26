@@ -1,3 +1,4 @@
+import { drawCanopy, drawTrail } from './fungal-canopy.js';
 import { drawSpores } from './spores.js';
 import { drawCaps } from './fungal-caps.js';
 import { drawJungleAir } from './jungle-air.js';
@@ -165,6 +166,7 @@ export function renderer() {
         b.star(x,sparkY,3,'f3cfff');
       }
     }
+    drawTrail(b,g,cam);
     for (let m of g.slimes)
       if (abs(m.x - cam - width / 2) < width / 2 + 54) {
         const x = round(m.x - cam);
@@ -178,6 +180,7 @@ export function renderer() {
         if(!hidden) drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
         if(!m.stun && !m.freeze) {
+          if(m.id==='snail'||m.id==='jelly') drawCanopy(b,m,x,feet);
           if(m.id==='amanita'||m.id==='puffball') drawCaps(b,m,x,feet);
           if(m.sporeBoost) b.star(x,feet-31,3,'77dbff');
           if(m.id==='heron'||m.id==='dragonfly') drawJungleAir(b,m,x,feet,cam,g);

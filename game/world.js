@@ -1,3 +1,4 @@
+import { snailDamage, tickTrail } from './fungal-canopy.js';
 import { tickSpores, lastBurst, sporeRate, updateSporeBoost } from './spores.js';
 import { armorDamage } from './jungle-armor.js';
 import { tickShots } from './jungle-shots.js';
@@ -440,7 +441,7 @@ function gain(g, id, x, y) {
 }
 function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
-  power=m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
+  power=m.id==='snail' ? snailDamage(m,power) : m.id==='crab' ? armorDamage(m,power,g.h.x) : m.id==='stump' ? forestDamage(m,power) : shellDamage(m,power);
   if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (g.h.x-m.x)*m.dir>=0)))
     chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
   m.hp = max(0,m.hp-power);
@@ -1206,6 +1207,7 @@ export function tick(g, dt, input = {}) {
   }
   if (g.sparks.length) tickSparks(g, dt);
   const night = dark(g) >= 0.5;
+  tickTrail(g,dt);
   tickSpores(g,dt);
   if (g.enemyShots.length) tickShots(g,dt,shotHit);
   tickMobs(g, dt, night);
