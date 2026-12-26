@@ -12,6 +12,7 @@ export const NIGHT_CHASE_MULTIPLIER = 1.25; // Provisional, aggressive profiles 
 const defaults={boar:'aggressive',magpie:'predator',hound:'predator',leopard:'predator',
     stump:'ambush',leech:'ambush',mantis:'ambush',mimic:'ambush'};
 export function mobProfile(m) {
+  if(m.id==='mimic') return {id:'ambush',detection:m.awake?65:3,chase:65,search:8};
   if(!m.id || m.id==='slime') return {id:'slime',detection:94/CELL,chase:22,search:5};
   return behaviorProfiles[m.elite?'elite':m.behaviorProfile] ||
     (defaults[m.id]==='ambush'?{id:'ambush',detection:3,chase:22,search:5}:behaviorProfiles[defaults[m.id]||'ordinary']);

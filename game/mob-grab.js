@@ -7,7 +7,7 @@ const elapsed = (remaining, dt) => remaining <= dt + 1e-9 ? 0 : remaining - dt;
 
 function linked(g, m) {
   const h = g.h;
-  return (m?.id === 'leech' || (m?.id === 'crab' && m.ai?.move === 'grab')) && g.slimes.includes(m) && m.hp > 0 && !(m.respawn > 0) &&
+  return (m?.id === 'leech' || (['crab','mimic'].includes(m?.id) && m.ai?.move === 'grab')) && g.slimes.includes(m) && m.hp > 0 && !(m.respawn > 0) &&
     !(m.stun > 0) && !(m.freeze > 0) && h.hp > 0 && !g.noclip && !(g.respawn > 0) &&
     !mobProtected(g, h.x) && !mobProtected(g, m.x) &&
     Math.hypot(h.x - m.x, h.y - m.y) <= linkDistance &&
