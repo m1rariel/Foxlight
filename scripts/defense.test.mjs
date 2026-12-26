@@ -96,3 +96,19 @@ test('the 180 ms endpoint counts, a later strike is blocked instead',()=>{
     assert.equal(m.poiseDamage||0,delay<=.18?3:0);
   }
 });
+
+test('a grab or an area attack from a melee species cannot be parried',()=>{
+  for(const [id,ai] of [['mimic',{move:'grab',mimicMove:'tongue'}],
+    ['crab',{move:'grab'}],['frog',{move:'splash'}],['jelly',{canopyMove:'pulse'}]]) {
+    const g=scene();
+    updateGuard(g.h,guard,STEP);
+    assert.equal(defend(g,{id,ai},mobStats[id],true,-8,20),6,id);
+    assert.equal(g.h.stamina,3);
+    assert.equal(g.h.parryFlash,0);
+    assert.ok(!g.sounds.includes('parry'));
+  }
+  const g=scene();
+  g.h.grab={mob:{id:'crab'}};
+  updateGuard(g.h,guard,STEP);
+  assert.equal(g.h.guarding,false);
+});
