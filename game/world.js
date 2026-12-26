@@ -22,7 +22,7 @@ import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked 
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
 import { SPAWN, BEACON, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
-import { dashCost, heartHP, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, savedHealth, spend } from './vitals.js';
+import { dashTime, dashProtected, recoverStamina, dashCost, heartHP, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
   createProfessions,
@@ -51,8 +51,7 @@ export const ledges = [
 export const STEP = 1 / 120;
 export const actionTime = [0.455, 0.55, 0.55, 0.46, 0.46];
 const contact = [0.18, 0.26, 0.26, 0.15, 0.15];
-const dashTime = 0.18;
-const dashSpeed = 340;
+const dashSpeed = 4*CELL/dashTime;
 export const sparkSpeed = 300;
 export const awakeningDuration = 5;
 const sparkLife = 0.8;
@@ -130,6 +129,7 @@ function makeHero(species) {
     queue: 0,
     dash: 0,
     manaRecovery: 0,
+    staminaRecovery: 0,
     ...maxVitals,
   };
 }
@@ -333,6 +333,7 @@ export function snapshot(g) {
     hpUnit: 'hp',
     ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     mana: h.hp > 0 ? h.mana : maxVitals.mana,
+    staminaRecovery: h.hp > 0 ? h.staminaRecovery : 0,
     manaRecovery: h.hp > 0 ? h.manaRecovery : 0,
     stamina: h.hp > 0 ? h.stamina : maxVitals.stamina,
     lit: g.lit,
@@ -749,10 +750,6 @@ function tickPlayer(g, dt, input) {
   h.land = max(0, h.land - dt);
   h.hurt = max(0, h.hurt - dt);
   h.inv = h.inv <= dt + 1e-9 ? 0 : h.inv - dt;
-  if (h.dash > 0) {
-    h.dash = max(0, h.dash - dt);
-    if (h.dash === 0) h.vx = limit(h.vx, -140, 140);
-  }
   if (input.jump) h.buffer = 0.14;
   if (h.grounded) h.coyote = 0.09;
   h.coyote = max(0, h.coyote - dt);
@@ -805,7 +802,7 @@ function tickPlayer(g, dt, input) {
   }
   const accel = h.grounded ? 960 : 602;
   const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : 140);
-  if (h.dash > 0) h.vx = h.face * dashSpeed;
+  if (h.dash > 0) h.vx = h.face * dashSpeed * min(1,h.dash/dt);
   else {
     h.vx += limit(speed * movementRate(h) - h.vx, -accel * dt, accel * dt);
     if (h.hurt > 0.14) h.vx = 0;
@@ -831,6 +828,10 @@ function tickPlayer(g, dt, input) {
       sound(g, 'step');
       if (dir && !a && !h.dash && h.x !== prevX) alertMobs(g, h.x, h.y);
     }
+  }
+  if(h.dash>0) {
+    h.dash=max(0,h.dash-dt);
+    if(h.dash<1e-9) { h.dash=0; h.vx=0; }
   }
   h.vy = h.wall ? 0 : h.vy + 696 * dt;
   let old = h.y;
@@ -1041,7 +1042,7 @@ function tickMobs(g, dt, night) {
 // Touching a live body remains dangerous between swings and during recoil.
 function hitHero(g,m,attack) {
   const h=g.h;
-  if (g.noclip || h.shadow>0 || h.inv>0 || h.dash>0 || h.hp<=0 ||
+  if (g.noclip || h.shadow>0 || h.inv>0 || dashProtected(h) || h.hp<=0 ||
       mobProtected(g,h.x) || mobProtected(g,m.x)) return;
   const dx=h.x-m.x, feet=m.y-hop(m);
   if (!attack && (abs(dx)>=6+slimeWidth || h.y<=feet-slimeHeight || h.y-32>=feet)) return;
@@ -1137,6 +1138,7 @@ export function tick(g, dt, input = {}) {
   }
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) g.crops[i] = min(growth, g.crops[i] + dt);
   recoverMana(g.h, dt);
+  recoverStamina(g.h,dt);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.noclip) fly(g, dt, input);
   else {

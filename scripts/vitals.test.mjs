@@ -194,7 +194,7 @@ test('Five heroes migrate hearts once in valley and generated worlds, including 
 
 test('Apple healing stops at 100 and full health keeps the next apple',()=>{
   const g=createGame();
-  Object.assign(g.h,{hp:82,tool:4,mana:2,stamina:3});
+  Object.assign(g.h,{hp:82,tool:4,mana:2,stamina:3,staminaRecovery:-.8});
   const fruit=g.fruit;
   for(let i=0;i<2;i++){
     advance(g,0.65,{press:true,attack:true});
