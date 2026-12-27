@@ -4,6 +4,7 @@ import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.
 import { decorDelta, restoreDecor } from './decor.js';
 import { flow, loadWater, wet } from './water.js';
 import { cloudFloor } from './flora.js';
+import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
 import { chestDelta, restoreChests } from './chests.js';
 import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
@@ -286,6 +287,8 @@ export function createGame(save, species, spec) {
   g.workshopSites = workshopSites(g.map,g.mapSpec,g.used ? save?.workshopTimers : null);
   restoreDecor(g,g.used ? save : null);
   loadWater(g, g.used ? save : null);
+  g.fires = fires;
+  loadMaterials(g);
   resetSelection(g);
   for (const m of g.slimes) settleSlime(g, m);
   return g;
@@ -803,7 +806,7 @@ function tickPlayer(g, dt, input) {
     if (was < key && a.t >= key) interact(g, h, a);
     if (a.t >= actionTime[a.tool]) h.action = null;
   }
-  const accel = h.grounded ? 960 : 602;
+  const accel = !h.grounded ? 602 : !dir && icyFloor(g) ? 160 : 960;
   const speed = dir * (swimming ? .62 : 1) * (a ? (a.tool === 0 ? 78 : 39) : 140);
   if (h.dash > 0) h.vx = h.face * dashSpeed;
   else {
@@ -1049,6 +1052,7 @@ export function tick(g, dt, input = {}) {
   if (input.ability || input.block || input.left || input.right || input.jump || input.press || input.use || input.attack || input.slash || input.dash)
     g.used = true;
   if (g.used) g.clock += dt;
+  tickMaterials(g,dt);
   flow(g,dt);
   g.toastTime -= dt;
   for (const site of g.workshopSites) if (site.cooldown>0) site.cooldown = max(0,site.cooldown-dt);

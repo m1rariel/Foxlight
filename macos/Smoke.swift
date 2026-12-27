@@ -673,7 +673,7 @@ func selfTest() throws {
     let spec = mapSave["mapSpec"] as? [String:Any]
     try check(mapSave["version"] as? Int == 2 && mapSave["dirt"] as? Int == 1 &&
               spec?["seed"] as? Int == 147 && spec?["size"] as? String == "small" &&
-              spec?["generatorVersion"] as? Int == 7, "World seed, size, version and mining")
+              spec?["generatorVersion"] as? Int == 8, "World seed, size, version and mining")
     try check(store.read("valley") == priorValley && store.read("foxlight.active") == worldKey, "Independent valley")
     try checkPackMigration(dir, "foxlight.valley.v1", created)
     try checkPackMigration(dir, worldKey, mapSave)

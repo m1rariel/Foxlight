@@ -5,6 +5,7 @@ import { CELL } from './grid.js';
 import { chestName, nearbyChests } from './chests.js';
 import { workbenchInRange } from './craft.js';
 import { decorAt, furnishings } from './decor.js';
+import { buildingMaterials } from './materials.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
 import { createGame, STEP, tick, snapshot, toggleNoclip, furnishingInRange, useFurnishing } from './world.js';
@@ -294,9 +295,13 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       app.decorList = false;
     } else if (id === 'wallLayer' && !app.demo) {
       stopMining();
+      if (buildingMaterials.includes(app.blockMaterial) || furnishings.includes(app.blockMaterial)) app.blockMaterial = 'dirt';
       app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
-    } else if ((id === 'block-dirt' || id === 'block-stone') && !app.demo) {
-      app.blockMaterial = id.slice(6);
+    } else if (id.startsWith('block-') && !app.demo &&
+               (id === 'block-dirt' || id === 'block-stone' || buildingMaterials.includes(id.slice(6)))) {
+      const item = id.slice(6);
+      if (buildingMaterials.includes(item)) app.blockLayer = 'front';
+      app.blockMaterial = item;
       const current = quickItem(game, game.quickSlot);
       if (current !== 'pickaxe' && current !== app.blockMaterial)
         game.quickSlot = game.pack.quick.findIndex((_, i) => quickItem(game, i) === 'pickaxe');

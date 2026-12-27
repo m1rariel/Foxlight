@@ -12,6 +12,7 @@ import { names as biomeNames, landscapeAt } from './biomes.js';
 import { SIZES } from './generator.js';
 import { QUICK_SLOTS } from './backpack.js';
 import { furnishings } from './decor.js';
+import { buildingMaterials } from './materials.js';
 import { itemName, quickItem, stockCount } from './inventory.js';
 import { backpackWindow, isPlacementMaterial, packCell, packIcon, packItem } from './pack-ui.js';
 
@@ -205,6 +206,14 @@ function blockMaterials(b, g, app) {
     const x=11+i*76,y=160;
     const color=button(b,app,'decor:'+item,x,y,74,18);
     text(b,itemName(item)+' '+stockCount(g,item),x+37,y+6,color,.5);
+  }
+  if (!app.decorList || !furniture.length) {
+    const options = buildingMaterials.filter(item=>selected===item || stockCount(g,item)>0);
+    for (const [i,item] of options.entries()) {
+      const x = 11 + (i % 3) * 86, y = 162 + floor(i / 3) * 19;
+      const color = button(b,app,'block-'+item,x,y,84,18);
+      text(b,itemName(item)+' '+stockCount(g,item),x+42,y+6,selected===item ? amber : color,.5);
+    }
   }
   // Ore is a resource, not a selectable placement material.
   pill(b, 151, 91, 64, 30);
