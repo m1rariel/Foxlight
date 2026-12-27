@@ -12,7 +12,7 @@ import { shoot } from '../game/jungle-shots.js';
 import { rollBall, tickBalls } from '../game/desert-ball.js';
 
 test('every species uses its biome probability, unique pairs only on frost, separate mimic chance',()=>{
-  const expected={valley:.02,jungle:.05,mushroom:.08,desert:.12,frost:.15};
+  const expected={valley:.02,jungle:.05,mushroom:.08,desert:.12,frost:.15,crystal:0,depths:0,sky:0};
   let seed=0;
   for(const [zone,{weights}] of Object.entries(rates))for(const id of Object.keys(weights)) {
     let count=0,pairs=0;
@@ -23,6 +23,10 @@ test('every species uses its biome probability, unique pairs only on frost, sepa
       count++;
       if(mods.length===2){assert.notEqual(mods[0],mods[1]);pairs++;}
       for(const mod of mods)names.add(mod);
+    }
+    if(expected[zone]===0) {
+      assert.equal(count,0,id+' must not roll elite modifiers');
+      continue;
     }
     assert.equal(names.size,6);
     assert.ok(Math.abs(count/50000-(id==='mimic'?.10:expected[zone]))<.006,id+' '+count);
