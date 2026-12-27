@@ -1,6 +1,7 @@
 import { tickFortress, fortressPrompt } from './ice-fortress.js';
 import { walkingRate } from './vitals.js';
 import { jumpVelocity } from './mimic-loot.js';
+import { practiceRate } from './professions.js';
 import { tickTrailRoom, trailPrompt } from './trail-rooms.js';
 import { tickPlatformRoom, platformPrompt } from './platform-rooms.js';
 import { isArena, tickArena, arenaPrompt, restoreFight } from './boss-fight.js';
@@ -114,14 +115,16 @@ export function tickExpedition(g,input,dt) {
   if(isArena(p))tickArena(g,s,input,dt);
   else if(p.room){
     const old=s.x;
-    if(p.room===132)tickFortress(s,input,dt,h);
+    const runRate=practiceRate(g.professions,'athletics');
+    if(p.room===132)tickFortress(s,input,dt,h,runRate);
     else if(isPlatformRoom(p))tickPlatformRoom(s,input,dt,g);
-    else tickTrailRoom(s,input,dt,h);
+    else tickTrailRoom(s,input,dt,h,runRate);
     h.vx=(s.x-old)/dt;
     if(dir)h.face=dir;
     if(!s.vy)h.stride+=Math.abs(s.x-old)/strideLength;
   } else {
-    const speed=runSpeed*walkingRate(h,!s.y && !s.vy);
+    const speed=runSpeed*walkingRate(h,!s.y && !s.vy)*
+      (!s.y && !s.vy && !input.jump?practiceRate(g.professions,'athletics'):1);
     s.x=Math.max(-edge,Math.min(edge,s.x+dir*speed*dt));
     if(dir) h.face=dir;
     if(input.jump && !s.y) s.vy=jumpVelocity(h,-260);

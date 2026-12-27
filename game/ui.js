@@ -393,6 +393,7 @@ function book(b, app, g) {
     if(levelFor(g.professions.mining.xp)>=5)bonuses.push('Руда +25%');
     if(practiceRate(g.professions,'woodcutting')>1)bonuses.push('Рубка +25%');
     if(practiceRate(g.professions,'farming')>1)bonuses.push('Рост +20%');
+    if(practiceRate(g.professions,'athletics')>1)bonuses.push('Бег +10%');
     if(bonuses.length)text(b,bonuses.join(' · '),center,y0+254,amber,.5);
   } else {
     const lines = [
