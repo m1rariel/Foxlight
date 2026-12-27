@@ -80,7 +80,7 @@ test('A legacy lit beacon teaches Spark on interaction without replay or materia
   assert.equal(promptFor(g)?.type, 'studyFire');
   interact(g);
   assert.ok(g.knownRecipes.has('R157'));
-  assert.equal(promptFor(g), null);
+  assert.equal(promptFor(g)?.type, 'beaconMenu');
 
   castUp(g);
   const reloaded = createGame(JSON.parse(JSON.stringify(snapshot(g))));
