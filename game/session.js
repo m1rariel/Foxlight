@@ -142,8 +142,8 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (previous==='village-trade') delete app.villageTrade;
     clear();
     if (previous === 'pack' && mode !== 'pack') {
-      app.remoteChest = false;
       app.packSelection = null;
+      app.remoteChest = false;
       if (app.chestCraft) {
         markRecipesRead(game, app);
         save();
