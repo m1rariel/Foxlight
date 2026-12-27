@@ -6,7 +6,7 @@ import { CELL } from './grid.js';
 import { ground as valleyGround, SPAWN } from './valley.js';
 import { oreVeins } from './ore-veins.js';
 
-export const GENERATOR_VERSION = 7;
+export const GENERATOR_VERSION = 8;
 export const SIZES = { small: [1200, 500], medium: [2400, 900], large: [4800, 1800] };
 // Keep the first valley's story objects on their original foundations.
 const VALLEY_WEST = -656, VALLEY_EAST = 1664;
@@ -17,7 +17,7 @@ export function generateMap(parameters) {
   const { seed, size, generatorVersion } = parameters;
   if (!Number.isInteger(seed) || seed < 0 || seed > 999999 ||
       typeof size !== 'string' || !Object.hasOwn(SIZES, size) ||
-      !(generatorVersion === 1 && size === 'small' || [2, 3, 4, 5, 6, GENERATOR_VERSION].includes(generatorVersion))) return null;
+      !(generatorVersion === 1 && size === 'small' || [2, 3, 4, 5, 6, 7, GENERATOR_VERSION].includes(generatorVersion))) return null;
 
   const [WIDTH, HEIGHT] = SIZES[size];
 
@@ -82,11 +82,24 @@ export function generateMap(parameters) {
     const depth = y - ground(x);
     if (depth < 0) return null;
     if (layer === 'back') return 'stone';
-    if (depth < CELL * 2) return 'dirt';
+    if (depth < CELL * 2) {
+      if (generatorVersion>=8) {
+        const biome=zones.biomeAt(x,y);
+        if (biome==='desert') return 'sand';
+        if (biome==='frost') return depth>=CELL || (Math.floor(x/(6*CELL))+seed)%3===0 ? 'ice' : 'snow';
+      }
+      return 'dirt';
+    }
     if (generatorVersion >= 7) {
       if (y >= bottom - CELL) return 'stone';
       const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-      return rockAt(cx, cy) ? ores(cx, cy) ?? 'stone' : null;
+      if (!rockAt(cx, cy)) return null;
+      const ore=ores(cx,cy);
+      if (ore) return ore;
+      // Start gravel only on stable rock, never in a protected opening or ore vein.
+      if (generatorVersion>=8 && cy>=26 && rockAt(cx,cy+1) &&
+          ((Math.imul(Math.floor(cx/3),73856093)^Math.imul(cy,19349663)^seed) & 15)===0) return 'gravel';
+      return 'stone';
     }
     // Version 1 saves contain only deltas against uninterrupted rock.
     if (generatorVersion === 1 || y < 26 * CELL || y >= bottom - CELL) return 'stone';

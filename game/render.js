@@ -6,6 +6,7 @@ import { paintDiscoveries } from './discovery-art.js';
 import { drawSenses } from './sense-art.js';
 import { drawDecor } from './decor-art.js';
 import { drawWater } from './water.js';
+import { drawFluid } from './fluid-art.js';
 import { drawFlora } from './flora.js';
 import { drawTerrain, drawTarget } from './grid-art.js';
 import { blockTarget, vertical } from './terrain.js';
@@ -61,7 +62,7 @@ export function renderer() {
     land(b, t, cam, !!g.mapSpec);
     paintObjects(b, g, cam);
     drawTerrain(b, g, cam);
-    drawWater(b,g,cam);
+    drawWater(b,g,cam,drawFluid);
     drawFlora(b,g,cam);
     paintDiscoveries(b, g, cam);
     drawDecor(b, g, cam);
@@ -110,6 +111,8 @@ export function renderer() {
       for (const x of [79, 110, 142]) b.glow(x - cam, 176, 32, 'ff8805', night * 0.48);
     }
     beacon(b, g, cam);
+    for (const {x,y} of g.materials.burning.values())
+      effect(b,'burningWood',x+8-cam,y+8,t);
     for (let x of fires) effect(b, 'camp', x - cam, ground(x), t + x * 3 + 1536);
     drawAwakening(b, cam, age);
     paintRunes(b, g, cam, age);

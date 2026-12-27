@@ -1,6 +1,7 @@
 import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
 import { decorAt, decorTarget, editDecor } from './decor.js';
-import { wet } from './water.js';
+import { filled } from './water.js';
+import { buildingMaterials, wakeMaterial } from './materials.js';
 import { noteMining } from './professions.js';
 import { CELL, hasFrontEdit, hasPlacedWall, materialAt, mine, place } from './grid.js';
 import { ground, WEST, EAST } from './valley.js';
@@ -114,8 +115,8 @@ export function blockTarget(g, request) {
   const occupies = c => c.x >= x && c.x < x + CELL && c.y === (request.place ? y + CELL : y);
   const furnished = decorAt(g,x,request.place ? y : y-CELL);
   const occupied = furnished || g.chests?.some(occupies) || g.workbenches?.some(occupies) || g.stations?.some(occupies);
-  const ok = known && !occupied && (request.place
-    ? !current && !wet(g,x,y) && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
+  const ok = (known || buildingMaterials.includes(material)) && !occupied && (request.place
+    ? !current && !filled(g,x,y) && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
     : stockRoom(g, material) > 0 && clearPath(g, x, y));
   return { x, y, material, place: !!request.place, ok };
 }
@@ -125,7 +126,7 @@ export function editBlock(g, request) {
   if (!target?.ok) return null;
   if (target.decor) return editDecor(g,target);
   const { x, y, material, layer = 'front' } = target;
-  const naturalRock = layer === 'front' && !target.place && material !== 'dirt' && !hasFrontEdit(g.grid, x, y);
+  const naturalRock = layer === 'front' && !target.place && material !== 'dirt' && !buildingMaterials.includes(material) && !hasFrontEdit(g.grid, x, y);
   const result = target.place
     ? place(g.grid, x, y, material, layer, g.map.baseAt)
     : mine(g.grid, x, y, layer, g.map.baseAt);
@@ -133,6 +134,7 @@ export function editBlock(g, request) {
   if (target.place) removeStock(g, material, result.consumed);
   else if (target.refund !== false) addStock(g, material, 1);
   if (g.water && layer === 'front') g.water.settled = false;
+  if (layer==='front') wakeMaterial(g,x,y);
   if (naturalRock) noteMining(g.professions);
   return target;
 }

@@ -14,10 +14,12 @@ export const workshopNames = {
   floor:'Пол', cloth:'Ткань', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
   deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар',
   bed:'Кровать', teleporter:'Телепорт',
+  gravel:'Гравий', ice:'Лёд', snow:'Снег',
 };
 export const workshopCategories = {fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
-  soup:'produce', lens:'building', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures'};
+  soup:'produce', lens:'building', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures',
+  gravel:'building', ice:'building', snow:'building'};
 for (const [id,label] of Object.entries(stationNames)) {
   workshopNames[id] = label[0].toUpperCase()+label.slice(1);
   workshopCategories[id] = 'fixtures';

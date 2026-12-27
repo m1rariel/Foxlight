@@ -41,7 +41,7 @@ test('Two independent slots: old valley, explicit seed, relaunch, switch back an
   for (const k of ['Digit9', 'Digit6', 'Backspace', 'Digit0']) p.play.keyDown(k);
   p.click(310, 184, 'world-create');
   assert.equal(files.get(valley), old);
-  assert.deepEqual(JSON.parse(files.get(world)).mapSpec, { ...spec(90), generatorVersion: 7 });
+  assert.deepEqual(JSON.parse(files.get(world)).mapSpec, { ...spec(90), generatorVersion: 8 });
   assert.equal(files.get(active), world);
   p = launch(files);
   p.play.save();
@@ -126,7 +126,7 @@ test('Optional fields may be absent and unsupported generator versions never aut
   const data = snapshot(createGame(undefined, 'rabbit', spec(24)));
   for (const key of ['professions','cropKeys','cropSeq','timers','slimes','dirt']) delete data[key];
   assert.ok(createGame(data).used);
-  data.mapSpec.generatorVersion = 8;
+  data.mapSpec.generatorVersion = 9;
   const raw = JSON.stringify(data);
   const files = new Map([[world, raw], [active, world]]);
   const p = launch(files);

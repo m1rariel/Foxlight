@@ -1,9 +1,18 @@
 import { CELL, materialAt } from './grid.js';
+import { fluidSites } from './fluid-sites.js';
 
 // Finite pool in a natural basin. One unit per open cell, no changes to geology.
 const origin = p => Math.floor(p / CELL) * CELL;
 const key = (x,y) => x + ',' + y;
-export const wet = (g,x,y) => !!g.water?.cells.has(key(origin(x),origin(y)));
+export const fluidTypes = ['water','lava','honey','poison','dew'];
+export const fluidLimit = 4096;
+export function fluidAt(g,x,y) {
+  const point=g.water?.cells.get(key(origin(x),origin(y)));
+  return point ? point[2] ?? 'water' : null;
+}
+export const wet = (g,x,y) => fluidAt(g,x,y)==='water';
+export const filled = (g,x,y) => !!g.water?.cells.has(key(origin(x),origin(y)));
+export const fluidPoint = (x,y,type) => type==='water' ? [x,y] : [x,y,type];
 const open = (g,x,y) => x >= g.map.west && x < g.map.east && y >= g.map.top && y < g.map.bottom &&
   !materialAt(g.grid,x,y,'front',g.map.baseAt);
 
@@ -26,16 +35,18 @@ function basin(map) {
 }
 
 export function loadWater(g,save) {
-  if (!(g.mapSpec?.generatorVersion>=7)) return;
+  if (!(g.mapSpec?.generatorVersion>=7) && !Array.isArray(save?.water)) return;
   const cells=new Map();
   g.water={cells,elapsed:0,settled:false};
-  const source=Array.isArray(save?.water) ? save.water.slice(0,160) : basin(g.map);
+  const source=Array.isArray(save?.water) ? save.water.slice(0,fluidLimit) : basin(g.map);
   for (const point of source) {
     if (!Array.isArray(point)) continue;
-    const [x,y]=point;
-    if (Number.isInteger(x) && Number.isInteger(y) && !(x%CELL) && !(y%CELL) && open(g,x,y))
-      cells.set(key(x,y),[x,y]);
+    const [x,y,type='water']=point;
+    if (fluidTypes.includes(type) && Number.isInteger(x) && Number.isInteger(y) && !(x%CELL) && !(y%CELL) && open(g,x,y))
+      cells.set(key(x,y),fluidPoint(x,y,type));
   }
+  if (!save && g.mapSpec?.generatorVersion>=8)
+    for (const point of fluidSites(g)) cells.set(key(point[0],point[1]),point);
 }
 
 export function flow(g,dt) {
@@ -44,27 +55,31 @@ export function flow(g,dt) {
   w.elapsed+=dt;
   if (w.elapsed+1e-9<.1) return;
   w.elapsed=Math.max(0,w.elapsed-.1);
-  const free=(x,y)=>!wet(g,x,y) && open(g,x,y);
+  const free=(x,y)=>!filled(g,x,y) && open(g,x,y);
   w.settled=true;
   // Spread only into a drop or under pressure from above, so level surfaces rest.
-  for (const [x,y] of [...w.cells.values()].sort((a,b)=>b[1]-a[1] || a[0]-b[0])) {
+  for (const [x,y,type='water'] of [...w.cells.values()].sort((a,b)=>b[1]-a[1] || a[0]-b[0])) {
     let u=x,v=y+CELL;
     if (!free(u,v)) {
-      const side=[x-CELL,x+CELL].find(s=>free(s,y) && (wet(g,x,y-CELL) || free(s,y+CELL)));
+      const side=[x-CELL,x+CELL].find(s=>free(s,y) && (filled(g,x,y-CELL) || free(s,y+CELL)));
       if (side===undefined) continue;
       u=side;v=y;
     }
     w.cells.delete(key(x,y));
-    w.cells.set(key(u,v),[u,v]);
+    w.cells.set(key(u,v),fluidPoint(u,v,type));
     w.settled=false;
   }
 }
 
-export function drawWater(b,g,cam) {
+export function drawWater(b,g,cam,drawFluid) {
   if (!g.water) return;
-  for (const [x,y] of g.water.cells.values()) {
+  for (const [x,y,type='water'] of g.water.cells.values()) {
     if (x+CELL<cam || x>=cam+b.w || y+b.offsetY+CELL<0 || y+b.offsetY>=b.h) continue;
-    const surface=!wet(g,x,y-CELL) && open(g,x,y-CELL);
+    const surface=!filled(g,x,y-CELL) && open(g,x,y-CELL);
+    if (type!=='water') {
+      drawFluid(b,x-cam,y,type,surface,g.t);
+      continue;
+    }
     b.shade(x-cam,y,CELL,CELL,'248bbe',.48);
     if (surface) {
       b.r(x-cam,y,CELL,1,'8ce8ec');

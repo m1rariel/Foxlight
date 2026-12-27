@@ -23,6 +23,7 @@ const settings = {
   chip: [spark, 0.65, { height: 16, light: 0.72 }],
   poof: [poof, 0.75, { palette: ['#482647', '#754e9e', '#b685d5', '#e3c9f8', '#fff3de', '#ffffff'] }],
   loot: [loot, 0.9, { palette: ['#71301a', '#ed712d', '#ffd343', '#fff379', '#fff5dc', '#ffffff'] }],
+  burningWood: [bonfire, .75, { flameOnly:true, light:.55, height:19 }],
   camp: [bonfire, 0.8, { light: 0.8, height: 23 }],
   torch: [
     bonfire,
