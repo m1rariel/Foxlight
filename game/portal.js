@@ -1,3 +1,4 @@
+import { restoreMine, tickMine, minePrompt } from './abandoned-mine.js';
 import { tickFortress, fortressPrompt } from './ice-fortress.js';
 import { walkingRate } from './vitals.js';
 import { jumpVelocity } from './mimic-loot.js';
@@ -56,6 +57,7 @@ export function restorePortal(g,save) {
         y:(portal.room || portal.biome) && Number.isFinite(y) && y>=-192 && y<=64?y:0,
         roomSeen:data.inside.roomSeen===true,grounded:data.inside.grounded===true,
         progress:Number.isSafeInteger(progress)?progress:0,portal};
+      if(portal?.room===126)restoreMine(g.expedition,data.inside);
       if(portal?.room===132 && Number.isFinite(data.inside.slide))
         g.expedition.slide=Math.max(-147,Math.min(147,data.inside.slide));
       if(portal?.biome==='frost' && Number.isFinite(data.inside.iceVx))
@@ -67,7 +69,9 @@ export function restorePortal(g,save) {
 export function portalDelta(g) {
   if(!g.greenPortal) return {};
   const s=g.expedition;
-  const inside=s && {x:s.x,...(s.portal.room===132 && {slide:s.slide??0}),
+  const inside=s && {x:s.x,
+    ...(s.portal.room===126 && {cart:s.cart,riding:s.riding,speed:s.speed,direction:s.direction}),
+    ...(s.portal.room===132 && {slide:s.slide??0}),
     ...(s.portal.biome==='frost' && {iceVx:s.iceVx??0}),y:s.y,vy:s.vy,progress:s.progress,roomSeen:s.roomSeen,
     grounded:s.grounded,dropTime:s.dropTime,contactType:s.contactType,fluidDelay:s.fluidDelay,
     id:gateId(s.portal),boss:s.boss?{...s.boss}:undefined};
@@ -86,6 +90,7 @@ export function portalPrompt(g) {
     const x=g.expedition.x;
     if(Math.abs(x-entry)<=24 && !g.expedition.y) return g.expedition.portal===p?'E · Вернуться к руинам':'E · Вернуться к порталу';
     if(isArena(g.expedition.portal))return arenaPrompt(g,g.expedition);
+    if(g.expedition.portal.room===126)return minePrompt(g.expedition);
     if(g.expedition.portal.room===132)return fortressPrompt(g.expedition);
     if(g.expedition.portal.room)return isPlatformRoom(g.expedition.portal)?platformPrompt(g.expedition):trailPrompt(g.expedition);
     if(g.expedition.portal===p && Math.abs(x-chest)<=24) return p.claimed?'Сундук пуст':'E · Открыть сундук';
@@ -101,6 +106,7 @@ export function enterPortal(g) {
   const portal=nearbyPortal(g);
   if(!unlocked(g,portal))return true;
   g.expedition={x:entry,y:0,vy:0,grounded:true,progress:0,portal};
+  if(portal.room===126)restoreMine(g.expedition);
   g.used=true;
   Object.assign(g.h,{action:null,queue:0,charge:0,dash:0,knock:0,vx:0,vy:0,guarding:false});
   return true;
@@ -114,12 +120,14 @@ export function tickExpedition(g,input,dt) {
   if(isArena(p))tickArena(g,s,input,dt);
   else if(p.room){
     const old=s.x;
-    if(p.room===132)tickFortress(s,input,dt,h);
+    if(p.room===126)tickMine(s,input,dt,h);
+    else if(p.room===132)tickFortress(s,input,dt,h);
     else if(isPlatformRoom(p))tickPlatformRoom(s,input,dt,g);
     else tickTrailRoom(s,input,dt,h);
-    h.vx=(s.x-old)/dt;
-    if(dir)h.face=dir;
-    if(!s.vy)h.stride+=Math.abs(s.x-old)/strideLength;
+    h.vx=s.riding?0:(s.x-old)/dt;
+    if(s.riding)h.face=s.direction;
+    else if(dir)h.face=dir;
+    if(!s.riding && !s.vy)h.stride+=Math.abs(s.x-old)/strideLength;
   } else {
     const speed=runSpeed*walkingRate(h,!s.y && !s.vy);
     s.x=Math.max(-edge,Math.min(edge,s.x+dir*speed*dt));

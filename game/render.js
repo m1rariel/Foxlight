@@ -62,6 +62,7 @@ import { title as gateTitle } from './gates.js';
 import { drawArena } from './boss-arena.js';
 import { isArena } from './boss-fight.js';
 import { drawFortress } from './ice-fortress.js';
+import { drawMine, drawMineFront } from './mine-art.js';
 import { drawTrailRoom } from './trail-rooms.js';
 import { drawPlatformRoom, platformWater } from './platform-rooms.js';
 import { isPlatformRoom, portalPrompt } from './portal.js';
@@ -156,7 +157,8 @@ export function renderer() {
         drawWolves(b,g,-center,floor);
         drawGreenPortal(b,center-176,floor,g.t,'red');
       } else if(s.portal.room) {
-        if(s.portal.room===132)drawFortress(b,g.t);
+        if(s.portal.room===126)drawMine(b,s,g.t);
+        else if(s.portal.room===132)drawFortress(b,g.t);
         else if(isPlatformRoom(s.portal))drawPlatformRoom(b,s,g.t);
         else drawTrailRoom(b,s,g.t);
         drawGreenPortal(b,center-176,floor,g.t);
@@ -165,6 +167,7 @@ export function renderer() {
       const water=s.portal.room===130?{water:platformWater(s),h:hero,t:g.t,lastBubbleAt:g.lastBubbleAt}:null;
       if(options.trails)drawDashTrail(b,hero,round(center+s.x),round(floor+s.y));
       drawHero(b,hero,center+s.x,floor+s.y,g.t,water,options.flashes);
+      if(s.portal.room===126)drawMineFront(b,s,g.t);
       if(water)drawBreath(b,water,center+s.x,floor+s.y);
       if(options.numbers)for(const n of s.combatTexts??[])text(b,n.str,center+n.x,floor+n.y,n.col,.5,1,2);
       if(options.edges)drawDamageEdges(b,g);
