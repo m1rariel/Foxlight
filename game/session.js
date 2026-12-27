@@ -235,11 +235,6 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function ui(id, secondary = false, modifiers = {}) {
-    if (app.mode==='death') {
-      if (!['worlds','new'].includes(id)) return;
-      if (pendingDefeat()) save();
-      if (pendingDefeat()) return;
-    }
     if(app.mode==='create' || app.mode==='worlds'){
       if(id==='difficulty' || app.difficultyOpen){
         if(id==='difficulty')app.difficultyOpen=true;
@@ -251,6 +246,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         app.hits=[];
         return;
       }
+    }
+    if (app.mode==='death') {
+      if (!['worlds','new'].includes(id)) return;
+      if (pendingDefeat()) save();
+      if (pendingDefeat()) return;
     }
     if (app.mode==='village-trade') {
       if (secondary) return;
