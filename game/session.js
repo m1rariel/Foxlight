@@ -1,3 +1,4 @@
+import { openVillageTrade, villageTradeAction } from './village-trade.js';
 import { openBlueprint, clickBlueprint } from './blueprint.js';
 import { miningHold } from './mining-hold.js';
 import { stationNames } from './workshop.js';
@@ -127,6 +128,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   }
   function change(mode) {
     const previous = app.mode;
+    if (previous==='village-trade') delete app.villageTrade;
     clear();
     if (previous === 'pack' && mode !== 'pack') {
       app.packSelection = null;
@@ -217,6 +219,17 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function ui(id, secondary = false, modifiers = {}) {
+    if (app.mode==='village-trade') {
+      if (secondary) return;
+      if (id==='trade-close') return change('play');
+      const editor=villageTradeAction(game,app.villageTrade,id);
+      if (editor) {
+        app.blueprint=editor;
+        change('blueprint');
+        save();
+      }
+      return;
+    }
     if (id.startsWith('slot') || id.startsWith('block-')) stopMining();
     if (app.mode === 'worlds') return worldMenu(id);
     if (app.mode === 'decor') {
@@ -385,6 +398,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     save();
   }
   function keyDown(k, characters = '') {
+    if (app.mode==='village-trade') {
+      if (k==='Escape') ui('trade-close');
+      if (k==='Enter' && app.villageTrade.quote) ui('trade-confirm:'+app.villageTrade.quote.id);
+      return true;
+    }
     if (app.mode==='blueprint') {
       if (k==='Escape' || k==='Minus') closeEditor();
       return true;
@@ -704,6 +722,15 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         } else {
           const previous = game.quickSlot;
           tick(game, STEP, controls());
+          if (game.openVillageTrade) {
+            const menu=openVillageTrade(game,game.openVillageTrade);
+            delete game.openVillageTrade;
+            if (menu) {
+              app.villageTrade=menu;
+              change('village-trade');
+              break;
+            }
+          }
           // A depleted shortcut can switch back to the sword. A held click
           // from the previous tool must not turn into a new attack.
           if (previous !== game.quickSlot) {

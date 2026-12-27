@@ -1,3 +1,4 @@
+import { villageTradeTargets } from './village-trade.js';
 import { restoreBlueprint, blueprintDelta } from './blueprint.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
@@ -452,6 +453,7 @@ export function promptFor(g, tool = -1) {
     const { carpenter, cache } = g.recipeSites;
     if (cache && !g.knownRecipes.has('R153')) candidate('blueprint',cache.x,cache.y,24,null,3);
     villageTargets(g,candidate);
+    villageTradeTargets(g,candidate);
     candidate('carpenter',carpenter.x,carpenter.y,19,null,3);
     candidate('home', 109, ground(109), 23, null, 4);
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
@@ -704,6 +706,11 @@ function interact(g, h, a) {
     case 'workshop':
       if (abs(h.y-y)<=12 && abs(h.x-x)<=22 && !blocked(g,x,y,4,12)) tell(g,useWorkshopSite(g,n),2);
       break;
+    case 'villageTrade': {
+      const here=promptFor(g);
+      if (here?.type==='villageTrade' && here.entity.role===n.role) g.openVillageTrade=n.role;
+      break;
+    }
     case 'blueprint':
       if (learnRecipe(g,'R153')) tell(g,'Чертёж изучен · Мощение');
       break;
