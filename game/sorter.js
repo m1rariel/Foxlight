@@ -10,7 +10,7 @@ export function init(g,n,raw = {}) {
   n.sourceId = chest(g,raw.sourceId)?.id ?? null;
   const rules = [];
   for (const rule of Array.isArray(raw.rules) ? raw.rules : []) {
-    if (itemSection(rule?.item)!=='materials') continue;
+    if (typeof rule?.item!=='string' || itemSection(rule.item)!=='materials') continue;
     const {sourceId,item,targetId} = rule;
     if (sourceId === targetId || !chest(g,sourceId) || !chest(g,targetId)) continue;
     if (!rules.some(r => r.sourceId === sourceId && r.item === item))
