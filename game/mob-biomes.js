@@ -4,7 +4,7 @@ import { blocked, solid, vertical } from './terrain.js';
 import { fluidAt } from './water.js';
 import { lightReaches } from './cave-light.js';
 import { mobProtected, mobLineOfSight } from './mob-perception.js';
-import { mobWidth as width, mobHeight as height, waypoint } from './mob-navigation.js';
+import { mobWidth as width, mobHeight as height, mobGravity as gravity, waypoint } from './mob-navigation.js';
 import { eliteSpeed } from './elite.js';
 
 const limit=(v,n)=>Math.max(-n,Math.min(n,v));
@@ -44,9 +44,27 @@ function landing(g,x,y) {
   return solid(g,x-width+1,y+1) && solid(g,x+width-1,y+1);
 }
 
+function nearLanding(g,m,dir) {
+  // Require both feet and sample the whole arc of a short gap jump.
+  for(const distance of [3*CELL,4*CELL]) {
+    const dx=dir*distance, duration=.60, vy=-gravity*duration/2;
+    if(!landing(g,m.x+dx,m.y))continue;
+    let valid=true;
+    for(let i=1;i<=24;i++) {
+      const t=duration*i/24;
+      if(!clear(g,m.x+dx*i/24,m.y+vy*t+gravity*t*t/2)) {valid=false;break;}
+    }
+    if(valid)return {vx:dx/duration,vy};
+  }
+}
+
 const blinkClearance=22, blinkReach=34, blinkHeight=21;
-const impOffsets=Array.from({length:blinkReach-blinkClearance+1},(_,i)=>blinkClearance+i)
-  .sort((a,b)=>Math.abs(a-28)-Math.abs(b-28));
+function blinkOffsets(preferred,bothSides) {
+  const distances=Array.from({length:blinkReach-blinkClearance+1},(_,i)=>blinkClearance+i);
+  distances.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred));
+  return bothSides?distances.flatMap(d=>[d,-d]):distances;
+}
+const impOffsets=blinkOffsets(28,false), phantomOffsets=blinkOffsets(32,true);
 
 // Check the locked target, not the hero's position after a dodge.
 function canBlink(g,a,x,y) {
@@ -56,9 +74,9 @@ function canBlink(g,a,x,y) {
     mobLineOfSight(g,x,y-8,a.targetX,a.targetY-1);
 }
 
-function blinkSpot(g,a) {
+function blinkSpot(g,a,moon) {
   const floors=[a.floor,a.floor-CELL,a.floor+CELL,a.floor+2*CELL];
-  for(const offset of impOffsets) {
+  for(const offset of moon?phantomOffsets:impOffsets) {
     const x=a.targetX+offset*a.behind;
     for(const y of floors)if(canBlink(g,a,x,y))return {x,y};
   }
@@ -77,15 +95,15 @@ function prepare(g,m,s,perception,kind,ops) {
   const a=m.ai,h=g.h;
   const floor=vertical(g,h,h.y+4*CELL,6,32);
   const target={targetX:h.x,targetY:h.y-15,floor:Number.isFinite(floor)?floor:h.y,behind:-(h.face||1)};
-  const blinkAttack=kind==='blinkClaws';
-  const blink=blinkAttack?blinkSpot(g,target):null;
+  const blinkAttack=kind==='mirror'||kind==='blinkClaws';
+  const blink=blinkAttack?blinkSpot(g,target,kind==='mirror'):null;
   if(blinkAttack && !blink)return;
 
   ops.stage(m,'warning');
   Object.assign(a,target,{kind,blink});
   a.dir=m.dir=Math.sign(h.x-m.x)||m.dir||1;
-  if(kind==='pillars') {
-    a.marks=[-25,0,25].flatMap(offset=>{
+  if(kind==='lightning'||kind==='pillars') {
+    a.marks=(kind==='pillars'?[-25,0,25]:[0]).flatMap(offset=>{
       const x=a.targetX+offset;
       const y=vertical(g,{x,y:a.floor-16},a.floor+32,1,1);
       return Number.isFinite(y) && dry(g,x,y) &&
@@ -93,13 +111,14 @@ function prepare(g,m,s,perception,kind,ops) {
     });
   }
   a.windup=s.windup*perception.reaction;
+  a.shot=false;
   a.leaps=0;
   m.didHit=false;
 }
 
 function startAttack(g,m,ops) {
   const a=m.ai;
-  if(a.kind==='blinkClaws') {
+  if(a.kind==='blinkClaws'||a.kind==='mirror') {
     const p=a.blink;
     if(!p || !canBlink(g,a,p.x,p.y) || (Math.abs(p.x-g.h.x)<blinkClearance && Math.abs(p.y-g.h.y)<32)) {
       ops.finish(m);
@@ -109,7 +128,7 @@ function startAttack(g,m,ops) {
     m.x=p.x;m.y=p.y;m.vy=0;
     a.dir=m.dir=Math.sign(a.targetX-m.x)||m.dir;
   }
-  a.duration={drop:Math.max(.46,(a.floor-m.y)/300+.15),bounds:1.40,pillars:.32,wave:.44}[a.kind]??.28;
+  a.duration={drop:Math.max(.46,(a.floor-m.y)/300+.15),bounds:1.40,dash:.32,gust:.34,orb:.32,lightning:.23,pillars:.32,wave:.44,mirror:.33}[a.kind]??.28;
   if(a.kind==='bounds')m.vy=-111;
   ops.stage(m,'attack');
 }
@@ -119,6 +138,8 @@ function attack(g,m,dt,ops) {
   if(a.time+1e-8>=a.duration) {ops.finish(m);return;}
   if(a.kind==='drop') {
     ops.move(g,m,limit(a.targetX-m.x,112*dt),limit(a.floor-m.y,300*dt));
+  } else if(a.kind==='dash') {
+    walk(g,m,a.dir,182*dt,ops);
   } else if(a.kind==='bounds') {
     if(a.leaps<2 && m.vy>=0 && grounded(g,m)) {
       a.leaps++;
@@ -128,6 +149,9 @@ function attack(g,m,dt,ops) {
     const x=m.x+a.dir*156*dt;
     if(!grounded(g,m) && solid(g,x+a.dir*width,a.startY+1) && dry(g,x,a.startY))
       ops.move(g,m,x-m.x,0);
+  } else if((a.kind==='orb'||a.kind==='gust') && !a.shot && a.time>=.09) {
+    a.shot=true;
+    ops.shoot(g,m,a.kind==='orb'?'skyOrb':'skyGust',a.targetX,a.targetY);
   }
 }
 
@@ -165,6 +189,11 @@ export function biomeMobStep(g,m,s,dt,perception,_seen,ops) {
     ops.move(g,m,d*65*dt,limit((m.y-14-light.y)*2,32)*dt);
     return true;
   }
+  if(a.jump) {
+    if(m.hurt>0 || ops.move(g,m,a.jump.vx*dt,0))a.jump.vx=0;
+    if(grounded(g,m) && m.vy>=0) {a.jump=0;ops.finish(m);}
+    return true;
+  }
   if(a.state==='warning') {
     if(a.time+1e-8>=a.windup) {a.startY=m.y;startAttack(g,m,ops);}
     return true;
@@ -193,16 +222,39 @@ export function biomeMobStep(g,m,s,dt,perception,_seen,ops) {
   }
   if(a.camouflaged)return true;
 
-
-  const kind=s.action;
-  if(active && supported && distance<=s.reach && (s.fly || Math.abs(h.y-m.y)<CELL ||
-      ['pillars','blinkClaws'].includes(kind))) {
-    prepare(g,m,s,perception,kind,ops);
-    return true;
+  const edge=supported && !s.fly && !solid(g,m.x+dir*(width+3),m.y+1);
+  let kind=s.action, reach=s.reach;
+  if(id==='sky-automaton' && !edge) {kind='fist';reach=32;}
+  if(id==='star-deer') {
+    if(a.backing>0) {
+      const elapsed=Math.min(a.backing,dt);
+      a.backing-=elapsed;
+      m.dir=-dir;
+      walk(g,m,-dir,50*elapsed,ops);
+      return true;
+    }
+    if(active && edge) {
+      const leap=nearLanding(g,m,dir);
+      if(leap) {a.jump=leap;m.vy=leap.vy;m.dir=dir;}
+      else {a.backing=.55;}
+      return true;
+    }
+  }
+  const flank=id!=='cloud-drake' || (m.x-h.x)*(h.face||1)<=-18;
+  if(active && flank && supported && distance<=reach && (s.fly || Math.abs(h.y-m.y)<CELL ||
+      ['orb','pillars','mirror','blinkClaws'].includes(kind))) {
+    if(kind!=='dash' || !edge) {
+      prepare(g,m,s,perception,kind,ops);
+      return true;
+    }
   }
 
   let tx=perception.engaged?perception.targetX:m.home,ty=perception.engaged?perception.targetY-10:m.homeY;
   if(id==='prism-moth' && light) {tx=light.x;ty=light.y+12;}
+  if(id==='cloud-drake' && perception.visible) {
+    tx=h.x-(h.face||1)*3*CELL;
+    ty=h.y-30;
+  }
   if(!perception.engaged && !perception.returning && s.fly && !light) {
     const phase=(g.t||0)*1.5;
     tx=m.home+Math.sin(phase)*20;
@@ -240,10 +292,13 @@ export function biomeMobContact(g,m,s) {
     }
     case 'dust':return distance<=s.reach*Math.min(1,a.time/.24) && (x-m.x)*a.dir>=-5;
     case 'wave':return Math.abs(distance-64*Math.min(1,a.time/.38))<=9;
+    case 'lightning':return a.marks.some(p=>Math.abs(x-p.x)<=10 && h.y>=p.y-52 && h.y<=p.y+20);
     case 'pillars':return a.marks.some(p=>Math.abs(x-p.x)<=7 && h.y>=p.y-44 && h.y<=p.y+16);
+    case 'orb':case 'gust':return false;
     case 'bounds':return m.vy>=0 && melee(20);
     case 'drop':return Math.abs(x-m.x)<=17 && Math.abs(h.y-m.y)<=28;
-    case 'blinkClaws':return melee(blinkReach,blinkHeight);
+    case 'fist':return melee(32);
+    case 'blinkClaws':case 'mirror':return melee(blinkReach,blinkHeight);
     default:return melee(s.reach);
   }
 }

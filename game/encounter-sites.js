@@ -170,7 +170,7 @@ export function encounterSites(g,view) {
     const px=x*CELL+CELL/2,py=y*CELL,zone=map.biomeAt(px,py-1);
     if(!Object.hasOwn(rates,zone))continue;
     if(Object.hasOwn(biomeCreatures,zone)) {
-      if(local && originZone===zone)localSites(x,y,zone);
+      if(local && originZone===zone && zone!=='sky')localSites(x,y,zone);
       continue;
     }
     const surface=Math.abs(py-map.ground(px))<CELL;
@@ -217,6 +217,13 @@ export function encounterSites(g,view) {
     if(small)emit(x,y,smallIds,2,2);
     if(large)emit(x,y,largeIds,3,3);
     if(air)emit(x,y-3,airIds,4,3);
+  }
+  // Another sky island can be off camera across a gap. Survey its actual
+  // upper surface, never the void or a roof below the hero's current biome.
+  if(originZone==='sky' && queue.length) {
+    for(let x=minX+2;x<=maxX-2;x++)for(let y=minY;y<=Math.min(-1,maxY);y++) {
+      if(solid(x,y) && !solid(x,y-1) && !solid(x,y-2))localSites(x,y,'sky');
+    }
   }
   // Keep candidates on both sides even when one side has many more habitats.
   const sides=[[],[]];
