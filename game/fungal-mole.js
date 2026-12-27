@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { sporeRate } from './spores.js';
 import { CELL, hasFrontEdit, materialAt } from './grid.js';
 import { solid } from './terrain.js';
@@ -123,15 +124,15 @@ export function drawMole(b,m,x,feet,cam,g) {
   }
   if(m.warning) {
     if(a.moleMove==='eruption') {
-      for(const sign of [-1,1]) b.line(x+sign*4,feet-3,x+sign*11,feet-10,'e2c58f');
+      for(const sign of [-1,1]) blade(b,x+sign*4,feet-3,x+sign*11,feet-10,-sign*3,5,'653d3b','be8756','e2c58f');
     } else {
-      b.line(x+dir*5,feet-12,x+dir*16,feet-19,'e2c58f');
-      b.line(x+dir*7,feet-9,x+dir*17,feet-15,'be9d6b');
+      blade(b,x+dir*5,feet-12,x+dir*16,feet-19,-dir*3,5,'653d3b','be8756','e2c58f');
+      blade(b,x+dir*7,feet-9,x+dir*17,feet-15,-dir*3,5,'653d3b','be8756','e2c58f');
       if(a.moleMove==='feint') b.line(x-dir*5,feet-4,x-dir*13,feet-1,'8e704b');
     }
   } else if(m.attacking) {
     if(a.moleMove==='eruption') {
-      for(const dx of [-10,0,10]) b.line(x+dx,feet-3,x+dx*.7,feet-30,'e2c58f');
-    } else for(let i=0;i<3;i++) b.line(x+dir*6,feet-15+i*4,x+dir*25,feet-10+i*4,'e2c58f');
+      for(const dx of [-10,0,10]) blade(b,x+dx,feet-3,x+dx*.7,feet-30,dx*.45,7,'653d3b','be8756','e2c58f');
+    } else for(let i=0;i<3;i++) blade(b,x+dir*6,feet-15+i*4,x+dir*(27-i),feet-10+i*4,-dir*4,4,'653d3b','be8756','e2c58f');
   }
 }

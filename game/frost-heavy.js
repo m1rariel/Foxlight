@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { horizontal, solid, vertical } from './terrain.js';
 import { iceUnderfoot, dropAhead } from './mob-navigation.js';
@@ -155,24 +156,29 @@ export function drawHeavy(b,m,x,feet,cam,g) {
       } else for(let i=0;i<3;i++) b.line(x-d*(14+i*7),feet-5-i*3,x-d*(20+i*7),feet-5-i*3,c);
     } else if(a.heavyMove==='horn') {
       const lift=w?5:5+Math.round(Math.sin(Math.PI*Math.min(1,a.time/a.duration))*22);
-      b.line(x+d*8,feet-12,x+d*29,feet-12-lift,c,3);
+      blade(b,x+d*8,feet-12,x+d*29,feet-12-lift,d*6,8,'324363','779bad',c);
     } else if(a.heavyMove==='kick') {
       const reach=w?15:35;
-      for(const offset of [0,5]) b.line(x-d*5,feet-5-offset,x-d*reach,feet-11-offset,c,3);
+      for(const offset of [0,5]) {
+        blade(b,x-d*5,feet-5-offset,x-d*reach,feet-11-offset,-d*4,6,'31384f','66839b',c);
+        b.line(x-d*reach,feet-11-offset,x-d*(reach-1),feet-14-offset,'39445a',4);
+      }
     }
     return;
   }
   if(a.heavyMove==='rock') {
     const lift=w?Math.round(8+8*a.time/a.windup):4;
     b.oval(x+d*12,feet-16-lift,6,5,'8ba4b4');
-    b.line(x+d*5,feet-13,x+d*12,feet-16-lift,c,4);
+    blade(b,x+d*5,feet-13,x+d*12,feet-16-lift,d*4,8,'30425a','627e96',c);
   } else if(a.heavyMove==='sweep') {
     const reach=w?17:Math.round(18+40*Math.sin(Math.PI*Math.min(1,a.time/a.duration)));
-    b.line(x+d*7,feet-19,x+d*reach,feet-14,c,5);
-    b.oval(x+d*reach,feet-14,7,5,'8ba4b4');
+    blade(b,x+d*7,feet-19,x+d*reach,feet-14,-d*4,10,'30425a','627e96',c);
+    b.oval(x+d*reach,feet-14,8,6,'30425a');
+    b.oval(x+d*reach,feet-15,7,4,'8ba4b4');
+    b.line(x+d*(reach-3),feet-18,x+d*(reach+3),feet-18,c,2);
   } else if(a.heavyMove==='slam') {
     if(w) {
-      b.line(x+d*7,feet-13,x+d*16,feet-29,c,5);
+      blade(b,x+d*7,feet-13,x+d*16,feet-29,d*4,9,'30425a','627e96',c);
       b.oval(x+d*16,feet-29,7,5,'8ba4b4');
       for(let i=0;i<4;i++) b.r(x+d*(17+13*i),feet-1,7,2,c);
     } else if(!a.heavyWaveStopped) {

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Screen, surface } from '../game/art.js';
 import { packItem } from '../game/item-art.js';
 import { drawDecor, drawFinish } from '../game/decor-art.js';
+import { gearItems } from '../game/gear.js';
+import { compatibleDisplay } from '../game/display.js';
 
 const sizes = {table:[32,16], shelf:[16,16], sign:[16,16], rack:[16,32],
   mannequin:[16,32], bed:[32,16], teleporter:[16,16]};
@@ -49,6 +51,26 @@ test('the sign inscription changes with text without painting beyond the sign', 
 });
 
 for (const item of ['rack','mannequin']) {
+  test(`${item} matches storage rules for all equipment, including previews without IDs`,()=>{
+    const base={item,x:32,y:40},blank=render([base]);
+    const ids=Object.keys(gearItems);
+    assert.equal(ids.length,14);
+    const images=new Set();
+    for(const id of ids) {
+      const stack={item:id,count:1,instanceId:'test-'+id};
+      const supported=item==='mannequin'||['sword','pickaxe','axe'].includes(id);
+      assert.equal(compatibleDisplay(item,stack),supported);
+      const expected=render([base]);
+      if(supported) expected.blit(surface(16,32,b=>packItem(b,7,15,id)),32,24);
+      for(const display of [stack,{item:id,count:1}]) {
+        const actual=render([{...base,display}]);
+        assert.deepEqual(actual.data,expected.data,id);
+        if(supported) assert.notDeepEqual(actual.data,blank.data,id);
+      }
+      if(supported) images.add(expected.data.join(','));
+    }
+    assert.equal(images.size,item==='rack'?3:14);
+  });
   test(`${item} exhibits each supported tool using the existing packItem art, without changing the stack`, () => {
     const base = {item,x:32,y:40};
     const images = new Set();
@@ -140,4 +162,20 @@ test('invalid finish choices leave a surface unchanged', () => {
   for(const finish of [undefined,null,{}, {color:'blue',texture:'boards'}, {color:'red',texture:'unknown'},
     {color:'toString',texture:'brick'}])
     assert.deepEqual(finished(finish).data,finished(null).data);
+});
+
+test('teleporter glint loops on the inlay without painting the opening or moving the base', () => {
+  const frame = t => {
+    const b = new Screen(16,16);
+    drawDecor(b,{decor:[{item:'teleporter',x:0,y:0}],t},0);
+    return b.data;
+  };
+  const base = frame(0);
+  assert.deepEqual(frame(2),base);
+  assert.notDeepEqual(frame(.5),frame(1.5));
+  for (let i=1; i<24; i++) {
+    const data = frame(i/12);
+    for (let p=0; p<256; p++) assert.equal(!!data[p],!!base[p]);
+    assert.deepEqual(data.slice(15*16), base.slice(15*16));
+  }
 });

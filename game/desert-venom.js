@@ -1,5 +1,7 @@
-import { articulated, drawTail } from './scorpion-tail.js';
+import { blade, pincer, venomDrop } from './mob-attack-art.js';
+import { articulated, buriedTail, drawTail } from './scorpion-tail.js';
 import { CELL, materialAt } from './grid.js';
+import { eliteSize } from './elite.js';
 import { runSpeed } from './mob-tactics.js';
 import { inStorm, inSun } from './desert-weather.js';
 import { vertical } from './terrain.js';
@@ -127,42 +129,43 @@ export function drawVenom(b,m,x,feet,cam,g) {
   if(!belongs(m) || m.hp<=0 || m.respawn>0 || m.stun>0 || m.freeze>0) return;
   const a=m.ai;
   if(!a) return;
-  const dir=a.dir||m.dir||1,scorpion=m.id==='scorpion',gold='e5b851',poison='bfe45d';
-  if(a.hiddenSand) {
-    b.oval(x,feet-1,14,2,'ac874a');
-    b.line(x,feet-2,x+dir*3,feet-12,gold,2);
-    b.line(x+dir*3,feet-12,x+dir*9,feet-10,poison,2);return;
-  }
-  if(articulated(m)) {
-    drawTail(b,m,x,feet);
-    return;
-  }
+  const dir=a.dir||m.dir||1;
+  if(a.hiddenSand) return buriedTail(b,x,feet,dir,a.time);
+  if(articulated(m)) return drawTail(b,m,x,feet);
   if(!m.warning && !m.attacking) return;
   const move=a.venomMove,t=clamp(a.time/(m.warning?a.windup:a.duration),0,1);
-  if(!scorpion) {
-    // Expanded hood remains part of the warning, even with reduced particles.
-    b.oval(x,feet-21,10+Math.round(t*3),9,'ad792f');
-    b.line(x-dir*5,feet-28,x-dir*9,feet-16,gold,2);
-    b.line(x+dir*5,feet-28,x+dir*9,feet-16,gold,2);
-    b.r(x+dir*5-1,feet-25,2,2,'fff0a0');
-    if(m.warning && move==='feint') {
-      // The bent-back neck and forked tongue expose the false start before motion.
-      b.line(x+dir*8,feet-20,x-dir*4,feet-30,gold,2);
-      b.line(x+dir*10,feet-19,x+dir*16,feet-21,'e7895a');
-      b.line(x+dir*16,feet-21,x+dir*18,feet-19,'e7895a');
-    } else if(m.warning && move==='lunge') {
-      b.line(x,feet-13,x+dir*18,feet-23,gold,2);
-      b.line(x+dir*18,feet-23,x+dir*23,feet-20,'fff0a0',2);
+  if(m.id==='cobra') {
+    // The sheet already opens the hood. Follow the jaw of its 12-frame tell
+    // instead of painting a second head and hood over the neck.
+    if(m.attacking) return;
+    const frame=Math.min(11,Math.floor(t*12)),phase=frame*Math.PI/6;
+    const lift=Math.min(1,frame/11*1.18);
+    // The original jaw is rasterized first. The elite compositor then reads
+    // floor(pixel / scale), and the final blit mirrors about the pixel edge.
+    const scale=eliteSize(m),jaw=Math.round(14+3*Math.sin(phase));
+    const mouthX=offset=>x+dir*Math.ceil((jaw-offset)*scale)-(dir<0?1:0);
+    const u=mouthX(0);
+    const v=feet+Math.ceil(Math.round(-31+2*Math.cos(phase)-4*lift*lift*(3-2*lift))*scale);
+    if(move==='feint') {
+      const tip=u+dir*Math.round((6+2*Math.sin(t*13))*scale),h=v+Math.round(2*Math.sin(t*9));
+      b.line(u,v,tip,h,'ca4159',2);
+      for(const sign of [-1,1]) b.line(tip,h,tip+dir*3,h+sign*2,'ff8a88');
+    } else if(move==='lunge') {
+      for(const dx of [0,5]) blade(b,mouthX(dx),v,mouthX(dx+1),v+(5+3*t)*scale,dir,3*scale,'763448','f6d28a','fff6d8');
+    } else if(move==='spit') {
+      // A swelling poison gland follows the throat to the ballistic origin.
+      const p=clamp((t-.65)/.35,0,1),f=p*p*(3-2*p);
+      venomDrop(b,Math.round(u+(x-u)*f),Math.round(v+(feet-14-v)*f),2+Math.round(t*2));
     }
-    if(move==='spit') b.oval(x+dir*11,feet-19,2+Math.round(t*3),3,poison);
-    else if(m.attacking) b.line(x-dir*11,feet-8,x+dir*(move==='feint'?17:27),feet-15,gold,2);
     return;
   }
   if(move==='claw') {
+    const close=m.attacking?1:clamp((t-.73)/.27,0,1)**2;
     for(const side of [-1,1]) {
-      const tip=x+dir*(m.attacking?36:19+Math.round(t*5));
-      b.line(x+dir*7,feet-8,tip,feet-12+side*5,gold,2);
-      b.line(tip,feet-12+side*5,tip+dir*5,feet-16+side*8,gold,2);
+      const u=x+dir*Math.round(17-side*2+close*(11+side*2));
+      const v=feet-15+side*Math.round(7-2*close);
+      blade(b,x+dir*7,feet-14+side*3,u,v,dir*side*2,7,'291c32','73344a','cf8a49');
+      pincer(b,u,v,dir,Math.round((3+2*t)*(1-close)),side<0);
     }
   }
 }

@@ -1,5 +1,7 @@
 import { drawBoss, drawRealm } from './boss-art.js';
-import { altar, bossX, bossMax, copies, plantX, arenaFloor, warning, danger, lavaY, frostPatch } from './boss-fight.js';
+import { drawArrow } from './arrow-art.js';
+import { altar, bossX, bossMax, copies, plantX, arenaFloor, lavaY, frostPatch } from './boss-fight.js';
+import { drawBossAttack, drawHealingPlant } from './boss-attack-art.js';
 import { text } from './type.js';
 
 export function drawArena(b,g,s) {
@@ -42,15 +44,11 @@ export function drawArena(b,g,s) {
       b.line(u+1,floor-34,u+6,floor-34,'c8df62',2);
     }
   }
-  if(m.plant){
-    b.line(cx+plantX,floor,cx+plantX,floor-23,'74c876',4);
-    b.star(cx+plantX,floor-24,10,'ff9385');
-    b.line(cx+plantX,floor-24,x,y-30,'7bdd8b',1);
-    b.star(cx+plantX+((t*.8)%1)*(bossX-plantX),floor-27,4,'c1ff71');
-  }
+  if(id==='jungle')drawHealingPlant(b,m,cx+plantX,floor,x,y,t);
   if(id==='mushroom')for(const [i,u] of copies.entries())
     if(m.mask&(1<<i))drawBoss(b,id,cx+u,y,t,phase,1,false,true);
   drawBoss(b,id,x,y,t,phase,1-m.intro/1.4,m.hurt>0);
+  drawBossAttack(b,id,m,cx,floor);
   if(id==='depths'){
     const level=floor+lavaY(m);
     b.r(0,level,b.w,b.h-level,'be3329');
@@ -59,25 +57,7 @@ export function drawArena(b,g,s) {
     b.r(cx+78,floor-56,146,4,'ffc166');
   }
   for(const a of s.arrows??[]){
-    const u=cx+a.x,v=floor+a.y;
-    if(a.charged)b.glow(u,v,16,'ffce63',.7);
-    b.line(u-a.dx*11,v-a.dy*11,u,v,'edb46a',2);
-    b.oval(u,v,2,2,a.kind==='poisonArrow'?'b5ff68':'e8f7ff');
-  }
-  if(warning(m)){
-    const storm=id==='desert',w=storm?50:30;
-    const u=cx+m.target;
-    const bottom=floor+arenaFloor(id,m.target,phase);
-    const col=danger(m)?'ff684f':'ffd886';
-    b.r(u-w,bottom-2,2*w,2,col);
-    for(const d of [-w,w])b.r(u+d,bottom-(storm?140:32),2,storm?140:32,col);
-    if(danger(m)){
-      for(let i=0;i<27;i++){
-        const px=u-w+(i*37+t*52)%(2*w);
-        const py=bottom-(i*13+t*120)%(storm?137:30);
-        b.line(px,py,px+(storm?7:1),py-5,storm?'ffdc8f':'ff754e',2);
-      }
-    }
+    drawArrow(b, cx + a.x, floor + a.y, a.dx, a.dy, a.kind, a.charged);
   }
   b.r(cx-92,48,184,7,'251729');
   const maxHp=m.maxHp??bossMax;

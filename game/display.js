@@ -1,15 +1,11 @@
 import { copyStack, put, stackAt } from './backpack.js';
-import { gearItems } from './gear.js';
+import { supportsDisplay } from './display-type.js';
 import { syncInventory, resetSelection, toolFor, onDisplay } from './inventory.js';
 
-const rackItems = new Set(['sword', 'pickaxe', 'axe']);
-
 export function compatibleDisplay(item, stack) {
-  if (!stack || Array.isArray(stack) || typeof stack.item !== 'string' || stack.count !== 1 ||
-      typeof stack.instanceId !== 'string' || !stack.instanceId || stack.instanceId.length > 96 ||
-      !Object.hasOwn(gearItems, stack.item)) return false;
-  return item === 'rack' ? rackItems.has(stack.item) :
-    item === 'mannequin' && gearItems[stack.item].slots.length > 0;
+  if (!stack || Array.isArray(stack) || stack.count !== 1 ||
+      typeof stack.instanceId !== 'string' || !stack.instanceId || stack.instanceId.length > 96) return false;
+  return supportsDisplay(item, stack.item);
 }
 
 // The caller supplies one shared set containing backpack and prior display IDs.

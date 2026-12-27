@@ -2,7 +2,7 @@ import atlas from '../assets/foxlight/creatures/atlas.json' with { type: 'json' 
 import { Screen } from '../game/art.js';
 import { drawCreature, moveOffset } from '../game/creature-art.js';
 import { drawVenom } from '../game/desert-venom.js';
-import { articulated } from '../game/scorpion-tail.js';
+import { attackLayer } from '../game/scorpion-tail.js';
 
 // Compare the actual ImageIO-backed render in the app with the source render
 // computed at build time. Include transparent margins, anchor and both facings.
@@ -25,10 +25,10 @@ export function creatureFingerprint() {
   // The extended attack exceeds the sheet margins. Check the whole composite
   // in both directions, including the transition back to the bundled sprite.
   const scene=new Screen(192,96);
-  for(const dir of [-1,1]) for(const move of ['arc','sting','heavy']) {
-    const heavy=move==='heavy', arc=move==='arc';
-    const ai={dir,venomMove:arc?'arc':'sting',venomHeavy:heavy,
-      windup:arc?1:heavy?.9:.7,duration:arc?.2:.28};
+  for(const dir of [-1,1]) for(const [venomMove,heavy,windup,duration] of [
+    ['arc',false,1,.2],['claw',false,.45,.25],['sting',false,.7,.28],['sting',true,.9,.28]
+  ]) {
+    const ai={dir,venomMove,venomHeavy:heavy,windup,duration};
     const m={id:'scorpion',dir,hp:4,ai};
     for(const [state,clip,duration] of [['warning','tell',ai.windup],['attack','attack',ai.duration],
       ['recover','idle',heavy?1.3:.6]]) {
@@ -37,7 +37,7 @@ export function creatureFingerprint() {
       for(let i=0;i<12;i++) {
         ai.time=i*duration/12;
         scene.data.fill(0);
-        drawCreature(scene,m.id,clip,i/atlas.clips[clip].fps,96,80,dir,true,articulated(m));
+        drawCreature(scene,m.id,clip,i/atlas.clips[clip].fps,96,80,dir,true,attackLayer(m));
         drawVenom(scene,m,96,80);
         for(const pixel of scene.data) hash=Math.imul(hash ^ pixel,16777619);
       }

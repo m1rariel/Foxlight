@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { solid, vertical } from './terrain.js';
 import { runSpeed } from './mob-tactics.js';
 
@@ -91,6 +92,6 @@ export function drawThorn(b,m,x,y) {
     }
   } else if((m.warning || m.attacking) && a.move==='bite') {
     const open=m.warning?5:Math.round(5*Math.abs(1-2*a.time/.18));
-    for(const sign of [-1,1]) b.line(x+16*d,y-10,x+d*(m.warning?24:31),y-10+sign*open,'fff3c0',2);
+    for(const sign of [-1,1]) blade(b,x+16*d,y-10,x+d*(m.warning?24:31),y-10+sign*open,d*sign*3,5,'582936','bb6b47','fff3c0');
   }
 }

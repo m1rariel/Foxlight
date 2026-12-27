@@ -1,5 +1,6 @@
 import { surface, round, abs, floor, cos, sin, TAU, max, min, mod, limit, lerp } from './art.js';
 import { characterFor } from './characters.js';
+import { drawBow } from './arrow-art.js';
 import { submerged, tintUnderwater } from './breath.js';
 
 const fur = {
@@ -402,20 +403,7 @@ export function drawHero(b, h, x, y, t, world) {
     q.line(elbowX, elbowY - 1, handX, handY - 1, 'de7335', 2);
     if (held < 3) equipment(q, handX, handY, ang, held, 1, h.fangBlade);
     if(h.goldGlove)q.oval(handX,handY,2,2,'ffcd53');
-    if(held===6){
-      const pull=round(10*(h.charge||0)/.7);
-      for(const side of [-1,1]){
-        q.line(handX-5,handY+side*13,handX-5-pull,handY,'f4deb3');
-        limb(q,handX-5,handY+side*13,handX+1,handY+side*7,3,'8b4437');
-        limb(q,handX+1,handY+side*7,handX+2,handY,3,'c57940');
-        q.line(handX-4,handY+side*12,handX+1,handY+side*7,'ffce77');
-      }
-      if(h.charge){
-        const tip=handX+21-pull;
-        q.line(handX-5-pull,handY,tip,handY,'ffe5aa',2);
-        q.poly(h.charge>=.7?'fff59d':'b3eaff',tip-4,handY-3,tip+2,handY,tip-4,handY+3);
-      }
-    }
+    if (held === 6) drawBow(q, handX, handY, (h.charge || 0) / .7);
     if (h.charge) {
       q.r(X-10,Y-48,21,4,dark);
       q.r(X-9,Y-47,round(19*h.charge/.7),2,h.charge>=.7?'fff59d':'ec962f');

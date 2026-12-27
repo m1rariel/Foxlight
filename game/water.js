@@ -136,8 +136,16 @@ export function drawWater(b,g,cam,drawFluid) {
       b.r(x-cam+3,y+2,6,1,'b9edf7');
       b.r(x-cam+10,y+4,4,1,'5fa7d1');
     } else if (surface) {
-      b.r(x-cam,y,CELL,1,'8ce8ec');
-      b.r(x-cam+4+Math.round(3*Math.sin(g.t*2+x)),y+3,5,1,'63c9db');
+      // Keep the shoreline fixed. Only the short reflections drift with the waves.
+      const phase = (g.t ?? 0) * 2 + x / CELL * 1.3;
+      const crest = Math.round(2 * Math.sin(phase));
+      const ripple = Math.round(2 * Math.cos(phase * .75));
+      b.r(x-cam,y,CELL,1,'73cfd5');
+      b.r(x-cam+3+crest,y,5,1,'aeede2');
+      b.r(x-cam+4+crest,y,2,1,'e0fff1');
+      b.r(x-cam+9+ripple,y+1,4,1,'65bfd0');
+      b.shade(x-cam+4-ripple,y+3,6,1,'58c6dd',.58);
+      b.shade(x-cam+6-ripple,y+4,3,1,'86dfdf',.38);
     }
   }
 }

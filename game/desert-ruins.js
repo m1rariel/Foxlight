@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { aim, runSpeed } from './mob-tactics.js';
 import { solid, vertical } from './terrain.js';
@@ -137,10 +138,10 @@ export function drawRuins(b,m,x,feet,cam,g) {
       const ground=vertical(g,{x:a.targetX,y:a.targetY},a.targetY+12*CELL,1,1);
       const sy=Number.isFinite(ground)?ground:a.targetY;
       b.line(sx-12,sy-1,sx+12,sy-1,'78664b',2);
-      b.line(x-d*8,feet-13,x+d*6,feet-17,c);
-      b.line(x+d*6,feet-17,x+d*10,feet-11,c);
+      blade(b,x-d*8,feet-13,x+d*6,feet-17,-d*3,5,'49313b','a46341',c);
+      blade(b,x+d*6,feet-17,x+d*10,feet-11,-d*2,4,'49313b','a46341',c);
     } else if(m.attacking) {
-      b.line(x+d*3,feet-7,x+d*19,feet-2,c,2);
+      for(const i of [0,4]) blade(b,x+d*(3+i),feet-7,x+d*(16+i),feet-2,-d*4,5,'473343','9c634b',c);
       for(let i=0;i<3;i++) b.line(x-d*(12+i*6),feet-2+i*2,x-d*(17+i*6),feet+i*2,'b49560');
     }
   } else if(a.state==='shell') {
@@ -149,10 +150,11 @@ export function drawRuins(b,m,x,feet,cam,g) {
   } else if(m.warning && a.ruinsMove==='ball') {
     const radius=3+Math.min(1,a.time/a.windup)*4;
     b.oval(ballOrigin(g,m,d)-cam,feet-radius,radius,radius,'bca077');
-    b.line(x+d*6,feet-12,x+d*19,feet-4,c);
+    blade(b,x+d*6,feet-12,x+d*19,feet-4,-d*4,5,'422338','946240',c);
   } else if(m.warning || m.attacking) {
     const reach=m.attacking?(a.ruinsMove==='head'?32:42):18;
-    b.line(x+d*7,feet-12,x+d*reach,feet-(a.ruinsMove==='head'?16:3),c,2);
-    if(a.ruinsMove==='legs') b.line(x+d*6,feet-4,x+d*reach,feet-13,c);
+    const lift=a.ruinsMove==='head'?16:3;
+    blade(b,x+d*7,feet-12,x+d*reach,feet-lift,d*5,7,'382236','9f5842',c);
+    if(a.ruinsMove==='legs') blade(b,x+d*6,feet-4,x+d*reach,feet-13,-d*5,5,'382236','9f5842',c);
   }
 }

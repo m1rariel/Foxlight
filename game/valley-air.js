@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { aim, runSpeed } from './mob-tactics.js';
 import { mobLineOfSight } from './mob-perception.js';
@@ -164,11 +165,11 @@ export function drawAir(b,m,x,feet,cam,g) {
   const dir=a.dir||m.dir||1,wasp=m.id==='wasp',color=wasp?'ffe07a':'e7e8f5';
   if(m.warning) {
     const pulse=Math.floor((a.time||0)*16)%2;
-    b.line(x-dir*10,feet-14,x-dir*(15+pulse*3),feet-20,color);
-    b.line(x-dir*10,feet-14,x-dir*(17+pulse*3),feet-12,color);
+    blade(b,x-dir*10,feet-14,x-dir*(15+pulse*3),feet-20,dir*2,4,'46345c','967ba6',color);
+    blade(b,x-dir*10,feet-14,x-dir*(17+pulse*3),feet-12,-dir*2,4,'46345c','967ba6',color);
     if(a.airMove==='tail') {
-      b.line(x+dir*9,feet-9,x+dir*27,feet-5,'d5b6ed');
-      b.line(x+dir*27,feet-5,x+dir*23,feet-12,color);
+      blade(b,x+dir*9,feet-9,x+dir*27,feet-5,dir*3,6,'443051','8877ae','d5b6ed');
+      blade(b,x+dir*27,feet-5,x+dir*23,feet-12,dir*2,4,'443051','8877ae',color);
     } else if(Number.isFinite(a.targetX) && Number.isFinite(a.targetY) &&
         mobLineOfSight(g,m.x,m.y-8,a.targetX,a.targetY-8)) {
       const tx=a.targetX-cam,ty=a.targetY-8;
@@ -177,13 +178,13 @@ export function drawAir(b,m,x,feet,cam,g) {
     }
   } else if(m.attacking) {
     if(a.airMove==='tail') {
-      b.line(x-dir*8,feet-5,x+dir*24,feet-7,color);
-      b.line(x+dir*24,feet-7,x+dir*31,feet-14,'bfa6d5');
+      const lift=Math.round(7*Math.sin(Math.PI*a.time/a.duration));
+      for(const i of [0,4,8]) blade(b,x-dir*8,feet-5,x+dir*(33-i),feet-7-lift+i,dir*6,6,'362949','806a9a',i?'bfa6d5':color);
     } else {
       const speed=Math.hypot(a.vx,a.vy)||1;
       for(let i=0;i<3;i++) b.line(x-a.vx/speed*(12+i*4),feet-8-a.vy/speed*(12+i*4),
         x-a.vx/speed*(18+i*4),feet-8-a.vy/speed*(18+i*4),i? '887590':color);
-      if(wasp && a.airMove!=='feint') b.line(x+dir*8,feet-6,x+dir*16,feet-3,'fff1b5');
+      if(wasp && a.airMove!=='feint') blade(b,x+dir*8,feet-6,x+dir*16,feet-3,-dir*2,5,'64364d','e1953e','fff1b5');
     }
   }
 }

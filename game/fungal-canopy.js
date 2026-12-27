@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { dashProtected } from './vitals.js';
 import { CELL } from './grid.js';
 import { ceilingGrip } from './mob-navigation.js';
@@ -156,7 +157,7 @@ export function drawCanopy(b,m,x,y) {
   if(kind==='drop') {
     for(let i=-2;i<=2;i++) b.r(x+4*i,y+Math.floor((t*42+17*i+40)%25),2,2,'e4c08c');
   } else if(kind==='push') {
-    b.line(x+11*m.dir,y-15,x+16*m.dir,y-8,'ffe9ab');b.line(x+16*m.dir,y-8,x+11*m.dir,y-1,'ffe9ab');
+    blade(b,x+11*m.dir,y-15,x+11*m.dir,y-1,-m.dir*6,6,'754638','d09245','ffe9ab');
   } else if(kind==='pulse') {
     for(let i=0;i<16;i++) {
       const r=12+32*t,angle=i*Math.PI/8+t;
@@ -166,6 +167,11 @@ export function drawCanopy(b,m,x,y) {
     for(const i of [-1,0,1]) b.oval(x+5*i,y+3,2,2,'a7e65b');
   } else if(kind==='threads'||kind==='fan') {
     const length=Math.round(a.threadLength*(.2+.8*t));
-    for(let i=-2;i<=2;i++) b.line(x+i*4,y-4,x+i*(kind==='fan'?Math.round(length*.275):5),y+length,ink);
+    for(let i=-2;i<=2;i++) {
+      const end=x+i*(kind==='fan'?Math.round(length*.275):5);
+      const sway=Math.sin(a.time*8+i)*3;
+      blade(b,x+i*4,y-4,end,y+length,sway,3,'543c76','8da9cb',ink);
+      b.oval(end,y+length,1,2,ink);
+    }
   }
 }

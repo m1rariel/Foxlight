@@ -1,5 +1,6 @@
 import { createFrame, clearFrame, createFx, composite, Bits, B, Rng } from 'pixelfx';
 import { drawWind } from './elements.js';
+import { drawArrow } from './arrow-art.js';
 import * as iceLance from 'pixelfx/fx/ice/ice-lance';
 import * as shield from 'pixelfx/fx/holy/divine-shield';
 import * as healing from 'pixelfx/fx/holy/heal';
@@ -142,16 +143,7 @@ export function drawProjectile(b, { x, y, dx, dy, age, kind, charged }, cam) {
 
   if(kind==='wind') return drawWind(b,x,y,age);
   if(kind==='arrow' || kind==='poisonArrow') {
-    const poisoned=kind==='poisonArrow';
-    if(charged)b.glow(x,y,16,'ffce63',.7);
-    if(poisoned) b.glow(x,y,14,'77ef66',.5);
-    b.line(x-dx*14,y-dy*14,x,y,'673d32');
-    b.line(x-dx*12,y-dy*12-1,x,y-1,'ffcd84');
-    for(const d of [-1,1]) {
-      b.line(x-dx*10,y-dy*10,x-dx*14+dy*d*2,y-dy*14-dx*d*2,'ece2c4');
-      b.line(x,y,x-dx*4+dy*d*2,y-dy*4-dx*d*2,poisoned?'97ff57':'d4edff');
-    }
-    return;
+    return drawArrow(b, x, y, dx, dy, kind, charged);
   }
   const ice=kind==='ice';
   const frame=frameAt(ice?'iceLance':'projectile',age);

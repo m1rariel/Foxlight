@@ -10,21 +10,23 @@ const actors = new Map(atlas.creatures.map(actor => [actor.id, {
     [name, {...clip, ...actor.overrides[name]}])),
 }]));
 const sheets = new Map();
+const frames = new Map();
 const tile = new Screen(width, height);
 const faded = new Screen(width,height);
 const sheetWidth = width * count;
 
 // The native host decodes each bundled PNG once, on first use. Headless
 // simulations without ImageIO use the original artists that produced the PNGs.
-function sprite(id, state, row, index, bodyOnly) {
-  // The bundled sheet has a fixed tail. Composite the extended one separately.
-  if (bodyOnly || !globalThis.nativeCreatureSheet) {
-    const key = id + '/' + state + '/' + index + (bodyOnly ? '/body' : '');
-    if (!sheets.has(key)) {
-      if (sheets.size >= 144) sheets.delete(sheets.keys().next().value);
-      sheets.set(key, frame(artists[ids.indexOf(id)], state, index, bodyOnly));
+function sprite(id, state, row, index, layer) {
+  // The PNG includes every limb. Cache each independently composited base
+  // separately from the native sheet, even at the same clip and frame.
+  if (layer || !globalThis.nativeCreatureSheet) {
+    const key = id + '/' + state + '/' + index + (layer ? '/' + layer : '');
+    if (!frames.has(key)) {
+      if (frames.size >= 144) frames.delete(frames.keys().next().value);
+      frames.set(key, frame(artists[ids.indexOf(id)], state, index, layer));
     }
-    return sheets.get(key);
+    return frames.get(key);
   }
   if (!sheets.has(id)) {
     const pixels = new Uint32Array(sheetWidth * height * Object.keys(atlas.clips).length);
@@ -51,14 +53,14 @@ export function moveOffset(id, seconds, dir=1) {
 
 // x,y is the current world anchor relative to the camera. When physics already
 // moved the feet, cancel only the rise painted into the selected frame.
-export function drawCreature(b, id, state, seconds, x, y, dir=1, physical=false, bodyOnly=false, opacity=1) {
+export function drawCreature(b, id, state, seconds, x, y, dir=1, physical=false, layer=false, opacity=1) {
   const actor = actors.get(id);
   const clip = actor.clips[state];
   const elapsed = elapsedFrames(seconds, clip.fps);
   const index = clip.loop ? elapsed % count : Math.min(count-1, elapsed);
   const rise = state === 'move' ? actor.moveHeight : state === 'attack' ? actor.attackHeight : 0;
   const correction = physical && rise ? Math.round(rise * Math.max(0, 1-((index-5)/4)**2)) : 0;
-  let image=sprite(id,state,clip.row,index,bodyOnly);
+  let image=sprite(id,state,clip.row,index,layer===true?'tail':layer);
   if(opacity<1) {
     for(let i=0;i<image.data.length;i++) {
       const c=image.data[i];

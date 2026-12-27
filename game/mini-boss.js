@@ -1,5 +1,6 @@
 import { blocked, solid } from './terrain.js';
 import { enemyHealth } from './difficulty.js';
+import { paintMiniAttack } from './mini-attack-art.js';
 
 const styles={
   valley:{warning:.85,active:.6,recovery:1.2,color:'f0ba74'},
@@ -224,37 +225,22 @@ export function tickMiniBoss(g,dt) {
   return hit;
 }
 
-export function drawMiniAttack(b,m,cam,t=0) {
+export function drawMiniAttack(b,m,cam,t=0,g) {
   if(!m || m.hp<=0 || !m.attack || !['warning','attack'].includes(m.phase)) return;
-  const a=m.attack,color=m.phase==='attack'?styles[m.biome].color:'fff2b1';
-  const line=(p,q,width=1)=>b.line(p.x-cam,p.y,q.x-cam,q.y,color,width);
-  if(m.biome==='mushroom') {
-    for(let i=0;i<32;i++) {
-      const angle=i*Math.PI/16,next=(i+1)*Math.PI/16;
-      line(point(a.targetX+Math.cos(angle)*a.radius,a.targetY+Math.sin(angle)*a.radius),
-        point(a.targetX+Math.cos(next)*a.radius,a.targetY+Math.sin(next)*a.radius));
-    }
-    if(m.phase==='attack') for(let i=0;i<12;i++) {
-      const angle=i*2.4+t,r=(i*11+t*16)%a.radius;
-      b.r(a.targetX+Math.cos(angle)*r-cam,a.targetY+Math.sin(angle)*r,2,2,color);
-    }
-  } else if(m.biome==='depths' || m.biome==='desert') {
-    const half=m.biome==='depths'?a.width/2:a.radius,height=m.biome==='depths'?a.height:46;
-    const x=a.targetX-cam;
-    b.line(x-half,a.targetY,x+half,a.targetY,color,2);
-    b.line(x-half,a.targetY,x-half,a.targetY-height,color);
-    b.line(x+half,a.targetY,x+half,a.targetY-height,color);
-    if(m.phase==='attack') for(let i=-half;i<=half;i+=8)b.line(x+i,a.targetY,x+i,a.targetY-height,color,2);
-  } else if(m.biome==='frost') {
-    for(const shard of a.shards) {
-      if(m.phase==='warning') line(a.points[0],shard.end);
-      else if(shard.alive) b.star(shard.x-cam,shard.y,3,color);
-    }
-  } else {
+  const live=m.phase==='attack',style=styles[m.biome];
+  let a=m.attack;
+  // Keep the committed tell. During the strike the same terrain trace as active()
+  // stops the artwork at new cover, including loss of the second optical path.
+  if(g && live && (m.biome==='jungle' || m.biome==='crystal')) {
     for(let i=1;i<a.points.length;i++) {
-      const body=['valley','sky'].includes(m.biome),p=a.points[i-1],q=a.points[i];
-      line(point(p.x,p.y-(body?12:0)),point(q.x,q.y-(body?12:0)),body?24:a.width||2);
+      const p=a.points[i-1],q=a.points[i],dx=q.x-p.x,dy=q.y-p.y;
+      const ray=trace(g,p,dx,dy,Math.hypot(dx,dy));
+      if(ray.wall) {
+        a={...a,points:[...a.points.slice(0,i),ray.end],reflection:i>1?a.reflection:null};
+        break;
+      }
     }
-    if(a.reflection)b.star(a.reflection.x-cam,a.reflection.y,4,color);
   }
+  const elapsed=Number.isFinite(m.time)?m.time:t;
+  paintMiniAttack(b,m,a,cam,live,elapsed,elapsed/(live?style.active:style.warning));
 }
