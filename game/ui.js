@@ -12,7 +12,7 @@ import { drawHero, equipment } from './hero.js';
 import { time, promptFor, ready } from './world.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
 import { dashCost, heartHP, maxVitals, staminaLimit, manaLimit } from './vitals.js';
-import { PROFESSIONS, LEVEL_THRESHOLDS, MAX_LEVEL, levelFor } from './professions.js';
+import { practiceRate, PROFESSIONS, LEVEL_THRESHOLDS, MAX_LEVEL, levelFor } from './professions.js';
 import { characters } from './characters.js';
 import { names as biomeNames, landscapeAt } from './biomes.js';
 import { SIZES } from './generator.js';
@@ -389,7 +389,10 @@ function book(b, app, g) {
     }
     text(b, g.knowsSpark ? 'Расход 1 ед. маны  ·  +1 каждые 5 с' : 'E   Действие рядом с целью', center, y0 + 194, '90e8d2', 0.5);
     practice(b, g, center, y0 + 207);
-    if(levelFor(g.professions.mining.xp)>=5)text(b,'Скорость добычи руды +25%',center,y0+254,amber,.5);
+    const bonuses=[];
+    if(levelFor(g.professions.mining.xp)>=5)bonuses.push('Руда +25%');
+    if(practiceRate(g.professions,'woodcutting')>1)bonuses.push('Рубка +25%');
+    if(bonuses.length)text(b,bonuses.join(' · '),center,y0+254,amber,.5);
   } else {
     const lines = [
       ['A D  /  < >', 'Идти влево и вправо'],

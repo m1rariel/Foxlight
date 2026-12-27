@@ -73,7 +73,7 @@ import { bowTool, selectedBow } from './bow.js';
 import { walkingRate, manaLimit, staminaLimit, shielded, dashTime, dashProtected, dashCost, healthLimit, tickSoup, heartHP, loadAbilityReserves, maxVitals, recoverMana, recoverStamina, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
-  createProfessions, miningRate,
+  createProfessions, miningRate, practiceRate,
   noteCombat,
   noteHarvest,
   noteMining,
@@ -1073,6 +1073,7 @@ function begin(g, input) {
   if (active===1 || active===2) {
     h.action.seriesTool=activeTool(g);
     h.action.rate=workRate(h.action.seriesTool,target);
+    if(target?.type==='tree')h.action.rate*=practiceRate(g.professions,'woodcutting');
   }
   if(input.slash && input.down && !h.grounded && h.vy>0 && !h.climbing)h.action.down=true;
   h.queue = 0;
