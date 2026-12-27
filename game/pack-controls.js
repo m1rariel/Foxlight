@@ -8,6 +8,7 @@ import { identifyBow, syncBow, durability } from './bow.js';
 import { makeFixture, RECIPES, repairBow, nearWorkbench } from './craft.js';
 import { placeChest, placeWorkbench, placeStation } from './chest-placement.js';
 import { chestBulk } from './chest-bulk.js';
+import { assignPersonal, remoteAction } from './raccoon-talents.js';
 import { chestName, nearbyChests, personalChest } from './chests.js';
 import { cursorClick } from './stack-cursor.js';
 import { stash } from './chest-transfer.js';
@@ -148,8 +149,7 @@ function editChest(g, app, id, secondary, modifiers) {
       ['moveChest','renameChest','lootAll','depositAll','restock','sortChest'].includes(id)) return false;
   if (id === 'assignChest') {
     if (g.h.species !== 'raccoon' || chest.id !== app.chestId || chest.personal || secondary) return false;
-    for (const other of g.chests) delete other.personal;
-    chest.personal = true;
+    assignPersonal(g,chest);
     app.packHint = '';
     return true;
   }
@@ -201,6 +201,7 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
   if (app.remoteChest && id !== 'chests') {
     const chest = personalChest(g);
     if (!app.chestOpen || !chest || chest.id !== app.chestId) return false;
+    if (id==='matchChest' || id.startsWith('personal:')) return remoteAction(g,app,chest,id,secondary);
     return editContents(g,app,chest,id,secondary,modifiers);
   }
   if (app.chestNameDraft != null) {

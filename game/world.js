@@ -1,4 +1,5 @@
 import { ultimate as rabbitFinal, rabbitBurrow, rabbitGravity, rabbitQuake, tickRabbit } from './rabbit-talents.js';
+import { ultimate as raccoonFinal } from './raccoon-talents.js';
 import { ultimate as foxFinal } from './fox-talents.js';
 import { ultimate as wolfFinal } from './wolf-talents.js';
 import { loadTalents, talentDelta } from './talents.js';
@@ -60,6 +61,7 @@ import { tickPumps } from './plumbing.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
 import { activeTool, furnitureTarget, workRate } from './series-tools.js';
 import { decorAt, decorDelta, restoreDecor } from './decor.js';
+import { rememberSlime, tickRaccoon, restoreRaccoon, raccoonDelta } from './raccoon-talents.js';
 import { chestDelta, restoreChests } from './chests.js';
 import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
@@ -399,6 +401,7 @@ export function createGame(save, species, spec, rules) {
   restoreCircuit(g,g.used ? save : null);
   loadProgress(g,g.used ? save : null);
   loadTalents(g,g.used ? save : null);
+  restoreRaccoon(g,g.used ? save : null);
   resetSelection(g);
   g.fires = fires;
   loadMaterials(g,save?.placedWood);
@@ -476,6 +479,7 @@ export function snapshot(g) {
     ...saveFox(g),
     ...blueprintDelta(g),
     ...circuitDelta(g),
+    ...raccoonDelta(g),
     ...scribeDelta(g),
     ...recipeDelta(g),
     ...(g.modelLadder && {modelLadder:true}),
@@ -688,6 +692,7 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x, periodic=false)
     wolfVictory(g,m);
     noteForestWin(g,m,y);
     recordDefeat(g,m,y);
+    rememberSlime(g,m);
     award(g,'enemy',m.id ?? 'slime');
     if (g.h.species==='fox' && g.wisps<wispLimit) g.wisps++;
     const spark = (!m.id || m.id==='slime') && !gain(g, 'spark', m.x, y);
@@ -1169,6 +1174,8 @@ function tickPlayer(g, dt, input) {
   const onLadder = ladderAtHero(g, h, !!input.down || h.climbing);
   if (!onLadder) h.climbing = false;
   if (onLadder && climbDirection && !h.dash && h.hurt < .16) h.climbing = true;
+  const copiedJump = !!g.raccoonJump;
+  if (copiedJump) { delete g.raccoonJump; h.climbing=false; h.buffer=.14; }
   if (input.jump && !(input.up && onLadder)) {
     if (h.climbing) h.coyote = .09;
     h.buffer = 0.14; h.climbing = false;
@@ -1177,13 +1184,13 @@ function tickPlayer(g, dt, input) {
   if (h.grounded) h.coyote = 0.09;
   h.coyote = max(0, h.coyote - dt);
   const wall = h.wall && !h.grounded && horizontal(g,h,h.x+h.wall)!==h.x+h.wall ? h.wall : 0;
-  if (h.buffer > 0 && (h.coyote > 0 || wall || swimming) && h.hurt < 0.16) {
+  if (copiedJump || (h.buffer > 0 && (h.coyote > 0 || wall || swimming) && h.hurt < 0.16)) {
     if (wall) {
       h.vx=-wall*180;
       h.face=-wall;
     }
     if (h.species==='rabbit') h.leap=h.y;
-    h.vy = swimming ? -190 : jumpVelocity(h,-282);
+    h.vy = copiedJump ? -Math.sqrt(2*696*3*CELL) : swimming ? -190 : jumpVelocity(h,-282);
     jumped = true;
     jumpGrab(g);
     h.grounded = false;
@@ -1639,7 +1646,7 @@ function resolveDefeat(g) {
     tell(g, 'Возвращение домой', 1.25);
   }
 }
-const finales={wolf:wolfFinal,rabbit:rabbitFinal,fox:foxFinal};
+const finales={wolf:wolfFinal,rabbit:rabbitFinal,fox:foxFinal,raccoon:raccoonFinal};
 
 export function tick(g, dt, input = {}) {
   if (g.stop<=0 && g.ultimateCooldown>0) {
@@ -1665,6 +1672,7 @@ export function tick(g, dt, input = {}) {
     g.used=true;
     tell(g,'Теневая походка');
   }
+  if(g.stop<=0) tickRaccoon(g,dt);
   if(g.stop<=0 && g.h.barrier>0) g.h.barrier=g.h.barrier<=dt+1e-9?0:g.h.barrier-dt;
   if(g.expedition) {
     const h=g.h;
@@ -1757,6 +1765,8 @@ export function tick(g, dt, input = {}) {
         g.ultimateCooldown=30;
         g.used=true;
       } else if (g.h.species==='rabbit') tell(g,'Сначала выполни Сейсмический удар');
+      else if (g.h.species==='raccoon') tell(g,g.h.choices[30]==='a'
+        ? 'Нужна недавняя победа над слизнем' : 'Проверь личный сундук и стопки в рюкзаке');
     }
     tickPlayer(g, dt, input);
     if(g.h.hp>0 && g.map.biomeAt) award(g,'biome',g.map.biomeAt(g.h.x,g.h.y-1));

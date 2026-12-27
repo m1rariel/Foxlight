@@ -65,6 +65,7 @@ export function scribePrompt(g) {
 // Stable identity of the first scribe desk, independent of portal-driven layout.
 const SCRIBE_DESK_ID = 1;
 const SCRIBE_SALT = 0x53435249;
+export const deskClasp = g => hash(g.mapSpec.seed,SCRIBE_SALT,SCRIBE_DESK_ID) % 4 === 0;
 
 export function useScribe(g, entity) {
   const prompt = scribePrompt(g);
@@ -75,7 +76,7 @@ export function useScribe(g, entity) {
     return 'Песок забился даже под третью плиту';
   }
   const tile = entity === 'tile';
-  const clasp = !tile && g.h.species === 'raccoon' && hash(g.mapSpec.seed,SCRIBE_SALT,SCRIBE_DESK_ID) % 4 === 0;
+  const clasp = !tile && g.h.species === 'raccoon' && deskClasp(g);
   const items = tile ? {lens:1} : {plank:2,nail:1};
   if (clasp) items.silver = 1;
   // Reserve enough space for the entire reward before changing the desk or inventory.

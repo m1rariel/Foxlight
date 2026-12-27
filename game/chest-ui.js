@@ -1,5 +1,6 @@
 import { workshop } from './recipe-ui.js';
 import { floor } from './art.js';
+import { drawRemoteActions } from './raccoon-talents.js';
 import { CHEST_SIZE, nearbyChests, personalChest } from './chests.js';
 import { RECIPES } from './craft.js';
 import { inventoryView, itemSection, stackName, stockCount } from './inventory.js';
@@ -95,6 +96,7 @@ export function chestWindow(b, g, app, panel, button, paintCell, remainingStack 
   if (selected) {
     if (app.remoteChest) {
       text(b, 'Личный сундук ' + selected.id, x + 263, y + 44, amber);
+      drawRemoteActions(b,g,app,button,x,y);
     } else {
       const stash = button(b, app, 'stash', x + 105, y + 39, 138, 18);
       const mode = stashModes.find(([id]) => id === (app.stashMode ?? 'all')) ?? stashModes[0];
