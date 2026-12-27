@@ -1,5 +1,6 @@
 import { CELL, materialAt } from './grid.js';
 import { fluidSites } from './fluid-sites.js';
+import { mixFluids } from './mixtures.js';
 import { applyCondition } from './conditions.js';
 import { maxVitals } from './vitals.js';
 
@@ -84,7 +85,12 @@ export function flow(g,dt) {
   const free=(x,y)=>!filled(g,x,y) && open(g,x,y);
   w.settled=true;
   // Spread only into a drop or under pressure from above, so level surfaces rest.
-  for (const [x,y,type='water'] of [...w.cells.values()].sort((a,b)=>b[1]-a[1] || a[0]-b[0])) {
+  const ordered=()=>[...w.cells.values()].sort((a,b)=>b[1]-a[1] || a[0]-b[0]);
+  const points=ordered();
+  mixFluids(g,points);
+  for (const point of points) {
+    const [x,y,type='water']=point;
+    if(w.cells.get(key(x,y))!==point) continue;
     let u=x,v=y+CELL;
     if (!free(u,v)) {
       const side=[x-CELL,x+CELL].find(s=>free(s,y) && (filled(g,x,y-CELL) || free(s,y+CELL)));
@@ -95,6 +101,7 @@ export function flow(g,dt) {
     w.cells.set(key(u,v),fluidPoint(u,v,type));
     w.settled=false;
   }
+  if(!w.settled) mixFluids(g,ordered());
 }
 
 export function drawWater(b,g,cam,drawFluid) {
