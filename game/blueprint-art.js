@@ -65,6 +65,7 @@ function price(b,plan) {
   b.shade(4,top,b.w-8,b.h-top-3,'21182c',.95);
   b.r(5,top,b.w-10,1,'d88a4d');
   rows.forEach((row,i)=>text(b,row,12,top+5+i*12,cream));
+  return top;
 }
 
 export function paintBlueprint(b,g,app) {
@@ -72,9 +73,10 @@ export function paintBlueprint(b,g,app) {
   const draft=state.stage==='draft', preview=state.stage==='preview';
   let label, color=amber;
   if (preview) {
-    const count=ghost(b,g,app,g.blueprint,cursor);
-    label='Примерка · '+(count?'Помехи '+count:'Свободно');
-    color=count?coral:mint;
+    const count=ghost(b,g,app,state.plan,state.anchor ?? cursor);
+    const source=state.purchased?'Купленный':'Мой';
+    label=state.error || source+' · '+(count?'Помехи '+count:state.anchor?'Свободно':'Выберите место');
+    color=count || state.error?coral:mint;
   } else if (draft) {
     outline(b,app,state.rect);
     label='Чертёж · '+state.plan.width+' х '+state.plan.height;
@@ -82,7 +84,10 @@ export function paintBlueprint(b,g,app) {
     outline(b,app,selection(state.first ?? cursor,cursor));
     label=state.error?'Выделите постройку целиком':state.first?'Укажите противоположный угол':'Чертёж · Укажите первый угол';
   }
-  if (draft || preview) price(b,draft?state.plan:g.blueprint);
+  if (draft || preview) {
+    const top=price(b,state.plan);
+    app.hits.push({id:'blueprint-price',x:4,y:top,w:b.w-8,h:b.h-top});
+  }
   b.shade(4,3,b.w-8,26,'21182c',.95);
   text(b,label,12,12,color);
   let right=b.w-8;
@@ -96,8 +101,14 @@ export function paintBlueprint(b,g,app) {
     right=x-4;
   }
   action('close','Выйти');
-  if (draft || preview || state.first) action('new',preview?'Новый чертёж':'Заново');
+  if (preview && state.anchor) {
+    action('move','Переместить');
+    action('build','Построить');
+  } else if (draft || preview || state.first) action('new',preview?'Новый чертёж':'Заново');
   if (draft) action('save',g.blueprint?'Заменить и примерить':'Сохранить и примерить');
-  else if (!preview && g.blueprint) action('previous','Мой чертёж');
+  else if (!state.anchor) {
+    if ((!preview || state.purchased) && g.blueprint) action('previous','Мой чертёж');
+    if (!state.purchased && g.purchasedBlueprint) action('purchased','Купленный');
+  }
   app.hits.push({id:'blueprint-toolbar',x:4,y:3,w:b.w-8,h:26});
 }

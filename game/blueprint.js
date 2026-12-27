@@ -1,11 +1,15 @@
-import { CELL, materialAt } from './grid.js';
+import { CELL, chunkOf, materialAt, place } from './grid.js';
 import { houseItem, doorAt } from './house.js';
-import { buildingMaterials } from './materials.js';
+import { buildingMaterials, wakeMaterial } from './materials.js';
 import { colors, textures, furnishings, plumbingParts, signText, decorAt } from './decor.js';
 import { stationNames } from './workshop.js';
 import { filled } from './water.js';
 import { spaceFree } from './chest-placement.js';
 import { woodSpecies } from './backpack.js';
+import { CHEST_SIZE } from './chests.js';
+import { restorePlumbing } from './plumbing.js';
+import { stockPlan } from './stock.js';
+import { syncInventory } from './inventory.js';
 
 const walls = ['stone','dirt'];
 const blocks = [...walls,...buildingMaterials];
@@ -57,10 +61,12 @@ function clean(plan) {
 
 export function restoreBlueprint(g,save) {
   g.blueprint=clean(save?.blueprint);
+  g.purchasedBlueprint=clean(save?.purchasedBlueprint);
 }
 
 export function blueprintDelta(g) {
-  return g.blueprint ? {blueprint:clean(g.blueprint)} : {};
+  const blueprint=clean(g.blueprint), purchasedBlueprint=clean(g.purchasedBlueprint);
+  return {...(blueprint && {blueprint}),...(purchasedBlueprint && {purchasedBlueprint})};
 }
 
 export function selection(a,b) {
@@ -139,8 +145,73 @@ export function previewBlueprint(g,plan,cursor) {
   return {left,top,conflicts};
 }
 
-export function openBlueprint(g) {
-  return {stage:g.blueprint?'preview':'select'};
+// Stage only touched chunks. place replaces cell deltas, leaving shared cells intact.
+function build(g,state) {
+  const plan=clean(state.plan);
+  if (!plan || state.plan!==(state.purchased?g.purchasedBlueprint:g.blueprint)) return 'Проект изменился';
+  if (!Number.isSafeInteger(state.anchor.x) || !Number.isSafeInteger(state.anchor.y)) return 'Выберите место';
+  const {left,top,conflicts}=previewBlueprint(g,plan,state.anchor);
+  if (conflicts.size) return 'Есть помехи';
+  const inputs=Object.entries(blueprintCost(plan)).map(([item,count])=>({item,count}));
+  const pack=stockPlan(g,inputs,[]);
+  if (!pack) return 'Не хватает материалов';
+
+  const grid={chunks:{...g.grid.chunks}};
+  const chests=[], workbenches=[], stations=[], decor=[], finishes=[], fronts=[];
+  let id=g.chests.reduce((max,c)=>Math.max(max,c.id),0);
+  // Wood is priced by quantity. Preserve the species actually spent, in withdrawal order.
+  const wood=[];
+  for (const [slot,c] of g.pack.cells.entries()) {
+    if (c?.item!=='wood') continue;
+    const spent=c.count-(pack.cells[slot]?.count ?? 0);
+    for (let i=0;i<spent;i++) wood.push(woodSpecies(c));
+  }
+  let usedWood=0;
+  for (const p of plan.parts) {
+    const x=left+p.x*CELL, y=top+p.y*CELL, {item,layer}=p;
+    if (fixture(item)) {
+      const pos={x:x+CELL/2,y:y+CELL};
+      if (item==='chest') {
+        if (!Number.isSafeInteger(++id)) return 'Нет номера сундука';
+        chests.push({...pos,id,slots:Array(CHEST_SIZE).fill(null)});
+      } else if (item==='workbench') workbenches.push(pos);
+      else stations.push({...pos,item});
+    } else if (layer==='object') {
+      const entry={x,y,item};
+      if (item==='sign') entry.text=p.text;
+      restorePlumbing(entry,null);
+      decor.push(entry);
+    } else {
+      const key=chunkOf(x);
+      if (grid.chunks[key]===g.grid.chunks[key]) grid.chunks[key]={...g.grid.chunks[key]};
+      if (!place(grid,x,y,item,layer,g.map.baseAt).ok) return 'Есть помехи';
+      if (houseItem(item)==='door' &&
+          !place(grid,x,y-CELL,item.replace('Bottom','Top'),layer,g.map.baseAt).ok) return 'Есть помехи';
+      if (layer==='front') fronts.push({x,y,species:item==='wood'?wood[usedWood++]:undefined});
+      if (p.color) finishes.push({x,y,layer,color:p.color,texture:p.texture});
+    }
+  }
+
+  g.used=true;
+  g.grid=grid;
+  g.pack=pack;
+  syncInventory(g);
+  for (const f of finishes) g.finishes.set([f.x,f.y,f.layer].join(','),f);
+  for (const {x,y,species} of fronts) {
+    if (species) g.materials.wood.set([x,y].join(','),species);
+    wakeMaterial(g,x,y);
+  }
+  if (fronts.length && g.water) g.water.settled=false;
+  for (const c of chests) g.chests.push(c);
+  for (const w of workbenches) g.workbenches.push(w);
+  for (const s of stations) g.stations.push(s);
+  for (const d of decor) g.decor.push(d);
+  return null;
+}
+
+export function openBlueprint(g,purchased=!g.blueprint) {
+  const plan=purchased?g.purchasedBlueprint:g.blueprint;
+  return plan ? {stage:'preview',plan,purchased} : {stage:'select'};
 }
 
 export function clickBlueprint(g,app,x,y,secondary,hitId) {
@@ -150,8 +221,15 @@ export function clickBlueprint(g,app,x,y,secondary,hitId) {
   else if (hitId==='blueprint-save' && state.stage==='draft') {
     g.blueprint=state.plan;
     app.blueprint=openBlueprint(g);
-  } else if (hitId==='blueprint-previous' && g.blueprint) app.blueprint=openBlueprint(g);
-  else if (!hitId && state.stage==='select') {
+  } else if (hitId==='blueprint-previous' && g.blueprint) app.blueprint=openBlueprint(g,false);
+  else if (hitId==='blueprint-purchased' && g.purchasedBlueprint) app.blueprint=openBlueprint(g,true);
+  else if (state.stage==='preview') {
+    if (hitId==='blueprint-build' && state.anchor) {
+      state.error=build(g,state);
+      if (!state.error) return true;
+    } else if (hitId==='blueprint-move') app.blueprint=openBlueprint(g,state.purchased);
+    else if (!hitId) app.blueprint={...state,anchor:point(app,x,y),error:null};
+  } else if (!hitId && state.stage==='select') {
     const cell=point(app,x,y);
     if (!state.first) app.blueprint={stage:'select',first:cell};
     else {

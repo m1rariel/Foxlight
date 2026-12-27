@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Screen, c } from '../game/art.js';
+import { addStock, removeStock, stockCount } from '../game/inventory.js';
+import { CHEST_SIZE } from '../game/chests.js';
+import { session } from '../game/session.js';
+import { viewport } from '../game/viewport.js';
+import { Screen, c, W, H } from '../game/art.js';
 import { createGame, snapshot } from '../game/world.js';
 import { place } from '../game/grid.js';
 import { blueprintCost, blueprintDelta, captureBlueprint, clickBlueprint, openBlueprint,
@@ -141,4 +145,125 @@ test('Выделение снизу вверх при смещении каме�
   clickBlueprint(g,app,0,0,false,'blueprint-new');
   assert.equal(clickBlueprint(g,app,0,0,false,'blueprint-close'),true);
   assert.deepEqual(g.blueprint,captureBlueprint(g,area));
+});
+
+function readyHome() {
+  const g=home();
+  g.chests[0].slots[0]={item:'stone',count:9};
+  g.blueprint=captureBlueprint(g,area);
+  for (const [item,n] of Object.entries(blueprintCost(g.blueprint)))
+    assert.equal(addStock(g,item,n,'maple'),n);
+  return g;
+}
+
+function pin(g) {
+  const app={cam:-80,viewTop:32,blueprint:openBlueprint(g)};
+  clickBlueprint(g,app,370,129,false);
+  assert.deepEqual(app.blueprint.anchor,{x:18,y:6});
+  return ()=>clickBlueprint(g,app,260,12,false,'blueprint-build');
+}
+
+test('Подтверждение строит весь показанный дом один раз, хранилища независимы',()=>{
+  const g=readyHome(), source=structuredClone(g.chests[0]);
+  const costs=blueprintCost(g.blueprint);
+  const stocks=Object.keys(costs).map(item=>[item,stockCount(g,item)]);
+  const build=pin(g);
+  assert.equal(build(),true);
+  assert.equal(build(),false);
+  for (const [item,n] of stocks) assert.equal(stockCount(g,item),n-costs[item]);
+  assert.deepEqual(g.chests[0],source);
+  const copy=g.chests[1];
+  assert.deepEqual(copy,{id:2,x:360,y:96,slots:Array(CHEST_SIZE).fill(null)});
+  assert.equal(g.decor.find(d=>d.item==='tank' && d.x>288).amount,0);
+  assert.equal(g.decor.find(d=>d.item==='rack' && d.x>288).display,undefined);
+  for (const world of [g,createGame(JSON.parse(JSON.stringify(snapshot(g))))]) {
+    assert.deepEqual(captureBlueprint(world,{...area,x:18}),g.blueprint);
+    assert.deepEqual(world.chests[1],copy);
+    assert.deepEqual(world.chests[0].slots[0],source.slots[0]);
+  }
+});
+
+test('Позднее препятствие, недостача и исчерпание номеров сундуков отклоняют всё',()=>{
+  for (const change of [
+    g=>assert.ok(place(g.grid,352,96,'stone','front').ok),
+    g=>assert.equal(removeStock(g,'chest',1),1),
+    g=>{g.chests[0].id=Number.MAX_SAFE_INTEGER;},
+  ]) {
+    const g=readyHome(), build=pin(g);
+    change(g);
+    const before=JSON.stringify(snapshot(g));
+    assert.equal(build(),false);
+    assert.equal(JSON.stringify(snapshot(g)),before);
+  }
+});
+
+test('Купленный проект загружается отдельно, проверяется и не выдаётся при старте',()=>{
+  const save=snapshot(createGame());
+  const plan={width:1,height:1,parts:[{item:'chest',x:0,y:0,layer:'object'}]};
+  for (const purchasedBlueprint of [undefined,{}, {...plan,parts:[...plan.parts,...plan.parts]}]) {
+    const g=createGame({...save,purchasedBlueprint});
+    assert.equal(openBlueprint(g).stage,'select');
+    assert.equal('purchasedBlueprint' in snapshot(g),false);
+  }
+  const g=createGame({...save,purchasedBlueprint:{...plan,parts:[{...plan.parts[0],slots:[{item:'gold',count:4}]}]}});
+  assert.deepEqual(openBlueprint(g).plan,plan);
+  assert.deepEqual(snapshot(g).purchasedBlueprint,plan);
+  assert.equal(g.blueprint,null);
+});
+
+test('Minus → выбор ранее купленного проекта → фиксация → кнопка строительства → автосохранение',()=>{
+  const g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:8});
+  Object.assign(g.h,{x:256,y:208,grounded:true});
+  g.used=true;
+  g.blueprint={width:1,height:1,parts:[{x:0,y:0,layer:'front',item:'stone'}]};
+  const purchasedBlueprint={width:2,height:2,parts:[
+    {x:0,y:1,layer:'front',item:'openDoorBottom'},
+    {x:1,y:0,layer:'object',item:'sign',text:'Дом'},
+  ]};
+  addStock(g,'door',2);
+  addStock(g,'sign',2);
+  const key='foxlight.world.v2';
+  const files=new Map([[key,JSON.stringify({...snapshot(g),purchasedBlueprint})]]);
+  const storage={probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)};
+  const app=session({storage,sound:{enable(){},play(){}}});
+  let now=0;
+  const frame=()=>app.frame(now+=80,W,H);
+  function click(x,y) {app.pointerDown(0,x,y,false,false);app.release(0);frame();}
+  function button(id) {
+    for (let x=0;x<W;x++) if (app.point(x,12)?.id===id) return click(x,12);
+    assert.fail(id);
+  }
+  frame();
+  app.keyDown('Minus');app.release('Minus');frame();
+  button('blueprint-purchased');
+  button('blueprint-previous');
+  button('blueprint-purchased');
+  const cam=viewport(g);
+  click(296-cam.x,184-cam.y);
+  button('blueprint-move');
+  click(328-cam.x,184-cam.y);
+  assert.equal(app.status().mode,'blueprint');
+  button('blueprint-build');
+  assert.equal(app.status().mode,'play');
+  const saved=createGame(JSON.parse(files.get(key)));
+  assert.deepEqual(saved.blueprint,g.blueprint);
+  assert.deepEqual(saved.purchasedBlueprint,purchasedBlueprint);
+  assert.deepEqual(captureBlueprint(saved,{x:20,y:10,width:2,height:2}),purchasedBlueprint);
+  assert.equal(stockCount(saved,'door'),1);
+  assert.equal(stockCount(saved,'sign'),1);
+});
+
+test('Два отдельных сундука, верстак и печь на запланированном основании после загрузки',()=>{
+  const g=createGame();
+  const items=['chest','chest','workbench','furnace'];
+  g.blueprint={width:4,height:2,parts:[
+    ...items.map((item,x)=>({x,y:1,layer:'front',item:'dirt'})),
+    ...items.map((item,x)=>({x,y:0,layer:'object',item})),
+  ]};
+  for (const [item,n] of Object.entries(blueprintCost(g.blueprint))) addStock(g,item,n);
+  assert.equal(pin(g)(),true);
+  assert.notEqual(g.chests[0].slots,g.chests[1].slots);
+  const saved=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+  assert.deepEqual(saved.chests.map(c=>c.id),[1,2]);
+  assert.deepEqual(captureBlueprint(saved,{x:18,y:5,width:4,height:2}),g.blueprint);
 });
