@@ -11,6 +11,7 @@ import { decorDelta, restoreDecor } from './decor.js';
 import { contactFluid, fluidAt, flow, loadWater, wet } from './water.js';
 import { cloudFloor } from './flora.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
+import { tickPumps } from './plumbing.js';
 import { chestDelta, restoreChests } from './chests.js';
 import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
@@ -1137,6 +1138,7 @@ export function tick(g, dt, input = {}) {
   if (g.used) g.clock += dt;
   tickMaterials(g,dt);
   flow(g,dt);
+  if (g.decor.length) tickPumps(g,dt);
   g.toastTime -= dt;
   for (const site of g.workshopSites) if (site.cooldown>0) site.cooldown = max(0,site.cooldown-dt);
   if (g.recipeNotice > 0) g.recipeNotice -= dt;

@@ -89,6 +89,16 @@ function clearPath(g, x, y) {
   return true;
 }
 
+export function bucketTarget(g,x,y) {
+  const target=blockTarget(g,{x,y});
+  if (!target || !clearPath(g,target.x,target.y)) return null;
+  const d=decorAt(g,target.x,target.y);
+  if (d?.item==='tank') return {x:target.x,y:target.y,tank:d};
+  const here = c => c.x >= target.x && c.x < target.x+CELL && c.y === target.y+CELL;
+  if (solid(g,target.x,target.y) || d || g.chests?.some(here) || g.workbenches?.some(here) || g.stations?.some(here)) return null;
+  return {x:target.x,y:target.y};
+}
+
 export function blockTarget(g, request) {
   if (!request || !Number.isFinite(request.x) || !Number.isFinite(request.y)) return null;
   const x = origin(request.x), y = origin(request.y);

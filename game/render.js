@@ -11,7 +11,7 @@ import { paintDiscoveries } from './discovery-art.js';
 import { drawSenses } from './sense-art.js';
 import { drawDecor } from './decor-art.js';
 import { drawWater } from './water.js';
-import { drawFluid } from './fluid-art.js';
+import { drawFluid, drawPlumbing } from './fluid-art.js';
 import { drawFlora } from './flora.js';
 import { drawTerrain, drawTarget } from './grid-art.js';
 import { blockTarget, vertical } from './terrain.js';
@@ -99,6 +99,7 @@ export function renderer() {
     drawMarsh(b,g,cam);
     paintDiscoveries(b, g, cam);
     drawDecor(b, g, cam);
+    drawPlumbing(b,g,cam);
     for (const bench of g.workbenches) {
       const x = round(bench.x - cam), y = round(bench.y);
       if (x < -8 || x > width + 8 || y + b.offsetY < 0 || y + b.offsetY > height + 16) continue;
