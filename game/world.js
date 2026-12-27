@@ -3,6 +3,7 @@ import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
 import { decorDelta, restoreDecor } from './decor.js';
+import { flow, loadWater, wet } from './water.js';
 import { chestDelta, restoreChests } from './chests.js';
 import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
@@ -286,6 +287,7 @@ export function createGame(save, species, spec) {
   };
   g.workshopSites = workshopSites(g.map,g.mapSpec,g.used ? save?.workshopTimers : null);
   restoreDecor(g,g.used ? save : null);
+  loadWater(g, g.used ? save : null);
   resetSelection(g);
   for (const m of g.slimes) settleSlime(g, m);
   return g;
@@ -333,6 +335,7 @@ export function snapshot(g) {
     species: h.species,
     ...(h.species==='cat' ? {lives:g.lives} : {}),
     clock: g.clock,
+    ...(g.water && {water:Array.from(g.water.cells.values(), p=>[...p])}),
     x: h.hp > 0 ? (g.noclip?.x ?? h.x) : (spawn?.x ?? SPAWN),
     y: h.hp > 0 ? (g.noclip?.y ?? h.y) : (spawn?.y ?? ground(SPAWN)),
     grid: serializeGrid(g.grid),
@@ -767,17 +770,18 @@ function tickPlayer(g, dt, input) {
     h.dash = max(0, h.dash - dt);
     if (h.dash === 0) h.vx = limit(h.vx, -140, 140);
   }
+  const swimming = wet(g,h.x,h.y-6);
   if (input.jump) h.buffer = 0.14;
   if (h.grounded) h.coyote = 0.09;
   h.coyote = max(0, h.coyote - dt);
   const wall = h.wall && !h.grounded && horizontal(g,h,h.x+h.wall)!==h.x+h.wall ? h.wall : 0;
-  if (h.buffer > 0 && (h.coyote > 0 || wall) && h.hurt < 0.16) {
+  if (h.buffer > 0 && (h.coyote > 0 || wall || swimming) && h.hurt < 0.16) {
     if (wall) {
       h.vx=-wall*180;
       h.face=-wall;
     }
     if (h.species==='rabbit') h.leap=h.y;
-    h.vy = -282;
+    h.vy = swimming ? -190 : -282;
     jumped = true;
     h.grounded = false;
     h.coyote = 0;
@@ -809,7 +813,7 @@ function tickPlayer(g, dt, input) {
     if (a.t >= actionTime[a.tool]) h.action = null;
   }
   const accel = h.grounded ? 960 : 602;
-  const speed = dir * (a ? (a.tool === 0 ? 78 : 39) : 140);
+  const speed = dir * (swimming ? .62 : 1) * (a ? (a.tool === 0 ? 78 : 39) : 140);
   if (h.dash > 0) h.vx = h.face * dashSpeed;
   else {
     h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
@@ -837,7 +841,7 @@ function tickPlayer(g, dt, input) {
       if (dir && !a && !h.dash && h.x !== prevX) alertSlimes(g, h.x, h.y);
     }
   }
-  h.vy = h.wall ? 0 : h.vy + 696 * dt;
+  h.vy = h.wall ? 0 : swimming ? min(54,h.vy+390*dt) : h.vy+696*dt;
   let old = h.y;
   const nextY = old + h.vy * dt;
   let bottom = vertical(g, h, nextY);
@@ -1053,6 +1057,7 @@ export function tick(g, dt, input = {}) {
   if (input.ability || input.block || input.left || input.right || input.jump || input.press || input.use || input.attack || input.slash || input.dash)
     g.used = true;
   if (g.used) g.clock += dt;
+  flow(g,dt);
   g.toastTime -= dt;
   for (const site of g.workshopSites) if (site.cooldown>0) site.cooldown = max(0,site.cooldown-dt);
   if (g.recipeNotice > 0) g.recipeNotice -= dt;

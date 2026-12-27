@@ -1,5 +1,6 @@
 import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
 import { decorAt, decorTarget, editDecor } from './decor.js';
+import { wet } from './water.js';
 import { noteMining } from './professions.js';
 import { CELL, hasFrontEdit, hasPlacedWall, materialAt, mine, place } from './grid.js';
 import { ground, WEST, EAST } from './valley.js';
@@ -114,7 +115,7 @@ export function blockTarget(g, request) {
   const furnished = decorAt(g,x,request.place ? y : y-CELL);
   const occupied = furnished || g.chests?.some(occupies) || g.workbenches?.some(occupies) || g.stations?.some(occupies);
   const ok = known && !occupied && (request.place
-    ? !current && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
+    ? !current && !wet(g,x,y) && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
     : stockRoom(g, material) > 0 && clearPath(g, x, y));
   return { x, y, material, place: !!request.place, ok };
 }
@@ -131,6 +132,7 @@ export function editBlock(g, request) {
   if (!result.ok) return null;
   if (target.place) removeStock(g, material, result.consumed);
   else if (target.refund !== false) addStock(g, material, 1);
+  if (g.water && layer === 'front') g.water.settled = false;
   if (naturalRock) noteMining(g.professions);
   return target;
 }
