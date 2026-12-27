@@ -1,3 +1,5 @@
+import { hasRelic } from './relics.js';
+import { text } from './type.js';
 const deck={left:-80,right:208,y:-48};
 const rooms={
   127:{palette:['191d2c','333c49','6e7169','a6aa8b','e0cda0'],kind:'village',nodes:[
@@ -75,7 +77,10 @@ export function tickTrailRoom(s,input,dt,h,runRate=1) {
   }
   if(input.press && input.use) {
     const i=nearby(s);
-    if(i>=0) s.progress=progress(s)|(1<<i);
+    if(i>=0) {
+      s.progress=progress(s)|(1<<i);
+      return i;
+    }
   }
 }
 
@@ -177,8 +182,16 @@ export function drawTrailRoom(b,s,t=0) {
       else {b.poly(p[2],x-19,y-17,x+19,y-17,x+14,y-5,x-14,y-5);b.r(x-20,y-18,40,3,p[3]);for(const u of [-12,12])b.oval(x+u,y-3,3,3,p[1]);if(i===2)ore(b,x,y-16,p);}
       if(i!==1)for(let j=0;j<4;j++)b.r(x-20+j*11,y-1,3,1,p[3]);
     }
+    if(hasRelic(s,i)){
+      const u=x+15,v=y-17-Math.round(2*Math.sin(4*t));
+      b.line(u-2,v,u+2,v,'ffdc79');b.line(u,v-3,u,v+3,'ffdc79');b.p(u,v,'ffffff');
+    }
     if(progress(s)&(1<<i)) {b.p(x-3,y-5,p[4]);b.p(x-2,y-4,p[4]);b.line(x-1,y-5,x+3,y-9,p[4]);}
   });
+  const notice=s.relicNotice,i=nearby(s);
+  const hint=notice && t<notice.until ? notice.message :
+    hasRelic(s,i) && progress(s)&(1<<i) ? 'E · Забрать реликвию' : '';
+  if(hint)text(b,hint,center,b.h-48,'ffdc79',.5,1,2);
   // The continuous rail and paired clues connect the lower fork to the deck.
   if(data.kind==='colony')for(const x of [-72,-8,56,120])mushroom(b,center+x,floor-48,p,true,t+x*.01);
   if(data.kind==='village'||data.kind==='den')footprints(b,center-80,floor-48,p,24);
