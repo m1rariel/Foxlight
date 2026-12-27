@@ -1,3 +1,4 @@
+import { drawMirrorLedge, drawMirrorMagic } from './boss-mirror-art.js';
 import { drawBoss, drawRealm } from './boss-art.js';
 import { drawBossExit } from './boss-exit-art.js';
 import { drawBossLight } from './boss-portrait-light.js';
@@ -46,12 +47,14 @@ export function drawArena(b,g,s,withHealth=true,flashes=true,cx=Math.floor(b.w/2
       b.line(u+1,floor-34,u+6,floor-34,'c8df62',2);
     }
   }
+  if(id==='crystal' && phase===2)drawMirrorLedge(b,cx,floor);
   drawBossLight(b,id,x,y,t,m);
   if(id==='jungle')drawHealingPlant(b,m,cx+plantX,floor,x,y,t);
   if(id==='mushroom')for(const [i,u] of copies.entries())
     if(m.mask&(1<<i))drawBoss(b,id,cx+u,y,t,phase,1,false,true,m);
   drawBoss(b,id,x,y,t,phase,1-m.intro/1.4,m.hurt>0,false,m,flashes);
-  drawBossAttack(b,id,m,cx,floor);
+  if(!m.mirror?.copy)drawBossAttack(b,id,m,cx,floor);
+  if(m.mirror)drawMirrorMagic(b,s,cx,floor,bossX,t);
   if(id==='depths'){
     const level=floor+lavaY(m);
     b.r(0,level,b.w,b.h-level,'be3329');

@@ -10,6 +10,7 @@ const colors={
   frost:['66cfff','5df6ff','f1fffc'],
   jungle:['79e36e','ff6488','fff57f'],
   depths:['f34122','ff821b','ffe391'],
+  crystal:['74e2ef','b99bff','e3f9ff'],
   sky:['ffbc52','a080ff','fff2be'],
 };
 

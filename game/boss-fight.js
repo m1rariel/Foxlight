@@ -9,6 +9,7 @@ import { bowTool, selectedBow, durability } from './bow.js';
 import { onDisplay, spendArrow } from './inventory.js';
 import { updateGuard, defend } from './defense.js';
 import { walkingRate, dashCost, dashProtected, dashTime, shielded, spend } from './vitals.js';
+import { castAtMirror, mirrorLedge, restoreIceLances, restoreMirror, tickMirror } from './boss-mirror.js';
 import { rageRate, tickWolves, wolfHit, wolfHurt, wolfVictory } from './wolf-pack.js';
 import { attackRate, movementRate, incomingDamage } from './conditions.js';
 import { enemyHealth, enemyDamage } from './difficulty.js';
@@ -27,6 +28,8 @@ export function arenaPrompt(g,s) {
   if(m.flash>0)return m.message;
   if(s.portal.biome==='frost' && m.phase===2)return 'Лёд сохраняет инерцию · тормози заранее или прыгай';
   if(s.portal.biome==='jungle' && m.plant)return 'Разруши цветок мечом, чтобы прервать лечение';
+  if(s.portal.biome==='crystal' && (g.knowsIce || g.knowsBarrier))
+    return ['J / X · Удар',g.knowsIce && 'I · Ледяное копьё',g.knowsBarrier && 'U · Барьер'].filter(Boolean).join('   ');
   if(g.h.tool===bowTool)return 'J / Z · стрела   V · яд   G · заряд   Лук '+durability(selectedBow(g))+'/100';
   return 'J / X · удар мечом   Space · прыжок';
 }
@@ -40,10 +43,16 @@ export function restoreFight(s,raw,g) {
     inv:number(raw.inv,0,1),hurt:0,flash:0,hit:raw.hit===true,mask:Number.isInteger(raw.mask)?raw.mask&3:0,
     poison:number(raw.poison,0,1),
     plant:raw.plant===true,heal:number(raw.heal,0,3),change:number(raw.change,0,1),
-    swordRemainder:number(raw.swordRemainder??0,-500,499)};
+    swordRemainder:number(raw.swordRemainder??0,-500,499),
+    ...(s.portal.biome==='crystal' && {mirror:restoreMirror(raw.mirror)})};
+  if (s.boss.mirror && !s.boss.intro && g.knowsIce) {
+    const lances=restoreIceLances(raw.iceLances,g.h.species==='cat');
+    if (lances.length) s.boss.iceLances=lances;
+  }
 }
 export function arenaFloor(id,x,phase){
   if(id==='valley' && phase===2 && x>=27 && x<=61)return -34;
+  if(id==='crystal' && phase===2 && x>=mirrorLedge.left && x<=mirrorLedge.right) return mirrorLedge.y;
   if(id==='depths'){
     if(x>=78)return -56;
     if(x>=-6 && x<=46)return -28;
@@ -108,6 +117,13 @@ function strike(g,s,m) {
 function hitBoss(g,s,m,damage,kind='normal') {
   const id=s.portal.biome;
   if(!m.hp)return;
+  if (m.mirror?.barrier>0) {
+    damage=shielded(m.mirror,damage);
+    if (!damage) {
+      combatNumber(g,bossX,arenaFloor(id,bossX,m.phase)-44,0,kind);
+      return;
+    }
+  }
   combatNumber(g,bossX,arenaFloor(id,bossX,m.phase)-44,damage,kind);
   m.hp=Math.max(0,m.hp-damage);
   m.hurt=.16;
@@ -121,8 +137,8 @@ function hitBoss(g,s,m,damage,kind='normal') {
   if(m.hp<=(m.maxHp??bossMax)/2 && m.phase===1){
     m.phase=2;m.time=0;m.change=0;m.hit=false;
     if(id==='mushroom')m.mask=3;
-    if(id==='valley' && arenaFloor(id,s.x,2)<s.y)s.y=-34;
-    message(m,id==='frost'?'Пожиратель замораживает пол':'Вторая фаза');
+    if((id==='valley' || id==='crystal') && arenaFloor(id,s.x,2)<s.y)s.y=arenaFloor(id,s.x,2);
+    message(m,id==='frost'?'Пожиратель замораживает пол':id==='crystal'?'На полу выросли кристаллы':'Вторая фаза');
   }
 }
 function arrows(g,s,m,input,dt,charged){
@@ -166,6 +182,17 @@ function arrows(g,s,m,input,dt,charged){
     return a.remaining>0 && Math.abs(a.x)<224;
   });
 }
+function hurtHero(g,s,base,lava,sourceX) {
+  const h=g.h;
+  if(h.charge){h.charge=0;h.chargeBlocked=true;}
+  const damage=incomingDamage(h,lava?base:enemyDamage(g,base));
+  const loss=shielded(h,lava?damage:defend(g,null,null,false,s.x-sourceX,damage));
+  h.hp=Math.max(0,h.hp-loss);
+  if(loss>0){g.heroHitAt=g.t;heroNumber(g,loss,lava?'periodic':'hero');}
+  wolfHurt(g,loss);
+  g.sounds.push('hurt');
+  return loss;
+}
 function attacks(g,s,m,dt) {
   const id=s.portal.biome;
   m.time+=dt;
@@ -185,14 +212,8 @@ function attacks(g,s,m,dt) {
     if(!lava)m.hit=true;
     const h=g.h;
     if(h.inv || !lava && dashProtected(h))return;
-    if(h.charge){h.charge=0;h.chargeBlocked=true;}
-    const damage=incomingDamage(h,lava?5:enemyDamage(g,12));
-    const loss=shielded(h,lava?damage:defend(g,null,null,false,s.x-bossX,damage));
-    h.hp=Math.max(0,h.hp-loss);
-    if(loss>0){g.heroHitAt=g.t;heroNumber(g,loss,lava?'periodic':'hero');}
-    wolfHurt(g,loss);
-    m.inv= 0.5;
-    g.sounds.push('hurt');
+    hurtHero(g,s,lava?5:12,lava,bossX);
+    m.inv=.5;
   }
 }
 export function tickArena(g,s,input,dt) {
@@ -219,6 +240,15 @@ export function tickArena(g,s,input,dt) {
   if(m.intro>0){m.intro=timer(m.intro,dt);return;}
   m.inv=timer(m.inv,dt);m.flash=timer(m.flash,dt);m.hurt=timer(m.hurt,dt);
   m.change=Math.min(1,m.change+dt*.6);
+  if (m.mirror) {
+    tickMirror(g,s,m,dt,bossX,x=>arenaFloor(id,x,m.phase),shot=>{
+      noteCombat(g.professions);
+      wolfHit(g);
+      hitBoss(g,s,m,shot.power);
+    },(base,x)=>hurtHero(g,s,base,false,x),label=>message(m,label));
+    if (!s.boss || h.hp<=0) return;
+    if(input.cast)castAtMirror(g,s,m,input.cast,label=>message(m,label));
+  }
   const charged=chargeWeapon(g,!h.guarding && input.charge,dt);
   arrows(g,s,m,input,dt,charged);
   if(!s.boss)return;
@@ -233,5 +263,5 @@ export function tickArena(g,s,input,dt) {
     if(a.t>=.455+(a.strong?.18:0)){h.action=null;h.comboLeft=.8;}
     if(!s.boss)return;
   }
-  attacks(g,s,m,dt);
+  if(!m.mirror?.copy)attacks(g,s,m,dt);
 }

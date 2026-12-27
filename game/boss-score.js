@@ -7,6 +7,7 @@ const parts={
   frost:[47,.44,[0,5,1,8,3,10,6,2],'bell'],
   jungle:[45,.36,[0,5,10,3,7,2,9,5],'bell'],
   depths:[38,.46,[0,6,2,1,7,8,3,6],'sine'],
+  crystal:[44,.405,[0,9,4,11,4,9,0,-3],'bell'],
   sky:[49,.5,[0,11,7,14,6,9,4,2],'bell'],
 };
 export const arenaTracks=Object.keys(parts).flatMap(id=>[1,2].map(phase=>'boss_'+id+'_'+phase));
