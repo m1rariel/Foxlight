@@ -99,9 +99,9 @@ test('Craft and install seven kits by a workbench, reload and use only their own
     const {entries,pages}=recipePageEntries(g,app);
     const all=Array.from({length:pages},(_,recipePage)=>recipePageEntries(g,{...app,recipePage}).entries).flat();
     if (item === 'sawmill') {
-      assert.deepEqual(entries.map(e=>e.recipe.id), ['R134','R136','R137','R138','R139','R140']);
+      assert.deepEqual(entries.map(e=>e.recipe.id), ['R134','R135','R136','R137','R138','R139']);
       assert.ok(entries.slice(1).every(e=>!e.known));
-      assert.deepEqual(recipePageEntries(g,{...app,recipePage:1}).entries.map(e=>e.recipe.id),['R141','R144','R161','R162','R171']);
+      assert.deepEqual(all.slice(6).map(e=>e.recipe.id),['R140','R141','R142','R143','R144','R145','R148','R161','R162','R171']);
     } else if (item==='enchanting') {
       assert.deepEqual(entries.map(e=>e.recipe.id),['R160','R163']);
     } else if(item==='jeweler'){
@@ -113,7 +113,7 @@ test('Craft and install seven kits by a workbench, reload and use only their own
       assert.deepEqual(all.map(e=>e.recipe.id),['R124','R125','R126','R127','R128']);
     } else if (item==='kitchen') {
       assert.deepEqual(all.map(e=>e.recipe.id),['R129','R130','R131','R132','R133']);
-    } else assert.equal(entries.length,1);
+    } else assert.deepEqual(all.map(e=>e.recipe.id),['R031','R146','R147']);
     const {recipe}=item==='forge'?all.find(e=>e.recipe.id==='R021'):entries[0];
     g.knownRecipes.add(recipe.id);
     for(const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));

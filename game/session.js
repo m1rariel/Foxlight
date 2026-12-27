@@ -377,12 +377,13 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       app.decorList=!app.decorList;
     } else if (id === 'wallLayer') {
       stopMining();
-      if (Object.hasOwn(houseParts,app.blockMaterial) || buildingMaterials.includes(app.blockMaterial) || plumbingParts.includes(app.blockMaterial) || buckets.includes(app.blockMaterial) || furnishings.includes(app.blockMaterial)) app.blockMaterial = 'dirt';
+      if (app.blockMaterial==='wall' || Object.hasOwn(houseParts,app.blockMaterial) || buildingMaterials.includes(app.blockMaterial) || plumbingParts.includes(app.blockMaterial) || buckets.includes(app.blockMaterial) || furnishings.includes(app.blockMaterial)) app.blockMaterial = 'dirt';
       app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
-    } else if (id === 'block-dirt' || id === 'block-stone' || buildingMaterials.includes(id.slice(6)) ||
+    } else if (id === 'block-dirt' || id === 'block-stone' || id === 'block-wall' || buildingMaterials.includes(id.slice(6)) ||
                (id.startsWith('block-') && Object.hasOwn(houseParts,id.slice(6)))) {
       stopMining();
-      if (Object.hasOwn(houseParts,id.slice(6)) || buildingMaterials.includes(id.slice(6))) app.blockLayer = 'front';
+      if (id==='block-wall') app.blockLayer='back';
+      else if (Object.hasOwn(houseParts,id.slice(6)) || buildingMaterials.includes(id.slice(6))) app.blockLayer = 'front';
       app.blockMaterial = id.slice(6);
       const current = quickItem(game, game.quickSlot);
       if (current !== 'pickaxe' && current !== app.blockMaterial)
