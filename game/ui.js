@@ -12,7 +12,8 @@ import { characters } from './characters.js';
 import { names as biomeNames, landscapeAt } from './biomes.js';
 import { SIZES } from './generator.js';
 import { QUICK_SLOTS } from './backpack.js';
-import { furnishings } from './decor.js';
+import { furnishings, plumbingParts } from './decor.js';
+import { buckets } from './buckets.js';
 import { buildingMaterials } from './materials.js';
 import { itemName, quickItem, stockCount } from './inventory.js';
 import { backpackWindow, isPlacementMaterial, packCell, packIcon, packItem } from './pack-ui.js';
@@ -205,6 +206,17 @@ function blockMaterials(b, g, app) {
   const wall = app.blockLayer === 'back';
   panel(b, layer.x, layer.y, layer.w, layer.h, wall || includes(layer, app.px, app.py));
   text(b, wall ? 'Слой: фон' : 'Слой: блок', 183, 129, wall ? amber : cream, 0.5);
+  const pipes = [...plumbingParts,...buckets].filter(item=>stockCount(g,item)>0);
+  if (pipes.length && !app.decorList) {
+    const color = button(b,app,'plumbing-list',11,143,134,17);
+    text(b,app.plumbingList ? 'К блокам' : pipes.includes(selected) ? itemName(selected)+' >' : 'Жидкости >',78,148,color,.5);
+  }
+  const plumbing = app.plumbingList && pipes.length;
+  if (plumbing) for (const [i,item] of pipes.entries()) {
+    const x = 11+(i%3)*106, y = 162+floor(i/3)*19;
+    const color = button(b,app,'plumbing:'+item,x,y,104,18);
+    text(b,itemName(item)+' '+stockCount(g,item),x+52,y+6,color,.5);
+  }
   const furniture = furnishings.filter(item=>stockCount(g,item)>0);
   if (furniture.length) {
     const color=button(b,app,'decor-list',11,123,134,17);
@@ -216,7 +228,7 @@ function blockMaterials(b, g, app) {
     const color=button(b,app,'decor:'+item,x,y,74,18);
     text(b,itemName(item)+' '+stockCount(g,item),x+37,y+6,color,.5);
   }
-  if (!app.decorList || !furniture.length) {
+  if (!plumbing && (!app.decorList || !furniture.length)) {
     const options = buildingMaterials.filter(item=>selected===item || stockCount(g,item)>0);
     for (const [i,item] of options.entries()) {
       const x = 11 + (i % 3) * 86, y = 162 + floor(i / 3) * 19;
@@ -228,7 +240,7 @@ function blockMaterials(b, g, app) {
   pill(b, 151, 91, 64, 30);
   text(b, 'Руда', 159, 97, cream);
   text(b, g.ore || 0, 159, 108, g.ore ? cream : tan);
-  if (g.rareOre || g.map.biomeAt?.(g.h.x, g.h.y) === 'depths') {
+  if (!pipes.length && (g.rareOre || g.map.biomeAt?.(g.h.x, g.h.y) === 'depths')) {
     pill(b, 11, 140, 134, 18);
     text(b, 'Редкая руда  ' + g.rareOre, 18, 146, amber);
   }

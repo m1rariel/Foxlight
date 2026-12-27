@@ -1,4 +1,5 @@
 import { round, surface } from './art.js';
+import { furnishings } from './decor.js';
 
 const edge = '322a3a', shade = '704a43', wood = 'b27c53', light = 'e6b981';
 function board(b, x, y, w, h) {
@@ -51,6 +52,7 @@ function tile(item) {
 
 export function drawDecor(b,g,cam) {
   for (const {item,x,y} of g.decor) {
+    if (!furnishings.includes(item)) continue;
     const image = tile(item);
     const u = round(x-cam);
     if (u + image.w > 0 && u < b.w) b.blit(image,u,y);

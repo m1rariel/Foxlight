@@ -4,7 +4,8 @@ import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
 import { chestName, nearbyChests } from './chests.js';
 import { workbenchInRange } from './craft.js';
-import { decorAt, furnishings } from './decor.js';
+import { decorAt, furnishings, plumbingParts } from './decor.js';
+import { bucketAt, buckets } from './buckets.js';
 import { buildingMaterials } from './materials.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
@@ -176,6 +177,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     app.blockMaterial = 'dirt';
     app.blockLayer = 'front';
     app.decorList = false;
+    app.plumbingList = false;
     game.used = true;
     timer = 0;
     change('play');
@@ -283,9 +285,21 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       switchWorld(createGame(undefined, characters[app.selectedCharacter].id, game.mapSpec), true);
     } else if (id.startsWith('character-')) {
       app.selectedCharacter = characters.findIndex(({ id: species }) => id === 'character-' + species);
+    } else if (id==='plumbing-list' && !app.demo) {
+      stopMining();
+      app.plumbingList = !app.plumbingList;
+      app.decorList = false;
+    } else if (id.startsWith('plumbing:') && !app.demo) {
+      const item = id.slice(9);
+      if ((!buckets.includes(item) && !plumbingParts.includes(item)) || !stockCount(game,item)) return;
+      stopMining();
+      app.blockLayer = 'front';
+      app.blockMaterial = item;
+      app.plumbingList = false;
     } else if (id==='decor-list' && !app.demo) {
       stopMining();
       app.decorList = !app.decorList;
+      app.plumbingList = false;
     } else if (id.startsWith('decor:') && !app.demo) {
       const item = id.slice(6);
       if (!furnishings.includes(item) || !stockCount(game,item)) return;
@@ -295,7 +309,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       app.decorList = false;
     } else if (id === 'wallLayer' && !app.demo) {
       stopMining();
-      if (buildingMaterials.includes(app.blockMaterial) || furnishings.includes(app.blockMaterial)) app.blockMaterial = 'dirt';
+      if ([...buildingMaterials,...furnishings,...plumbingParts,...buckets].includes(app.blockMaterial)) app.blockMaterial = 'dirt';
       app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
     } else if (id.startsWith('block-') && !app.demo &&
                (id === 'block-dirt' || id === 'block-stone' || buildingMaterials.includes(id.slice(6)))) {
@@ -487,9 +501,19 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if (binds[k]) press(k, binds[k]);
   }
-  function interactAt(x, y) {
+  function interactAt(x, y, reverse) {
     const furnishing = decorAt(game,x,y);
-    if (furnishing) {
+    if (furnishing?.item==='pump') {
+      if (furnishingInRange(game,furnishing)) {
+        if (reverse) furnishing.reverse = !furnishing.reverse;
+        else furnishing.enabled = !furnishing.enabled;
+        furnishing.elapsed = 0;
+        game.used = true;
+        save();
+      }
+      return true;
+    }
+    if (furnishing && furnishings.includes(furnishing.item)) {
       if (furnishingInRange(game,furnishing)) {
         app.decor = furnishing;
         app.decorHint = '';
@@ -566,7 +590,17 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         return;
       }
       const wall = game.h.tool === 1 && app.blockLayer === 'back';
-      if (!wall && secondary && interactAt(x + app.cam, y - app.viewTop)) return;
+      if (!wall && secondary && game.h.tool===1 && buckets.includes(app.blockMaterial) &&
+          decorAt(game,x+app.cam,y-app.viewTop)?.item!=='pump') {
+        const next = bucketAt(game,x+app.cam,y-app.viewTop,app.blockMaterial);
+        if (next) {
+          app.blockMaterial = next;
+          game.used = true;
+          save();
+        }
+        return;
+      }
+      if (!wall && secondary && interactAt(x + app.cam, y - app.viewTop,modifiers.shiftKey)) return;
       if (game.h.tool === 1) {
         const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, layer: app.blockLayer, material: app.blockMaterial };
         if (secondary || blockTarget(game, request)?.ok) blocks.push(request);
