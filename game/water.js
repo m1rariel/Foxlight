@@ -1,5 +1,7 @@
 import { CELL, materialAt } from './grid.js';
 import { fluidSites } from './fluid-sites.js';
+import { applyCondition } from './conditions.js';
+import { maxVitals } from './vitals.js';
 
 // Finite pool in a natural basin. One unit per open cell, no changes to geology.
 const origin = p => Math.floor(p / CELL) * CELL;
@@ -13,6 +15,30 @@ export function fluidAt(g,x,y) {
 export const wet = (g,x,y) => fluidAt(g,x,y)==='water';
 export const filled = (g,x,y) => !!g.water?.cells.has(key(origin(x),origin(y)));
 export const fluidPoint = (x,y,type) => type==='water' ? [x,y] : [x,y,type];
+
+export function contactFluid(g,dt) {
+  const h=g.h;
+  const type=fluidAt(g,h.x,h.y-6);
+  if (type==='poison') applyCondition(h,'poison');
+  if (type==='dew') {
+    h.mana=maxVitals.mana;
+    h.manaRecovery=0;
+  }
+  if (type!=='honey' && type!=='lava') {
+    h.contactType=null;
+    return 0;
+  }
+  if (type!==h.contactType) {
+    h.contactType=type;
+    h.contactDelay=type==='honey' ? .5 : 0;
+  }
+  h.contactDelay-=dt;
+  if (h.contactDelay>1e-8) return 0;
+  h.contactDelay+=.5;
+  if (type==='lava') return 5;
+  h.hp=Math.min(maxVitals.hp,h.hp+1);
+  return 0;
+}
 const open = (g,x,y) => x >= g.map.west && x < g.map.east && y >= g.map.top && y < g.map.bottom &&
   !materialAt(g.grid,x,y,'front',g.map.baseAt);
 
