@@ -526,7 +526,7 @@ function interact(g, h, a) {
     const result = editBlock(g, a.block);
     if (!result) return;
     const { x, y, material, place } = result;
-    number(g, x + CELL / 2, y - 6, (place ? '-1 ' : '+1 ') + itemName(material));
+    if (result.refund !== false || place) number(g, x + CELL / 2, y - 6, (place ? '-1 ' : '+1 ') + itemName(material));
     fx(g, 'chip', x + CELL / 2, y + CELL / 2, h.face);
     sound(g, 'mine');
     if (!place) alertSlimes(g, x + CELL / 2, y + CELL / 2);
