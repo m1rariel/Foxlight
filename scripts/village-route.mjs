@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { tick, STEP } from '../game/world.js';
-import { editPack, recipePageEntries } from '../game/pack-controls.js';
+import { tick, STEP, promptFor } from '../game/world.js';
+import { selectSlot, editPack, recipePageEntries } from '../game/pack-controls.js';
 
 // Route controls never grant stock, directly edit terrain or reposition the hero.
 export function run(g,n,input={}) {
@@ -24,4 +24,23 @@ export function craft(g,id,place=false) {
   assert.ok(editPack(g,app,'make'+suffix),id+' '+app.packHint);
   if(place)assert.ok(editPack(g,app,'place'+suffix),id+' '+app.packHint+' '+JSON.stringify({
     x:g.h.x,y:g.h.y,face:g.h.face,benches:g.workbenches,stations:g.stations}));
+}
+import { materialAt } from '../game/grid.js'; import { stockCount } from '../game/inventory.js';
+export function act(g,x,y,material,jump=false) {
+  assert.ok(selectSlot(g,{},1));
+  run(g,1,{jump,block:{x,y,place:!!material,material}});run(g,128);
+  assert.equal(materialAt(g.grid,x,y,'front',g.map.baseAt),material??null,
+    JSON.stringify({x,y,hero:{x:g.h.x,y:g.h.y,hp:g.h.hp},material}));
+}
+export function logs(g,count){
+  walk(g,32);
+  const tree=g.nodes.find(n=>n.kind==='tree'&&n.x===32);
+  assert.ok(tree);
+  for(let log=0;log<count;log++) {
+    for(let t=0;tree.respawn>0&&t<55/STEP;t++)run(g,1);
+    assert.equal(tree.respawn,0);
+    assert.ok(selectSlot(g,{},2));assert.equal(promptFor(g,2)?.x,tree.x);
+    for(let hit=0;hit<3;hit++){run(g,1,{press:true,attack:true});run(g,90);}
+    assert.equal(stockCount(g,'wood'),log+1);
+  }
 }

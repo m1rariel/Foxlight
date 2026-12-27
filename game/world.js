@@ -9,7 +9,7 @@ import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
 import { restoreGear } from './gear.js';
 import { MAX_STACK, MAX_SLOTS } from './backpack.js';
-import { itemName, stockRoom, canAddStock, addStock, removeStock, readableInventory, restoreInventory, inventoryDelta, resetSelection } from './inventory.js';
+import { onDisplay, itemName, stockRoom, canAddStock, addStock, removeStock, readableInventory, restoreInventory, inventoryDelta, resetSelection } from './inventory.js';
 import { extraTrees } from './trees.js';
 import { remainingLives, attackPower, burrow, quake } from './abilities.js';
 import { generateMap } from './generator.js';
@@ -387,6 +387,7 @@ export function promptFor(g, tool = -1) {
     dist = 1000;
   function candidate(type, x, y, range, entity, slot) {
     if (tool !== -1 && slot !== tool) return;
+    if ((slot===1 && onDisplay(g,'pickaxe')) || (slot===2 && onDisplay(g,'axe'))) return;
     const d = abs(x - h.x);
     if (d > range || abs(y - h.y) > 30 || dist <= d) return;
     dist = d;
@@ -693,6 +694,7 @@ function begin(g, input) {
     dash(g, h);
     return;
   }
+  if (input.block && h.tool===1 && onDisplay(g,'pickaxe')) { h.queue=0; return; }
   if (input.block && h.tool === 1) {
     h.queue = 0;
     h.face = sign(input.block.x - h.x) || h.face;
@@ -710,6 +712,7 @@ function begin(g, input) {
     active = target.slot;
     if (abs(target.x - h.x) > 2) h.face = sign(target.x - h.x);
   } else if (input.aim != null) h.face = sign(input.aim - h.x) || h.face;
+  if (active<=2 && onDisplay(g,['sword','pickaxe','axe'][active])) { h.queue=0; return; }
   h.action = { t: 0, tool: active, target, face: h.face, power:active===0 ? attackPower(h) : 1 };
   h.queue = 0;
 }

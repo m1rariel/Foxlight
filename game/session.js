@@ -4,7 +4,8 @@ import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
 import { chestName, nearbyChests } from './chests.js';
 import { workbenchInRange } from './craft.js';
-import { decorAt, furnishings } from './decor.js';
+import { putDisplay, takeDisplay } from './display.js';
+import { decorAt, furnishings, signText, colors, textures } from './decor.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
 import { createGame, STEP, tick, snapshot, toggleNoclip, furnishingInRange, useFurnishing } from './world.js';
@@ -172,6 +173,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (next.mapSpec) app.hasWorld = true;
     else app.hasValley = true;
     game = next;
+    app.finish = null;
     app.blockMaterial = 'dirt';
     app.blockLayer = 'front';
     app.decorList = false;
@@ -213,16 +215,22 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (id.startsWith('slot') || id.startsWith('block-')) stopMining();
     if (app.mode === 'worlds') return worldMenu(id);
     if (app.mode === 'decor') {
+      const d=app.decor;
       if (id==='decor-cancel') return change('play');
-      if (id==='travel-prev' || id==='travel-next') {
-        app.travelPage += id==='travel-next' ? 1 : -1;
+      if (id==='decor-bed' || /^travel:[0-9]+$/.test(id)) {
+        if (!useFurnishing(game,d,game.decor[Number(id.slice(7))])) {
+          app.decorHint='Нет свободной опоры';
+          return;
+        }
+      } else if (id==='travel-prev' || id==='travel-next') {
+        app.travelPage+=id==='travel-next'?1:-1;
         return;
-      }
-      if (id!=='decor-bed' && !/^travel:[0-9]+$/.test(id)) return;
-      if (!useFurnishing(game,app.decor,game.decor[Number(id.slice(7))])) {
-        app.decorHint = 'Нет свободной опоры';
-        return;
-      }
+      } else if (id==='decor-save' && d.item==='sign') d.text=signText(app.signDraft).trim();
+      else if (id==='decor-take') {
+        if (!takeDisplay(game,d)) { app.decorHint='Нет места в рюкзаке'; return; }
+      } else if (/^display:[0-9]+$/.test(id)) {
+        if (!putDisplay(game,d,Number(id.slice(8)))) { app.decorHint='Сначала сними предмет'; return; }
+      } else return;
       save();
       return change('play');
     }
@@ -286,12 +294,14 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       stopMining();
       app.decorList = !app.decorList;
     } else if (id.startsWith('decor:') && !app.demo) {
-      const item = id.slice(6);
-      if (!furnishings.includes(item) || !stockCount(game,item)) return;
+      const [,item,color,texture]=id.split(':');
+      if (!stockCount(game,item)) return;
+      if (item==='paint' && colors.includes(color) && textures.includes(texture)) app.finish={color,texture};
+      else if (furnishings.includes(item)) app.blockLayer='front';
+      else return;
       stopMining();
-      app.blockMaterial = item;
-      app.blockLayer = 'front';
-      app.decorList = false;
+      app.blockMaterial=item;
+      app.decorList=false;
     } else if (id === 'wallLayer' && !app.demo) {
       stopMining();
       app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
@@ -348,8 +358,13 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     KeyC: 'dash',
   };
   function keyDown(k, characters = '') {
-    if (app.mode === 'decor') {
-      if (k==='Escape') change('play');
+    if (app.mode==='decor') {
+      if (k==='Escape') ui('decor-cancel');
+      else if (app.decor.item==='sign') {
+        if (k==='Enter') ui('decor-save');
+        else if (k==='Backspace') app.signDraft=app.signDraft.slice(0,-1);
+        else app.signDraft=signText(app.signDraft+characters);
+      }
       return true;
     }
     if (k === 'KeyN' && app.mode === 'play') {
@@ -484,8 +499,9 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   }
   function interactAt(x, y) {
     const furnishing = decorAt(game,x,y);
-    if (furnishing) {
+    if (furnishing && ['sign','rack','mannequin','bed','teleporter'].includes(furnishing.item)) {
       if (furnishingInRange(game,furnishing)) {
+        app.signDraft=furnishing.text ?? '';
         app.decor = furnishing;
         app.decorHint = '';
         app.travelPage = 0;
@@ -563,7 +579,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       const wall = game.h.tool === 1 && app.blockLayer === 'back';
       if (!wall && secondary && interactAt(x + app.cam, y - app.viewTop)) return;
       if (game.h.tool === 1) {
-        const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, layer: app.blockLayer, material: app.blockMaterial };
+        const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, layer: app.blockLayer, material: app.blockMaterial, finish:app.finish };
         if (secondary || blockTarget(game, request)?.ok) blocks.push(request);
         if (!wall && !secondary && !isTouch) mining.start(idKey, game.quickSlot);
       } else press(idKey, secondary ? 'use' : 'attack', x + app.cam);

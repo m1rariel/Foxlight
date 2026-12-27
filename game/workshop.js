@@ -14,11 +14,12 @@ export const workshopNames = {
   fiber:'Волокно', berry:'Ягода', sand:'Песок', crystal:'Кристалл', coal:'Уголь', glass:'Стекло', vial:'Флакон',
   floor:'Пол', cloth:'Ткань', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
   deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар',
+  table:'Стол', shelf:'Полка', rack:'Стойка', mannequin:'Манекен',
   bed:'Кровать', teleporter:'Телепорт',
 };
 export const workshopCategories = {sign:'fixtures', paint:'building', fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
-  soup:'produce', lens:'building', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures'};
+  soup:'produce', lens:'building', deepAlloy:'ores', enchantBlank:'alchemy', table:'fixtures', shelf:'fixtures', rack:'fixtures', mannequin:'fixtures', bed:'fixtures', teleporter:'fixtures'};
 for (const [id,label] of Object.entries(stationNames)) {
   workshopNames[id] = label[0].toUpperCase()+label.slice(1);
   workshopCategories[id] = 'fixtures';
@@ -54,5 +55,9 @@ export const workshopRecipes = [
   recipe('R134','sawmill','floor',4,{plank:2}),
   recipe('R154','workbench','sign',1,{plank:2,coal:1}),
   recipe('R160','enchanting','enchantBlank',1,{crystal:2,lens:1}),
+  recipe('R141','sawmill','table',1,{plank:4,nail:2}),
+  recipe('R144','sawmill','shelf',1,{plank:2,nail:2}),
+  recipe('R161','sawmill','rack',1,{plank:4,nail:2}),
+  recipe('R162','sawmill','mannequin',1,{plank:4,nail:2}),
   recipe('R163','enchanting','teleporter',1,{enchantBlank:1,crystal:2}),
 ];
