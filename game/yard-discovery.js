@@ -14,9 +14,17 @@ const offers = {
   R131:['Подобрать корзинку для гриба','Грибник · В плетёной грибы дышат! Изучено рагу','mushroom','Грибник · Покажешь лесной гриб?'],
   R132:['Выложить лапку из ягод','Пекарь · Чьи следы? Изучен ягодный пирог','berry','Пекарь · Покажешь ягоду?'],
   R133:['Сравнить листья мяты','Садовник · Вот он, зубчатый край! Изучен салат','mint','Садовник · Покажешь мяту?'],
+  R142:['Плотник · Стул за 4 монеты','Изучен стул · −4 монеты'],
+  R143:['Выровнять картину','За картиной чертежи шкафа и рамы!'],
+  R148:['Проследить за отблеском','Свет собрался в капле! Изучена лампа'],
+  R151:['Поднять защёлку','Калитка открылась! В петле свёрнут чертёж'],
+  R155:['Выровнять ножки скамьи','Плотник · Больше не качается! Изучена скамья'],
+  R156:['Открыть сундук под фонарём','В сундуке чертёж уличного фонаря!'],
+  R158:['Расправить цветы в ящике','Садовник · Им нужен свет! Изучен цветочный ящик'],
+  R159:['Повернуть петушка по ветру','Под крылом спрятан чертёж флюгера!'],
 };
-const prices = {R126:6};
-const done = (g,id) => g.knownRecipes.has(id);
+const prices = {R126:6,R142:4};
+const done = (g,id) => g.knownRecipes.has(id) && (id!=='R143' || g.knownRecipes.has('R145'));
 
 // Keep discoveries fixed across seasons, excavation and reloads.
 function sites(g) {
@@ -29,6 +37,15 @@ function sites(g) {
   add('R130',-48);
   add('R132',-32);
   add('R133',264,7);
+  add('R158',280,5);
+  add('R142',134,7);
+  add('R155',344,6);
+  const house=g.recipeSites.abandoned;
+  if (house) {
+    add('R143',house.x+56);
+    add('R156',house.x+112);
+    add('R151',house.x+176);
+  }
   const reserved=[...(g.miniSites??[]),...(g.gates??[])];
   function clear(x,y) {
     return x>map.west && x<map.east && map.baseAt(x,y,'front') &&
@@ -42,19 +59,26 @@ function sites(g) {
     const x=patch.x-i*CELL, y=map.ground(x);
     if (map.biomeAt(x,y-1)==='mushroom' && clear(x,y)) { add('R131',x); break; }
   }
+  if (map.biomeAt) for (let x=-8;x>map.west;x-=CELL) {
+    if (map.biomeAt(x+128,0)!=='frost') continue;
+    const y=map.ground(x);
+    if (map.biomeAt(x,y)==='frost' && map.biomeAt(x,y-1)==='frost' && clear(x,y)) {
+      add('R159',x);
+      break;
+    }
+  }
   const crystal=g.workshopSites.find(s=>s.item==='crystal');
   if (crystal && map.biomeAt) {
-    let found=false;
+    const ids=['R127','R148'];
     // Expand in both axes: the nearest walkable ledge may be several rows below the seam.
     function ledge(dx,dy) {
-      if (found) return;
+      if (!ids.length) return;
       const x=crystal.x+dx*CELL, y=crystal.y+dy*CELL;
       if (map.biomeAt(x,y)!=='crystal' || !clear(x,y)) return;
-      add('R127',x,10,y);
-      found=true;
+      add(ids.shift(),x,10,y);
     }
-    for (let r=1;r<=80 && !found;r++) {
-      for (let d=-r;d<=r && !found;d++) {
+    for (let r=1;r<=80 && ids.length;r++) {
+      for (let d=-r;d<=r && ids.length;d++) {
         ledge(r,d);
         ledge(-r,d);
         if (Math.abs(d)<r) {
@@ -93,6 +117,8 @@ export function visitYard(g,entity) {
   if (done(g,id)) return 'Рецепт уже изучен';
   const [,message,item,missing]=offers[id];
   if (item && !stockCount(g,item)) return missing;
+  if ((id==='R142' || id==='R155') && !g.workbenches.length) return 'Плотник · Сначала поставь верстак';
+  if (id==='R158' && !g.professions.harvested.length) return 'Садовник · Сначала собери урожай';
   const price=prices[id];
   if (price) {
     if (!Number.isSafeInteger(g.coins) || g.coins<price) return 'Не хватает монет';
@@ -104,6 +130,7 @@ export function visitYard(g,entity) {
     g.coins-=price;
   }
   learnRecipe(g,id);
+  if (id==='R143') learnRecipe(g,'R145');
   return message;
 }
 

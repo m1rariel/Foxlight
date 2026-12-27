@@ -93,6 +93,7 @@ test('a plank teaches table, shelf and bed while the workshop charges every ingr
   assert.equal(stockCount(g,'plank'),0);
   assert.equal(stockCount(g,'nail'),0);
   assert.ok(put(g,'table',272));
+  assert.ok(place(g.grid,288,160,'wall','back',g.map.baseAt).ok);
   assert.ok(put(g,'shelf',288,160));
   assert.deepEqual(reload(g).decor,g.decor);
 });
