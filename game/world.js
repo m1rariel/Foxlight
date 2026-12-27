@@ -1,3 +1,5 @@
+import { yardTargets, visitYard } from './yard-discovery.js';
+import { saveEffects, clearEffects } from './consumables.js';
 import { activeWeapon } from './series.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
@@ -476,7 +478,7 @@ export function snapshot(g) {
     ...(g.ore ? { ore: g.ore } : {}),
     hp: h.hp || healthLimit({...h,soupTime:0}),
     hpUnit: 'hp',
-    ...(h.hp > 0 && h.soupTime > 0 && {soupTime:h.soupTime}),
+    ...(h.hp > 0 && saveEffects(h)),
     ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     mana: h.hp > 0 ? h.mana : manaLimit(h),
     manaRecovery: h.hp > 0 ? h.manaRecovery : 0,
@@ -563,6 +565,7 @@ export function promptFor(g, tool = -1) {
     const { carpenter, cache } = g.recipeSites;
     if (cache && !g.knownRecipes.has('R153')) candidate('blueprint',cache.x,cache.y,24,null,3);
     else if(cache && g.knowsSpark && !g.grimoire) candidate('grimoire',cache.x,cache.y,24,null,3);
+    yardTargets(g,candidate);
     villageTargets(g,candidate);
     villageTradeTargets(g,candidate);
     candidate('carpenter',carpenter.x,carpenter.y,19,null,3);
@@ -899,6 +902,9 @@ function interact(g, h, a) {
     case 'closeDoor':
       if (toggleDoor(g,n)) sound(g,'click');
       else tell(g,'Освободи проход');
+      return;
+    case 'yard':
+      tell(g,visitYard(g,n),3);
       return;
     case 'tree':
     case 'ore': {
@@ -1669,7 +1675,7 @@ export function tick(g, dt, input = {}) {
   if (g.respawn > 0) {
     g.respawn -= dt;
     if (g.respawn <= 0) {
-      delete g.h.soupTime;
+      clearEffects(g.h);
       Object.assign(g.h, makeHero(g.h.species), { inv: 2 });
       restoreVitals(g.h);
       resetSelection(g);

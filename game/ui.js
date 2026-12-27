@@ -1,3 +1,4 @@
+import { effectLabels } from './consumables.js';
 import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
 import { drawGrimoire } from './grimoire.js';
 import { paintVillageTrade } from './village-trade-art.js';
@@ -164,7 +165,7 @@ function top(b, g, app) {
   }
   if (!g.h.shadow && g.h.shadowCooldown>0) caption(b,'Тень '+Math.ceil(g.h.shadowCooldown)+' с',edge+446,43,'b0abc3');
   if (g.h.shadow>0) caption(b,'Тень '+Math.ceil(g.h.shadow)+(g.h.ambush?'  x3':''),edge+446,43,'dfbbff');
-  if (g.h.soupTime > 0) text(b, 'Суп +10 HP · ' + Math.ceil(g.h.soupTime) + ' с', x + 67, 81, '8bdd83', 0.5);
+  effectLabels(g.h).forEach((label,i)=>text(b,label,x+67+i*148,85,'8bdd83',0.5));
   const a = button(b, app, 'quest', x, y + 51, 134, 18, 'thin');
   for (const [i, id] of BEACON_ITEMS.entries())
     counter(b, x + 9 + i * 32, y + 60, id, itemCount(g.bag, id));

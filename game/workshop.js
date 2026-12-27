@@ -13,6 +13,8 @@ const metals = [
   ['cobalt','Кобальт','Кобальтовая руда'], ['titanium','Титан','Титановая руда'],
 ];
 export const workshopNames = {
+  clarityPotion:'Зелье ясности', staminaPotion:'Зелье бодрости', defensePotion:'Зелье защиты', windPotion:'Зелье ветра',
+  bakedApple:'Печёное яблоко', stew:'Грибное рагу', berryPie:'Ягодный пирог', mintSalad:'Мятный салат',
   mushroom:'Гриб', ribbon:'Лента', beaconLens:'Линза-маяк', mintSeeds:'Семена мяты', mint:'Мята', bronze:'Бронза', heartRing:'Кольцо сердца', trailRing:'Кольцо тропы',
   torch:'Факел', bow:'Лук', arrow:'Стрела', poisonArrow:'Отравленная стрела',
   bucket:'Ведро', waterBucket:'Вода', lavaBucket:'Лава', poisonBucket:'Ядовитая жижа', honeyBucket:'Мёд', dewBucket:'Звёздная роса',
@@ -27,6 +29,8 @@ export const workshopNames = {
   steel:'Сталь', deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар', catCharm:'Кошачий оберег',
 };
 export const workshopCategories = {
+  clarityPotion:'alchemy', staminaPotion:'alchemy', defensePotion:'alchemy', windPotion:'alchemy',
+  bakedApple:'produce', stew:'produce', berryPie:'produce', mintSalad:'produce',
   mushroom:'produce', ribbon:'weapons', beaconLens:'weapons', mintSeeds:'produce', mint:'produce', bronze:'ores', heartRing:'weapons', trailRing:'weapons',
   torch:'fixtures', bow:'weapons', arrow:'weapons', poisonArrow:'weapons',
   bucket:'fixtures', pump:'fixtures', pipe:'fixtures', tank:'fixtures',
@@ -86,7 +90,15 @@ export const workshopRecipes = [
   recipe('R120','jeweler','beaconLens',1,{cloth:1,lens:1}),
   recipe('R123','jeweler','ribbon',1,{cloth:1,cobalt:1}),
   recipe('R124','alchemy','healingPotion',1,{vial:1,berry:2}),
+  recipe('R125','alchemy','clarityPotion',1,{vial:1,mint:2}),
+  recipe('R126','alchemy','staminaPotion',1,{vial:1,apple:1,mint:1}),
+  recipe('R127','alchemy','defensePotion',1,{vial:1,mushroom:1,crystal:1}),
+  recipe('R128','alchemy','windPotion',1,{vial:1,berry:1,mint:1}),
   recipe('R129','kitchen','soup',1,{crop:2}),
+  recipe('R130','kitchen','bakedApple',1,{apple:1,berry:1}),
+  recipe('R131','kitchen','stew',1,{mushroom:2,crop:1}),
+  recipe('R132','kitchen','berryPie',1,{berry:2,crop:1}),
+  recipe('R133','kitchen','mintSalad',1,{mint:1,apple:1,crop:1}),
   recipe('R134','sawmill','floor',4,{plank:2}),
   recipe('R136','sawmill','window',1,{plank:2,glass:2}),
   recipe('R137','sawmill','door',1,{plank:4,nail:2}),

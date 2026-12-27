@@ -1,3 +1,4 @@
+import { activeEffect, consumable, descriptionOfEffect } from './consumables.js';
 import { series } from './series.js';
 import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
@@ -268,18 +269,31 @@ export function backpackWindow(b, g, app, button) {
   }
 
   const target = hoverStash || hoverQuick || hoverCell || hoverGear;
-  const meal = selected?.item === 'soup', potion = selected?.item === 'healingPotion';
+  const serving = consumable(selected?.item);
+  if (serving && app.packSelection.replace) {
+    const old = activeEffect(g.h,serving.group);
+    if (old?.item===app.packSelection.replace) {
+      text(b,'Заменить? Пропадёт '+Math.ceil(old.time)+' с · '+consumable(old.item).label,x+18,beltY-22,cream);
+      text(b,descriptionOfEffect(serving),x+18,beltY-12,mint);
+      const yes=button(b,app,'confirmConsume',x+324,beltY-25,70,22);
+      const no=button(b,app,'cancelConsume',x+398,beltY-25,63,22);
+      text(b,'Заменить',x+359,beltY-18,yes,.5);
+      text(b,'Отмена',x+429,beltY-18,no,.5);
+      heldStack(b,g,app);
+      return;
+    }
+  }
   const charm = selected?.item === 'catCharm';
   const repair=selected?.item==='bow' && durability(selected)<100;
   if(repair){
     const ink=button(b,app,'repairBow',x+365,beltY-25,96,22);
     text(b,'Починить',x+413,beltY-18,ink,.5);
   }
-  if (meal || potion || charm) {
+  if (serving || charm) {
     const ink = button(b, app, 'consume', x + 365, beltY - 25, 96, 22);
-    text(b, charm ? 'Применить' : meal ? 'Съесть' : 'Выпить', x + 413, beltY - 18, ink, 0.5);
+    text(b, charm ? 'Применить' : serving.group==='meal' ? 'Съесть' : 'Выпить', x + 413, beltY - 18, ink, 0.5);
   }
-  const effect = repair ? 'Лук '+durability(selected)+'/100 · Верстак · 1 доска и 1 волокно' : meal ? 'Суп · +10 к максимуму здоровья на 180 с' : potion ? 'Зелье · +20 здоровья'
+  const effect = repair ? 'Лук '+durability(selected)+'/100 · Верстак · 1 доска и 1 волокно' : serving ? descriptionOfEffect(serving)
     : charm ? 'Кошачий оберег · +1 жизнь Коту, до 9' : '';
   const message = app.packHint || effect || (selected ? `Выбрано  ·  ${description(selected)}` : target);
   if (message) text(b, message, x + 18, beltY - 22, cream);

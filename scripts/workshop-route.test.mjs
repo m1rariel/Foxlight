@@ -109,6 +109,10 @@ test('Craft and install seven kits by a workbench, reload and use only their own
     } else if (item==='forge') {
       const ids=['R021','R055','R056','R057','R058','R075','R076','R077','R078','R103','R104','R105','R106','R107','R108'];
       assert.deepEqual(all.map(e=>e.recipe.id).sort(),ids.sort());
+    } else if (item==='alchemy') {
+      assert.deepEqual(all.map(e=>e.recipe.id),['R124','R125','R126','R127','R128']);
+    } else if (item==='kitchen') {
+      assert.deepEqual(all.map(e=>e.recipe.id),['R129','R130','R131','R132','R133']);
     } else assert.equal(entries.length,1);
     const {recipe}=item==='forge'?all.find(e=>e.recipe.id==='R021'):entries[0];
     g.knownRecipes.add(recipe.id);
