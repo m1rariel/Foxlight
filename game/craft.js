@@ -115,8 +115,8 @@ export function applyCraft(sources, recipe) {
 // slots reference represents one stock, including while collecting costs.
 const practice = new Map([
   ...RECIPES.filter(r=>r.station===stationNames.anvil).map(r=>[r.id,['smithing',noteSmithing]]),
-  ['R124', ['alchemy', noteAlchemy]],
-  ['R129', ['cooking', noteCooking]],
+  ...RECIPES.filter(r=>r.id>='R124' && r.id<='R128').map(r=>[r.id,['alchemy',noteAlchemy]]),
+  ...RECIPES.filter(r=>r.id>='R129' && r.id<='R133').map(r=>[r.id,['cooking',noteCooking]]),
 ]);
 
 const bowRepair={id:'repairBow',station:'верстак',inputs:[{item:'plank',count:1},{item:'fiber',count:1}],output:{item:'bow',count:1}};
