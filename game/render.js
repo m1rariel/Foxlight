@@ -165,8 +165,8 @@ export function renderer() {
       const water=s.portal.room===130?{water:platformWater(s),h:hero,t:g.t,lastBubbleAt:g.lastBubbleAt}:null;
       if(options.trails)drawDashTrail(b,hero,round(center+s.x),round(floor+s.y));
       drawHero(b,hero,center+s.x,floor+s.y,g.t,water,options.flashes);
-      if(isArena(s.portal))drawBossHealth(b,s.boss,options.bars);
       if(water)drawBreath(b,water,center+s.x,floor+s.y);
+      if(isArena(s.portal))drawBossHealth(b,s.boss,options.bars);
       if(options.numbers)for(const n of s.combatTexts??[])text(b,n.str,center+n.x,floor+n.y,n.col,.5,1,2);
       if(options.edges)drawDamageEdges(b,g);
       text(b,gateTitle(s.portal),mid,16,'fff2c5',.5,1,2);
@@ -434,8 +434,8 @@ export function renderer() {
     drawBreath(b,g,x,y);
     b.offsetY = 0;
     if(options.edges)drawDamageEdges(b,g);
-    if (g.respawn > 0) b.shade(0, 0, width, height, '301c40', 0.42);
     if(options.bars && app.mode==='play')drawMiniHealth(b,g.miniBoss,Math.floor(width/2),7);
+    if (g.respawn > 0) b.shade(0, 0, width, height, '301c40', 0.42);
     hud(b, g, cam, app);
     return b;
   };
