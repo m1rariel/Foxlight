@@ -106,12 +106,13 @@ export function blockTarget(g, request) {
   }
   const decor = decorTarget(g,x,y,request);
   if (decor) {
-    decor.ok &&= clearPath(g,x,y);
+    decor.ok &&= !request.automatic && clearPath(g,x,y);
     return decor;
   }
   // Keep placed furniture and its supporting block intact.
   const occupies = c => c.x >= x && c.x < x + CELL && c.y === (request.place ? y + CELL : y);
-  const occupied = (request.place && decorAt(g,x,y)) || g.chests?.some(occupies) || g.workbenches?.some(occupies) || g.stations?.some(occupies);
+  const furnished = decorAt(g,x,request.place ? y : y-CELL);
+  const occupied = furnished || g.chests?.some(occupies) || g.workbenches?.some(occupies) || g.stations?.some(occupies);
   const ok = known && !occupied && (request.place
     ? !current && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
     : stockRoom(g, material) > 0 && clearPath(g, x, y));

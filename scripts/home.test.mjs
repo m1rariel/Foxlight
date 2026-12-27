@@ -7,6 +7,7 @@ import { editBlock, blocked } from '../game/terrain.js';
 import { place } from '../game/grid.js';
 import { SPAWN } from '../game/valley.js';
 import { session } from '../game/session.js';
+import { miningTargets } from '../game/mining-hold.js';
 
 const reload = g => createGame(JSON.parse(JSON.stringify(snapshot(g))));
 const put = (g,material,x,y=192) => editBlock(g,{x,y,material,place:true});
@@ -136,4 +137,38 @@ test('studying altar unlocks a pair of craftable teleporters, including prior al
   const [a,b]=g.decor;
   assert.ok(useFurnishing(g,a,b));
   assert.ok(useFurnishing(g,b,a));
+});
+
+test('Held mining preserves the bed, the adjacent teleporter and their supports',()=>{
+  const g=home();
+  addStock(g,'bed',1);
+  addStock(g,'teleporter',1);
+  assert.ok(put(g,'bed',272));
+  assert.ok(put(g,'teleporter',240));
+  assert.ok(useFurnishing(g,g.decor[0]));
+  g.h.tool=1;
+  addStock(g,'stone',1);
+  assert.ok(put(g,'stone',288,176));
+  const targets=miningTargets(g,{x:304,y:208});
+  assert.deepEqual(targets,[{x:288,y:176}]);
+  assert.ok(!targets.some(({x,y})=>[272,288].includes(x) && (y===192 || y===208)));
+  assert.equal(editBlock(g,{x:272,y:192,automatic:true}),null);
+  for (const x of [240,272,288]) assert.equal(editBlock(g,{x,y:208}),null);
+
+  const p=playHome(g);
+  p.key('Digit2');
+  const camera=p.read();
+  p.play.pointerDown(0,304-Math.round(camera.cam),208-Math.round(camera.camY),false,false);
+  p.frames(35);
+  p.play.release(0);
+  const loaded=p.read();
+  assert.deepEqual(loaded.decor,g.decor);
+  assert.equal(loaded.bed,loaded.decor[0]);
+  assert.equal(stockCount(loaded,'stone'),1);
+  p.click(280-Math.round(loaded.cam),200-Math.round(loaded.camY));
+  p.frames(12);
+  const removed=p.read();
+  assert.equal(removed.bed,null);
+  assert.deepEqual(removed.decor,[g.decor[1]]);
+  assert.equal(stockCount(removed,'bed'),1);
 });
