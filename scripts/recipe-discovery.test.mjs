@@ -75,7 +75,7 @@ test('Unlit beacon and missing workbench withhold their recipes, then study and 
     assert.equal(g.knownRecipes.has('R157'),false);
     interact(g,'studyFire');
     g = reload(g);
-    assert.equal(promptFor(g),null);
+    assert.equal(promptFor(g)?.type,'beaconMenu');
     assert.ok(g.knownRecipes.has('R157'));
     assert.equal(g.bag[1],0);
     assert.ok(g.knownRecipes.has('R003'));
