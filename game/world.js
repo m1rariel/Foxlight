@@ -1528,7 +1528,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   const damage=(stats?.damage ?? shotPower)*heartHP*eliteDamage(g,m)*sporeRate(m)*(heavySting || enragedBite?1.5:1);
   if(h.charge) {h.charge=0;h.chargeBlocked=true;}
   const staminaBefore=h.stamina;
-  const loss=defend(g,m,stats,attack,dx,incomingDamage(h, enemyDamage(g,attack?damage:max(1,round(damage/2)))));
+  const loss=defend(g,m,stats,attack,dx,attack?damage:damage/2);
   if(!loss) {
     if(m && h.parrySpark && g.knowsSpark) {
       h.parrySpark=false;

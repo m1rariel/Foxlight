@@ -45,7 +45,8 @@ export function copyConditions(source) {
 
 export const movementRate = h => h.conditions?.slow ? 0.7 : 1 - 0.1 * (h.conditions?.frost?.level ?? 0);
 export const attackRate = h => h.conditions?.fatigue || h.conditions?.frost?.level === 3 ? 0.7 : 1;
-export const incomingDamage = (h, power) => h.conditions?.vulnerable ? Math.round(power * 1.2) : power;
+export const vulnerableDamage = (h, power) => h.conditions?.vulnerable ? power * 1.2 : power;
+export const incomingDamage = (h, power) => Math.round(vulnerableDamage(h,power));
 
 export function tickConditions(h, dt) {
   if (!h.conditions) return 0;
