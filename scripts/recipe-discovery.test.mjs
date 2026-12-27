@@ -155,8 +155,9 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   assert.deepEqual(snapshot(g).knownRecipes.sort(),[
     'R003','R004','R005','R006','R007','R008','R009','R012',
     'R014','R029','R030','R035','R134','R140','R150','R153','R157',
+    'R164','R165','R166','R167',
   ]);
-  assert.equal(new Set(snapshot(g).knownRecipes).size,17);
+  assert.equal(new Set(snapshot(g).knownRecipes).size,21);
 });
 
 test('First desert ruins offer a reachable interaction at their surface across biome versions',()=>{
