@@ -1,3 +1,4 @@
+import { minutesAt } from './calendar.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
@@ -335,7 +336,7 @@ export const ready = (g) =>
     const count = itemCount(g.bag, id);
     return Number.isFinite(count) && count >= 1;
   });
-export const time = (g) => 17 * 60 + 20 + g.clock * 5;
+export const time = (g) => minutesAt(g.clock);
 export const dark = (g) => {
   const m = mod(time(g), 1440);
   return m < 500 ? limit((500 - m) / 155) : limit((m - 1100) / 165);

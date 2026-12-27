@@ -1,3 +1,4 @@
+import { calendar } from './calendar.js';
 import { W, H, round, abs, floor, cos, sin, max, limit, mix, surface } from './art.js';
 import { width, text } from './type.js';
 import { BEACON } from './valley.js';
@@ -146,12 +147,12 @@ function top(b, g, app) {
     packIcon(b, 161, 66);
   }
   const m = time(g),
-    d = floor(m / 1440) + 1,
+    {season,day} = calendar(g.clock),
     hour = floor(m / 60) % 24,
     pad = (n) => String(n).padStart(2, '0');
   panel(b, edge + 366, y, 76, 26);
   sun(b, edge + 380, 23, hour >= 20 || hour < 6);
-  text(b, 'День ' + d, edge + 414, 15, cream, 0.5);
+  text(b, season + ' ' + day, edge + 414, 15, cream, 0.5);
   text(b, pad(hour) + ':' + pad(floor(m % 60)), edge + 414, 25, amber, 0.5);
   tinyButtons(b, app);
   const region = g.map.biomeAt ? biomeNames[landscapeAt(g, g.h.x, g.h.y)] :
