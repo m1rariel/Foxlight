@@ -1,3 +1,4 @@
+import { activeWeapon } from './series.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hearingCells } from './desert-weather.js';
@@ -20,8 +21,8 @@ import { tickMiniBoss } from './mini-boss.js';
 import { noteForestWin } from './gates.js';
 import { restorePortal, portalDelta, nearbyPortal, portalPrompt, enterPortal, tickExpedition } from './portal.js';
 import { payForSpell, restoreSpells, spellDelta, useSpell, tickSpirit } from './combat-spells.js';
-import { updateGuard, defend } from './defense.js';
-import { swing, swordDamage, canCancelSwing, chargeWeapon } from './sword.js';
+import { updateGuard, defend, guardCost } from './defense.js';
+import { swing, swingDuration, swordTime, reachBonus, swordDamage, canCancelSwing, chargeWeapon } from './sword.js';
 import { heavyDamage } from './frost-heavy.js';
 import { snailDamage, tickTrail } from './fungal-canopy.js';
 import { lostHound } from './desert-hound.js';
@@ -49,7 +50,8 @@ import { updateAutumnPatch, workshopSites, workshopDelta, useWorkshopSite } from
 import { wispLimit, restoreFox, saveFox, leaveDecoy, tickDecoys, lureView, saveFromDefeat } from './fox-magic.js';
 import { tickPumps } from './plumbing.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
-import { decorDelta, restoreDecor } from './decor.js';
+import { activeTool, furnitureTarget, workRate } from './series-tools.js';
+import { decorAt, decorDelta, restoreDecor } from './decor.js';
 import { chestDelta, restoreChests } from './chests.js';
 import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
@@ -96,7 +98,7 @@ export const ledges = [
   [1380, 1460, 158],
 ];
 export const STEP = 1 / 120;
-export const actionTime = [0.455, 0.55, 0.55, 0.46, 0.46];
+export const actionTime = [swordTime, 0.55, 0.55, 0.46, 0.46];
 const contact = [0.18, 0.26, 0.26, 0.15, 0.15];
 const dashSpeed = 4*CELL/dashTime;
 export const sparkSpeed = 300;
@@ -113,6 +115,7 @@ const names = {
   learnSpark: 'Изучить Искру',
   studyFire: 'Изучить огонь маяка',
   studyLens: 'Изучить линзу у маяка',
+  studyWaterLens: 'Изучить линзу у воды',
   grimoire:'Взять гримуар',
   blueprint: 'Открыть тайник',
   carpenter: 'Поговорить с плотником',
@@ -260,8 +263,9 @@ export function createGame(save, species, spec, rules) {
     typeof save.grid.chunks === 'object' && !Array.isArray(save.grid.chunks);
   const legacy = save?.version === 1 && !generated && (save.grid === undefined || readableGrid);
   const sane = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
+  let loadedHP;
   if (legacy || save?.version === 2 && generated && readableGrid) {
-    const hp = savedHealth(save);
+    loadedHP = savedHealth(save);
     const valid = (xs, n, a, b) => Array.isArray(xs) && xs.length === n && xs.every((x) => sane(x, a, b));
     if (
       Array.isArray(save.bag) && readableInventory(save) &&
@@ -271,7 +275,7 @@ export function createGame(save, species, spec, rules) {
       valid(save.crops, 3, -1, growthFor('mint')) &&
       save.crops.every((age,i)=>age<=growth || save.cropKinds?.[i]==='mint') &&
       sane(save.x, g.map.west + 12, g.map.east - 12) &&
-      hp !== null &&
+      loadedHP !== null &&
       sane(save.clock, 0, 1e9) &&
       sane(save.fruit, 0, maxResourceCount)
     ) {
@@ -294,16 +298,12 @@ export function createGame(save, species, spec, rules) {
       g.clock = save.clock;
       if(Number.isInteger(save.combatSeed) && sane(save.combatSeed,0,0xffffffff)) g.combatSeed=save.combatSeed;
       hero.species = characterFor(save.species).id;
-      hero.hp = hp;
       if (sane(save.airSeconds,0,airCapacity)) hero.airSeconds=save.airSeconds;
       hero.conditions = copyConditions(save.conditions);
       if (hero.species==='cat') {
         g.lives=remainingLives(save.lives);
         if(sane(save.shadowCooldown,0,12)) hero.shadowCooldown=save.shadowCooldown;
       }
-      if(Object.values(g.gear).includes('trailRing'))hero.trailRing=true;
-      if(Object.values(g.gear).includes('beaconLens'))hero.beaconLens=true;
-      loadAbilityReserves(hero, save);
       hero.x = save.x;
       g.grid = restoreGrid(save.grid);
       if (Number.isSafeInteger(save.coins) && save.coins >= 0) g.coins = save.coins;
@@ -350,6 +350,11 @@ export function createGame(save, species, spec, rules) {
   }
   g.chests = restoreChests(g.map, g.used ? save?.chests : null);
   g.pack = restoreInventory(g, g.used ? save?.inventory : null);
+  // Inventory sync has now removed missing gear and computed the actual limits.
+  if (g.used) {
+    loadAbilityReserves(hero, save);
+    hero.hp = min(loadedHP, healthLimit(hero));
+  }
   if (g.used && Array.isArray(save.stations)) {
     const seen = new Set([...g.workbenches, ...g.chests].map(s => s.x + ',' + s.y));
     for (const s of save.stations) {
@@ -515,10 +520,12 @@ export function promptFor(g, tool = -1) {
   const portal=portalPrompt(g);
   if(tool===-1 && portal) return {...nearbyPortal(g),type:'portal',label:'E · '+portal,slot:3};
   const h = g.h;
+  const kind=activeTool(g)?.kind;
   let best = null,
     dist = 1000;
   function candidate(type, x, y, range, entity, slot) {
     if (tool !== -1 && slot !== tool) return;
+    if (slot===1 && (kind==='hammer' || (kind==='shovel' && entity?.item!=='sand'))) return;
     if ((slot===1 && onDisplay(g,'pickaxe')) || (slot===2 && onDisplay(g,'axe'))) return;
     const d = abs(x - h.x);
     if (d > range || abs(y - h.y) > 30 || dist <= d) return;
@@ -563,6 +570,11 @@ export function promptFor(g, tool = -1) {
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
     const scribe=scribePrompt(g);
     if (scribe && abs(h.x-scribe.x)<=dist) return scribe;
+    if (!best && g.water && (!g.knownRecipes.has('R110') || !g.knownRecipes.has('R115')) && stockCount(g,'lens')) {
+      for (const x of [h.x,h.x-CELL,h.x+CELL])
+        for (const y of [h.y-6,h.y+1])
+          if (wet(g,x,y)) candidate('studyWaterLens',x,y,CELL,null,3);
+    }
   }
   return best;
 }
@@ -670,11 +682,11 @@ function canFinish(g,m) {
   return m!==g.miniBoss && !m.elite && m.hp>0 && m.hp*5<=m.maxHp;
 }
 
-function inSwordReach(g,h,m,down) {
+function inSwordReach(g,h,m,down,bonus=reachBonus(activeWeapon(h))) {
   const d=(m.x-h.x)*h.face, y=m.y-hop(m);
   const extra=eliteSize(m)-1;
-  const close=down ? abs(d)<=20+13*extra && y>h.y && y-h.y<=59 :
-    d>=-13-13*extra && d<=59+13*extra && abs(y-10-(h.y-17))<=31+23*extra;
+  const close=down ? abs(d)<=20+13*extra && y>h.y && y-h.y<=59+bonus :
+    d>=-13-13*extra && d<=(59+bonus)+13*extra && abs(y-10-(h.y-17))<=31+23*extra;
   return close && !(m.respawn>0 || m.ai?.buried || mobProtected(g,h.x) || mobProtected(g,m.x)) &&
     mobLineOfSight(g,h.x,h.y-16,m.x,y-10);
 }
@@ -696,7 +708,7 @@ function specialSword(g) {
 
 function hurtMobs(g, h, swingHit) {
   for (const m of combatTargets(g)) {
-    if(!inSwordReach(g,h,m,swingHit.down) || (swingHit.finish && !canFinish(g,m)))continue;
+    if(!inSwordReach(g,h,m,swingHit.down,swingHit.reach) || (swingHit.finish && !canFinish(g,m)))continue;
     const y=m.y-hop(m);
     if (parrySword(m)) {
       parryImpact(g,m,-h.face);
@@ -848,8 +860,10 @@ function dash(g, h) {
 }
 function interact(g, h, a) {
   const target = a.target;
+  if ((a.tool===1 || a.tool===2) && activeTool(g)!==a.seriesTool) return;
   if (a.block) {
     if (h.tool !== 1) return;
+    if (a.furniture && decorAt(g,a.block.x,a.block.y)!==a.furniture) return;
     const result = editBlock(g, a.block);
     if (!result) return;
     const { x, y, material, place } = result;
@@ -873,7 +887,9 @@ function interact(g, h, a) {
         sound(g, 'eat');
         fx(g, 'loot', h.x, h.y);
       } else tell(g, 'Нет яблок');
-    } else tell(g, ['', 'Подойди к камню', 'Подойди к дереву', 'Грядки у дома'][a.tool]);
+    } else if (a.seriesTool?.kind==='shovel') tell(g,'Подойди к песку');
+    else if (a.seriesTool?.kind==='hammer') tell(g,'Выбери мебель');
+    else tell(g, ['', 'Подойди к камню', 'Подойди к дереву', 'Грядки у дома'][a.tool]);
     return;
   }
   const { type, x, y, entity: n } = target;
@@ -980,6 +996,13 @@ function interact(g, h, a) {
       else if (learnRecipe(g,'R150')) tell(g,'Плотник научил делать забор',3);
       else tell(g,'Плотник · На забор нужны доски и гвозди',3);
       break;
+    case 'studyWaterLens':
+      if (abs(x-h.x)<=CELL && abs(y-h.y)<=CELL && wet(g,x,y) && stockCount(g,'lens')) {
+        learnRecipe(g,'R110');
+        learnRecipe(g,'R115');
+        tell(g,'Изучены кольцо росы и амулет прилива',3);
+      }
+      break;
     case 'studyLens':
       if(g.lit && stockCount(g,'lens') && learnRecipe(g,'R120'))tell(g,'Изучена линза-маяк',3);
       break;
@@ -1015,13 +1038,18 @@ function begin(g, input) {
     dash(g, h);
     return;
   }
+  if (input.shovel && input.shovel!==activeTool(g)) { h.queue=0; return; }
   if (input.block && h.tool===1 && onDisplay(g,'pickaxe')) { h.queue=0; return; }
   if (input.block && h.tool === 1) {
     h.queue = 0;
     h.face = sign(input.block.x - h.x) || h.face;
     const target=!input.block.place && blockTarget(g,input.block);
+    const seriesTool=activeTool(g);
+    if (seriesTool?.kind==='shovel' || (seriesTool?.kind==='hammer' && !furnitureTarget(target))) return;
     const ore=target?.ok && (ORES.includes(target.material) || ['ore','rareOre'].includes(target.material));
-    h.action = { t: 0, tool: 1, block: input.block, face: h.face,rate:ore?miningRate(g.professions):1 };
+    h.action = { t: 0, tool: 1, block: input.block, face: h.face, seriesTool,
+      rate:(ore?miningRate(g.professions):1)*workRate(seriesTool,target) };
+    if (seriesTool?.kind==='hammer') h.action.furniture=decorAt(g,target.x,target.y);
     return;
   }
   if(h.tool===bowTool && !input.slash && !input.use){
@@ -1042,12 +1070,16 @@ function begin(g, input) {
   } else if (input.aim != null) h.face = sign(input.aim - h.x) || h.face;
   if (active<=2 && onDisplay(g,['sword','pickaxe','axe'][active])) { h.queue=0; return; }
   h.action = active===0 ? swing(g) : { t:0,tool:active,target,face:h.face,power:1 };
+  if (active===1 || active===2) {
+    h.action.seriesTool=activeTool(g);
+    h.action.rate=workRate(h.action.seriesTool,target);
+  }
   if(input.slash && input.down && !h.grounded && h.vy>0 && !h.climbing)h.action.down=true;
   h.queue = 0;
 }
-function queueAction(h, { use, aim, bowAim, slash, down, dash, block }) {
+function queueAction(h, { use, aim, bowAim, slash, down, dash, block, shovel }) {
   h.queue = 0.14;
-  h.waiting = { use, aim, bowAim, slash, down, dash, block };
+  h.waiting = { use, aim, bowAim, slash, down, dash, block, shovel };
 }
 // During flight, noclip holds the last unobstructed position for exit and saves.
 export function toggleNoclip(g) {
@@ -1154,7 +1186,7 @@ function tickPlayer(g, dt, input) {
   if (a) {
     const was = a.t;
     const rate=a.tool===0 ? attackRate(h)*rageRate(g)*gloveRate(h) :
-      a.target?.type==='ore' ? miningRate(g.professions) : a.rate??1;
+      (a.target?.type==='ore' ? miningRate(g.professions) : 1)*(a.rate??1);
     a.t += dt*rate;
     if (a.tool === 0 && was < 0.12 && a.t >= 0.12) {
       if(!a.down)a.sweep=fx(g, 'slash', h.x, h.y + 5, h.face);
@@ -1174,7 +1206,7 @@ function tickPlayer(g, dt, input) {
     // jump carries the hero beyond the reach of a normal pick strike.
     const key = a.block?.place ? 0.12 : contact[a.tool];
     if (was < key && a.t >= key) interact(g, h, a);
-    if (a.t >= actionTime[a.tool]+(a.strong?.18:0)) {
+    if (a.t >= (a.tool===0 ? swingDuration(a) : actionTime[a.tool])) {
       if(a.tool===0) h.comboLeft=.8;
       h.action = null;
     }
@@ -1495,6 +1527,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   const enragedBite=attack && m?.id==='mimic' && m.hp<(m.maxHp??15)*.3 && m.ai?.mimicMove==='bite';
   const damage=(stats?.damage ?? shotPower)*heartHP*eliteDamage(g,m)*sporeRate(m)*(heavySting || enragedBite?1.5:1);
   if(h.charge) {h.charge=0;h.chargeBlocked=true;}
+  const staminaBefore=h.stamina;
   const loss=defend(g,m,stats,attack,dx,incomingDamage(h, enemyDamage(g,attack?damage:max(1,round(damage/2)))));
   if(!loss) {
     if(m && h.parrySpark && g.knowsSpark) {
@@ -1503,6 +1536,8 @@ function applyHit(g,m,attack,dx,shotPower=1) {
     }
     return;
   }
+  // A parry returned above. A failed guard spends less than the full cost.
+  const blockedWithShield=h.seriesShield && staminaBefore-h.stamina===guardCost;
   const taken=shielded(h,loss);
   h.hp=max(0,h.hp-taken);
   if(taken){g.heroHitAt=g.t;heroNumber(g,taken);}
@@ -1517,7 +1552,8 @@ function applyHit(g,m,attack,dx,shotPower=1) {
     if(!h.action?.heavy) h.action=null;
   }
   // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
-  h.knock=(sign(dx) || -h.face)*(heavySting || (attack && stats?.heavy) ? 365 : 155);
+  const push=blockedWithShield ? (9-h.seriesShield.tier)/10 : 1;
+  h.knock=(sign(dx) || -h.face)*(heavySting || (attack && stats?.heavy) ? 365 : 155)*push;
   h.vy=attack && m?.id==='boar' && m.ai?.move==='uppercut' ? -220 : -98;
   if(attack && m?.id==='ibex' && m.ai?.heavyMove==='horn') h.vy=-190;
   h.grounded=false;

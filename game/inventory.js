@@ -1,3 +1,4 @@
+import { series } from './series.js';
 import { syncBow, bowTool, selectedBow, durability, wearBow } from './bow.js';
 import { spend, syncRingBonuses } from './vitals.js';
 import { gearItems } from './gear.js';
@@ -185,17 +186,20 @@ export function spendArrow(g,kind,charged=false){
 
 export function activateTool(g, item) {
   g.h.tool = toolFor(item);
+  if (series[g.gear?.mainHand] && item===g.gear.offHand) g.h.offHandTool=item;
+  else delete g.h.offHandTool;
   g.quickSlot = g.pack.quick.findIndex((ref,i)=>quickItem(g,i)===item &&
     (item!=='bow' || g.pack.cells[ref.slot].bowId===g.equippedBowId));
 }
 
 export function onDisplay(g,item) {
-  if(item==='sword' && g.h?.fangBlade)return false;
+  if(item==='sword' && (g.h?.fangBlade || g.h?.seriesWeapon))return false;
+  if(g.h?.seriesTool?.tool===toolFor(item) && (item==='pickaxe'||item==='axe'))return false;
   return !!g.decor?.some(d=>d.display?.item===item) && !g.pack.cells.some(c=>c?.item===item);
 }
 
 export function resetSelection(g) {
-  const preferred=g.gear?.mainHand ?? g.gear?.offHand ?? 'sword';
+  const preferred=[g.gear?.mainHand,g.gear?.offHand].find(item=>toolFor(item)!==null) ?? 'sword';
   activateTool(g,onDisplay(g,preferred) ? 'seeds' : preferred);
 }
 
@@ -233,7 +237,7 @@ export function stackName(stack) {
   return Object.hasOwn(woodNames,stack.species) ? name+' · '+woodNames[stack.species] : name;
 }
 export function itemName(id) { return Object.hasOwn(ITEMS, id) ? ITEMS[id].name : Object.hasOwn(names, id) ? names[id] : String(id ?? ''); }
-export function toolFor(id) { return Object.hasOwn(tools, id) ? tools[id] : null; }
+export function toolFor(id) { return Object.hasOwn(tools, id) ? tools[id] : series[id]?.tool ?? null; }
 
 // A hot-path read: do not normalize or change layout here.
 export function quickItem(g, index) {

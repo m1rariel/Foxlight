@@ -1,3 +1,4 @@
+import { series } from './series.js';
 export const gearSlots = [
   { id: 'head', label: 'Голова' },
   { id: 'body', label: 'Корпус' },
@@ -27,6 +28,7 @@ export const mimicItems = {
 };
 
 export const gearItems = {
+  ...series,
   ...mimicItems,
   bow: { name: 'Лук', effect: 'Стрельба', slots: ['mainHand', 'offHand'] },
   sword: { name: 'Меч', effect: 'Удар мечом', slots: ['mainHand', 'offHand'] },

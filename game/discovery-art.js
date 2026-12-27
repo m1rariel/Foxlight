@@ -1,3 +1,4 @@
+import { seriesIcons, seriesPalettes } from './series-art.js';
 import { paintVillagers } from './village-art.js';
 import { packIcons } from './pack-icons.js';
 import { fixtureIcons } from './fixture-icons.js';
@@ -14,7 +15,9 @@ const colors = {
   t:'df9464', e:'f6d8a1', n:'505e79', p:'e3c69a',
 };
 const palettes = Object.fromEntries(Object.entries(metalColors).map(([item, ramp]) => [item, { ...colors, ...ramp }]));
+Object.assign(palettes,seriesPalettes);
 const icons = {
+  ...seriesIcons,
   ...workshopIcons,
   ...packIcons,
   ...fixtureIcons,
