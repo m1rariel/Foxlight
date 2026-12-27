@@ -45,6 +45,7 @@ func selfTest() throws {
     try check(!GameView.needsAim("KeyK", modifiers: .shift) &&
               GameView.needsAim("KeyK", modifiers: []) &&
               GameView.needsAim("KeyI", modifiers: .shift), "Only parry Spark is cursor independent")
+    try check(GameView.keys[43] == "Comma", "Mythic blade key")
     try check(GameView.keys[9] == "KeyV" && GameView.keys[6] == "KeyZ", "Physical bow keys")
     try check(GameView.keys[24] == "Equal", "Physical wiring key")
     game.send("keyDown", "Equal")

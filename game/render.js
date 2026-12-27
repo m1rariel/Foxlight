@@ -1,3 +1,4 @@
+import { drawFang } from './fang-art.js';
 import { paintAbandonedWorkshop } from './abandoned-workshop.js';
 import { paintScribe } from './scribe-ruins.js';
 import { paintCircuitWorld } from './circuit.js';
@@ -169,6 +170,7 @@ export function renderer() {
       const water=s.portal.room===130?{water:platformWater(s),h:hero,t:g.t,lastBubbleAt:g.lastBubbleAt}:null;
       if(options.trails)drawDashTrail(b,hero,round(center+s.x),round(floor+s.y));
       drawHero(b,hero,center+s.x,floor+s.y,g.t,water,options.flashes);
+      drawFang(b,hero,center+s.x,floor+s.y,g.t);
       if(s.portal.room===126)drawMineFront(b,s,g.t);
       if(water)drawBreath(b,water,center+s.x,floor+s.y);
       if(options.numbers)for(const n of s.combatTexts??[])text(b,n.str,center+n.x,floor+n.y,n.col,.5,1,2);
@@ -383,6 +385,7 @@ export function renderer() {
         b.star(x+sin(a)*14,y-17+cos(a)*17,2,'d2a9fa');
       }
     } else if (h.inv <= 0 || h.hurt > 0.01 || mod(t, 0.12) > 0.036) drawHero(b, h, x, y, t, g, options.flashes);
+    drawFang(b,h,x,y,t);
     if(h.barrier>0) effect(b,'barrier',x,y,5-h.barrier);
     drawGuard(b,h,x,y);
     if(h.counterUntil>g.t) {

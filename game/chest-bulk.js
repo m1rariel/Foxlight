@@ -13,7 +13,7 @@ function transfer(source, target, sourceProtected, targetProtected, existingOnly
       for (let i = 0; i < target.length && stack.count > 0; i++) {
         const cell = target[i];
         if (targetProtected(i) || (empty ? cell !== null : cell?.item !== stack.item || woodSpecies(cell) !== woodSpecies(stack))) continue;
-        if (cell && stack.item === 'bow') continue;
+        if (cell && (stack.instanceId || cell.instanceId || stack.item === 'bow')) continue;
         const count = Math.min(stack.count, MAX_STACK - (cell?.count ?? 0));
         if (count <= 0) continue;
         target[i] = { ...(cell ?? copyStack(stack)), item: stack.item, count: (cell?.count ?? 0) + count };
