@@ -1,7 +1,7 @@
 import { CELL, chunkOf, materialAt, place } from './grid.js';
 import { houseItem, doorAt } from './house.js';
 import { buildingMaterials, wakeMaterial } from './materials.js';
-import { colors, textures, furnishings, plumbingParts, signText, decorAt } from './decor.js';
+import { decorSupported, colors, textures, furnishings, plumbingParts, signText, decorAt } from './decor.js';
 import { stationNames } from './workshop.js';
 import { filled } from './water.js';
 import { spaceFree } from './chest-placement.js';
@@ -29,7 +29,7 @@ export function footprint({x,y,item}) {
 function validPart(layer,item) {
   if (typeof item!=='string') return false;
   if (layer==='object') return objects.includes(item);
-  if (layer==='back') return walls.includes(item);
+  if (layer==='back') return item==='wall' || walls.includes(item);
   return layer==='front' && (blocks.includes(item) || houseItem(item) && !item.endsWith('Top'));
 }
 
@@ -144,7 +144,12 @@ export function previewBlueprint(g,plan,cursor) {
   const {map,h}=g, conflicts=new Set();
   const occupied=new Set(fixtures(g).map(f=>[tile(f.x),tile(f.y-1)].join(',')));
   const supports=new Map(plan.parts.filter(p=>p.layer==='front').map(p=>[[p.x,p.y].join(','),p.item]));
+  const backs=new Map(plan.parts.filter(p=>p.layer==='back').map(p=>[[p.x,p.y].join(','),p.item]));
+  const at=(x,y,layer)=>(layer==='back'?backs:supports).get([(x-left)/CELL,(y-top)/CELL].join(',')) ??
+    materialAt(g.grid,x,y,layer,map.baseAt);
   for (const p of plan.parts) {
+    if (p.layer==='object' && !decorSupported(p.item,left+p.x*CELL,top+p.y*CELL,at))
+      conflicts.add([p.x,p.y].join(','));
     for (const [u,v] of footprint(p)) {
       const x=left+u*CELL, y=top+v*CELL;
       const back=p.layer==='back';
@@ -156,7 +161,7 @@ export function previewBlueprint(g,plan,cursor) {
           (g.spikes?.x===x && y>=g.spikes.y && y<g.spikes.y+2*CELL);
         if (fixture(p.item)) {
           const below=supports.get([u,v+1].join(','));
-          const support=!!below && !['ladder','platform','slopeLeft','slopeRight'].includes(below) && houseItem(below)!=='door';
+          const support=!!below && !['ladder','platform','slopeLeft','slopeRight'].includes(below) && !['door','gate'].includes(houseItem(below));
           blocked ||= !spaceFree(g,x+CELL/2,y+CELL,support);
         }
       }

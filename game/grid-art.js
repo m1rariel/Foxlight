@@ -115,16 +115,11 @@ export function drawTerrain(b, g, cam) {
       const back = materialAt(grid, x, y, 'back', baseAt);
       const variant = (Math.imul(cx, 17) ^ Math.imul(cy, 31)) & 3;
       const construction = houseTile(front) ?? materialTile(front);
-      if (construction) {
-        if (back) b.blit(tile(back, 'back', variant), sx, y);
-        else if (y >= surface) b.r(sx, y, CELL, CELL, '181827');
-        b.blit(construction, sx, y);
-        continue;
-      }
-      if (!front) {
+      if (construction || !front) {
         // Never reveal the old makeLand soil through a mined foreground cell.
-        if (back) b.blit(tile(back, 'back', variant), sx, y);
+        if (back) b.blit(back==='wall' ? houseTile('wall') : tile(back, 'back', variant), sx, y);
         else if (y >= surface) b.r(sx, y, CELL, CELL, '181827');
+        if (construction) b.blit(construction, sx, y);
         continue;
       }
       b.blit(tile(front, 'front', variant), sx, y);
@@ -184,12 +179,13 @@ function drawBiomeTerrain(b, g, cam) {
       const front = at(x, y);
       const back = materialAt(grid, x, y, 'back', map.baseAt);
       const construction = houseTile(front) ?? materialTile(front);
-      if (construction) {
-        if (textured && (back || y >= ground))
+      if (construction || (!front && back==='wall')) {
+        if (back==='wall') b.blit(houseTile('wall'), sx, y);
+        else if (textured && (back || y >= ground))
           paintStrata(b, g, biome, sx, x, y, null, back, at, lights, posts, Math.max(0, cover));
         else if (back) b.blit(tile(back, 'back', (Math.imul(cx, 17) ^ Math.imul(cy, 31)) & 3, biome), sx, y);
         else if (y >= ground) b.r(sx, y, CELL, CELL, '181827');
-        b.blit(construction, sx, y);
+        if (construction) b.blit(construction, sx, y);
         continue;
       }
       if (textured && (front || back || y >= ground)) {

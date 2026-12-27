@@ -1,3 +1,5 @@
+import { yardTargets, visitYard } from './yard-discovery.js';
+import { saveEffects, clearEffects } from './consumables.js';
 import { activeWeapon } from './series.js';
 import { eclipseActive, underOpenSky, rareManaTime, bloodMoonPower, loadRareCall, rareCallDelta } from './rare-event.js';
 import { beaconMenuTarget } from './rare-event-call.js';
@@ -491,7 +493,7 @@ export function snapshot(g) {
     ...(g.ore ? { ore: g.ore } : {}),
     hp: h.hp || healthLimit({...h,soupTime:0}),
     hpUnit: 'hp',
-    ...(h.hp > 0 && h.soupTime > 0 && {soupTime:h.soupTime}),
+    ...(h.hp > 0 && saveEffects(h)),
     ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     ...(h.hp>0 && h.barrier>0 && {barrier:h.barrier,
       ...(h.barrierRemainder===.5 && {barrierRemainder:.5})}),
@@ -548,7 +550,7 @@ export function promptFor(g, tool = -1) {
     const d = abs(x - h.x);
     if (d > range || abs(y - h.y) > 30 || dist <= d) return;
     dist = d;
-    best = { type, x, y, entity, slot, label: names[type] ?? entity?.label };
+    best = { type, x, y, entity, slot, label: entity?.gate ? names[type].replace('дверь','калитку') : names[type] ?? entity?.label };
   }
   for (const n of g.nodes) if (n.respawn <= 0) candidate(n.kind, n.x, n.y, 39, n, n.kind === 'ore' ? 1 : 2);
   for (let i = 0; i < 3; i++) {
@@ -569,7 +571,7 @@ export function promptFor(g, tool = -1) {
     const door = nearbyDoor(g);
     if (door && (h.face === sign(door.x+CELL/2-h.x) || abs(door.x+CELL/2-h.x) <= 14)) {
       const type = door.open ? 'closeDoor' : 'openDoor';
-      return { type, x:door.x+CELL/2, y:door.y+CELL, entity:door, slot:3, label:names[type] };
+      return { type, x:door.x+CELL/2, y:door.y+CELL, entity:door, slot:3, label:door.gate ? names[type].replace('дверь','калитку') : names[type] };
     }
     if (door) candidate(door.open ? 'closeDoor' : 'openDoor',door.x+CELL/2,door.y+CELL,24,door,3);
     if (!g.lit || !g.knowsSpark)
@@ -581,10 +583,13 @@ export function promptFor(g, tool = -1) {
     const { carpenter, cache } = g.recipeSites;
     if (cache && !g.knownRecipes.has('R153')) candidate('blueprint',cache.x,cache.y,24,null,3);
     else if(cache && g.knowsSpark && !g.grimoire) candidate('grimoire',cache.x,cache.y,24,null,3);
+    yardTargets(g,candidate);
     villageTargets(g,candidate);
     villageTradeTargets(g,candidate);
     candidate('carpenter',carpenter.x,carpenter.y,19,null,3);
     candidate('home', 109, ground(109), 23, null, 4);
+    for (const d of g.decor) if (d.item==='campfire' && !blocked(g,d.x+8,d.y+8,4,4))
+      candidate('fire',d.x+8,d.y+CELL,25,d,4);
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
     const scribe=scribePrompt(g);
     if (scribe && abs(h.x-scribe.x)<=dist) return scribe;
@@ -942,6 +947,9 @@ function interact(g, h, a) {
       if (toggleDoor(g,n)) sound(g,'click');
       else tell(g,'Освободи проход');
       return;
+    case 'yard':
+      tell(g,visitYard(g,n),3);
+      return;
     case 'tree':
     case 'ore': {
       const woody = type === 'tree';
@@ -996,6 +1004,7 @@ function interact(g, h, a) {
       break;
     case 'home':
     case 'fire': {
+      if(type==='fire' && n && (!g.decor.includes(n) || n.item!=='campfire')) return;
       const previous=h.hp;
       restoreVitals(h);
       heroNumber(g,h.hp-previous,'heal');
@@ -1734,7 +1743,7 @@ export function tick(g, dt, input = {}) {
   if (g.respawn > 0) {
     g.respawn -= dt;
     if (g.respawn <= 0) {
-      delete g.h.soupTime;
+      clearEffects(g.h);
       Object.assign(g.h, makeHero(g.h.species), { inv: 2 });
       restoreVitals(g.h);
       resetSelection(g);
