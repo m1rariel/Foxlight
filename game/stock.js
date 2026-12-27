@@ -7,7 +7,7 @@ import { MAX_STACK, remainderStack, woodSpecies } from './backpack.js';
 export const materials = ['dirt','stone','wood','crop','spark','ore','rareOre','apple','workbench','chest',
   'plank','furnace','anvil','ironOre','iron','nail','fence','paving','campfire'];
 for (const item of Object.keys(workshopNames)) if (!materials.includes(item)) materials.push(item);
-export const canStore = item => materials.includes(item) || Object.hasOwn(relicNames,item);
+export const canStore = item => typeof item==='string' && (materials.includes(item) || Object.hasOwn(relicNames,item));
 const valid = (item,n) => materials.includes(item) && Number.isSafeInteger(n) && n > 0;
 
 export function stockCount(g,item) {
@@ -37,7 +37,7 @@ export function insert(pack,item,n,species) {
 }
 
 export function withdraw(pack,item,n,slot,selected) {
-  if (!valid(item,n) && !(Object.hasOwn(relicNames,item) && n===1)) return 0;
+  if (!valid(item,n) && !(typeof item==='string' && Object.hasOwn(relicNames,item) && n===1)) return 0;
   const cells=pack.cells;
   let left=n;
   function consume(i) {

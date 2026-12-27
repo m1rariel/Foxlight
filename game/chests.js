@@ -12,7 +12,8 @@ export const CHEST_SIZE = 40;
 const distance = (g, chest) => Math.hypot(g.h.x - chest.x, g.h.y - chest.y);
 
 export function validChestStack(stack) {
-  if(Object.hasOwn(relicNames,stack?.item))return isRelic(stack);
+  if(typeof stack?.item!=='string')return false;
+  if(Object.hasOwn(relicNames,stack.item))return isRelic(stack);
   return (stack?.item!=='fangBlade' || stack.instanceId===undefined || isFang(stack)) && materials.includes(stack?.item) && Number.isInteger(stack.count) &&
     (stack.item !== 'bow' || ((stack.durability === undefined || Number.isInteger(stack.durability) && stack.durability >= 0 && stack.durability <= 100) &&
       (stack.bowId === undefined || Number.isSafeInteger(stack.bowId) && stack.bowId > 0))) &&

@@ -6,7 +6,8 @@ import { createGame, snapshot } from '../game/world.js';
 import { isRelic, relicNames, relicDescription, collectRelic } from '../game/relics.js';
 import { backpackWindow, packItem } from '../game/pack-ui.js';
 import { deposit,take } from '../game/chest-transfer.js';
-import { CHEST_SIZE } from '../game/chests.js';
+import { canStore } from '../game/stock.js';
+import { CHEST_SIZE, validChestStack } from '../game/chests.js';
 import { editPack } from '../game/pack-controls.js';
 import { RARITIES } from '../game/rarity.js';
 
@@ -45,4 +46,11 @@ test('all relics have individual icons, names and marks in the pack, including r
   const restored=g.pack.cells.filter(isRelic);
   assert.equal(restored.length,20);
   for(const c of all)assert.deepEqual(restored.find(v=>v.instanceId===c.instanceId),c);
+});
+
+test('invalid item names in saved cells cannot be coerced into relic ids',()=>{
+  for(const item of [{toString:null},[Object.keys(relicNames)[0]],null,undefined]) {
+    assert.equal(canStore(item),false);
+    assert.equal(validChestStack({item,count:1}),false);
+  }
 });
