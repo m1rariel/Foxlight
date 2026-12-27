@@ -1,3 +1,4 @@
+import { machines, machineNames } from './machines.js';
 import { text } from './type.js';
 import { minutesAt } from './calendar.js';
 
@@ -58,13 +59,20 @@ export function paintCircuitWorld(b,g,cam,state) {
     wire(b,from.x+8-cam,from.y+8,to.x+8-cam,to.y+8,color,from.on);
   }
   for (const n of c.nodes) {
+    const machine=machines[n.kind];
+    if (machine?.paint) {
+      machine.paint(b,g,cam,n);
+      if (n===state?.selected || n===state?.from) b.r(n.x-cam,n.y,16,2,gold);
+      continue;
+    }
     if (n.x<cam-16 || n.x>cam+b.w) continue;
     device(b,n,n.x-cam,n.y,n===state?.selected || n===state?.from);
   }
 }
 
-function hint(s,n,tools) {
+function hint(g,s,n,tools) {
   if (s.hint) return s.hint;
+  if (n && machines[n.kind]) return machines[n.kind].hint(g,n);
   if (s.from) return 'Выбери вход или дверь · повтор соединения снимает провод · ПКМ отмена';
   if (s.tool==='wire') return 'Источник, затем вход или дверь · повтор того же цвета снимает провод';
   if (n?.kind==='pressure') return 'Плита · ставь в клетке над полом, наступи на неё';
@@ -98,7 +106,7 @@ export function paintEditor(b,g,app,tools,cursor) {
     b.r(x+1,dy+1,w-2,16,chosen?'694552':ink);
     text(b,label,x+w/2,dy+5,chosen?color:ivory,.5);
   }
-  b.r(left,3,504,46,ink);
+  b.r(left,3,504,67,ink);
   text(b,'Монтаж',left+9,11,gold);
   text(b,time(minutesAt(g.clock)),left+61,11,ivory);
   for (const [i,id] of ['lever','switch','button','motion','pressure','time'].entries())
@@ -110,12 +118,18 @@ export function paintEditor(b,g,app,tools,cursor) {
     button('color'+i,310+i*64,27,62,label,s.color===i,colors[i]);
     b.r(left+315+i*64,42,52,2,colors[i]);
   }
-  app.hits.push({id:'panel',x:left,y:3,w:504,h:46});
+  for (const [i,id] of Object.keys(machineNames).entries())
+    button(id,4+i*62,48,60,tools[id],s.tool===id);
+  app.hits.push({id:'panel',x:left,y:3,w:504,h:67});
   const bottom=b.h-41;
   b.r(left,bottom,504,38,ink);
   const value=n?.kind==='time'?time(n.value):n?.value+' '+(n?.kind==='motion'?'кл.':'с');
   text(b,(n?tools[n.kind] ?? 'Дверь':tools[s.tool])+(n?.on?' · вкл':''),left+9,bottom+8,green);
-  if (n?.value!=null) {
+  if (n && machines[n.kind]) {
+    const actions=machines[n.kind].actions(g,n);
+    const span=Math.floor(370/Math.max(1,actions.length));
+    actions.forEach(({id,label},i)=>button('machine:'+id,128+i*span,bottom+3,span-3,label));
+  } else if (n?.value!=null) {
     if (n.kind==='time') {
       button('hourMinus',156,bottom+3,45,'-1 ч');
       button('hourPlus',307,bottom+3,45,'+1 ч');
@@ -124,7 +138,7 @@ export function paintEditor(b,g,app,tools,cursor) {
     text(b,value,left+254,bottom+9,gold,.5);
     button('plus',278,bottom+3,26,'+');
   }
-  text(b,'Esc · в игру',left+494,bottom+8,ivory,1);
-  text(b,hint(s,n,tools),left+9,bottom+25,ivory);
+  if (!n || !machines[n.kind]) text(b,'Esc · в игру',left+494,bottom+8,ivory,1);
+  text(b,hint(g,s,n,tools),left+9,bottom+25,ivory);
   app.hits.push({id:'footer',x:left,y:bottom,w:504,h:38});
 }

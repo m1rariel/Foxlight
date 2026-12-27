@@ -32,6 +32,7 @@ import { armorDamage } from './jungle-armor.js';
 import { tickShots } from './jungle-shots.js';
 import { villageTradeTargets } from './village-trade.js';
 import { restoreBlueprint, blueprintDelta } from './blueprint.js';
+import { transportFloor } from './transport.js';
 import { restoreCircuit, circuitDelta, circuitPrompt, useCircuit, tickCircuit, wiredDoor } from './circuit.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { forestDamage } from './valley-forest.js';
@@ -1232,6 +1233,7 @@ function tickPlayer(g, dt, input) {
   let bottom = vertical(g, h, nextY, 6, 32, g.drop > 0);
   if(h.vy>=0)bottom=min(bottom,lakeFloor(g,h,nextY));
   if (g.drop <= 0 && h.vy >= 0 && old < 0) bottom = min(bottom,cloudFloor(g,h,nextY));
+  if (g.drop<=0 && h.vy>=0) bottom=min(bottom,transportFloor(g,h,nextY));
   h.y = nextY;
   if (h.vy < 0 && nextY <= bottom) {
     h.y = bottom;
