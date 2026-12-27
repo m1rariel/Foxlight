@@ -1,3 +1,4 @@
+import { paintScribe } from './scribe-ruins.js';
 import { viewport } from './viewport.js';
 import { drawCreature } from './creature-art.js';
 import { slimePose } from './slime-motion.js';
@@ -65,6 +66,7 @@ export function renderer() {
     paintVillageBackdrop(b,g,cam);
     drawWater(b,g,cam);
     paintDiscoveries(b, g, cam);
+    paintScribe(b,g,cam);
     for (const f of g.finishes.values()) {
       if (f.x+16<=cam || f.x>=cam+b.w || f.y+16<=top || f.y>=top+b.h) continue;
       if (f.layer==='back' && materialAt(g.grid,f.x,f.y,'front',g.map.baseAt)) continue;
