@@ -136,3 +136,18 @@ test('plant illumination is a dynamic pass and never uploads an immutable light 
     else globalThis.nativeUpload=previous;
   }
 });
+
+test('scrolling into an edited shadow keeps the same light as a fresh view',()=>{
+  const g=plot(), fresh=plot();
+  frame(g,-144,0,45,48);
+  for(const scene of [g,fresh]) {
+    for(let y=0;y<=64;y+=16)
+      assert.ok(place(scene.grid,-96,y,'stone','front',scene.map.baseAt).ok);
+  }
+  const view=scene=>frame(scene,-103,2,57,83).data;
+  assert.deepEqual(view(g),view(fresh));
+  assert.deepEqual(view(g),view(fresh));
+  for(let y=0;y<=64;y+=16)assert.ok(mine(g.grid,-96,y,'front',g.map.baseAt).ok);
+  assert.notDeepEqual(view(g),view(fresh));
+  assert.deepEqual(view(g),view(plot()));
+});
