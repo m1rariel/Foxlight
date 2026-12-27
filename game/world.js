@@ -8,7 +8,7 @@ import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
 import { decorDelta, restoreDecor } from './decor.js';
-import { flow, loadWater, wet } from './water.js';
+import { contactFluid, fluidAt, flow, loadWater, wet } from './water.js';
 import { cloudFloor } from './flora.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
 import { chestDelta, restoreChests } from './chests.js';
@@ -833,7 +833,8 @@ function tickPlayer(g, dt, input) {
     if (a.t >= actionTime[a.tool]) h.action = null;
   }
   const accel = !h.grounded ? 602 : !dir && icyFloor(g) ? 160 : 960;
-  const speed = dir * (swimming ? .62 : 1) * (a ? (a.tool === 0 ? 78 : 39) : 140);
+  const waterRate = fluidAt(g,h.x,h.y-6)==='honey' ? .45 : swimming ? .62 : 1;
+  const speed = dir * waterRate * (a ? (a.tool === 0 ? 78 : 39) : 140);
   if (h.dash > 0) h.vx = h.face * dashSpeed;
   else {
     h.vx += limit(speed * movementRate(h) - h.vx, -accel * dt, accel * dt);
@@ -1174,7 +1175,7 @@ export function tick(g, dt, input = {}) {
   if (g.noclip) fly(g, dt, input);
   else {
     tickPlayer(g, dt, input);
-    const damage = tickConditions(g.h, dt);
+    const damage = contactFluid(g,dt) + tickConditions(g.h, dt);
     if (damage) {
       g.h.hp = max(0, g.h.hp - damage);
       number(g, g.h.x, g.h.y - 37, '-' + damage, 'cc91ff');
