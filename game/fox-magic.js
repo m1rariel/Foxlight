@@ -1,19 +1,29 @@
 import { mobLineOfSight, mobProtected, perceptionSettings } from './mob-perception.js';
 import { hop } from './slime-motion.js';
 import { healthLimit } from './vitals.js';
+import { chosen } from './talents.js';
+import { restoreFoxTimers } from './fox-talents.js';
 
 export const wispLimit=5;
 
 export function saveFox(g) {
-  return g.h.species==='fox' && g.wisps ? {wisps:g.wisps} : {};
+  if(g.h.species!=='fox')return {};
+  const result=g.wisps ? {wisps:g.wisps} : {};
+  if(g.foxTimers && Object.values(g.foxTimers).some(Boolean))result.foxTimers={...g.foxTimers};
+  return result;
 }
 export function restoreFox(g,save) {
   const n=save?.wisps;
   g.wisps=g.h.species==='fox' && Number.isInteger(n) && n>=0 && n<=wispLimit ? n : 0;
   g.decoys=[];
+  restoreFoxTimers(g,save?.foxTimers);
 }
 export function saveFromDefeat(g) {
-  if (g.h.species!=='fox' || g.h.hp>0 || g.wisps!==wispLimit) return false;
+  if (g.h.species!=='fox' || g.h.hp>0) return false;
+  if (g.wisps!==wispLimit) {
+    if(g.foxTimers)g.foxTimers.spirit=0;
+    return false;
+  }
   g.wisps=0;
   g.h.hp=Math.ceil(healthLimit(g.h)/2);
   return true;
@@ -21,12 +31,21 @@ export function saveFromDefeat(g) {
 
 export function leaveDecoy(g) {
   const {x,y,face,species}=g.h;
-  if (species==='fox') g.decoys.push({x,y,face,remaining:2});
+  if (species!=='fox')return;
+  const d={x,y,face,remaining:2};
+  if(chosen(g.h,20,'a'))d.atEnd=true;
+  if(chosen(g.h,20,'b'))d.exchange=true;
+  g.decoys.push(d);
 }
 
 export function tickDecoys(g,dt) {
   for (let i=g.decoys.length-1;i>=0;i--) {
     const d=g.decoys[i];
+    if(d.atEnd && !g.h.dash) {
+      const {x,y,face}=g.h;
+      g.decoys.push({x,y,face,remaining:2});
+      delete d.atEnd;
+    }
     d.remaining-=dt;
     if (d.remaining>1e-8) continue;
     g.decoys.splice(i,1);

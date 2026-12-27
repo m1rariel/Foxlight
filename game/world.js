@@ -1,4 +1,5 @@
 import { ultimate as rabbitFinal, rabbitBurrow, rabbitGravity, rabbitQuake, tickRabbit } from './rabbit-talents.js';
+import { ultimate as foxFinal } from './fox-talents.js';
 import { ultimate as wolfFinal } from './wolf-talents.js';
 import { loadTalents, talentDelta } from './talents.js';
 import { activeWeapon } from './series.js';
@@ -53,6 +54,7 @@ import { hop, takeoff, flight, planHop } from './slime-motion.js';
 import { restoreScribe, scribeDelta, scribePrompt, useScribe } from './scribe-ruins.js';
 import { isStationKit } from './workshop.js';
 import { updateAutumnPatch, workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
+import { foxSpeed, foxStrike, foxGuard, swapDecoy, tickFoxTalents } from './fox-talents.js';
 import { wispLimit, restoreFox, saveFox, leaveDecoy, tickDecoys, lureView, saveFromDefeat } from './fox-magic.js';
 import { tickPumps } from './plumbing.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
@@ -739,7 +741,7 @@ function hurtMobs(g, h, swingHit) {
     }
     g.stop = 0.061;
     const previousHP=m.hp;
-    const damage=swingHit.finish ? m.hp : swordDamage(m,hit.power,h);
+    const damage=swingHit.finish ? m.hp : foxStrike(g,m,hit,swordDamage);
     damageMob(g,m,y,h.face,damage,hit);
     if(ambush)h.sneaking=false;
     if(m.hp<previousHP){
@@ -1062,7 +1064,7 @@ function begin(g, input) {
   const h = g.h;
   if (input.dash) {
     h.queue = 0;
-    dash(g, h);
+    if (!swapDecoy(g)) dash(g, h);
     return;
   }
   if (input.shovel && input.shovel!==activeTool(g)) { h.queue=0; return; }
@@ -1242,7 +1244,7 @@ function tickPlayer(g, dt, input) {
   }
   const accel = !h.grounded ? 602 : !dir && (icyFloor(g) || lakeFloor(g,h,h.y)===h.y) ? 160 : 960;
   const waterRate = fluidAt(g,h.x,h.y-6)==='honey' ? .45 : submerged(g,h) ? .48 : swimming ? .62 : 1;
-  const speed = dir * (h.guarding || h.sneaking ? .5 : 1) * waterRate * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed*walkingRate(h,h.grounded));
+  const speed = dir * (h.guarding || h.sneaking ? .5 : 1) * waterRate * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed*walkingRate(h,h.grounded)*foxSpeed(g));
   if (h.dash > 0) h.vx = h.face * dashSpeed * min(1,h.dash/dt);
   else {
     h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
@@ -1569,7 +1571,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   }
   // A parry returned above. A failed guard spends less than the full cost.
   const blockedWithShield=h.seriesShield && staminaBefore-h.stamina===guardCost;
-  const taken=shielded(h,loss);
+  const taken=foxGuard(g,shielded(h,loss));
   h.hp=max(0,h.hp-taken);
   if(taken){g.heroHitAt=g.t;heroNumber(g,taken);}
   if (attack) {
@@ -1637,7 +1639,7 @@ function resolveDefeat(g) {
     tell(g, 'Возвращение домой', 1.25);
   }
 }
-const finales={wolf:wolfFinal,rabbit:rabbitFinal};
+const finales={wolf:wolfFinal,rabbit:rabbitFinal,fox:foxFinal};
 
 export function tick(g, dt, input = {}) {
   if (g.stop<=0 && g.ultimateCooldown>0) {
@@ -1759,6 +1761,7 @@ export function tick(g, dt, input = {}) {
     tickPlayer(g, dt, input);
     if(g.h.hp>0 && g.map.biomeAt) award(g,'biome',g.map.biomeAt(g.h.x,g.h.y-1));
     tickDecoys(g,dt);
+    tickFoxTalents(g,dt,damageMob);
     tickBreath(g,dt);
     const damage = shielded(g.h,contactFluid(g,dt) + tickConditions(g.h, dt));
     if (damage) {
