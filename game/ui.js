@@ -189,6 +189,11 @@ function blockMaterials(b, g, app) {
     text(b, id === 'dirt' ? 'Земля' : 'Камень', x + 24, y + 6, active ? amber : cream);
     text(b, count || 0, x + 24, y + 17, count ? cream : tan);
   }
+  const layer = { id: 'wallLayer', x: 151, y: 124, w: 64, h: 18 };
+  app.hits.push(layer);
+  const wall = app.blockLayer === 'back';
+  panel(b, layer.x, layer.y, layer.w, layer.h, wall || includes(layer, app.px, app.py));
+  text(b, wall ? 'Слой: фон' : 'Слой: блок', 183, 129, wall ? amber : cream, 0.5);
   // Ore is a resource, not a selectable placement material.
   pill(b, 151, 91, 64, 30);
   text(b, 'Руда', 159, 97, cream);

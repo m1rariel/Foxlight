@@ -1,6 +1,6 @@
 import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
 import { noteMining } from './professions.js';
-import { CELL, hasFrontEdit, materialAt, mine, place } from './grid.js';
+import { CELL, hasFrontEdit, hasPlacedWall, materialAt, mine, place } from './grid.js';
 import { ground, WEST, EAST } from './valley.js';
 import { ORES } from './ore-veins.js';
 
@@ -92,9 +92,17 @@ export function blockTarget(g, request) {
   const h = g.h;
   if (x + CELL <= g.map.west || x >= g.map.east || y < g.map.top + height || y >= g.map.bottom ||
       Math.hypot(x + CELL / 2 - h.x, y + CELL / 2 - (h.y - height / 2)) > 3 * CELL) return null;
-  const current = materialAt(g.grid, x, y, 'front', g.map.baseAt);
+  const layer = request.layer ?? 'front';
+  if (layer !== 'front' && layer !== 'back') return null;
+  const current = materialAt(g.grid, x, y, layer, g.map.baseAt);
   const material = request.place ? request.material : current;
   const known = material === 'stone' || material === 'dirt' || (!request.place && (material === 'ore' || material === 'rareOre' || ORES.includes(material)));
+  if (layer === 'back') {
+    const refund = !request.place && hasPlacedWall(g.grid, x, y);
+    const ok = (material === 'stone' || material === 'dirt') && clearPath(g, x, y) &&
+      (request.place ? !current && stockCount(g, material) > 0 : !refund || stockRoom(g, material) > 0);
+    return { x, y, material, layer, place: !!request.place, refund, ok };
+  }
   // Keep placed furniture and its supporting block intact.
   const occupies = c => c.x >= x && c.x < x + CELL && c.y === (request.place ? y + CELL : y);
   const occupied = g.chests?.some(occupies) || g.workbenches?.some(occupies) || g.stations?.some(occupies);
@@ -107,14 +115,14 @@ export function blockTarget(g, request) {
 export function editBlock(g, request) {
   const target = blockTarget(g, request);
   if (!target?.ok) return null;
-  const { x, y, material } = target;
-  const naturalRock = !target.place && material !== 'dirt' && !hasFrontEdit(g.grid, x, y);
+  const { x, y, material, layer = 'front' } = target;
+  const naturalRock = layer === 'front' && !target.place && material !== 'dirt' && !hasFrontEdit(g.grid, x, y);
   const result = target.place
-    ? place(g.grid, x, y, material, 'front', g.map.baseAt)
-    : mine(g.grid, x, y, 'front', g.map.baseAt);
+    ? place(g.grid, x, y, material, layer, g.map.baseAt)
+    : mine(g.grid, x, y, layer, g.map.baseAt);
   if (!result.ok) return null;
   if (target.place) removeStock(g, material, result.consumed);
-  else addStock(g, material, 1);
+  else if (target.refund !== false) addStock(g, material, 1);
   if (naturalRock) noteMining(g.professions);
   return target;
 }

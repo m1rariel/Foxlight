@@ -43,6 +43,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     px: -1,
     py: -1,
     blockMaterial: 'dirt',
+    blockLayer: 'front',
     packSelection: null,
     packHint: '',
     touch,
@@ -171,6 +172,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     else app.hasValley = true;
     game = next;
     app.blockMaterial = 'dirt';
+    app.blockLayer = 'front';
     game.used = true;
     timer = 0;
     change('play');
@@ -264,6 +266,9 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       switchWorld(createGame(undefined, characters[app.selectedCharacter].id, game.mapSpec), true);
     } else if (id.startsWith('character-')) {
       app.selectedCharacter = characters.findIndex(({ id: species }) => id === 'character-' + species);
+    } else if (id === 'wallLayer' && !app.demo) {
+      stopMining();
+      app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
     } else if ((id === 'block-dirt' || id === 'block-stone') && !app.demo) {
       app.blockMaterial = id.slice(6);
       const current = quickItem(game, game.quickSlot);
@@ -515,11 +520,12 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         demo();
         return;
       }
-      if (secondary && interactAt(x + app.cam, y - app.viewTop)) return;
+      const wall = game.h.tool === 1 && app.blockLayer === 'back';
+      if (!wall && secondary && interactAt(x + app.cam, y - app.viewTop)) return;
       if (game.h.tool === 1) {
-        const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, material: app.blockMaterial };
+        const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, layer: app.blockLayer, material: app.blockMaterial };
         if (secondary || blockTarget(game, request)?.ok) blocks.push(request);
-        if (!secondary && !isTouch) mining.start(idKey, game.quickSlot);
+        if (!wall && !secondary && !isTouch) mining.start(idKey, game.quickSlot);
       } else press(idKey, secondary ? 'use' : 'attack', x + app.cam);
     }
   }
