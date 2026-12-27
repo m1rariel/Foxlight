@@ -106,3 +106,25 @@ test('sorter editor routes two materials, persists rules and does not replay',()
   assert.equal(next.circuit.nodes[1].rules.length,2);
   assert.deepEqual(next.chests.map(c=>c.slots[0]?.count),[1,2,3]);
 });
+
+test('switch controls one furnace batch even through a save with power on',()=>{
+  const {g,click}=setup();
+  g.stations.push({item:'furnace',x:280,y:208});
+  g.knownRecipes.add('R014');
+  addStock(g,'ironOre',4);
+  addStock(g,'wood',2);
+  click('switch',source,'furnace',end);
+  const device=g.circuit.nodes[1];
+  for(let i=0;device.recipe!=='R014' && i<20;i++) click('machine:next');
+  assert.equal(device.recipe,'R014');
+  click('wire',source,end);
+  assert.ok(useCircuit(g,g.circuit.nodes[0]));
+  tickCircuit(g,STEP);
+  assert.equal(stockCount(g,'iron'),1);
+  const next=reload(g);
+  tickCircuit(next,STEP);
+  assert.equal(stockCount(next,'iron'),1);
+  assert.equal(stockCount(next,'ironOre'),2);
+  assert.equal(stockCount(next,'wood'),1);
+  assert.equal(next.circuit.nodes[1].recipe,'R014');
+});

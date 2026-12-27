@@ -57,3 +57,22 @@ test('Equal connects lever to top half, E opens door across sessions',()=>{
   b.frames(12);
   assert.ok(doorAt(b.load(),288,192)?.open);
 });
+
+test('Equal accepts an installed machine or chest without a door',()=>{
+  for (const item of ['chest','furnace','tank','pump']) {
+    const g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:9});
+    g.used=true;
+    Object.assign(g.h,{x:256,y:208,grounded:true});
+    if (item==='chest') g.chests.push({id:1,x:280,y:208,slots:[]});
+    else if (item==='furnace') g.stations.push({item,x:280,y:208});
+    else g.decor.push({item,x:224,y:192});
+    const a=play(g);
+    a.key('Equal');
+    assert.equal(a.mode(),'circuit',item);
+    a.button(({chest:'sorter',tank:'water'})[item] ?? item);
+    a.at(item==='tank'||item==='pump'?232:280,200);
+    a.button('done');
+    assert.equal(a.mode(),'play');
+    assert.equal(a.load().circuit.nodes.length,1,item);
+  }
+});
