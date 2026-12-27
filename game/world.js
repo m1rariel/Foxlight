@@ -66,7 +66,7 @@ import { createGrid, restore as restoreGrid, serialize as serializeGrid, CELL } 
 import { nearbyDoor, toggleDoor } from './house.js';
 import { blockTarget, valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked, walkGround, ladderAtHero } from './terrain.js';
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
-import { SPAWN, BEACON, ground } from './valley.js';
+import { SPAWN, BEACON, beds, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
 import { rulesFor, ruleDelta, enemyHealth, enemyDamage } from './difficulty.js';
 import { bowTool, selectedBow } from './bow.js';
@@ -87,7 +87,7 @@ export const labels = ['Меч', 'Кирка', 'Топор', 'Семена', 'Я
 export const materials = BEACON_ITEMS.map((id) => ITEMS[id].name);
 const v1ResourceSlots = 4;
 const maxResourceCount = MAX_STACK * MAX_SLOTS;
-export const beds = [179, 201, 223];
+export { beds };
 export const ledges = [
   [-520, -443, 145],
   [-386, -325, 111],
@@ -228,6 +228,7 @@ export function createGame(save, species, spec, rules) {
     slimes: makeSlimes(),
     nodes: makeObjects().concat(extraTrees(generated || valleyMap, generated && requested)),
     crops: [-1, -1, -1],
+    watered: [false,false,false],
     cropKinds:['crop','crop','crop'],
     fruit: 2,
     bag: Array(v1ResourceSlots).fill(0),
@@ -324,6 +325,7 @@ export function createGame(save, species, spec, rules) {
       g.fruit = save.fruit;
       g.bag = save.bag.slice();
       g.crops = save.crops.slice();
+      g.watered=g.crops.map((age,i)=>age>=0 && save.watered?.[i]===true);
       g.cropKinds=g.crops.map((age,i)=>age>=0 && save.cropKinds?.[i]==='mint'?'mint':'crop');
       g.professions = restoreProfessions(save.professions);
       if (Number.isInteger(save.cropSeq) && save.cropSeq >= 0 && save.cropSeq <= 1e9) g.cropSeq = save.cropSeq;
@@ -494,6 +496,7 @@ export function snapshot(g) {
     ...(inventory && {inventory}),
     fruit: g.fruit,
     crops: g.crops.slice(),
+    ...(g.watered.some(Boolean) && {watered:g.watered.slice()}),
     ...(g.cropKinds.includes('mint') && {cropKinds:g.cropKinds.slice()}),
     professions: serializeProfessions(g.professions),
     cropSeq: g.cropSeq,
@@ -925,6 +928,7 @@ function interact(g, h, a) {
     case 'plant':
       if(g.crops[n]>=0 || (target.mint && !removeStock(g,'mintSeeds',1)))break;
       g.cropKinds[n]=target.mint?'mint':'crop';
+      g.watered[n]=false;
       g.crops[n] = 0;
       g.cropKeys[n] = 'crop-' + n + '-' + ++g.cropSeq;
       chips(g, x, y, ['794142', 'd89841', 'ced843']);
@@ -937,6 +941,7 @@ function interact(g, h, a) {
         tell(g, 'В рюкзаке нет места');
         break;
       }
+      g.watered[n]=false;
       g.crops[n] = -1;
       g.cropKinds[n]='crop';
       if(!mint)addStock(g, 'apple', 1);

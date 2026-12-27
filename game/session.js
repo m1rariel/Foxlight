@@ -485,7 +485,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (app.mode==='play' && k==='Equal' && !app.movingChest && !app.stashMenu) {
       if (game.respawn>0 || game.h.hp<=0) return true;
       if (!canWire(game)) {
-        tell(game,'Для проводки сначала установи дверь',3);
+        tell(game,'Установи насос, бак или дверь',3);
         return true;
       }
       app.circuit=openCircuit(game);
@@ -649,7 +649,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (d?.item==='pump') {
       if (furnishingInRange(game,d)) {
         if (reverse) d.reverse=!d.reverse;
-        else d.enabled=!d.enabled;
+        else if (game.circuit.nodes.some(n=>n.kind==='pump' && n.x===d.x && n.y===d.y)) {
+          tell(game,'Насос управляется сигналом',2);
+          return true;
+        } else d.enabled=!d.enabled;
         d.elapsed=0;
         game.used=true;
         save();
