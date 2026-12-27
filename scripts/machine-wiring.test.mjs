@@ -89,3 +89,20 @@ test('one pressure plate pumps a unit, irrigates and harvests only the ripe crop
   assert.equal(next.watered[0],false);
   assert.ok(next.crops[1]>=0);
 });
+
+test('sorter editor routes two materials, persists rules and does not replay',()=>{
+  const {g,click}=setup();
+  g.chests=[1,2,3].map(id=>({id,x:312+id*16,y:208,slots:Array(CHEST_SIZE).fill(null)}));
+  const input=g.chests[0].slots;
+  input[0]={item:'stone',count:2};
+  input[1]={item:'wood',count:3};
+  click('lever',source,'sorter',end,'machine:source','machine:target','machine:item',
+    'machine:target','machine:target','wire',source,end);
+  assert.ok(input[0] && input[1]);
+  assert.ok(useCircuit(g,g.circuit.nodes[0]));
+  assert.deepEqual(g.chests.map(c=>c.slots[0]?.count),[undefined,2,3]);
+  input[0]={item:'stone',count:1};
+  const next=reload(g);
+  assert.equal(next.circuit.nodes[1].rules.length,2);
+  assert.deepEqual(next.chests.map(c=>c.slots[0]?.count),[1,2,3]);
+});
