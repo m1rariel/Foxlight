@@ -1,4 +1,5 @@
 import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
+import { doorAt, houseItem, houseParts } from './house.js';
 import { decorAt, decorTarget, editDecor } from './decor.js';
 import { noteMining } from './professions.js';
 import { CELL, hasFrontEdit, hasPlacedWall, materialAt, mine, place } from './grid.js';
@@ -19,8 +20,16 @@ export function baseAt(x, y, layer) {
 
 export const valleyMap = { west: WEST, east: EAST, top: 0, bottom: WORLD_BOTTOM, ground, baseAt };
 
+const passable = new Set(['openDoorBottom', 'openDoorTop', 'ladder', 'platform']);
+const slope = material => material === 'slopeRight' || material === 'slopeLeft';
+const front = (g,x,y) => materialAt(g.grid,x,y,'front',g.map.baseAt);
+const rampTop = (material, left, top, x) => top + (material === 'slopeRight' ? CELL - (x - left) : x - left);
+
 export function solid(g, x, y) {
-  return y >= g.map.bottom || y < g.map.top || !!materialAt(g.grid, x, y, 'front', g.map.baseAt);
+  if (y >= g.map.bottom || y < g.map.top) return true;
+  const material = front(g, x, y);
+  return !!material && !passable.has(material) &&
+    (!slope(material) || y >= rampTop(material, origin(x), origin(y), x));
 }
 
 function touches(x, feet, left, top) {
@@ -29,34 +38,87 @@ function touches(x, feet, left, top) {
 }
 
 export function blocked(g, x, feet, halfWidth = 6, height = 32) {
+  if (feet > g.map.bottom || feet - height < g.map.top) return true;
   for (let left = origin(x - halfWidth); left < x + halfWidth; left += CELL)
-    for (let top = origin(feet - height); top < feet; top += CELL)
-      if (solid(g, left, top)) return true;
+    for (let top = origin(feet - height); top < feet; top += CELL) {
+      const material = front(g, left, top);
+      if (!material || passable.has(material)) continue;
+      const edge = material === 'slopeRight' ? Math.min(x + halfWidth, left + CELL) : Math.max(x - halfWidth, left);
+      if (!slope(material) || feet > rampTop(material, left, top, edge) + 1e-7) return true;
+    }
   return false;
 }
 
-// Sweep the hero's leading edge so even a dash cannot skip a thin wall.
+// Sweep in short slices and resolve the first obstruction, including triangular faces.
 export function horizontal(g, h, next, halfWidth = 6, height = 32) {
-  const dir = Math.sign(next - h.x);
-  if (!dir) return next;
-  const edge = h.x + dir * halfWidth;
-  let boundary = dir > 0 ? Math.ceil(edge / CELL) * CELL : origin(edge);
-  for (; dir * (next + dir * halfWidth - boundary) > 0; boundary += dir * CELL) {
-    for (let y = origin(h.y - height); y < h.y; y += CELL)
-      if (solid(g, boundary + (dir < 0 ? -1 : 0), y)) return boundary - dir * halfWidth;
+  const steps = Math.ceil(Math.abs(next - h.x));
+  let free = h.x;
+  for (let i = 1; i <= steps; i++) {
+    const x = h.x + (next - h.x) * i / steps;
+    if (blocked(g, x, h.y, halfWidth, height)) {
+      let hit = x;
+      for (let n = 0; n < 24; n++) {
+        const middle = (free + hit) / 2;
+        if (blocked(g, middle, h.y, halfWidth, height)) hit = middle;
+        else free = middle;
+      }
+      return Math.abs(free - Math.round(free)) < 1e-6 ? Math.round(free) : free;
+    }
+    free = x;
   }
   return next;
 }
 
-export function vertical(g, h, next, halfWidth = 6, height = 32) {
-  const down = next >= h.y;
-  const dir = down ? 1 : -1;
-  const start = down ? Math.ceil(h.y / CELL) * CELL : origin(h.y - height);
-  for (let edge = start; down ? edge <= next : edge >= next - height; edge += dir * CELL) {
-    for (let x = origin(h.x - halfWidth); x < h.x + halfWidth; x += CELL)
-      if (solid(g, x, down ? edge : edge - 1)) return down ? edge : edge + height;
+function support(g, x, from, to, width, ignorePlatforms = false) {
+  let result = Infinity;
+  for (let left = origin(x - width); left < x + width; left += CELL)
+    for (let top = origin(from) - CELL; top <= to; top += CELL) {
+      const material = front(g, left, top);
+      if (!material || (passable.has(material) && material !== 'platform') ||
+          (material === 'platform' && ignorePlatforms)) continue;
+      const edge = material === 'slopeRight' ? Math.min(x + width, left + CELL) : Math.max(x - width, left);
+      const y = slope(material) ? rampTop(material, left, top, edge) : top;
+      if (y >= from - 1e-7 && y <= to + 1e-7) result = Math.min(result, y);
+    }
+  if (g.map.bottom >= from && g.map.bottom <= to) result = Math.min(result, g.map.bottom);
+  return result;
+}
+
+export function vertical(g, h, next, halfWidth = 6, height = 32, ignorePlatforms = false) {
+  if (next >= h.y) return support(g, h.x, h.y, next, halfWidth, ignorePlatforms);
+  const start = origin(h.y - height);
+  for (let edge = start; edge >= next - height; edge -= CELL) {
+    for (let x = origin(h.x - halfWidth); x < h.x + halfWidth; x += CELL) {
+      const material = front(g, x, edge - 1);
+      if (edge <= g.map.top || (material && !passable.has(material))) return edge + height;
+    }
   }
-  return down ? Infinity : -Infinity;
+  return -Infinity;
+}
+
+// Follow a continuous floor by at most the horizontal distance travelled. A full
+// block step cannot be climbed; a ramp can join the flat floor at either end.
+export function walkGround(g, h, next) {
+  if (!h.grounded || h.vy < 0) return horizontal(g, h, next);
+  const start = h.x, steps = Math.ceil(Math.abs(next - start));
+  let x = start;
+  for (let i = 1; i <= steps; i++) {
+    const target = start + (next - start) * i / steps;
+    const distance = Math.abs(target - x);
+    const floor = support(g, target, h.y - distance, h.y + distance, 6);
+    const y = Number.isFinite(floor) ? floor : h.y;
+    if (blocked(g, target, y)) return horizontal(g, { ...h, x }, next);
+    x = target;
+    h.y = y;
+  }
+  return next;
+}
+
+export function ladderAtHero(g, h, below = false) {
+  const bottom = h.y + (below ? CELL + 1e-7 : 0);
+  for (let y = origin(h.y - 31); y < bottom; y += CELL)
+    if (front(g, h.x, y) === 'ladder') return true;
+  return false;
 }
 
 export function settleHero(g, y) {
@@ -110,9 +172,23 @@ export function blockTarget(g, request) {
     return decor;
   }
   // Keep placed furniture and its supporting block intact.
-  const occupies = c => c.x >= x && c.x < x + CELL && c.y === (request.place ? y + CELL : y);
-  const furnished = decorAt(g,x,request.place ? y : y-CELL);
-  const occupied = furnished || g.chests?.some(occupies) || g.workbenches?.some(occupies) || g.stations?.some(occupies);
+  function fixture(top) {
+    const occupies = c => c.x >= x && c.x < x + CELL && c.y === (request.place ? top + CELL : top);
+    return decorAt(g,x,request.place ? top : top-CELL) || g.chests?.some(occupies) ||
+      g.workbenches?.some(occupies) || g.stations?.some(occupies);
+  }
+  const item = houseItem(material);
+  if (item) {
+    const door = item==='door';
+    const bottom = !request.place && door ? doorAt(g,x,y)?.y : y;
+    const cells = door ? [bottom,bottom-CELL] : [bottom];
+    const ok = bottom !== undefined && clearPath(g,x,y) && (request.place
+      ? Object.hasOwn(houseParts,material) && stockCount(g,item)>0 && cells.every(top=>
+          top>=g.map.top+height && !front(g,x,top) && !touches(h.x,h.y,x,top) && !fixture(top))
+      : stockRoom(g,item)>0 && cells.every(top=>!fixture(top)));
+    return {x,y:bottom,material:item,part:material,place:!!request.place,ok};
+  }
+  const occupied = fixture(y);
   const ok = known && !occupied && (request.place
     ? !current && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
     : stockRoom(g, material) > 0 && clearPath(g, x, y));
@@ -126,9 +202,13 @@ export function editBlock(g, request) {
   const { x, y, material, layer = 'front' } = target;
   const naturalRock = layer === 'front' && !target.place && material !== 'dirt' && !hasFrontEdit(g.grid, x, y);
   const result = target.place
-    ? place(g.grid, x, y, material, layer, g.map.baseAt)
+    ? place(g.grid, x, y, target.part ?? material, layer, g.map.baseAt)
     : mine(g.grid, x, y, layer, g.map.baseAt);
   if (!result.ok) return null;
+  if (material==='door') {
+    if (target.place) place(g.grid,x,y-CELL,'doorTop',layer,g.map.baseAt);
+    else mine(g.grid,x,y-CELL,layer,g.map.baseAt);
+  }
   if (target.place) removeStock(g, material, result.consumed);
   else if (target.refund !== false) addStock(g, material, 1);
   if (naturalRock) noteMining(g.professions);

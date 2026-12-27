@@ -14,7 +14,8 @@ import { extraTrees } from './trees.js';
 import { remainingLives, attackPower, burrow, quake } from './abilities.js';
 import { generateMap } from './generator.js';
 import { createGrid, restore as restoreGrid, serialize as serializeGrid, CELL } from './grid.js';
-import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked } from './terrain.js';
+import { nearbyDoor, toggleDoor } from './house.js';
+import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked, walkGround, ladderAtHero } from './terrain.js';
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
 import { SPAWN, BEACON, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
@@ -54,6 +55,7 @@ export const awakeningDuration = 5;
 const sparkLife = 0.8;
 const sparkCost = 1;
 const names = {
+  openDoor:'E · Открыть дверь', closeDoor:'E · Закрыть дверь',
   tree: 'Рубить',
   ore: 'Добывать',
   home: 'Отдохнуть',
@@ -106,6 +108,7 @@ function makeHero(species) {
     vx: 0,
     vy: 0,
     grounded: true,
+    climbing: false,
     stride: 0,
     action: null,
     land: 0,
@@ -319,7 +322,7 @@ export function useFurnishing(g,source,destination) {
       destination.item!=='teleporter') return false;
   const point=landing(g,destination);
   if (!point) return false;
-  Object.assign(g.h,point,{vx:0,vy:0,grounded:true,dash:0,wall:0,leap:null,highJump:false,
+  Object.assign(g.h,point,{vx:0,vy:0,grounded:true,climbing:false,dash:0,wall:0,leap:null,highJump:false,
     queue:0,action:null,buffer:0,coyote:0,knock:0});
   g.cam=limit(point.x-W/2,g.map.west,g.map.east-W);
   g.camY=cameraDepth(g,point.y);
@@ -405,6 +408,12 @@ export function promptFor(g, tool = -1) {
     candidate('workshop',site.x,site.y,18,site,rock?1:3);
   }
   if (tool === -1) {
+    const door = nearbyDoor(g);
+    if (door && (h.face === sign(door.x+CELL/2-h.x) || abs(door.x+CELL/2-h.x) <= 14)) {
+      const type = door.open ? 'closeDoor' : 'openDoor';
+      return {type,x:door.x+CELL/2,y:door.y+CELL,entity:door,slot:3,label:names[type]};
+    }
+    if (door) candidate(door.open ? 'closeDoor' : 'openDoor',door.x+CELL/2,door.y+CELL,24,door,3);
     if (!g.lit || !g.knowsSpark)
       candidate(g.lit ? 'learnSpark' : 'beacon', BEACON, ground(BEACON), 38, null, 3);
     else if (!g.knownRecipes.has('R157'))
@@ -593,6 +602,11 @@ function interact(g, h, a) {
   const { type, x, y, entity: n } = target;
   if (abs(h.x - x) > 46 || abs(y - h.y) > 39) return;
   switch (type) {
+    case 'openDoor':
+    case 'closeDoor':
+      if (toggleDoor(g,n)) sound(g,'click');
+      else tell(g,'Освободи проход');
+      return;
     case 'tree':
     case 'ore': {
       const woody = type === 'tree';
@@ -774,7 +788,16 @@ function tickPlayer(g, dt, input) {
     h.dash = max(0, h.dash - dt);
     if (h.dash === 0) h.vx = limit(h.vx, -140, 140);
   }
-  if (input.jump) h.buffer = 0.14;
+  const climbDirection = +!!input.down - +!!input.up;
+  const onLadder = ladderAtHero(g,h,!!input.down || h.climbing);
+  if (!onLadder) h.climbing = false;
+  if (onLadder && climbDirection && !h.dash && h.hurt < .16) h.climbing = true;
+  if (input.jump && !(input.up && onLadder)) {
+    if (h.climbing) h.coyote = .09;
+    h.buffer = .14;
+    h.climbing = false;
+  }
+  if (h.climbing) { h.buffer = 0; h.coyote = 0; }
   if (h.grounded) h.coyote = 0.09;
   h.coyote = max(0, h.coyote - dt);
   const wall = h.wall && !h.grounded && horizontal(g,h,h.x+h.wall)!==h.x+h.wall ? h.wall : 0;
@@ -824,7 +847,7 @@ function tickPlayer(g, dt, input) {
   }
   let nx = limit(h.x + (h.vx + h.knock) * dt, g.map.west + 12, g.map.east - 12);
   h.knock *= Math.exp(-dt * 9.5);
-  const freeX = horizontal(g, h, nx);
+  const freeX = walkGround(g,h,nx);
   h.wall=0;
   if (freeX !== nx) {
     if (h.species==='cat' && !h.grounded && !h.dash && dir===sign(nx-h.x) && h.vy>=0 && !input.down)
@@ -844,10 +867,11 @@ function tickPlayer(g, dt, input) {
       if (dir && !a && !h.dash && h.x !== prevX) alertSlimes(g, h.x, h.y);
     }
   }
-  h.vy = h.wall ? 0 : h.vy + 696 * dt;
+  if (h.climbing && !ladderAtHero(g,h,true)) h.climbing = false;
+  h.vy = h.climbing ? climbDirection * 76 : h.wall ? 0 : h.vy + 696 * dt;
   let old = h.y;
   const nextY = old + h.vy * dt;
-  let bottom = vertical(g, h, nextY);
+  let bottom = vertical(g,h,nextY,6,32,g.drop>0);
   h.y = nextY;
   if (h.vy < 0 && nextY <= bottom) {
     h.y = bottom;
