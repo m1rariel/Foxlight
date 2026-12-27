@@ -1,3 +1,5 @@
+import { machines, machineNames } from './machines.js';
+import { transportFloor } from './transport.js';
 import { CELL } from './grid.js';
 import { doorAt, setDoorOpen } from './house.js';
 import { minutesAt } from './calendar.js';
@@ -7,9 +9,10 @@ export { paintCircuitWorld } from './circuit-art.js';
 
 const tools = {
   lever:'Рычаг', switch:'Тумблер', button:'Кнопка', motion:'Движение', pressure:'Плита',
-  time:'Время', timer:'Таймер', and:'И', or:'ИЛИ', not:'НЕ', wire:'Провод',
+  time:'Время', timer:'Таймер', ...machineNames, and:'И', or:'ИЛИ', not:'НЕ', wire:'Провод',
 };
 const ports = {and:2, or:2, not:1, timer:1, door:1};
+const terminal = n => n.kind==='door' || !!machines[n.kind];
 const manual = n => ['lever','switch','button'].includes(n.kind);
 const maxNodes = 128;
 const settings={motion:[1,6,3],time:[0,1439,1080],timer:[1,60,5],button:[1,10,2]};
@@ -47,13 +50,14 @@ function node({x,y,kind,value,on,elapsed}) {
 
 // Only explicit endpoints join. Crossing wires never merge, even within one colour.
 function connect(c,from,to,color) {
-  if (!from || !to || from.kind==='door' || !Number.isInteger(color) || color<0 || color>2)
+  if (!from || !to || terminal(from) || !Number.isInteger(color) || color<0 || color>2)
     return 'Выбери источник';
   // Both clicks are within three cells of the player. A door also accepts its top half.
   if (Math.hypot(from.x-to.x,from.y-to.y)>7*CELL) return 'Слишком далеко';
   const inputs=c.links.filter(l=>l.to===to);
-  if (!ports[to.kind]) return 'Нужен вход логики, таймера или двери';
-  if (inputs.length>=ports[to.kind] || inputs.some(l=>l.from===from)) return 'Вход занят';
+  const capacity=machines[to.kind]?1:ports[to.kind];
+  if (!capacity) return 'Нужен вход логики, таймера, механизма или двери';
+  if (inputs.length>=capacity || inputs.some(l=>l.from===from)) return 'Вход занят';
   const upstream=new Set([from]);
   for (const current of upstream) {
     if (current===to) return 'Петля в схеме';
@@ -85,6 +89,13 @@ export function restoreCircuit(g,save) {
       if (doorAt(g,raw.x,raw.y)?.y!==raw.y) return;
     } else if (typeof raw.kind!=='string' || !Object.hasOwn(tools,raw.kind) || raw.kind==='wire') return;
     const n=node(raw);
+    const machine=machines[n.kind];
+    if (machine) {
+      // Preserve the input level so loading a powered machine never repeats a command.
+      n.on=raw.on===true;
+      const error=machine.init(g,n,raw);
+      if (typeof error==='string' && error) return;
+    }
     c.nodes.push(n);
     return n;
   });
@@ -92,6 +103,9 @@ export function restoreCircuit(g,save) {
     if (Number.isInteger(l?.from) && Number.isInteger(l.to)) connect(c,nodes[l.from],nodes[l.to],l.color);
   }
   prune(g,false);
+  // Terrain is restored before moving platforms. Sample pressure only once
+  // the platform under the hero can also support their feet.
+  if (transportFloor(g,g.h,g.h.y)===g.h.y) g.h.grounded=true;
   tickCircuit(g,0);
 }
 
@@ -100,12 +114,21 @@ export function circuitDelta(g) {
   if (!c?.nodes.length) return {};
   const index=new Map(c.nodes.map((n,i)=>[n,i]));
   return {circuit:{
-    nodes:c.nodes.map(n=>({...n})),
+    nodes:c.nodes.map(n=>({...n,
+      ...(n.rules && {rules:n.rules.map(rule=>({...rule}))}),
+      ...(n.cargo && {cargo:{...n.cargo}}),
+    })),
     links:c.links.map(l=>({from:index.get(l.from),to:index.get(l.to),color:l.color})),
   }};
 }
 
 function signal(g,n,inputs,dt) {
+  const machine=machines[n.kind];
+  if (machine) {
+    const powered=inputs[0]===true;
+    machine.update(g,n,powered,dt);
+    return powered;
+  }
   const h=g.h;
   switch (n.kind) {
     case 'motion': return Math.hypot(n.x+8-h.x,n.y+8-(h.y-16))<=n.value*CELL;
@@ -145,7 +168,11 @@ export function tickCircuit(g,dt) {
     }
     return n.on;
   }
-  for (const n of c.nodes) read(n);
+  // Read sensors before transport moves the hero. Water runs last so a
+  // simultaneous harvest never spends water on a cleared bed.
+  for (const n of c.nodes) if (!terminal(n)) read(n);
+  for (const n of c.nodes) if (terminal(n) && n.kind!=='water') read(n);
+  for (const n of c.nodes) if (n.kind==='water') read(n);
 }
 
 export function circuitPrompt(g) {
@@ -192,11 +219,11 @@ function circuitCell(g,app,x,y) {
 function wire(g,state,n,door) {
   const c=g.circuit;
   if (!state.from) {
-    if (!n || n.kind==='door') return 'Сначала выбери источник';
+    if (!n || terminal(n)) return 'Сначала выбери источник';
     state.from=n;
     return '';
   }
-  if (!n && !door) return 'Выбери дверь, таймер или логику';
+  if (!n && !door) return 'Выбери механизм, дверь, таймер или логику';
   if (!n && c.nodes.length>=maxNodes) return 'Достигнут предел устройств';
   const to=n ?? node({...door,kind:'door'});
   const {from,color}=state;
@@ -223,7 +250,10 @@ export function clickCircuit(g,app,x,y,secondary,hitId) {
     Object.assign(s,{color:Number(hitId.at(-1)),tool:'wire',selected:null});
   } else if (hitId) {
     const n=s.selected;
-    if (n && ['minus','plus','hourMinus','hourPlus'].includes(hitId)) {
+    if (n && machines[n.kind] && hitId.startsWith('machine:')) {
+      const machine=machines[n.kind], id=hitId.slice(8);
+      if (machine.actions(g,n).some(a=>a.id===id)) s.hint=machine.configure(g,n,id) || '';
+    } else if (n && ['minus','plus','hourMinus','hourPlus'].includes(hitId)) {
       const step={minus:-1,plus:1,hourMinus:-60,hourPlus:60}[hitId];
       if (settings[n.kind]) {
         const [min,max]=settings[n.kind];
@@ -238,6 +268,11 @@ export function clickCircuit(g,app,x,y,secondary,hitId) {
     else if (secondary) {
       s.selected=null;
       if (n) {
+        const error=machines[n.kind]?.remove?.(g,n);
+        if (typeof error==='string' && error) {
+          s.hint=error;
+          return false;
+        }
         c.links=c.links.filter(l=>l.from!==n && l.to!==n);
         if (n.kind!=='door') c.nodes.splice(c.nodes.indexOf(n),1);
         prune(g);
@@ -248,8 +283,13 @@ export function clickCircuit(g,app,x,y,secondary,hitId) {
       if (door) s.hint='Подключи провод от источника к двери';
     } else if (c.nodes.length>=maxNodes) s.hint='Достигнут предел устройств';
     else {
-      s.selected=node({...cell,kind:s.tool});
-      c.nodes.push(s.selected);
+      const next=node({...cell,kind:s.tool});
+      const error=machines[next.kind]?.init(g,next,{});
+      if (typeof error==='string' && error) s.hint=error;
+      else {
+        s.selected=next;
+        c.nodes.push(next);
+      }
     }
   }
   tickCircuit(g,0);
