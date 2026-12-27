@@ -41,6 +41,7 @@ import { runSpeed, strideLength, shellDamage } from './mob-tactics.js';
 import { ambushReady, healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
 import { checkProgress, dropAhead } from './mob-navigation.js';
 import { hop, takeoff, flight, planHop } from './slime-motion.js';
+import { restoreScribe, scribeDelta, scribePrompt, useScribe } from './scribe-ruins.js';
 import { isStationKit } from './workshop.js';
 import { updateAutumnPatch, workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
 import { wispLimit, restoreFox, saveFox, leaveDecoy, tickDecoys, lureView, saveFromDefeat } from './fox-magic.js';
@@ -378,6 +379,7 @@ export function createGame(save, species, spec, rules) {
   restoreTrials(g,g.used ? save : null);
   restorePortal(g,g.used ? save : null);
   loadCaveLife(g,g.used ? save : null);
+  restoreScribe(g,g.used ? save : null);
   restoreBlueprint(g,g.used ? save : null);
   resetSelection(g);
   g.fires = fires;
@@ -452,6 +454,7 @@ export function snapshot(g) {
     ...decorDelta(g),
     ...saveFox(g),
     ...blueprintDelta(g),
+    ...scribeDelta(g),
     ...recipeDelta(g),
     ...(g.modelLadder && {modelLadder:true}),
     ...workshopDelta(g),
@@ -556,6 +559,8 @@ export function promptFor(g, tool = -1) {
     candidate('carpenter',carpenter.x,carpenter.y,19,null,3);
     candidate('home', 109, ground(109), 23, null, 4);
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
+    const scribe=scribePrompt(g);
+    if (scribe && abs(h.x-scribe.x)<=dist) return scribe;
   }
   return best;
 }
@@ -949,6 +954,9 @@ function interact(g, h, a) {
       if (here?.type==='villageTrade' && here.entity.role===n.role) g.openVillageTrade=n.role;
       break;
     }
+    case 'scribe':
+      tell(g,useScribe(g,n),3);
+      return;
     case 'blueprint':
       if (learnRecipe(g,'R153')) tell(g,'Чертёж изучен · Мощение');
       break;

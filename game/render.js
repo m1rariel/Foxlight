@@ -1,4 +1,5 @@
 import { paintAbandonedWorkshop } from './abandoned-workshop.js';
+import { paintScribe } from './scribe-ruins.js';
 import { paintVillageBackdrop } from './village-art.js';
 import { drawDisguise, drawMimic } from './desert-mimic.js';
 import { drawHunter } from './frost-hunters.js';
@@ -185,6 +186,7 @@ export function renderer() {
     drawFlora(b,g,cam);
     drawMarsh(b,g,cam);
     paintDiscoveries(b, g, cam);
+    paintScribe(b,g,cam);
     drawVillageSellers(b,g,cam);
     for (const chest of g.chests) {
       const x = round(chest.x - cam), y = round(chest.y);
