@@ -2,6 +2,7 @@ import { drawMirrorLedge, drawMirrorMagic } from './boss-mirror-art.js';
 import { drawBoss, drawRealm } from './boss-art.js';
 import { drawBossExit } from './boss-exit-art.js';
 import { drawBossLight } from './boss-portrait-light.js';
+import { drawAltarPortrait } from './boss-portrait.js';
 import { drawArrow } from './arrow-art.js';
 import { altar, bossX, bossMax, copies, plantX, arenaFloor, lavaY, frostPatch } from './boss-fight.js';
 import { drawBossAttack, drawHealingPlant } from './boss-attack-art.js';
@@ -15,7 +16,10 @@ export function drawArena(b,g,s,withHealth=true,flashes=true,cx=Math.floor(b.w/2
   b.r(plinth-8,floor-18,17,18,'453955');
   b.r(plinth-12,floor-22,25,6,'a77e6c');
   b.r(plinth-12,floor-22,25,2,'ffe7a3');
-  if(!g.bossWins.has(id)){
+  if(g.bossRematchWins?.has(id)){
+    drawAltarPortrait(b,id,plinth,floor-22);
+    b.r(plinth-12,floor-22,25,2,'ffe7a3');
+  }else if(!g.bossWins.has(id)){
     b.glow(plinth,floor-30,26,'ff8852',.55);
     b.star(plinth,floor-31+Math.sin(t*4)*2,6,'ffc884');
   }
@@ -73,6 +77,6 @@ export function drawBossHealth(b,m,bars=true) {
   const cx=Math.floor(b.w/2),phase=m.phase;
   if(bars)b.r(cx-92,48,184,7,'251729');
   const maxHp=m.maxHp??bossMax;
-  if(bars)b.r(cx-90,50,Math.round(180*Math.min(1,m.hp/maxHp)),3,phase===2?'ff8756':'ec6474');
-  text(b,'Фаза '+phase+' · '+m.hp+'/'+maxHp,cx,59,'fff1c8',.5,1,2);
+  if(bars)b.r(cx-90,50,Math.round(180*Math.min(1,m.hp/maxHp)),3,m.enhanced?'efb949':phase===2?'ff8756':'ec6474');
+  text(b,'Фаза '+phase+' · '+m.hp+'/'+maxHp,cx,59,m.enhanced?'ffdc85':'fff1c8',.5,1,2);
 }

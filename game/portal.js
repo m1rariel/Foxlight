@@ -38,6 +38,7 @@ export function returnLanding(g,site) {
 
 export function restorePortal(g,save) {
   g.bossWins=new Set(Array.isArray(save?.bossWins)?save.bossWins.filter(id=>Object.hasOwn(bossNames,id)):[]);
+  g.bossRematchWins=new Set(Array.isArray(save?.bossRematchWins)?save.bossRematchWins.filter(id=>g.bossWins.has(id)):[]);
   const cache=g.recipeSites.cache;
   if(!cache || !(g.mapSpec?.generatorVersion>=8) || save && !save.greenPortal) return;
   const x=Math.floor(cache.x/CELL)*CELL+72;
@@ -60,7 +61,7 @@ export function restorePortal(g,save) {
         g.expedition.slide=Math.max(-147,Math.min(147,data.inside.slide));
       if(portal?.biome==='frost' && Number.isFinite(data.inside.iceVx))
         g.expedition.iceVx=Math.max(-400,Math.min(400,data.inside.iceVx));
-      if(portal && !g.bossWins.has(portal.biome))restoreFight(g.expedition,data.inside.boss,g);
+      if(portal)restoreFight(g.expedition,data.inside.boss,g);
     }
 }
 
@@ -71,7 +72,9 @@ export function portalDelta(g) {
     ...(s.portal.biome==='frost' && {iceVx:s.iceVx??0}),y:s.y,vy:s.vy,progress:s.progress,roomSeen:s.roomSeen,
     grounded:s.grounded,dropTime:s.dropTime,contactType:s.contactType,fluidDelay:s.fluidDelay,
     id:gateId(s.portal),boss:s.boss?{...s.boss}:undefined};
-  return {...(g.bossWins.size && {bossWins:[...g.bossWins]}),...(g.gates.length && {gates:g.gates.map(p=>({...p})),forestWins:g.forestWins}),
+  return {...(g.bossWins.size && {bossWins:[...g.bossWins]}),
+    ...(g.bossRematchWins.size && {bossRematchWins:[...g.bossRematchWins]}),
+    ...(g.gates.length && {gates:g.gates.map(p=>({...p})),forestWins:g.forestWins}),
     greenPortal:{claimed:g.greenPortal.claimed,...(s && {inside})}};
 }
 
