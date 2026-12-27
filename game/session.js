@@ -6,7 +6,7 @@ import { openBlueprint, clickBlueprint } from './blueprint.js';
 import { stationNames } from './workshop.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
-import { chestName, nearbyChests } from './chests.js';
+import { chestName, nearbyChests, personalChest } from './chests.js';
 import { workbenchInRange } from './craft.js';
 import { bucketAt, buckets } from './buckets.js';
 import { decorAt, furnishings, plumbingParts, signText, colors, textures } from './decor.js';
@@ -15,7 +15,7 @@ import { buildingMaterials } from './materials.js';
 import { houseParts } from './house.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
-import { furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip } from './world.js';
+import { furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip, tell } from './world.js';
 import { renderer } from './render.js';
 import { includes } from './ui.js';
 import { characters } from './characters.js';
@@ -142,6 +142,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (previous==='village-trade') delete app.villageTrade;
     clear();
     if (previous === 'pack' && mode !== 'pack') {
+      app.remoteChest = false;
       app.packSelection = null;
       if (app.chestCraft) {
         markRecipesRead(game, app);
@@ -550,6 +551,18 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (app.mode === 'play' && packKey) {
       start();
       ui('pack');
+      return true;
+    }
+    if (k === 'KeyR' && app.mode === 'play' && game.h.species === 'raccoon') {
+      start();
+      const chest = personalChest(game);
+      if (chest) {
+        ui('pack');
+        app.remoteChest = app.directStorage = app.chestOpen = true;
+        app.chestId = chest.id;
+      } else if (!game.chests.some(c => c.personal)) {
+        tell(game,'Открой сундук рядом и выбери Назначить R',3);
+      }
       return true;
     }
     if (k === 'KeyR') {
