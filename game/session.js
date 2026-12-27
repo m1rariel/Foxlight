@@ -612,6 +612,8 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       }
     }
     if (app.mode === 'play') {
+      game.viewWidth = width;
+      game.viewHeight = height;
       const alreadyLearned = game.knowsSpark;
       carry += delta;
       timer += delta;

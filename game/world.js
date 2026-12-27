@@ -1,3 +1,9 @@
+import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
+import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
+import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
+import { mobStats, tickMob } from './mob-ai.js';
+import { healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
+import { checkProgress, dropAhead } from './mob-navigation.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
@@ -19,7 +25,7 @@ import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked 
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
 import { SPAWN, BEACON, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
-import { dashCost, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, spend } from './vitals.js';
+import { dashCost, heartHP, loadAbilityReserves, maxVitals, recoverMana, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
   createProfessions,
@@ -112,6 +118,9 @@ function makeHero(species) {
     land: 0,
     hurt: 0,
     inv: 0,
+    stun: 0,
+    stunGuard: 0,
+    conditions: null,
     tool: 0,
     shadow: 0,
     ambush: false,
@@ -193,6 +202,7 @@ export function createGame(save, species, spec) {
   const legacy = save?.version === 1 && !generated && (save.grid === undefined || readableGrid);
   const sane = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
   if (legacy || save?.version === 2 && generated && readableGrid) {
+    const hp = savedHealth(save);
     const valid = (xs, n, a, b) => Array.isArray(xs) && xs.length === n && xs.every((x) => sane(x, a, b));
     if (
       Array.isArray(save.bag) && readableInventory(save) &&
@@ -201,7 +211,7 @@ export function createGame(save, species, spec) {
       save.bag.every((v) => sane(v, 0, maxResourceCount)) &&
       valid(save.crops, 3, -1, growth) &&
       sane(save.x, g.map.west + 12, g.map.east - 12) &&
-      sane(save.hp, 1, maxVitals.hp) &&
+      hp !== null &&
       sane(save.clock, 0, 1e9) &&
       sane(save.fruit, 0, maxResourceCount)
     ) {
@@ -221,7 +231,8 @@ export function createGame(save, species, spec) {
       if (Number.isInteger(save.chestKits) && sane(save.chestKits,0,maxResourceCount)) g.chestKits = save.chestKits;
       g.clock = save.clock;
       hero.species = characterFor(save.species).id;
-      hero.hp = save.hp;
+      hero.hp = hp;
+      hero.conditions = copyConditions(save.conditions);
       if (hero.species==='cat') g.lives=remainingLives(save.lives);
       loadAbilityReserves(hero, save);
       hero.x = save.x;
@@ -290,7 +301,9 @@ export function createGame(save, species, spec) {
   g.fires = fires;
   loadMaterials(g);
   resetSelection(g);
-  for (const m of g.slimes) settleSlime(g, m);
+  g.fires = fires;
+  startEncounters(g, save);
+  if (!g.encounters) for (const m of g.slimes) settleSlime(g, m);
   return g;
 }
 function savedDrop({x,y,coin,spark}) {
@@ -355,6 +368,8 @@ export function snapshot(g) {
     ...(g.rareOre ? { rareOre: g.rareOre } : {}),
     ...(g.ore ? { ore: g.ore } : {}),
     hp: h.hp || maxVitals.hp,
+    hpUnit: 'hp',
+    ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     mana: h.hp > 0 ? h.mana : maxVitals.mana,
     manaRecovery: h.hp > 0 ? h.manaRecovery : 0,
     stamina: h.hp > 0 ? h.stamina : maxVitals.stamina,
@@ -369,7 +384,7 @@ export function snapshot(g) {
     cropKeys: g.cropKeys.slice(),
     timers: g.nodes.filter(n=>!n.style).map(n=>n.respawn),
     treeTimers: Object.fromEntries(g.nodes.filter(n=>n.style && n.respawn>0).map(n=>[n.x,n.respawn])),
-    slimes: g.slimes.map((m) => max(0, m.respawn)),
+    ...(g.encounters ? {encounters:saveEncounters(g)} : {slimes:g.slimes.map(m=>max(0,m.respawn))}),
   };
 }
 export const ready = (g) =>
@@ -456,31 +471,41 @@ function gain(g, id, x, y) {
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
   return true;
 }
-function damageSlime(g, m, y, dir, power) {
+function damageMob(g, m, y, dir, power) {
   m.hitAt = g.t;
   m.hp -= power;
+  if (strikePoise(m,mobStats[m.id]) && (!m.id || m.id==='slime')) {
+    // Cancel the jump without moving the physical body to its animation anchor.
+    m.y-=hop(m);
+    m.phase=0;
+    m.jumpClip=null;
+  }
   fx(g, 'hit', m.x, y + 6, dir);
   sound(g, 'hit');
   number(g, m.x, y - 28, '-'+power, 'fff7e2');
   if (m.hp <= 0) {
     m.respawn = 24;
     fx(g, 'poof', m.x, y);
-    const spark = !gain(g, 'spark', m.x, y);
+    recordDefeat(g,m,y);
+    const spark = (!m.id || m.id==='slime') && !gain(g, 'spark', m.x, y);
+    if (mobStats[m.id]?.heavy) g.coinDrops.push({x:m.x-5,y,vy:0});
     g.coinDrops.push({x:m.x, y, vy:0, ...(spark && {spark:true})});
     chips(g, m.x, y - 13, ['9cfdf8', 'ffc644', 'ec89ff'], 15);
   }
 }
-function hurtSlimes(g, h, power) {
+function hurtMobs(g, h, power) {
   for (const m of g.slimes) {
     if (m.respawn > 0) continue;
     const d = (m.x - h.x) * h.face,
       y = m.y - hop(m);
     if (d < -13 || d > 59 || abs(y - 10 - (h.y - 17)) > 31) continue;
-    m.knock = h.face * 129;
-    m.hurt = 0.23;
+    if (vulnerable(m,mobStats[m.id])) {
+      m.knock = h.face * 129;
+      m.hurt = 0.23;
+    }
     g.shake = 0.115;
     g.stop = 0.061;
-    damageSlime(g, m, y, h.face, power);
+    damageMob(g, m, y, h.face, power);
   }
 }
 function castSpark(g, { x: aimX, y: aimY }) {
@@ -542,7 +567,7 @@ function tickSparks(g, dt) {
     }
     if (crossesGround(g, spark, impact)) return false;
     if (hit) {
-      damageSlime(g, hit, hitY, sign(spark.dx) || 1, spark.power);
+      damageMob(g, hit, hitY, sign(spark.dx) || 1, spark.power);
       return false;
     }
     spark.x += spark.dx * distance;
@@ -571,18 +596,18 @@ function interact(g, h, a) {
     if (result.refund !== false || place) number(g, x + CELL / 2, y - 6, (place ? '-1 ' : '+1 ') + itemName(material));
     fx(g, 'chip', x + CELL / 2, y + CELL / 2, h.face);
     sound(g, 'mine');
-    if (!place) alertSlimes(g, x + CELL / 2, y + CELL / 2);
+    if (!place) alertMobs(g, x + CELL / 2, y + CELL / 2);
     return;
   }
   if (a.tool === 0) {
-    hurtSlimes(g, h, a.power);
+    hurtMobs(g, h, a.power);
     return;
   }
   if (!target) {
     if (a.tool === 4) {
       if (h.hp === maxVitals.hp) tell(g, 'Здоровье полное');
       else if (removeStock(g, 'apple', 1)) {
-        h.hp = min(maxVitals.hp, h.hp + 2);
+        h.hp = min(maxVitals.hp, h.hp + 2 * heartHP);
         sound(g, 'eat');
         fx(g, 'loot', h.x, h.y);
       } else tell(g, 'Нет яблок');
@@ -734,6 +759,7 @@ function fly(g, dt, input) {
   const {h,map} = g;
   const dx = +!!input.right - +!!input.left;
   const dy = +!!input.down - +!!input.jump;
+  g.noclip.dx = dx;
   const distance = 320 * dt / (Math.hypot(dx,dy) || 1);
   if (dx) h.face = dx;
   h.x = limit(h.x + dx * distance, map.west + 12, map.east - 12);
@@ -759,7 +785,7 @@ function tickPlayer(g, dt, input) {
   g.drop = max(0, g.drop - dt);
   h.land = max(0, h.land - dt);
   h.hurt = max(0, h.hurt - dt);
-  h.inv = max(0, h.inv - dt);
+  h.inv = h.inv <= dt + 1e-9 ? 0 : h.inv - dt;
   if (h.dash > 0) {
     h.dash = max(0, h.dash - dt);
     if (h.dash === 0) h.vx = limit(h.vx, -140, 140);
@@ -795,7 +821,7 @@ function tickPlayer(g, dt, input) {
   const a = h.action;
   if (a) {
     const was = a.t;
-    a.t += dt;
+    a.t += a.tool === 0 ? dt * attackRate(h) : dt;
     if (a.tool === 0 && was < 0.12 && a.t >= 0.12) {
       fx(g, 'slash', h.x, h.y + 5, h.face);
       sound(g, 'swing');
@@ -810,7 +836,7 @@ function tickPlayer(g, dt, input) {
   const speed = dir * (swimming ? .62 : 1) * (a ? (a.tool === 0 ? 78 : 39) : 140);
   if (h.dash > 0) h.vx = h.face * dashSpeed;
   else {
-    h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
+    h.vx += limit(speed * movementRate(h) - h.vx, -accel * dt, accel * dt);
     if (h.hurt > 0.14) h.vx = 0;
   }
   let nx = limit(h.x + (h.vx + h.knock) * dt, g.map.west + 12, g.map.east - 12);
@@ -832,7 +858,7 @@ function tickPlayer(g, dt, input) {
     if (last !== Math.floor(h.stride * 2)) {
       chips(g, h.x - h.face * 4, h.y - 1, ['fbdb96', 'bfb13b'], 3, 24);
       sound(g, 'step');
-      if (dir && !a && !h.dash && h.x !== prevX) alertSlimes(g, h.x, h.y);
+      if (dir && !a && !h.dash && h.x !== prevX) alertMobs(g, h.x, h.y);
     }
   }
   h.vy = h.wall ? 0 : swimming ? min(54,h.vy+390*dt) : h.vy+696*dt;
@@ -855,7 +881,7 @@ function tickPlayer(g, dt, input) {
     if (!h.grounded && h.vy > 135) {
       chips(g, h.x, h.y - 2, ['f4dba3', 'cad049', 'db9753'], 10, 52);
       sound(g, 'land');
-      alertSlimes(g, h.x, bottom);
+      alertMobs(g, h.x, bottom);
       h.land = 0.14;
     }
     h.y = bottom;
@@ -878,15 +904,16 @@ function tickPlayer(g, dt, input) {
 const slimeWidth = 12, slimeHeight = 17;
 const slimeGravity = 8 * 18 / (flight * flight);
 function canSenseHero(g, m) {
-  return !g.noclip && g.h.shadow <= 0 && (g.h.x > 270 || m.home < 0);
+  return !g.noclip && g.h.shadow <= 0 && (g.h.x > 270 || (m.home < 0 && g.h.x < 0));
 }
 
 // Listen only at the instant of impact. Remember the source, not a moving hero.
-function alertSlimes(g, x, y) {
+function alertMobs(g, x, y) {
   for (const m of g.slimes) {
     if (m.respawn > 0 || !canSenseHero(g, m)) continue;
+    if (m.id && m.id !== 'slime' && mobStats[m.id]?.sense !== 'sound') continue;
     if (Math.hypot(x - m.x, y - (m.y - hop(m))) <= 8 * CELL)
-      m.heard = {x, until: g.t + 1.8};
+      m.heard = {x, y, until: g.t + 1.8};
   }
 }
 
@@ -900,6 +927,9 @@ function wallAhead(g, body, dir) {
 }
 
 function settleSlime(g, m) {
+  m.stun=m.stunGuard=m.poiseDamage=0;
+  m.perception = null;
+  m.progress = null;
   m.heard = null;
   m.waiting = false;
   m.jumpClip = null;
@@ -934,7 +964,12 @@ function tickDrops(g, dt) {
   });
 }
 
-function tickMobs(g, dt) {
+// Check sight from the top of the jumping slime, above a single step.
+function slimeSight(g,m) {
+  return mobLineOfSight(g,m.x,m.y-hop(m)-slimeHeight,g.h.x,g.h.y-slimeHeight);
+}
+
+function tickMobs(g, dt, night) {
   const h = g.h;
   for (let m of g.slimes) {
     if (m.respawn > 0) {
@@ -945,21 +980,49 @@ function tickMobs(g, dt) {
       }
       continue;
     }
+    if (m.hp<=0) continue;
+    const stunned=m.freeze>0 || m.stun>0;
+    if (m.id && m.id!=='slime') {
+      const attack=tickMob(g,m,dt,night);
+      if (!stunned) hitHero(g,m,attack);
+      continue;
+    }
     const previousPhase = m.phase;
     const body = { x: m.x, y: m.y - hop(m) };
-    const stunned=m.freeze>0;
     m.freeze=max(0,m.freeze-dt);
-    if (!stunned) m.phase = mod(m.phase + dt, 1.8);
     m.hurt = max(0, m.hurt - dt);
     const dx = h.x - m.x;
-    const visible = canSenseHero(g, m);
-    const awake = visible && abs(dx) < 94 && abs(h.x - m.home) < 148;
+    const sense = updateMobPerception(g,m,dt,night,{lineOfSight:slimeSight,feetY:body.y});
+    const awake = sense.visible;
+    // Night shortens preparation only. The physical jump keeps its duration.
+    const preparing = awake && m.grounded && m.phase <= takeoff;
+    if (!stunned) m.phase = mod(m.phase + (preparing ? dt / sense.reaction : dt), 1.8);
     const repelled = g.lit && abs(m.x - BEACON) < 82;
-    if (!visible || repelled || awake || g.t >= m.heard?.until) m.heard = null;
-    const target = awake ? h.x : m.heard?.x ?? m.home;
+    if (repelled || awake) m.heard = null;
+    healMobOutOfCombat(m,dt,3);
+    // A roaming slime chooses a jump before takeoff. The beacon tutorial
+    // and old fixed encounters keep their original idle behaviour.
+    const withdrawing = m.perception.withdraw > 0;
+    const patrol = m.patrolDir && !withdrawing && !sense.engaged && !sense.returning && !m.heard;
+    if (patrol && !repelled && m.grounded && m.phase<=takeoff) {
+      const next=m.x+m.patrolDir*24;
+      if (Math.abs(next-m.home)>9*CELL || (m.home<0 && next>-slimeWidth) ||
+          (m.home>=0 && next<270+slimeWidth) || wallAhead(g,body,m.patrolDir) ||
+          (g.lit && Math.abs(next-BEACON)<96)) m.patrolDir*=-1;
+    }
+    const target = withdrawing ? m.perception.shelterX :
+      sense.engaged ? sense.targetX : patrol ? m.home+m.patrolDir*9*CELL : m.home;
     const direction = awake || abs(target - m.x) > 7 ? sign(target - m.x) : 0;
-    if (m.grounded && previousPhase <= takeoff)
-      m.waiting = !repelled && wallAhead(g, body, direction);
+    if (m.grounded && previousPhase <= takeoff) {
+      const reach = (awake ? 76 : 36) * flight;
+      const landing = { x:body.x + direction*(reach-slimeWidth), y:body.y };
+      m.waiting = !repelled && (wallAhead(g,body,direction) ||
+        (direction!==0 && dropAhead(g,landing,direction)));
+      if (patrol && m.waiting) m.patrolDir*=-1;
+    }
+    if (awake && (m.waiting || abs(dx)<8 && h.y<body.y-34))
+      checkProgress(m,dt,target,sense.targetY);
+    else m.progress=null;
     m.warning = awake && !m.waiting && !repelled && !stunned && m.grounded && m.phase <= takeoff;
     if (m.phase < previousPhase) m.jumpClip = null;
     if (stunned) m.dir=0;
@@ -970,7 +1033,10 @@ function tickMobs(g, dt) {
       m.dir = direction;
     }
     if (!m.waiting && m.phase > takeoff && m.phase < takeoff + flight && m.hurt <= 0) m.x += m.dir * dt * (awake ? 76 : 36);
-    m.x = limit(m.x + m.knock * dt, m.home === 354 ? 285 : m.home - 164, m.home + 164);
+    // Perception controls the chase distance. Only the protected home is a hard boundary.
+    m.x += m.knock * dt;
+    if (m.home > 270) m.x = max(m.x, 270 + slimeWidth);
+    if (m.home < 0) m.x = min(m.x, -slimeWidth);
     m.x = horizontal(g, body, limit(m.x, g.map.west + slimeWidth, g.map.east - slimeWidth), slimeWidth, slimeHeight);
     body.x = m.x;
     m.knock *= Math.exp(-dt * 8.6);
@@ -995,42 +1061,58 @@ function tickMobs(g, dt) {
     m.grounded = landed;
     m.y = feet + hop(m);
     if (landed || m.phase >= takeoff + flight || m.phase <= takeoff) m.attacking = false;
-    if (!m.attacking || m.didHit) continue;
-    if (
-      g.noclip || stunned || h.shadow>0 || h.inv > 0 ||
-      h.dash > 0 ||
-      h.hurt > 0 ||
-      h.hp <= 0 ||
-      m.hurt > 0 ||
-      abs(dx) > 18 ||
-      h.y < m.y - hop(m) - 17 ||
-      h.y - 34 > m.y - hop(m)
-    )
-      continue;
-    if (h.action && h.action.tool === 0 && h.action.t < 0.23 && dx * h.face >= -8) continue;
-    m.didHit = true;
-    h.hp = max(0, h.hp - 1);
-    h.hurt = 0.27;
-    h.knock = (sign(dx) || 1) * 185;
-    h.vy = -100;
-    h.inv = 1.5;
-    h.action = null;
-    g.shake = 0.13;
-    sound(g, 'hurt');
-    chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
-    if (h.hp<=0 && h.species==='cat' && g.lives>0) {
-      h.hp=1;
-      g.lives--;
-      tell(g,'Девять жизней  ·  Осталось '+g.lives);
-    }
-    if (h.hp <= 0) {
-      g.respawn = 1.25;
-      h.vx = 0;
-      tell(g, 'Возвращение домой', 1.25);
-    }
+    const attack=m.attacking && !m.didHit && abs(h.x-m.x)<=18 &&
+      h.y>=feet-slimeHeight && h.y-34<=feet;
+    if (!stunned) hitHero(g,m,attack);
+  }
+}
+
+// Resolve one source once. Only the attack consumes its per-swing hit marker.
+// Touching a live body remains dangerous between swings and during recoil.
+function hitHero(g,m,attack) {
+  const h=g.h;
+  if (g.noclip || h.shadow>0 || h.inv>0 || h.dash>0 || h.hp<=0 ||
+      mobProtected(g,h.x) || mobProtected(g,m.x)) return;
+  const dx=h.x-m.x, feet=m.y-hop(m);
+  if (!attack && (abs(dx)>=6+slimeWidth || h.y<=feet-slimeHeight || h.y-32>=feet)) return;
+  const stats=mobStats[m.id];
+  const damage=(stats?.damage ?? 1)*heartHP;
+  h.hp=max(0,h.hp-incomingDamage(h, attack ? damage : max(1,damage/2)));
+  if (attack) {
+    m.didHit=true;
+    if ((m.id==='scorpion' && stats.action==='point') ||
+        (m.id==='centipede' && stats.action==='stretch')) applyCondition(h,'poison');
+    stunHero(h,stats);
+    h.hurt=0.27;
+    h.action=null;
+  }
+  // Integrated with the existing drag and gravity at 120 Hz: 17 or 40 px, 6.5 px up.
+  h.knock=(sign(dx) || -h.face)*(attack && stats?.heavy ? 365 : 155);
+  h.vy=-98;
+  h.grounded=false;
+  h.inv=0.7;
+  g.shake = 0.13;
+  sound(g, 'hurt');
+  chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
+  resolveDefeat(g);
+}
+function resolveDefeat(g) {
+  const h=g.h;
+  if (h.hp<=0 && h.species==='cat' && g.lives>0) {
+    h.hp=1;
+    g.lives--;
+    tell(g,'Девять жизней  ·  Осталось '+g.lives);
+  }
+  if (h.hp <= 0) {
+    g.respawn = 1.25;
+    h.conditions=null;
+    h.vx = 0;
+    tell(g, 'Возвращение домой', 1.25);
   }
 }
 export function tick(g, dt, input = {}) {
+  if (g.stop<=0 && g.respawn<=0) tickStun(g.h,dt);
+  if (g.h.stun>0 && !g.noclip) input={};
   if (g.h.shadow>0 && g.stop<=0) {
     g.h.shadow-=dt;
     if (g.h.shadow<1e-8) { g.h.shadow=0; g.h.ambush=false; }
@@ -1088,10 +1170,20 @@ export function tick(g, dt, input = {}) {
   }
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) g.crops[i] = min(growth, g.crops[i] + dt);
   recoverMana(g.h, dt);
+  for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.noclip) fly(g, dt, input);
-  else tickPlayer(g, dt, input);
+  else {
+    tickPlayer(g, dt, input);
+    const damage = tickConditions(g.h, dt);
+    if (damage) {
+      g.h.hp = max(0, g.h.hp - damage);
+      number(g, g.h.x, g.h.y - 37, '-' + damage, 'cc91ff');
+      resolveDefeat(g);
+    }
+  }
   if (g.sparks.length) tickSparks(g, dt);
-  tickMobs(g, dt);
+  const night = dark(g) >= 0.5;
+  tickMobs(g, dt, night);
   tickDrops(g, dt);
   for (let p of g.particles) {
     p.life -= dt;
@@ -1112,4 +1204,5 @@ export function tick(g, dt, input = {}) {
   // A long fall must not outrun the camera.
   g.camY = limit(g.camY + (depth - g.camY) * follow,
     limit(g.h.y - 214, g.map.top, g.map.bottom - H), min(g.map.bottom - H, g.h.y - 32));
+  tickEncounters(g,dt,night);
 }

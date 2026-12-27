@@ -1,3 +1,8 @@
+import { drawAfflictions } from './condition-art.js';
+import { swampBounds, swampHabitat } from './encounter-sites.js';
+import { solid } from './terrain.js';
+import { mobPose, mobStats } from './mob-ai.js';
+import { health } from './encounters.js';
 import { viewport } from './viewport.js';
 import { drawCreature } from './creature-art.js';
 import { slimePose } from './slime-motion.js';
@@ -13,12 +18,39 @@ import { blockTarget, vertical } from './terrain.js';
 import { Screen, W, H, abs, min, max, round, mod, sin, cos, limit, random } from './art.js';
 import { ground, makeSky, makeLand } from './valley.js';
 import { drawHero } from './hero.js';
-import { effect, drawProjectile } from './effects.js';
+import { effect, drawProjectile, drawStun } from './effects.js';
 import { paintGrove, paintObjects, paintRunes, beacon } from './props.js';
 import { awakeningAge, awakeningNight, drawAwakening } from './magic-art.js';
 import { hud } from './ui.js';
 import { text } from './type.js';
 import { hop, dark, fires } from './world.js';
+
+// The shallow marsh follows intact terrain. Its edges share the spawn labels.
+function drawMarsh(b,g,cam) {
+  if (!g.encounters) return;
+  const strip=swampBounds(g);
+  if (!strip) return;
+  for (let x=strip.left-64;x<strip.right+64;x+=16) {
+    const u=x-cam;
+    if (u < -20 || u > b.w+4) continue;
+    const type=swampHabitat(g,x), y=g.map.ground(x);
+    if (!type || !solid(g,x,y) || solid(g,x,y-1)) continue;
+    const bank=type==='bank';
+    b.r(u,y-1,16,3,bank?'64743b':'305a51');
+    b.r(u+2,y,6,1,bank?'a8a555':'71ac83');
+    if (type==='reeds') {
+      for (const i of [3,8,12]) {
+        const h=7+((x/16+i*7)%8);
+        b.r(u+i,y-h,1,h,'738d49');
+        b.r(u+i-1,y-h-3,2,5,'b77749');
+        b.line(u+i,y-2,u+i-3,y-6,'a0af58');
+      }
+    } else if (!bank) {
+      b.r(u+9,y-2,5,1,'98caaa');
+      b.oval(u+4,y-2,3,1,'84a056');
+    }
+  }
+}
 
 export function renderer() {
   const sky = makeSky(),
@@ -64,6 +96,7 @@ export function renderer() {
     drawTerrain(b, g, cam);
     drawWater(b,g,cam,drawFluid);
     drawFlora(b,g,cam);
+    drawMarsh(b,g,cam);
     paintDiscoveries(b, g, cam);
     drawDecor(b, g, cam);
     for (const bench of g.workbenches) {
@@ -135,17 +168,21 @@ export function renderer() {
     for (let m of g.slimes)
       if (abs(m.x - cam - width / 2) < width / 2 + 54) {
         const x = round(m.x - cam);
-        const pose = slimePose(m,g.t);
+        const pose = mobStats[m.id] && m.respawn<=0 && m.hurt<=0 ? mobPose(m,g.t) : slimePose(m,g.t);
         if (!pose) continue;
         const feet = round(m.y-hop(m));
-        if (m.respawn <= 0) b.oval(x, m.y, 12 - round(hop(m) * 0.22), 2, '3c2946');
-        drawCreature(b,'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
+        if (m.respawn <= 0 && !mobStats[m.id]?.fly) b.oval(x, m.y, 12 - round(hop(m) * 0.22), 2, '3c2946');
+        drawCreature(b,m.id || 'slime',pose.state,pose.seconds,x,feet,m.dir<0?-1:1,true);
         if (m.respawn > 0) continue;
         if (m.freeze>0) b.star(x,feet-32,4,'ffdd84');
-        if (m.hp < 3) {
+        drawStun(b,x,feet,m.stun,0.5,true);
+        const full = health(m.id);
+        if (m.hp < full) {
           const y = feet - 39;
           b.r(x - 12, y, 25, 5, '1c1834');
-          for (let i = 0; i < 3; i++) b.r(x - 11 + i * 8, y + 1, 7, 3, i < m.hp ? 'ff646f' : '643855');
+          for (let i=0;i<full;i++)
+            b.r(x-11+floorBar(i),y+1,floorBar(i+1)-floorBar(i)-1,3,i<m.hp?'ff646f':'643855');
+          function floorBar(i) { return Math.floor(i*24/full); }
         }
       }
     if (h.species==='rabbit') drawSenses(b,g,cam,hop);
@@ -159,6 +196,7 @@ export function renderer() {
         b.star(x+sin(a)*14,y-17+cos(a)*17,2,'d2a9fa');
       }
     } else if (h.inv <= 0 || h.hurt > 0.01 || mod(t, 0.12) > 0.036) drawHero(b, h, x, y, t);
+    drawStun(b,x,y,h.stun,0.4);
     for (const a of g.effects)
       effect(
         b,
@@ -197,6 +235,7 @@ export function renderer() {
         if (chest) text(b,chest.name,limit(chest.x-cam,60,width-60),max(chest.y-30,3-b.offsetY),'fff2c5',0.5,1,2);
       }
     }
+    drawAfflictions(b,h,x,y,t);
     b.offsetY = 0;
     if (g.respawn > 0) b.shade(0, 0, width, height, '301c40', 0.42);
     hud(b, g, cam, app);

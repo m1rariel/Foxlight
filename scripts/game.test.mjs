@@ -108,18 +108,20 @@ test('Damage, invulnerability window, revival and resources', () => {
     m = g.slimes[2];
   g.h.x = m.x;
   Object.assign(m,{phase:0.9,grounded:true,vy:0,y:ground(m.x)});
-  g.h.hp = 2;
+  g.h.hp = 40;
   g.bag[0] = 1;
   tick(g, STEP);
-  assert.equal(g.h.hp, 1);
+  assert.equal(g.h.hp, 20);
   advance(g, 0.2);
-  assert.equal(g.h.hp, 1);
-  // Meet the next attacking jump after immunity has expired.
+  assert.equal(g.h.hp, 20);
+  // Stay clear of body damage until the next attacking jump.
+  g.h.x=434;
   advance(g, 1.55);
+  for(let i=0;i<12 && m.phase<.9-STEP;i++) tick(g,STEP);
   Object.assign(g.h, {x:m.x,y:ground(m.x),vx:0,vy:0,knock:0});
   assert.equal(g.h.inv,0);
   advance(g, 1.36);
-  assert.equal(g.h.hp, 5);
+  assert.equal(g.h.hp, 100);
   assert.equal(g.h.x, SPAWN);
   assert.equal(g.bag[0], 1);
 });

@@ -86,8 +86,9 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   let g = createGame(undefined,'fox',spec);
   for (const r of RECIPES.slice(2)) assert.equal(fixtureInfo(g,r.output.item).known,false);
   // Only movement between sites is skipped. Use the actual tree timer, axe and ore cells.
-  stand(g,-67);
-  const tree=g.nodes.find(n=>n.kind==='tree' && n.x===-67);
+  // Wait out each regrowth at the tree inside the protected home area.
+  stand(g,32);
+  const tree=g.nodes.find(n=>n.kind==='tree' && n.x===32);
   for (let i=0;i<15;i++) {
     for(let n=0;tree.respawn>0 && n<54/STEP;n++) tick(g,STEP);
     for(let swing=0;swing<3;swing++) interact(g,'tree');
