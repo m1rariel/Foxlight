@@ -34,6 +34,17 @@ const sprites = {
     '.LLLLLLLw.',
     '..DDDDDD..',
   ],
+  sorter: [
+    '...GGGG...',
+    '...GIIG...',
+    '...GGGG...',
+    '....SS....',
+    '..SSSSSS..',
+    '.SS....SS.',
+    'LLLL..AAAA',
+    '.LL....AA.',
+    'g..g..w..w',
+  ],
 };
 
 const idle = {
