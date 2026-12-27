@@ -9,10 +9,10 @@ import { bowTool, selectedBow, durability } from './bow.js';
 import { onDisplay, spendArrow } from './inventory.js';
 import { updateGuard, defend } from './defense.js';
 import { walkingRate, dashCost, dashProtected, dashTime, shielded, spend } from './vitals.js';
+import { castAtMirror, mirrorLedge, restoreIceLances, restoreMirror, tickMirror } from './boss-mirror.js';
 import { rageRate, tickWolves, wolfHit, wolfHurt, wolfVictory } from './wolf-pack.js';
 import { attackRate, movementRate, incomingDamage } from './conditions.js';
 import { enemyHealth, enemyDamage } from './difficulty.js';
-import { castAtMirror, mirrorLedge, restoreIceLances, restoreMirror, tickMirror } from './boss-mirror.js';
 
 export const altar=-96, bossX=130, bossMax=18;
 export const copies=[-24,62], plantX=26;

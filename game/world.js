@@ -17,9 +17,10 @@ import { ORES } from './ore-veins.js';
 import { restoreTrials, trialDelta, observeSpell } from './spirit-trials.js';
 import { restoreMiniSites, resumeNearby, nearbySign, summonMini, miniDelta, damageMini, combatTargets } from './mini-sites.js';
 import { tickMiniBoss } from './mini-boss.js';
+import { payForIce } from './combat-spells.js';
 import { noteForestWin } from './gates.js';
 import { restorePortal, portalDelta, nearbyPortal, portalPrompt, enterPortal, tickExpedition } from './portal.js';
-import { payForIce, payForSpell, restoreSpells, spellDelta, useSpell, tickSpirit } from './combat-spells.js';
+import { payForSpell, restoreSpells, spellDelta, useSpell, tickSpirit } from './combat-spells.js';
 import { updateGuard, defend } from './defense.js';
 import { swing, swordDamage, canCancelSwing, chargeWeapon } from './sword.js';
 import { heavyDamage } from './frost-heavy.js';
@@ -476,9 +477,9 @@ export function snapshot(g) {
     hp: h.hp || healthLimit({...h,soupTime:0}),
     hpUnit: 'hp',
     ...(h.hp > 0 && h.soupTime > 0 && {soupTime:h.soupTime}),
+    ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     ...(h.hp>0 && h.barrier>0 && {barrier:h.barrier,
       ...(h.barrierRemainder===.5 && {barrierRemainder:.5})}),
-    ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     mana: h.hp > 0 ? h.mana : manaLimit(h),
     manaRecovery: h.hp > 0 ? h.manaRecovery : 0,
     staminaRecovery: h.hp > 0 ? h.staminaRecovery : 0,
