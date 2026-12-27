@@ -1,3 +1,4 @@
+import { restoreBlueprint, blueprintDelta } from './blueprint.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
@@ -308,6 +309,7 @@ export function createGame(save, species, spec) {
   g.recipeSites.abandoned = abandonedWorkshop(g);
   g.modelLadder = !!(g.recipeSites.abandoned && g.used && save.modelLadder===true && !modelComplete(g));
   restoreDecor(g,g.used ? save : null);
+  restoreBlueprint(g,g.used ? save : null);
   loadWater(g, g.used ? save : null);
   g.fires = fires;
   loadMaterials(g,save?.placedWood);
@@ -372,6 +374,7 @@ export function snapshot(g) {
     ...(g.workbenches.length && {workbenches:g.workbenches.map(w=>({...w}))}),
     ...chestDelta(g),
     ...decorDelta(g),
+    ...blueprintDelta(g),
     ...recipeDelta(g),
     ...(g.modelLadder && {modelLadder:true}),
     ...workshopDelta(g),
