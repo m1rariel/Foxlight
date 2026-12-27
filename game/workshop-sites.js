@@ -4,11 +4,29 @@ import { learnRecipe } from './recipe-discovery.js';
 
 const labels = {
   fiber:'Собрать волокно', berry:'Собрать ягоду', sand:'Добыть песок', crystal:'Добыть кристалл',
+  mushroom:'Собрать гриб',
   farmer:'Поговорить с фермером', herbalist:'Поговорить с травником',
   altar:'Изучить алтарь', forgeRuin:'Осмотреть древнюю кузницу', sample:'Изучить образец сплава',
 };
 const research = {altar:'R010',forgeRuin:'R011',sample:'R021'};
-const gathers = ['fiber','berry','sand','crystal'];
+const gathers = ['fiber','berry','sand','crystal','mushroom'];
+
+function mushroomPatch(map,sites) {
+  const clear=(x,y)=>[-6,6].every(dx=>map.baseAt(x+dx,y,'front') &&
+    [1,CELL+1,2*CELL-1].every(dy=>!map.baseAt(x+dx,y-dy,'front')));
+  // Leave the first clearing free for the western approach encounter.
+  for(let x=-920;x>map.west+2*CELL;x-=CELL) {
+    const y=map.ground(x);
+    if(map.biomeAt(x,y-1)!=='mushroom' || !clear(x,y))continue;
+    if(![-1,1].some(side=>{
+      const u=x+side*CELL,v=map.ground(u);
+      return Math.abs(y-v)<=CELL && clear(u,v);
+    }))continue;
+    if(sites.some(site=>Math.hypot(site.x-x,site.y-y)<3*CELL))continue;
+    return {x,y};
+  }
+  return null;
+}
 
 export function workshopSites(map, spec, timers) {
   const sites = [];
@@ -22,6 +40,8 @@ export function workshopSites(map, spec, timers) {
   add('herbalist',80);
   add('fiber',56);
   add('berry',-136);
+  const mushroom = map.biomeAt && mushroomPatch(map,sites);
+  if (mushroom) add('mushroom',mushroom.x,mushroom.y);
   if (!(spec?.generatorVersion >= 7)) return sites;
   for (let x=1688; x<map.east; x+=CELL) {
     if (map.biomeAt(x,0)==='desert') {

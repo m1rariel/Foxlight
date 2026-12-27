@@ -442,8 +442,8 @@ function chips(g, x, y, colors, n = 6, speed = 66) {
 function number(g, x, y, str, col = 'fff2a1') {
   g.texts.push({ x, y, str, col, life: 0.84 });
 }
-function gain(g, id, x, y) {
-  if (!addStock(g, id, 1)) {
+function gain(g, id, x, y, species) {
+  if (!addStock(g, id, 1, species)) {
     tell(g, 'В рюкзаке нет места');
     return;
   }
@@ -594,7 +594,8 @@ function interact(g, h, a) {
       const woody = type === 'tree';
       if (n.respawn > 0) return;
       const item = woody ? 'wood' : 'stone';
-      if (n.hp === 1 && !stockRoom(g, item)) {
+      const species = woody ? n.style ?? 'valley' : undefined;
+      if (n.hp === 1 && !stockRoom(g, item, species)) {
         tell(g, 'В рюкзаке нет места');
         break;
       }
@@ -606,7 +607,7 @@ function interact(g, h, a) {
       fx(g, 'chip', x, y + 4, h.face);
       chips(g, x, y - 12, woody ? ['d96f35', 'ffc870', '90c636'] : ['6adcf1', 'adbbca', 'fffddc'], 11);
       if (!n.hp) {
-        if (gain(g, item, x, y)) {
+        if (gain(g, item, x, y, species)) {
           if (woody) noteWoodcut(g.professions);
           else noteMining(g.professions);
         }

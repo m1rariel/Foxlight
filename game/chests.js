@@ -1,4 +1,4 @@
-import { MAX_STACK } from './backpack.js';
+import { MAX_STACK, woodSpecies } from './backpack.js';
 import { materials } from './inventory.js';
 import { CELL } from './grid.js';
 
@@ -22,7 +22,7 @@ export function nearbyChests(g) {
 function restoreSlots(raw) {
   return Array.from({length:CHEST_SIZE}, (_,i) => {
     const stack = Array.isArray(raw) && raw[i];
-    return validChestStack(stack) ? {item:stack.item, count:stack.count, ...(stack.favorite === true ? {favorite:true} : {})} : null;
+    return validChestStack(stack) ? {item:stack.item, count:stack.count, ...(stack.favorite === true ? {favorite:true} : {}), ...(woodSpecies(stack) && {species:stack.species})} : null;
   });
 }
 

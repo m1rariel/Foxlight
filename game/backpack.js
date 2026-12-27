@@ -12,8 +12,13 @@ const validCell = (pack, slot) => Array.isArray(pack?.cells) && validIndex(slot,
 const validRef = (pack, ref) => ref && typeof ref === 'object' && !('section' in ref) &&
   validCell(pack, ref.slot);
 const quickIndex = index => validIndex(index, QUICK_SLOTS);
+const woods = new Set(['valley','woodland','shade','green','maple','jungle','mushroom']);
+export function woodSpecies(stack) {
+  if ((stack?.item==='wood' || stack?.item==='plank') && woods.has(stack.species)) return stack.species;
+}
 export function copyStack(stack) {
   const cell = {item:stack.item, count:stack.count};
+  if (woodSpecies(stack)) cell.species = stack.species;
   if (stack.favorite === true) cell.favorite = true;
   if (stack.instanceId) {
     cell.instanceId = stack.instanceId;
@@ -24,7 +29,7 @@ export function copyStack(stack) {
   }
   return cell;
 }
-const compatible = (a, b) => !a.instanceId && !b.instanceId && (a.favorite === true) === (b.favorite === true);
+const compatible = (a, b) => woodSpecies(a) === woodSpecies(b) && !a.instanceId && !b.instanceId && (a.favorite === true) === (b.favorite === true);
 
 export function createBackpack() {
   return {

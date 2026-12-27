@@ -1,3 +1,4 @@
+import { woodSpecies } from './backpack.js';
 import { stationNames, workshopRecipes } from './workshop.js';
 import { nearbyChests } from './chests.js';
 import { insert, materials, stockCount, withdraw } from './stock.js';
@@ -115,6 +116,9 @@ function fixturePlan(g, product) {
   const sources = [...new Set(nearbyChests(g).map(chest => chest.slots))]
     .filter(cells => cells !== g.pack.cells)
     .map(cells => ({cells, draft:cells.slice()}));
+  // R030 consumes one log, from the backpack first and then nearby chests.
+  const species = recipe.id==='R030' ? woodSpecies(pack.cells.find(c=>c?.item==='wood') ??
+    sources.flatMap(s=>s.cells).find(c=>c?.item==='wood')) : undefined;
   const changes = [];
   const costs = recipe.inputs.map(({item,count}) => {
     const carried = stockCount(g,item);
@@ -141,7 +145,7 @@ function fixturePlan(g, product) {
   const known = recipeKnown(g,recipe.id);
   const stationReady = !recipe.station || (recipe.station === 'верстак' ? nearWorkbench(g) :
     (g.stations ?? []).some(station => stationNames[station.item] === recipe.station && workbenchInRange(g,station)));
-  const space = !missing && insert(pack, product, recipe.output.count) === recipe.output.count;
+  const space = !missing && insert(pack, product, recipe.output.count, species) === recipe.output.count;
   const info = {recipe, have, nearby, missing, stationReady, space, known, costs,
     ready:known && stationReady && space, kits:stockCount(g,product)};
   return {info,pack,changes};

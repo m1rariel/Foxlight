@@ -1,4 +1,4 @@
-import { MAX_STACK } from './backpack.js';
+import { MAX_STACK, woodSpecies } from './backpack.js';
 import { CHEST_SIZE, validChestStack } from './chests.js';
 import { itemName, materials, syncInventory } from './inventory.js';
 
@@ -9,13 +9,14 @@ function transfer(source, target, sourceProtected, targetProtected, existingOnly
   for (let slot = 0; slot < source.length; slot++) {
     const stack = source[slot];
     if (!stack || sourceProtected(slot) || !materials.includes(stack.item)) continue;
+    const species = woodSpecies(stack);
     for (const empty of existingOnly ? [false] : [false, true]) {
       for (let i = 0; i < target.length && stack.count > 0; i++) {
         const cell = target[i];
-        if (targetProtected(i) || (empty ? cell !== null : cell?.item !== stack.item)) continue;
+        if (targetProtected(i) || (empty ? cell !== null : cell?.item !== stack.item || woodSpecies(cell) !== species)) continue;
         const count = Math.min(stack.count, MAX_STACK - (cell?.count ?? 0));
         if (count <= 0) continue;
-        target[i] = { ...cell, item: stack.item, count: (cell?.count ?? 0) + count };
+        target[i] = { ...cell, item: stack.item, ...(species && {species}), count: (cell?.count ?? 0) + count };
         stack.count -= count;
         moved += count;
       }
@@ -36,7 +37,7 @@ export function chestBulk(g, chest, id) {
   if (id === 'sortChest') {
     const sorted = slots.filter(cell => cell?.favorite !== true).sort((a, b) => {
       if (!a || !b) return Number(!a) - Number(!b);
-      return collator.compare(itemName(a.item), itemName(b.item));
+      return collator.compare(itemName(a.item), itemName(b.item)) || collator.compare(woodSpecies(a)??'',woodSpecies(b)??'');
     });
     let index = 0, changed = false;
     for (let slot = 0; slot < slots.length; slot++) {

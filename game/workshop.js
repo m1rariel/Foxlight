@@ -11,12 +11,12 @@ const metals = [
 ];
 export const workshopNames = {
   sign:'Табличка', paint:'Краска',
-  fiber:'Волокно', berry:'Ягода', sand:'Песок', crystal:'Кристалл', coal:'Уголь', glass:'Стекло', vial:'Флакон',
+  mushroom:'Гриб', fiber:'Волокно', berry:'Ягода', sand:'Песок', crystal:'Кристалл', coal:'Уголь', glass:'Стекло', vial:'Флакон',
   floor:'Пол', cloth:'Ткань', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
   bronze:'Бронза', steel:'Сталь', deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар',
   bed:'Кровать', teleporter:'Телепорт',
 };
-export const workshopCategories = {sign:'fixtures', paint:'building', fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
+export const workshopCategories = {sign:'fixtures', paint:'building', mushroom:'produce', fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
   soup:'produce', lens:'building', bronze:'ores', steel:'ores', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures'};
 for (const [id,label] of Object.entries(stationNames)) {
