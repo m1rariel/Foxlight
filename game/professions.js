@@ -29,7 +29,7 @@ export function batchLimit(profs, id) {
 export const PROFESSIONS = Object.freeze({
   mining: Object.freeze({ name: 'Горное дело', unlocks: Object.freeze([Object.freeze({level:5,oreRate:1.25})]) }),
   woodcutting: Object.freeze({ name: 'Лесорубство', unlocks: Object.freeze([Object.freeze({level:5,rate:1.25})]) }),
-  farming: Object.freeze({ name: 'Земледелие', unlocks: Object.freeze([]) }),
+  farming: Object.freeze({ name: 'Земледелие', unlocks: Object.freeze([Object.freeze({level:5,rate:1.2})]) }),
   fishing: Object.freeze({ name: 'Рыбалка', unlocks: Object.freeze([]) }),
   smithing: Object.freeze({ name: 'Кузнечное дело', unlocks: batchCrafting }),
   alchemy: Object.freeze({ name: 'Алхимия', unlocks: batchCrafting }),

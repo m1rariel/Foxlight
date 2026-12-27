@@ -950,7 +950,7 @@ function interact(g, h, a) {
       break;
     }
     case 'growing':
-      tell(g, 'Ещё ' + Math.ceil(growTime(g,n) - g.crops[n]) + ' с');
+      tell(g, 'Ещё ' + Math.ceil((growTime(g,n) - g.crops[n])/practiceRate(g.professions,'farming')) + ' с');
       break;
     case 'home':
     case 'fire': {
@@ -1698,7 +1698,7 @@ export function tick(g, dt, input = {}) {
     n.bump = max(0, n.bump - dt);
   }
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) {
-    const next=g.crops[i]+dt, ripe=growTime(g,i);
+    const next=g.crops[i]+dt*practiceRate(g.professions,'farming'), ripe=growTime(g,i);
     g.crops[i]=next>=ripe-1e-9?ripe:next;
   }
   tickSoup(g.h, dt);

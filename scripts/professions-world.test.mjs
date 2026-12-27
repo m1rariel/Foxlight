@@ -128,3 +128,28 @@ test('Level five speeds up the next tree after reload, with no extra wood or sta
   assert.equal(fell(capped,-167),fast);
   assert.equal(capped.professions.woodcutting.xp,MAX_XP);
 });
+
+test('Farming speeds future growth only, persists mid-cycle and permits one earlier harvest',()=>{
+  let g=createGame();
+  g.h.x=201;
+  g.professions.farming.xp=35;
+  const use=()=>advance(g,.55,{press:true,use:true});
+  use();
+  advance(g,growth);
+  use();
+  assert.equal(g.professions.farming.xp,40);
+  use();
+  advance(g,3);
+  const bed=g.crops.findIndex(age=>age>=0);
+  const age=g.crops[bed];
+  assert.ok(age>3 && age<growth);
+  g=roundtrip(g);
+  assert.equal(g.crops[bed],age);
+  advance(g,(growth-age)/1.2-.05);
+  assert.ok(g.crops[bed]<growth);
+  advance(g,.06);
+  assert.equal(g.crops[bed],growth);
+  use();
+  use();
+  assert.equal(g.professions.farming.xp,45);
+});
