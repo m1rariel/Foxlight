@@ -1,3 +1,5 @@
+import { biomeCreatures } from './biome-creatures.js';
+
 // Population changes the odds, never the number allowed.
 export const rates=Object.freeze(Object.fromEntries(Object.entries({
   valley:{weights:{slime:40,hedgehog:20,wasp:12,boar:10,magpie:10,stump:8}},
@@ -5,6 +7,8 @@ export const rates=Object.freeze(Object.fromEntries(Object.entries({
   mushroom:{weights:{amanita:24,snail:20,jelly:14,mantis:12,mole:18,puffball:12}},
   desert:{weights:{mimic:6,scorpion:30,cobra:20,vulture:12,scarab:18,hound:14}},
   frost:{weights:{ibex:22,owl:15,golem:12,leopard:15,bat:20,centipede:16}},
+  ...Object.fromEntries(Object.entries(biomeCreatures).map(([zone,rows])=>
+    [zone,{weights:Object.fromEntries(rows.map(([id])=>[id,1]))}])),
 }).map(([zone,row])=>[zone,Object.freeze({...row,weights:Object.freeze(row.weights)})])));
 
 // Baseline and sparse population acceleration at 60 rolls per second.

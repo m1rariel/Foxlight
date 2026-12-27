@@ -1,3 +1,5 @@
+import { biomeCreatures } from './biome-creatures.js';
+import { landscapeAt } from './biomes.js';
 import { availableRuin, mimicDay, ruinAt } from './desert-mimic.js';
 import { CELL } from './grid.js';
 import { applyElite, rollElite } from './elite.js';
@@ -18,6 +20,7 @@ export const health=id=>id && id!=='slime' ? mobStats[id].hp : 3;
 export function creature(id,x,y,zone,g) {
   const maxHp=enemyHealth(g,health(id));
   return {id,x,y,home:x,homeY:y,zone,hp:maxHp,maxHp,dir:-1,phase:0,vy:0,
+    ...(id==='glass-spider' && {behaviorProfile:'aggressive'}),
     grounded:!mobStats[id]?.fly,respawn:0,hurt:0,freeze:0,knock:0,heard:null,away:0};
 }
 
@@ -61,7 +64,7 @@ export function startEncounters(g,save) {
       m.awake=a.awake===true || a.hp<m.maxHp;
       m.elite=!!m.elite;
     }
-    if(['crab','hedgehog','stump','scarab','snail','golem','centipede','mimic'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
+    if(['crab','hedgehog','stump','scarab','snail','golem','centipede','mimic','crystal-crab'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
       m.shellRemainder=a.shellRemainder;
     if(Number.isInteger(a.swordRemainder) && valid(a.swordRemainder,-500,499)) m.swordRemainder=a.swordRemainder;
     if(a.id==='crab' && Number.isInteger(a.armorRemainder) && valid(a.armorRemainder,-50,49))
@@ -152,12 +155,14 @@ function attempt(g,view,initial) {
     } else eligible.push(site);
   }
   if(!eligible.length)return {reason};
+  const local=Object.hasOwn(biomeCreatures,landscapeAt(g,h.x,h.y-1));
   const quiet=!dir && !live.some(m=>!offscreen(m,view));
-  const paths=quiet && (initial || random(s)<.75)?eligible.filter(p=>approach(g,p,view)):[];
+  // Local sites already follow their habitat. Include ceiling and far-bank candidates.
+  const paths=!local && quiet && (initial || random(s)<.75)?eligible.filter(p=>approach(g,p,view)):[];
   const pool=paths.length?paths:eligible;
   const first=pool[0],zone=first.zone;
   const band=pool.filter(p=>p.zone===zone && Math.sign(p.x-h.x)===Math.sign(first.x-h.x) &&
-    (!initial || gap(p)<=gap(first)+5*CELL));
+    (!initial || local || gap(p)<=gap(first)+5*CELL));
   const ids=band.flatMap(p=>p.ids);
   const mobile=ids.filter(id=>mobStats[id]?.sense!=='ambush');
   const id=rollEncounter(zone,initial && mobile.length?mobile:ids,()=>random(s),1);

@@ -57,8 +57,8 @@ function compare(a,state,index,dir=1,physical=false,options={}) {
   assert.deepEqual(b.data,expectedFrame(a,state,index,dir,physical,x,y,offsetY,w,h).data,label);
 }
 
-test('30 creatures × 6 states × 12 frames match every PNG pixel in both directions',()=>{
-  assert.equal(atlas.creatures.length,30);
+test('36 creatures × 6 states × 12 frames match every PNG pixel in both directions',()=>{
+  assert.equal(atlas.creatures.length,36);
   for(const a of atlas.creatures) for(const state of Object.keys(atlas.clips)) for(let i=0;i<atlas.count;i++) {
     compare(a,state,i,1);
     compare(a,state,i,-1);
@@ -99,7 +99,7 @@ test('clip timing loops or clamps, and contact follows individual overrides',()=
 
 test('jump compensation removes exactly one embedded arc; airborne bounds and landing',()=>{
   assert.equal(atlas.creatures.filter(a=>a.attackHeight>0).length,5);
-  assert.equal(atlas.creatures.filter(a=>a.motion==='fly').length,8);
+  assert.equal(atlas.creatures.filter(a=>a.motion==='fly').length,12);
   for(const a of atlas.creatures) for(const state of ['move','attack']) {
     const clearance=[];
     for(let i=0;i<12;i++) {
