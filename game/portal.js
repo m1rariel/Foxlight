@@ -58,9 +58,9 @@ export function restorePortal(g,save) {
         roomSeen:data.inside.roomSeen===true,grounded:data.inside.grounded===true,
         progress:Number.isSafeInteger(progress)?progress:0,portal};
       if(portal?.room===132 && Number.isFinite(data.inside.slide)) {
-        // Momentum survives unequipping gear on ice. Bound by the fastest
-        // dry approach with athletics, wind ring, sky amulet and ribbon.
-        const limit=runSpeed*1.15*1.1;
+        // Momentum may outlast food, potions or equipped gear. Accept saves
+        // with the combined walking bonuses (30%) and athletics (10%).
+        const limit=runSpeed*1.30*1.1;
         g.expedition.slide=Math.max(-limit,Math.min(limit,data.inside.slide));
       }
       if(portal?.biome==='frost' && Number.isFinite(data.inside.iceVx))
