@@ -15,7 +15,7 @@ test('generator accepts only supported numeric seeds, size and version', () => {
     assert.equal(generateMap(parameters(seed)), null);
   for (const size of ['medium', 'large', 'toString', '', 1200, null])
     assert.equal(generateMap({ ...parameters(0), size }), null);
-  for (const generatorVersion of [0, 8, '1', null, undefined])
+  for (const generatorVersion of [0, 9, '1', null, undefined])
     assert.equal(generateMap({ ...parameters(0), generatorVersion }), null);
   assert.ok(generateMap(parameters(0)));
   assert.ok(generateMap(parameters(999999)));
