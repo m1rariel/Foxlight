@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Screen } from '../game/art.js';
 import { createGrid } from '../game/grid.js';
 import { createMiniBoss, drawMiniAttack, tickMiniBoss } from '../game/mini-boss.js';
-import { drawMiniBoss } from '../game/mini-boss-art.js';
+import { miniBar, drawMiniBoss } from '../game/mini-boss-art.js';
 
 const biomes=['valley','sky','frost','jungle','crystal','desert','depths','mushroom'];
 const cam=384,step=1/120;
@@ -50,7 +50,7 @@ for(const biome of biomes) test(biome+' preparations and attacks animate in both
       const painted=body.data.slice();
       drawMiniAttack(body,m,cam,0,g);
       const x=Math.round(m.x),y=Math.round(m.y);
-      for(let u=-16;u<=16;u++) for(let v=38;v<=41;v++)
+      for(let u=-miniBar.half;u<=miniBar.half;u++) for(let v=miniBar.top-3;v<=miniBar.top;v++)
         assert.equal(at(body,x+u,y-v),painted[(y-v)*body.w+x+u-cam]);
       for(let u=-7;u<=7;u++) for(let v=8;v<=22;v++)
         assert.equal(at(b,x+u,y-v),0,phase+' body centre');
@@ -168,5 +168,17 @@ test('crystal floor reflection keeps its two angled segments and the contact spa
     const b=frame(g);
     assert.ok(at(b,surface.x,surface.y) && at(b,end.x,end.y));
     assert.ok(at(b,surface.x-2,surface.y) && at(b,surface.x+2,surface.y));
+  }
+});
+
+test('a rising vine crosses the former floating health bar without a break',()=>{
+  const g=encounter('jungle'),m=g.miniBoss;
+  m.phase='idle';m.time=0;m.attack=null;
+  g.h.x=m.x+10;g.h.y=m.y-96;
+  advanceTo(g,'attack');
+  tickMiniBoss(g,.04);
+  const b=frame(g);
+  for(let dy=72;dy<=79;dy++) {
+    assert.ok(pixels(b).some(([x,y])=>Math.abs(x-m.x)<=12 && y===m.y-dy),'vine row '+dy);
   }
 });

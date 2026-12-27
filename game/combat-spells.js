@@ -3,6 +3,7 @@ import { combatTargets } from './mini-sites.js';
 import { levelFor, noteMagic, PROFESSIONS } from './professions.js';
 import { spend, healthLimit, manaLimit } from './vitals.js';
 import { mobLineOfSight, mobProtected } from './mob-perception.js';
+import { observeSpell } from './spirit-trials.js';
 import { hop } from './slime-motion.js';
 
 const advanced=['knowsSummon','knowsBarrier','knowsHeal','knowsWind','knowsEarth'];
@@ -23,6 +24,21 @@ export function payForSpell(g,cost) {
   g.used=true;
   return true;
 }
+export function payForIce(g) {
+  if (!g.knowsIce) return '';
+  if (!payForSpell(g,2)) return 'Не хватает маны';
+  observeSpell(g,'ice');
+  return 'cast';
+}
+
+export function castBarrier(g) {
+  if (!g.knowsBarrier) return '';
+  if (!payForSpell(g,2)) return 'Не хватает маны';
+  if (!g.h.barrier) g.h.barrierRemainder=0;
+  g.h.barrier=5;
+  return 'cast';
+}
+
 export function restoreSpells(g,save) {
   g.magicCycle=levelFor(g.professions.magic.xp)>=5 && [1,2].includes(save?.magicCycle)?save.magicCycle:0;
   g.sparkHits=g.knowsSpark && Number.isInteger(save?.sparkHits) ? Math.min(10,Math.max(0,save.sparkHits)) : 0;
@@ -50,19 +66,17 @@ export function useSpell(g,{kind,x,y}) {
     g.spirit.target=null;
     return 'Дух · Следовать';
   }
-  if(!(kind==='summon' && g.knowsSummon || kind==='barrier' && g.knowsBarrier ||
-       kind==='heal' && g.knowsHeal)) return '';
+  if(kind==='barrier') {
+    const result=castBarrier(g);
+    return result==='cast'?'Барьер · 5 с':result;
+  }
+  if(!(kind==='summon' && g.knowsSummon || kind==='heal' && g.knowsHeal)) return '';
   if(kind==='heal' && h.hp>=healthLimit(h)) return 'Здоровье полное';
   if(!payForSpell(g,2)) return 'Не хватает маны';
   g.used=true;
   if(kind==='summon') {
     g.spirit={x:h.x,y:h.y-20,life:20,wait:0,target:null};
     return 'Дух · T атаковать, Y следовать';
-  }
-  if(kind==='barrier') {
-    if(!h.barrier) h.barrierRemainder=0;
-    h.barrier=5;
-    return 'Барьер · 5 с';
   }
   const gain=Math.min(30,healthLimit(h)-h.hp);
   h.hp+=gain;

@@ -6,7 +6,7 @@ import { drawBoss, drawRealm } from '../game/boss-art.js';
 const biomes=['valley','mushroom','desert','frost','jungle','depths','sky'];
 function boss(biome,t=0,phase=1,intro=1,hit=false,illusion=false) {
   const b=new Screen(256,180);
-  drawBoss(b,biome,128,130,t,phase,intro,hit,illusion);
+  drawBoss(b,biome,128,164,t,phase,intro,hit,illusion);
   return b;
 }
 for(const biome of biomes) {
@@ -18,8 +18,9 @@ for(const biome of biomes) {
     assert.notDeepEqual(idle.data,boss(biome,0,1,0).data);
     const pixels=[];
     for(let y=0;y<idle.h;y++) for(let x=0;x<idle.w;x++) if(idle.data[y*idle.w+x]) pixels.push([x,y]);
-    assert.ok(pixels.length>1000);
-    assert.ok(pixels.every(([x,y])=>x>=76 && x<=180 && y>=40 && y<=134));
+    assert.ok(pixels.length>3500);
+    assert.ok(pixels.every(([x,y])=>x>=52 && x<=204 && y>=28 && y<=168));
+    assert.ok(pixels.some(([,y])=>y<=68),biome+' reaches 96 px above its anchor');
     assert.ok(new Set(idle.data).size>=6);
     const hit=boss(biome,0,1,1,true);
     assert.deepEqual(new Set(hit.data),new Set([0,c('fff4dc')]));

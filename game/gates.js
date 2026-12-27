@@ -5,6 +5,7 @@ import { filled } from './water.js';
 export const bossNames={
   frost:'Белый пожиратель',valley:'Корневой исполин',mushroom:'Матерь спор',desert:'Погребённый царь',
   jungle:'Сердце чащи',depths:'Пепельный титан',sky:'Хранитель затмения',
+  crystal:'Зеркальный змей',
 };
 export const gateId=p=>p.biome?'red-'+p.biome:p.color??p.room;
 const gates={

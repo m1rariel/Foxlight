@@ -474,6 +474,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if(game.expedition && app.mode==='play' &&
        !['left','right','jump','use','down'].includes(binds[k]) &&
        !(game.expedition.boss && (['attack','slash','charge','dash','guard','bite'].includes(binds[k]) || k==='KeyZ' || k==='KeyV' || k==='KeyR' && game.h.species!=='rabbit')) &&
+       !(game.expedition.boss && game.expedition.portal.biome==='crystal' && ['KeyI','KeyU'].includes(k)) &&
        !['Escape','KeyP','KeyM','KeyH','Slash'].includes(k)) return true;
     if (app.mode==='village-trade') {
       if (k==='Escape') ui('trade-close');
