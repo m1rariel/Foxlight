@@ -374,6 +374,7 @@ const metals = {
   gold: ['ffffac','ffd238','bf741b'],
   cobalt: ['89dcff','3f87fe','2843b7'],
   titanium: ['fce1ff','d18bf9','8448be'],
+  steel: ['d5f7ff','658da8','354560'],
   deepAlloy: ['a8fff5','667ed9','533887'],
 };
 const inclusions = {
@@ -448,7 +449,8 @@ const inclusions = {
     '..D....D..',
   ],
 };
-export const metalColors = {};
+workshopIcons.bronze = ingot;
+export const metalColors = {bronze:{L:'ffcc86',M:'ba7744',D:'764235'}};
 for (const [metal, [L, M, D]] of Object.entries(metals)) {
   const palette = { L, M, D };
   const ore = metal + 'Ore';
