@@ -17,11 +17,13 @@ export const workshopNames = {
   gravel:'Гравий', ice:'Лёд', snow:'Снег',
   bucket:'Ведро', waterBucket:'Вода', lavaBucket:'Лава', poisonBucket:'Ядовитая жижа', honeyBucket:'Мёд', dewBucket:'Звёздная роса',
   pump:'Насос', pipe:'Труба', tank:'Резервуар',
+  obsidian:'Обсидиан', amberBlock:'Янтарный блок', astralGlass:'Астральное стекло', healingResin:'Лечебная смола',
 };
 export const workshopCategories = {fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
   soup:'produce', lens:'building', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures',
   gravel:'building', ice:'building', snow:'building',
+  obsidian:'building', amberBlock:'building', astralGlass:'building', healingResin:'building',
   bucket:'fixtures', pump:'fixtures', pipe:'fixtures', tank:'fixtures',
   waterBucket:'fixtures', lavaBucket:'fixtures', poisonBucket:'fixtures', honeyBucket:'fixtures', dewBucket:'fixtures'};
 for (const [id,label] of Object.entries(stationNames)) {

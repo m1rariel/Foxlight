@@ -230,10 +230,12 @@ function blockMaterials(b, g, app) {
   }
   if (!plumbing && (!app.decorList || !furniture.length)) {
     const options = buildingMaterials.filter(item=>selected===item || stockCount(g,item)>0);
+    const columns = options.length>12 ? 4 : 3;
+    const short = {amberBlock:'Янтарь',astralGlass:'Астр. стек.',healingResin:'Смола'};
     for (const [i,item] of options.entries()) {
-      const x = 11 + (i % 3) * 86, y = 162 + floor(i / 3) * 19;
+      const x = 11 + (i % columns) * 86, y = 162 + floor(i / columns) * 19;
       const color = button(b,app,'block-'+item,x,y,84,18);
-      text(b,itemName(item)+' '+stockCount(g,item),x+42,y+6,selected===item ? amber : color,.5);
+      text(b,(short[item] ?? itemName(item))+' '+stockCount(g,item),x+42,y+6,selected===item ? amber : color,.5);
     }
   }
   // Ore is a resource, not a selectable placement material.
