@@ -1,4 +1,4 @@
-import { ancientItems, dawnThread, isAncient, yesterdayLight } from './ancient-items.js';
+import { ancientItems, dawnThread, hollowStar, isAncient, yesterdayLight } from './ancient-items.js';
 import { drawAncientIcon } from './ancient-weapon-art.js';
 import { put } from './backpack.js';
 import { LEVEL_THRESHOLDS, levelFor, PROFESSIONS } from './professions.js';
@@ -9,6 +9,7 @@ import { text } from './type.js';
 const requirements = {
   [yesterdayLight]: [['combat', 5]],
   [dawnThread]: [['combat', 7], ['athletics', 5]],
+  [hollowStar]: [['magic', 5]],
 };
 const ids = Object.keys(requirements);
 const rainbow = ['ff6575', 'ffad59', 'ffdb8d', '78df89', '70b8ff', 'c788ff'];

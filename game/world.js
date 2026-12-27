@@ -1,6 +1,7 @@
 import { yardTargets, visitYard } from './yard-discovery.js';
 import { saveEffects, clearEffects } from './consumables.js';
-import { activeAncient, dawnThread } from './ancient-items.js';
+import { recordAncientSpell, swapAncientSpell } from './ancient-spell.js';
+import { activeAncient, dawnThread, hollowStar } from './ancient-items.js';
 import { ancientRewardsDelta, restoreAncientRewards } from './ancient-rewards.js';
 import { followBridge, formDawnBridge, landOnBridge, recordAncientStrike, releaseAncientCharge, threadSlows, tickAncientCombat } from './ancient-combat.js';
 import { activeWeapon } from './series.js';
@@ -725,8 +726,11 @@ function inSwordReach(g,h,m,down,bite=false,bonus=reachBonus(activeWeapon(h))) {
 function specialSword(g) {
   const h=g.h;
   if(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab || onDisplay(g,'sword'))return;
-  if(activeAncient(h)===dawnThread) {
-    tell(g,formDawnBridge(g));
+  const ancient=activeAncient(h);
+  if(ancient===dawnThread || ancient===hollowStar) {
+    const message=ancient===dawnThread ? formDawnBridge(g) :
+      swapAncientSpell(g,(cast,origin,destination)=>castSpark(g,cast,false,{origin,destination}));
+    if(message)tell(g,message);
     return;
   }
   const counter=h.counterUntil>=g.t-1e-9;
@@ -798,17 +802,22 @@ function echoStrike(g,origin,stroke) {
     damageMob(g,m,m.y-hop(m),stroke.face,swordDamage(m,stroke.power),null,origin.x);
   }
 }
-function castSpark(g, { x: aimX, y: aimY, kind='spark' },charged=false) {
+function castSpark(g, { x: aimX, y: aimY, kind='spark' },charged=false,{origin=g.h,destination=g.h,record=false}={}) {
   const {h}=g;
+  let cast=false;
+  function onCast() {
+    cast=true;
+    if(record)recordAncientSpell(g,{kind,x:aimX,y:aimY});
+  }
   if(kind==='earth') {
-    const message=raiseSpikes(g,aimX,aimY);
+    const message=raiseSpikes(g,aimX,aimY,origin,onCast,destination);
     if(message) tell(g,message);
-    return;
+    return cast;
   }
   if(['summon','target','barrier','heal'].includes(kind)) {
-    const message=useSpell(g,{kind,x:aimX,y:aimY});
+    const message=useSpell(g,{kind,x:aimX,y:aimY},origin,onCast,origin!==h);
     if(message) tell(g,message);
-    return;
+    return cast;
   }
   if(!Number.isFinite(aimX) || !Number.isFinite(aimY)) return;
   if(kind==='arrow' || kind==='poisonArrow') {
@@ -820,24 +829,28 @@ function castSpark(g, { x: aimX, y: aimY, kind='spark' },charged=false) {
     const result=payForIce(g);
     if(result!=='cast') {
       if(result) tell(g,result);
-      return;
+      return cast;
     }
   } else if(kind==='wind' ? !g.knowsWind : kind!=='spark' || !g.knowsSpark) return;
   else if (!payForSpell(g, kind==='spark'?sparkCost:2)) {
     tell(g, 'Не хватает маны');
     return;
   }
-  if(kind==='spark'||kind==='wind')observeSpell(g,kind);
-  const x = h.x;
-  const y = h.y - 16;
+  if(kind==='spark'||kind==='ice'||kind==='wind') {
+    onCast();
+    if (kind!=='ice') observeSpell(g,kind);
+  }
+  const x = origin.x;
+  const y = origin.y - 16;
   const dx = aimX - x;
   const dy = aimY - y;
   const length = Math.hypot(dx, dy);
   const multiplier=charged || kind==='ice' ? 2 : kind==='spark' && g.trials.spark?.learned ? 1.25 : 1;
   g.sparks.push({x,y,...(kind!=='spark' && {kind}),protectedOrigin:mobProtected(g,x),
     ...(charged && {charged:true}),power:attackPower(h)*multiplier,
-    dx:length?dx/length:h.face,dy:length?dy/length:0,age:0});
+    dx:length?dx/length:origin.face,dy:length?dy/length:0,age:0});
   g.used = true;
+  return cast;
 }
 function slimeContact(spark, x, y, distance, size) {
   // Clip the flight segment to the slime's hitbox on both axes.
@@ -1633,7 +1646,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   if(!loss) {
     if(m && h.parrySpark && g.knowsSpark) {
       h.parrySpark=false;
-      castSpark(g,{x:m.x,y:m.y-hop(m)-10});
+      castSpark(g,{x:m.x,y:m.y-hop(m)-10},false,{record:true});
     }
     return;
   }
@@ -1749,7 +1762,7 @@ export function tick(g, dt, input = {}) {
     return;
   }
   if (!g.noclip && input.cast && g.h.hp > 0 && g.respawn <= 0 &&
-      !(g.h.charge && (input.cast.kind==='arrow' || input.cast.kind==='poisonArrow'))) castSpark(g, input.cast);
+      !(g.h.charge && (input.cast.kind==='arrow' || input.cast.kind==='poisonArrow'))) castSpark(g,input.cast,false,{record:true});
   if (g.stop > 0) {
     if (!g.noclip && input.dash) queueAction(g.h, input);
     g.stop -= dt;

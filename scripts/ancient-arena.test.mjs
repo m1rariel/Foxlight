@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { c } from '../game/art.js';
-import { dawnThread, yesterdayLight } from '../game/ancient-items.js';
+import { dawnThread, hollowStar, yesterdayLight } from '../game/ancient-items.js';
 import { arenaFloor, bossX } from '../game/boss-fight.js';
 import { editPack } from '../game/pack-controls.js';
 import { renderer } from '../game/render.js';
+import { session } from '../game/session.js';
 import { createGame, snapshot, STEP, tick } from '../game/world.js';
 
 const spec={seed:42,size:'small',generatorVersion:9};
 const use={press:true,use:true};
+const ice={kind:'ice',x:256+bossX,y:192};
 const draw=renderer();
 function run(g,frames,input) {
   for(let i=0;i<frames;i++)tick(g,STEP,input);
@@ -154,4 +156,93 @@ test('#107 · опора пропускает героя снизу, подде�
   assert.equal(s.y,-24);
   run(g,32,{down:true});
   assert.equal(s.y,0);
+});
+
+test('#108 · F на арене Змея повторяет последнее штатное заклинание из точки перед обменом',()=>{
+  const g=approach(hollowStar,'crystal'),s=begin(g);
+  position(s,-33);
+  tick(g,STEP,{cast:{kind:'barrier'}});
+  assert.equal(s.ancient.imprint.kind,'barrier');
+  assert.equal(g.h.mana,3);
+  position(s,-3);
+  tick(g,STEP,{cast:ice});
+  assert.equal(s.ancient.imprint.kind,'ice');
+  assert.equal(s.ancient.imprint.x,-3);
+  const original=s.boss.iceLances.at(-1);
+  assert.equal(g.h.mana,1);
+  position(s,-56);
+  assert.ok(painted(g,'d6a8f7'));
+  tick(g,STEP,{special:true});
+  assert.equal(g.h.mana,1);
+  assert.equal(s.x,-56);
+  assert.equal(s.ancient.imprint.x,-3);
+  g.h.mana=2;
+  tick(g,STEP,{special:true});
+  assert.equal(s.x,-3);
+  assert.equal(g.h.mana,0);
+  assert.equal(s.ancient.imprint,undefined);
+  assert.equal(s.boss.iceLances.at(-1).x,-56);
+  assert.equal(s.boss.iceLances.at(-1).y,-16);
+  assert.equal(s.boss.iceLances.at(-1).dx,original.dx);
+  assert.equal(s.boss.iceLances.at(-1).dy,original.dy);
+  assert.ok(painted(g,'d6a8f7'));
+});
+
+test('#108 · занятая боссом точка и выросший уступ отменяют обмен, край арены доступен',()=>{
+  for(const [x,blocked] of [[130,true],[35,true],[218,false]]) {
+    const g=approach(hollowStar,'crystal'),s=begin(g);
+    position(s,x);
+    tick(g,STEP,{cast:ice});
+    assert.equal(s.ancient.imprint.x,x);
+    s.boss.phase=2;
+    position(s,-32);
+    tick(g,STEP,{special:true});
+    assert.equal(s.x,blocked?-32:x);
+    assert.equal(g.h.mana,blocked?3:1);
+    assert.equal(s.ancient.imprint?.x,blocked?x:undefined);
+  }
+});
+
+function playArena(g) {
+  const key='foxlight.world.v2';
+  const data=new Map([[key,JSON.stringify(snapshot(g))],['foxlight.active',key]]);
+  const play=session({storage:{probe(){},getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
+    sound:{enable(){},play(){}}});
+  let now=0,frame;
+  const advance=n=>{for(let i=0;i<n;i++)frame=play.frame(now+=50,512,288);};
+  advance(2);
+  return {play,advance,tap(key,n) {play.keyDown(key);play.release(key);advance(n);},
+    painted(color) {return new Uint32Array(frame.buffer,frame.byteOffset,frame.byteLength/4).includes(c(color));},
+    saved() {play.save();return JSON.parse(data.get(key));}};
+}
+
+test('ввод X, G и F на арене через session и отрисовка в локальных координатах',()=>{
+  for(const item of [yesterdayLight,dawnThread,hollowStar]) {
+    const g=approach(item,item===hollowStar?'crystal':'valley'),s=begin(g);
+    position(s,item===hollowStar?-32:106);
+    const {play,advance,tap,painted,saved}=playArena(g);
+    if(item===hollowStar) {
+      tap('KeyU',2);
+      assert.equal(saved().mana,3);
+      play.keyDown('KeyA');advance(7);play.release('KeyA');
+      assert.ok(saved().greenPortal.inside.x<-45);
+      tap('KeyF',2);
+      assert.equal(saved().mana,1);
+      assert.equal(saved().greenPortal.inside.x,-32);
+      assert.ok(painted('d6a8f7'));
+    } else {
+      tap('KeyX',11);tap('KeyX',11);
+      if(item===yesterdayLight) {
+        tap('KeyX',14);
+        play.keyDown('KeyA');advance(11);play.release('KeyA');
+        assert.ok(painted('84d9cd'));
+        const before=saved().greenPortal.inside.boss.hp;
+        play.keyDown('KeyG');advance(16);play.release('KeyG');advance(22);
+        assert.ok(saved().greenPortal.inside.boss.hp<before);
+      } else {
+        tap('KeyF',2);
+        assert.ok(painted('92576f'));
+      }
+    }
+  }
 });

@@ -92,7 +92,8 @@ export function tickAncientCombat(g,damage,repeat,scene=g,targets,clear=worldThr
         damage(g,m,m.y-hop(m),Math.sign(m.x-pulse.a.x)||1,1,null,pulse.a.x);
     }
   }
-  if(state.burst && g.t-state.burst.at>=ancientAnimationTime)delete state.burst;
+  for(const key of ['burst','swap'])
+    if(state[key] && g.t-state[key].at>=ancientAnimationTime)delete state[key];
 }
 
 export function formDawnBridge(g,scene=g) {

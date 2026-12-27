@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ancientItems, dawnThread, yesterdayLight } from '../game/ancient-items.js';
+import { ancientItems, dawnThread, hollowStar, yesterdayLight } from '../game/ancient-items.js';
 import { drawAncientRewards, handleAncientReward } from '../game/ancient-rewards.js';
 import { c, surface } from '../game/art.js';
 import { applyCondition } from '../game/conditions.js';
@@ -69,6 +69,8 @@ test('точные пороги XP, отдельная выдача и маяк 
   assert.equal(claim(g,dawnThread),false);
   g.professions.athletics.xp=40;
   assert.equal(claim(g,dawnThread),true);
+  g.professions.magic.xp=40;
+  assert.equal(claim(g,hollowStar),true);
   assert.equal(g.coins,23);
   assert.equal(g.grimoire,false);
   assert.equal(g.knowsIce,false);
@@ -252,6 +254,27 @@ test('E в центре маяка открывает выдачу после з
   assert.deepEqual(claimed.ancientRewards,rewards);
   for(const item of rewards)assert.equal(claimed.inventory.cells.filter(c=>c?.item===item).length,1);
   assert.deepEqual(claimed.decor.filter(d=>d.item==='campfire'),campfires);
+});
+
+test('старый зажжённый маяк обучает Искре, новый опыт магии открывает посох без гримуара',()=>{
+  const g=setup();
+  g.knowsSpark=false;
+  g.professions.magic.xp=39;
+  const save=snapshot(g);
+  delete save.knowsSpark;
+  const input=driver(save)();
+  input.press('KeyE',16);
+  assert.equal(input.stored().knowsSpark,true);
+  input.open(hollowStar);
+  assert.ok(!input.hit('reward:take'));
+  input.click('beacon:exit');
+  input.play.point(448,115);
+  input.press('KeyK',3);
+  input.open(hollowStar);
+  input.click('reward:take');
+  assert.equal(input.stored().professions.professions.magic.xp,40);
+  assert.deepEqual(input.stored().ancientRewards,[hollowStar]);
+  assert.equal(input.stored().grimoire,undefined);
 });
 
 test('опыт обычного удара и атлетики открывает находки ровно через установленные пороги',()=>{

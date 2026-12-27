@@ -1,5 +1,6 @@
 export const yesterdayLight='yesterdayLight';
 export const dawnThread='dawnThread';
+export const hollowStar='hollowStar';
 
 const mainHand=Object.freeze(['mainHand']);
 export const ancientItems=Object.freeze({
@@ -7,6 +8,8 @@ export const ancientItems=Object.freeze({
     effect:'Третий удар · запись / G · повтор'}),
   [dawnThread]:Object.freeze({item:dawnThread,kind:'sword',name:'Нить рассвета',tool:0,slots:mainHand,
     effect:'Два попадания · нить / F · мост / G · взрыв'}),
+  [hollowStar]:Object.freeze({item:hollowStar,kind:'staff',name:'Полая звезда',tool:0,slots:mainHand,
+    effect:'Заклинание · отпечаток / F · обмен'}),
 });
 
 export const ancientItem=id=>typeof id==='string' && Object.hasOwn(ancientItems,id) ? ancientItems[id] : undefined;

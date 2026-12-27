@@ -54,7 +54,7 @@ const valid=m=>m.hp>0 && !(m.respawn>0) && !m.ai?.buried;
 const clear=(g,x,y,m)=>!mobProtected(g,g.h.x) && !mobProtected(g,m.x) &&
   mobLineOfSight(g,x,y,m.x,m.y-hop(m)-10);
 
-export function useSpell(g,{kind,x,y}) {
+export function useSpell(g,{kind,x,y},origin=g.h,onCast,repeating=false) {
   const h=g.h;
   if(kind==='target' && g.spirit) {
     const target=combatTargets(g).filter(valid).find(m=>Math.hypot(m.x-x,m.y-hop(m)-10-y)<=20);
@@ -62,26 +62,31 @@ export function useSpell(g,{kind,x,y}) {
     g.spirit.target=target;
     return 'Дух · Атаковать';
   }
-  if(kind==='summon' && g.knowsSummon && g.spirit) {
+  if(kind==='summon' && g.knowsSummon && g.spirit && !repeating) {
     g.spirit.target=null;
     return 'Дух · Следовать';
   }
   if(kind==='barrier') {
     const result=castBarrier(g);
-    return result==='cast'?'Барьер · 5 с':result;
+    if (result==='cast') {
+      onCast?.();
+      return 'Барьер · 5 с';
+    }
+    return result;
   }
   if(!(kind==='summon' && g.knowsSummon || kind==='heal' && g.knowsHeal)) return '';
-  if(kind==='heal' && h.hp>=healthLimit(h)) return 'Здоровье полное';
+  if(kind==='heal' && h.hp>=healthLimit(h) && !repeating) return 'Здоровье полное';
   if(!payForSpell(g,2)) return 'Не хватает маны';
+  onCast?.();
   g.used=true;
   if(kind==='summon') {
-    g.spirit={x:h.x,y:h.y-20,life:20,wait:0,target:null};
+    g.spirit={x:origin.x,y:origin.y-20,life:20,wait:0,target:null};
     return 'Дух · T атаковать, Y следовать';
   }
   const gain=Math.min(30,healthLimit(h)-h.hp);
   h.hp+=gain;
-  heroNumber(g,gain,'heal');
-  g.effects.push({id:'heal',x:h.x,y:h.y,t:0,dir:1});
+  if(gain)heroNumber(g,gain,'heal');
+  g.effects.push({id:'heal',x:origin.x,y:origin.y,t:0,dir:1});
   return 'Лечение · +'+gain;
 }
 
