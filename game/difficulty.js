@@ -1,3 +1,4 @@
+export const deathMaterialPercent=25;
 export const labels=['Уютный','Обычный','Эксперт','Хардкор'];
 export const presets=[
   {mode:0,hp:75,damage:50,wear:50,coins:0,items:0,permanent:false,special:false},

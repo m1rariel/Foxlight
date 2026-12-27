@@ -49,7 +49,7 @@ import { hop, takeoff, flight, planHop } from './slime-motion.js';
 import { restoreScribe, scribeDelta, scribePrompt, useScribe } from './scribe-ruins.js';
 import { isStationKit } from './workshop.js';
 import { updateAutumnPatch, workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
-import { wispLimit, restoreFox, saveFox, leaveDecoy, tickDecoys, lureView, saveFromDefeat } from './fox-magic.js';
+import { wispLimit, restoreFox, saveFox, leaveDecoy, tickDecoys, lureView } from './fox-magic.js';
 import { tickPumps } from './plumbing.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
 import { activeTool, furnitureTarget, workRate } from './series-tools.js';
@@ -62,6 +62,7 @@ import { MAX_STACK, MAX_SLOTS } from './backpack.js';
 import { growthFor } from './seeds.js';
 import { spendArrow, onDisplay, quickItem, itemName, stockCount, stockRoom, canAddStock, addStock, removeStock, readableInventory, restoreInventory, inventoryDelta, resetSelection } from './inventory.js';
 import { extraTrees } from './trees.js';
+import { resolveDeath, deathSave, holdsTool } from './death.js';
 import { remainingLives, attackPower, burrow, quake } from './abilities.js';
 import { generateMap } from './generator.js';
 import { createGrid, restore as restoreGrid, serialize as serializeGrid, CELL } from './grid.js';
@@ -348,6 +349,7 @@ export function createGame(save, species, spec, rules) {
           v.respawn = save.slimes[i];
         });
       g.used = true;
+      g.fallen = save.fallen===true;
     }
   }
   g.chests = restoreChests(g.map, g.used ? save?.chests : null);
@@ -387,6 +389,7 @@ export function createGame(save, species, spec, rules) {
   g.pendingCharm=!!(g.used && save.pendingCharm===true && g.h.species==='cat' && g.miniWins.has('mushroom'));
   restoreTrials(g,g.used ? save : null);
   restorePortal(g,g.used ? save : null);
+  if (g.fallen) g.expedition=null;
   loadCaveLife(g,g.used ? save : null);
   restoreScribe(g,g.used ? save : null);
   restoreBlueprint(g,g.used ? save : null);
@@ -476,7 +479,8 @@ export function snapshot(g) {
     ...(g.coinDrops.length && {coinDrops:g.coinDrops.map(savedDrop)}),
     ...(g.rareOre ? { rareOre: g.rareOre } : {}),
     ...(g.ore ? { ore: g.ore } : {}),
-    hp: h.hp || healthLimit({...h,soupTime:0}),
+    ...deathSave(g),
+    hp: g.fallen ? 0 : h.hp || healthLimit({...h,soupTime:0}),
     hpUnit: 'hp',
     ...(h.hp > 0 && saveEffects(h)),
     ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
@@ -698,7 +702,7 @@ function inSwordReach(g,h,m,down,bonus=reachBonus(activeWeapon(h))) {
 
 function specialSword(g) {
   const h=g.h;
-  if(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab || onDisplay(g,'sword'))return;
+  if(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab || !holdsTool(g,'sword') || onDisplay(g,'sword'))return;
   const counter=h.counterUntil>=g.t-1e-9;
   if(!counter && !g.slimes.some(m=>canFinish(g,m) && inSwordReach(g,h,m,false)))return;
   h.queue=0;
@@ -1048,7 +1052,7 @@ function begin(g, input) {
     return;
   }
   if (input.shovel && input.shovel!==activeTool(g)) { h.queue=0; return; }
-  if (input.block && h.tool===1 && onDisplay(g,'pickaxe')) { h.queue=0; return; }
+  if (input.block && h.tool===1 && (!holdsTool(g,'pickaxe') || onDisplay(g,'pickaxe'))) { h.queue=0; return; }
   if (input.block && h.tool === 1) {
     h.queue = 0;
     h.face = sign(input.block.x - h.x) || h.face;
@@ -1077,7 +1081,8 @@ function begin(g, input) {
     active = target.slot;
     if (abs(target.x - h.x) > 2) h.face = sign(target.x - h.x);
   } else if (input.aim != null) h.face = sign(input.aim - h.x) || h.face;
-  if (active<=2 && onDisplay(g,['sword','pickaxe','axe'][active])) { h.queue=0; return; }
+  const tool=['sword','pickaxe','axe'][active];
+  if (tool && (!holdsTool(g,tool) || onDisplay(g,tool))) { h.queue=0; return; }
   h.action = active===0 ? swing(g) : { t:0,tool:active,target,face:h.face,power:1 };
   if (active===1 || active===2) {
     h.action.seriesTool=activeTool(g);
@@ -1179,7 +1184,7 @@ function tickPlayer(g, dt, input) {
   if(input.dash && h.charge) { h.charge=0;h.chargeBlocked=true; }
   if(h.guarding) input={...input,charge:false,press:false,attack:false,slash:false,use:false,block:null};
   if(input.special)specialSword(g);
-  if(chargeWeapon(g,input.charge,dt)){
+  if(chargeWeapon(g,input.charge && (h.tool===bowTool || holdsTool(g,'sword')),dt)){
     const aim=input.bowAim??{x:h.x+h.face*96,y:h.y-16};
     castSpark(g,{kind:'arrow',x:aim.x,y:aim.y},true);
     input={...input,press:false,attack:false,slash:false};
@@ -1593,30 +1598,32 @@ function drainHero(g,m) {
 }
 function resolveDefeat(g) {
   const h=g.h;
-  if (saveFromDefeat(g)) {
-    releaseGrab(g);
+  const result=resolveDeath(g);
+  if (!result) return;
+  releaseGrab(g);
+  if (result==='fox') {
     fx(g,'falseTrail',h.x,h.y-16);
     tell(g,'Возрождение · Лисий огонь');
-    return;
-  }
-  if (h.hp<=0 && h.species==='cat' && g.lives>0) {
-    h.hp=1;
-    g.lives--;
-    tell(g,'Девять жизней  ·  Осталось '+g.lives);
-  }
-  if (h.hp <= 0) {
+  } else if (result==='cat') {
+    tell(g,'Девять жизней · Осталось '+g.lives);
+  } else {
     h.conditions=null;
-    releaseGrab(g);
     for (const enemy of g.slimes) enemy.observation=null;
     g.spirit=null;
     g.decoys.length=0;
-    g.respawn = 1.25;
-    h.vx = 0;
-    tell(g, 'Возвращение домой', 1.25);
+    g.expedition=null;
+    g.noclip=null;
+    h.vx=0;
+    tell(g,g.fallen?'Герой погиб навсегда':'Возвращение домой',1.25);
   }
 }
 export function tick(g, dt, input = {}) {
-  if(!g.expedition && g.stop<=0 && !(g.h.stun>0) && !g.h.action && !g.h.dash && input.press && input.use && (enterPortal(g) || summonMini(g))) return;
+  if (g.fallen) return;
+  if (g.h.hp<=0 && g.respawn<=0) {
+    resolveDefeat(g);
+    if (g.h.hp<=0) return;
+  }
+  if(g.h.hp>0 && !g.expedition && g.stop<=0 && !(g.h.stun>0) && !g.h.action && !g.h.dash && input.press && input.use && (enterPortal(g) || summonMini(g))) return;
   if (g.stop<=0 && g.respawn<=0) tickStun(g.h,dt);
   if (g.h.stun>0 && !g.noclip) input={};
   if (g.stop<=0 && g.h.shadowCooldown>0) {
@@ -1648,10 +1655,7 @@ export function tick(g, dt, input = {}) {
     h.hp=max(0,h.hp-damage);
     if(damage>0){g.heroHitAt=g.t;heroNumber(g,damage,'periodic');}
     if(h.hp>0)tickExpedition(g,input,dt);
-    if(h.hp<=0) {
-      resolveDefeat(g);
-      if(h.hp<=0)g.expedition=null;
-    }
+    if(h.hp<=0) resolveDefeat(g);
     return;
   }
   if (!g.noclip && input.cast && g.h.hp > 0 && g.respawn <= 0 &&
