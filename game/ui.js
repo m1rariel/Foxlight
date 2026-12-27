@@ -1,3 +1,4 @@
+import { level, points, xp } from './progression.js';
 import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
 import { drawGrimoire } from './grimoire.js';
 import { paintVillageTrade } from './village-trade-art.js';
@@ -362,8 +363,10 @@ function book(b, app, g) {
     y0 = floor((b.h - H - extra) / 2);
   b.shade(0, 0, b.w, b.h, '150f25', 0.62);
   panel(b, x0 + 99, y0 + 26, 314, 235 + extra);
-  const title = app.mode === 'quest' ? 'Маяк на перевале' : 'Лисий огонь';
-  text(b, title, center, y0 + 40, amber, 0.5, 2);
+  if (app.mode === 'quest') {
+    text(b, 'Уровень '+level(g)+'  ·  Очки талантов '+points(g), center, y0 + 34, amber, 0.5);
+    text(b, level(g)===30 ? 'Максимальный уровень' : 'Опыт '+xp(g)%100+' / 100', center, y0 + 47, cream, 0.5);
+  } else text(b, 'Лисий огонь', center, y0 + 40, amber, 0.5, 2);
   b.r(x0 + 116, y0 + 62, 281, 1, '93604d');
   if (app.mode === 'quest') {
     text(

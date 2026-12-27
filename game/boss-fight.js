@@ -1,3 +1,4 @@
+import { award } from './progression.js';
 import { combatNumber, heroNumber } from './combat-numbers.js';
 import { enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { noteCombat } from './professions.js';
@@ -112,7 +113,11 @@ function hitBoss(g,s,m,damage,kind='normal') {
   m.hurt=.16;
   g.sounds.push('hit');
   if(!m.hp){
-    if(!g.bossWins.has(id)){enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);g.sounds.push('win');}
+    if(!g.bossWins.has(id)){
+      enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);
+      award(g,'boss',id);
+      g.sounds.push('win');
+    }
     wolfVictory(g,{x:bossX,y:arenaFloor(id,bossX,m.phase)});
     s.boss=null;g.h.action=null;g.h.charge=0;return;
   }

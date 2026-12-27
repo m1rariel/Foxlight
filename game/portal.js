@@ -1,9 +1,10 @@
+import { award } from './progression.js';
 import { restoreMine, tickMine, minePrompt } from './abandoned-mine.js';
 import { tickFortress, fortressPrompt } from './ice-fortress.js';
 import { walkingRate } from './vitals.js';
 import { jumpVelocity } from './mimic-loot.js';
 import { practiceRate } from './professions.js';
-import { tickTrailRoom, trailPrompt } from './trail-rooms.js';
+import { tickTrailRoom, trailPrompt, trailCompleted } from './trail-rooms.js';
 import { tickPlatformRoom, platformPrompt } from './platform-rooms.js';
 import { isArena, tickArena, arenaPrompt, restoreFight } from './boss-fight.js';
 import { gateId, bossNames, restoreGates, gateLabel, unlocked } from './gates.js';
@@ -14,6 +15,11 @@ import { runSpeed, strideLength } from './mob-tactics.js';
 
 export const isPlatformRoom=p=>[130,134,135,137].includes(p.room);
 const entry=-176, chest=168, edge=224;
+function roomCompleted(s) {
+  const p=s.portal;
+  if(p.room===126 || p.room===132 || isPlatformRoom(p))return s.roomSeen===true;
+  return trailCompleted(s);
+}
 function safe(g,x,y) {
   return x>=g.map.west+6 && x<=g.map.east-6 && y>=g.map.top+32 && y<g.map.bottom &&
     !blocked(g,x,y) && vertical(g,{x,y},y)===y &&
@@ -153,11 +159,12 @@ export function tickExpedition(g,input,dt) {
     g.sounds.push('loot');
   } else if(Math.abs(s.x-entry)<=24) {
     const point=returnLanding(g,p) ?? returnLanding(g,{x:g.h.x,y:g.h.y});
-    if(!point) return;
+    if(!point || h.hp<=0) return;
     Object.assign(h,point,{vx:0,vy:0,grounded:true,action:null,dash:0,charge:0,guarding:false,guardHeld:false,comboLeft:0});
     g.expedition=null;
     g.cam=Math.min(g.map.east-512,Math.max(g.map.west,h.x-256));
     g.camY=Math.max(g.map.top,h.y-208);
     g.toastTime=0;
+    if(p.room && roomCompleted(s))award(g,'room',p.room);
   }
 }
