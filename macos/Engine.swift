@@ -48,6 +48,7 @@ final class SaveStore {
 
 final class Music {
     private var clips: [String: NSSound] = [:]
+    private var track = "music"
     private var enabled = false
     private let silent: Bool
 
@@ -61,7 +62,7 @@ final class Music {
             clips[url.deletingPathExtension().lastPathComponent] = sound
         }
         guard clips["music"] != nil else { throw GameError("Нет музыкальной дорожки") }
-        clips["music"]?.loops = true
+        for (name, clip) in clips where name == "music" || name.hasPrefix("boss_") { clip.loops = true }
     }
 
     func enable(_ on: Bool) {
@@ -69,15 +70,23 @@ final class Music {
         enabled = on
         if silent { return }
         if on {
-            if clips["music"]?.resume() != true { clips["music"]?.play() }
+            if clips[track]?.resume() != true { clips[track]?.play() }
         } else {
-            clips["music"]?.pause()
-            for (name, clip) in clips where name != "music" { clip.stop() }
+            clips[track]?.pause()
+            for (name, clip) in clips where name != track { clip.stop() }
         }
     }
 
     func play(_ id: String) {
-        guard enabled, !silent, let clip = clips[id] else { return }
+        guard let clip = clips[id] else { return }
+        if id == "music" || id.hasPrefix("boss_") {
+            guard track != id else { return }
+            clips[track]?.stop()
+            track = id
+            if enabled && !silent { clip.play() }
+            return
+        }
+        guard enabled, !silent else { return }
         if clip.isPlaying { clip.stop() }
         clip.play()
     }

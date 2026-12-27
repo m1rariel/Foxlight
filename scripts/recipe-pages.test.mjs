@@ -124,3 +124,29 @@ test('Ready list acknowledges outgoing cards before a successful craft changes t
   for (const info of visible) assert.equal(g.newRecipes.has(info.recipe.id),false);
   assert.equal(fixtureInfo(g,'workbench').ready,false);
 });
+
+test('level five exposes five quantity buttons for the selected profession in both recipe layouts',()=>{
+  for (const [id,skill] of [['R035','smithing'],['R124','alchemy'],['R129','cooking']]) {
+    const {g,app}=setup();
+    app.selectedStation=RECIPES.find(r=>r.id===id).station;
+    editPack(g,app,'recipe:'+id);
+    assert.equal(buttons(g,app).has('batch:1'),false);
+    g.professions[skill].xp=40;
+    for(const bag of [false,true]) {
+      app.recipeBag=bag;
+      const hits=buttons(g,app);
+      const make=hits.get('make:'+id);
+      assert.ok(make);
+      let end=make[0];
+      for(let n=1;n<=5;n++) {
+        const [x,y,w,h]=hits.get('batch:'+n);
+        assert.ok(x>=end && x+w<=make[0]+make[2] && y+h<make[1]);
+        end=x+w;
+        editPack(g,app,'batch:'+n);
+        const {current}=recipePageEntries(g,app);
+        assert.equal(current.batches,n);
+        assert.equal(current.recipe.output.count,n*(id==='R035'?8:1));
+      }
+    }
+  }
+});

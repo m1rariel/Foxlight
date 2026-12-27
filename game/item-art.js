@@ -32,6 +32,20 @@ export function packItem(b, x, y, item) {
     return;
   }
   switch (item) {
+    case 'bow':
+      b.line(x-6,y+6,x+6,y-6,'e5ce9c');
+      for(const offset of [0,1]) {
+        b.line(x-6,y+6,x-5+offset,y-2,'d39250');
+        b.line(x-5+offset,y-2,x-2,y-5+offset,'ffe192');
+        b.line(x-2,y-5+offset,x+6,y-6,'d39250');
+      }
+      break;
+    case 'arrow':
+    case 'poisonArrow':
+      b.line(x-6,y+6,x+5,y-5,'f7bd71');
+      b.r(x-6,y+3,3,3,'fff3da');
+      b.poly(item==='arrow'?'cff1ff':'96ed65',x+6,y-6,x+5,y-1,x+1,y-5);
+      break;
     default:
       craftIcon(b,x,y,item);
       break;

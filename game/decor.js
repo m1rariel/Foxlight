@@ -6,7 +6,7 @@ import { restoreDisplay } from './display.js';
 import { copyStack } from './backpack.js';
 
 export const plumbingParts = ['tank','pipe','pump'];
-export const furnishings = ['table','shelf','sign','rack','mannequin','bed','teleporter'];
+export const furnishings = ['torch','table','shelf','sign','rack','mannequin','bed','teleporter'];
 export const colors = ['teal','red','gold'];
 export const textures = ['brick','boards'];
 export const signText = s => typeof s==='string' ? s.replace(/[^а-яёa-z0-9 .,!?-]/gi,'').slice(0,32) : '';
@@ -93,6 +93,7 @@ export function restoreDecor(g,save) {
     if (!d || !decorFits(g,d.item,d.x,d.y,true)) continue;
     const entry={x:d.x,y:d.y,item:d.item};
     if (d.item==='sign') entry.text=signText(d.text);
+    if(d.item==='torch' && Number.isFinite(d.out) && d.out>0 && d.out<=5) entry.out=d.out;
     restorePlumbing(entry,d);
     const stack=restoreDisplay(d.display,d.item,seen);
     if (stack) entry.display=stack;

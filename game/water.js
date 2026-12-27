@@ -1,7 +1,9 @@
-import { CELL, materialAt } from './grid.js';
+import { calendar } from './calendar.js';
+import { mixFluids } from './mixtures.js';
 import { fluidSites } from './fluid-sites.js';
 import { applyCondition } from './conditions.js';
-import { maxVitals } from './vitals.js';
+import { healthLimit, manaLimit } from './vitals.js';
+import { CELL, materialAt } from './grid.js';
 
 // Finite pool in a natural basin. One unit per open cell, no changes to geology.
 const origin = p => Math.floor(p / CELL) * CELL;
@@ -21,7 +23,7 @@ export function contactFluid(g,dt) {
   const type=fluidAt(g,h.x,h.y-6);
   if (type==='poison') applyCondition(h,'poison');
   if (type==='dew') {
-    h.mana=maxVitals.mana;
+    h.mana=manaLimit(h);
     h.manaRecovery=0;
   }
   if (type!=='honey' && type!=='lava') {
@@ -36,13 +38,13 @@ export function contactFluid(g,dt) {
   if (h.contactDelay>1e-8) return 0;
   h.contactDelay+=.5;
   if (type==='lava') return 5;
-  h.hp=Math.min(maxVitals.hp,h.hp+1);
+  h.hp=Math.min(healthLimit(h),h.hp+1);
   return 0;
 }
 const open = (g,x,y) => x >= g.map.west && x < g.map.east && y >= g.map.top && y < g.map.bottom &&
   !materialAt(g.grid,x,y,'front',g.map.baseAt);
 
-function basin(map) {
+export function basin(map) {
   for (let x=1664; x<map.east; x+=CELL) {
     const y=map.ground(x);
     if (map.ground(x-CELL)>=y) continue;
@@ -64,7 +66,10 @@ export function loadWater(g,save) {
   if (!(g.mapSpec?.generatorVersion>=7) && !Array.isArray(save?.water)) return;
   const cells=new Map();
   g.water={cells,elapsed:0,settled:false};
-  const source=Array.isArray(save?.water) ? save.water.slice(0,fluidLimit) : basin(g.map);
+  const lake=g.mapSpec?.generatorVersion>=7 ? basin(g.map) : [];
+  // A temporary walking surface, never a new block or a replacement for water.
+  g.water.lake=new Set(lake.map(([x,y])=>key(x,y)));
+  const source=Array.isArray(save?.water) ? save.water.slice(0,fluidLimit) : lake;
   for (const point of source) {
     if (!Array.isArray(point)) continue;
     const [x,y,type='water']=point;
@@ -84,7 +89,12 @@ export function flow(g,dt) {
   const free=(x,y)=>!filled(g,x,y) && open(g,x,y);
   w.settled=true;
   // Spread only into a drop or under pressure from above, so level surfaces rest.
-  for (const [x,y,type='water'] of [...w.cells.values()].sort((a,b)=>b[1]-a[1] || a[0]-b[0])) {
+  const ordered=()=>[...w.cells.values()].sort((a,b)=>b[1]-a[1] || a[0]-b[0]);
+  const points=ordered();
+  mixFluids(g,points);
+  for (const point of points) {
+    const [x,y,type='water']=point;
+    if(w.cells.get(key(x,y))!==point) continue;
     let u=x,v=y+CELL;
     if (!free(u,v)) {
       const side=[x-CELL,x+CELL].find(s=>free(s,y) && (filled(g,x,y-CELL) || free(s,y+CELL)));
@@ -95,6 +105,19 @@ export function flow(g,dt) {
     w.cells.set(key(u,v),fluidPoint(u,v,type));
     w.settled=false;
   }
+  if(!w.settled) mixFluids(g,ordered());
+}
+
+export function frozenLake(g,x,y) {
+  return g.water?.lake?.has(key(origin(x),y)) && calendar(g.clock).season==='Зима' &&
+    wet(g,x,y) && !filled(g,x,y-CELL) && open(g,x,y-CELL);
+}
+
+// Resolve from above only so swimmers can still surface at the winter boundary.
+export function lakeFloor(g,h,nextY) {
+  const y=Math.ceil(h.y/CELL)*CELL;
+  if(y>nextY || !g.water?.lake?.size)return Infinity;
+  return frozenLake(g,h.x-5.99,y) || frozenLake(g,h.x+5.99,y) ? y : Infinity;
 }
 
 export function drawWater(b,g,cam,drawFluid) {
@@ -107,7 +130,12 @@ export function drawWater(b,g,cam,drawFluid) {
       continue;
     }
     b.shade(x-cam,y,CELL,CELL,'248bbe',.48);
-    if (surface) {
+    if(surface && frozenLake(g,x,y)){
+      b.r(x-cam,y,CELL,5,'85c8e4');
+      b.r(x-cam,y,CELL,2,'e3fcff');
+      b.r(x-cam+3,y+2,6,1,'b9edf7');
+      b.r(x-cam+10,y+4,4,1,'5fa7d1');
+    } else if (surface) {
       b.r(x-cam,y,CELL,1,'8ce8ec');
       b.r(x-cam+4+Math.round(3*Math.sin(g.t*2+x)),y+3,5,1,'63c9db');
     }

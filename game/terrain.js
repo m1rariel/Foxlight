@@ -1,8 +1,8 @@
-import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
-import { decorAt, decorTarget, editDecor, finishTarget, clearFinish } from './decor.js';
-import { filled } from './water.js';
 import { buildingMaterials, wakeMaterial } from './materials.js';
+import { decorAt, clearFinish, decorTarget, finishTarget, editDecor } from './decor.js';
 import { doorAt, houseItem, houseParts } from './house.js';
+import { filled } from './water.js';
+import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
 import { noteMining } from './professions.js';
 import { CELL, hasFrontEdit, hasPlacedWall, materialAt, mine, place } from './grid.js';
 import { ground, WEST, EAST } from './valley.js';
@@ -24,7 +24,8 @@ export const valleyMap = { west: WEST, east: EAST, top: 0, bottom: WORLD_BOTTOM,
 
 const passable = new Set(['openDoorBottom', 'openDoorTop', 'ladder', 'platform']);
 const slope = material => material === 'slopeRight' || material === 'slopeLeft';
-const front = (g,x,y) => materialAt(g.grid,x,y,'front',g.map.baseAt);
+const front = (g,x,y) => g.spikes && origin(x)===g.spikes.x && y>=g.spikes.y && y<g.spikes.y+2*CELL
+  ? 'earthSpike' : materialAt(g.grid,x,y,'front',g.map.baseAt);
 const rampTop = (material, left, top, x) => top + (material === 'slopeRight' ? CELL - (x - left) : x - left);
 
 export function solid(g, x, y) {
@@ -156,9 +157,13 @@ export function bucketTarget(g,x,y) {
   if (!target || !clearPath(g,target.x,target.y)) return null;
   const d=decorAt(g,target.x,target.y);
   if (d?.item==='tank') return {x:target.x,y:target.y,tank:d};
-  const here = c => c.x >= target.x && c.x < target.x+CELL && c.y === target.y+CELL;
-  if (solid(g,target.x,target.y) || d || g.chests?.some(here) || g.workbenches?.some(here) || g.stations?.some(here)) return null;
+  if (front(g,target.x,target.y) || d || fixtureAt(g,target.x,target.y+CELL)) return null;
   return {x:target.x,y:target.y};
+}
+
+function fixtureAt(g,x,y) {
+  const here = c => c.x >= x && c.x < x+CELL && c.y === y;
+  return g.chests?.some(here) || g.workbenches?.some(here) || g.stations?.some(here);
 }
 
 export function blockTarget(g, request) {
@@ -171,44 +176,43 @@ export function blockTarget(g, request) {
   if (layer !== 'front' && layer !== 'back') return null;
   const current = materialAt(g.grid, x, y, layer, g.map.baseAt);
   const material = request.place ? request.material : current;
-  const known = material === 'stone' || material === 'dirt' || (!request.place && (material === 'ore' || material === 'rareOre' || ORES.includes(material)));
   if (request.place && request.finish && request.material==='paint') {
     const target=finishTarget(g,x,y,layer,request);
     target.ok &&= clearPath(g,x,y);
     return target;
   }
+  if (layer==='front') {
+    const decor=decorTarget(g,x,y,request);
+    if (decor) {
+      decor.ok &&= !request.automatic && clearPath(g,x,y);
+      return decor;
+    }
+    if (request.place && decorAt(g,x,y)) return null;
+  }
+  const known = buildingMaterials.includes(material) || material === 'stone' || material === 'dirt' || (!request.place && (material === 'ore' || material === 'rareOre' || ORES.includes(material)));
   if (layer === 'back') {
     const refund = !request.place && hasPlacedWall(g.grid, x, y);
     const ok = (material === 'stone' || material === 'dirt') && clearPath(g, x, y) &&
       (request.place ? !current && stockCount(g, material) > 0 : !refund || stockRoom(g, material) > 0);
     return { x, y, material, layer, place: !!request.place, refund, ok };
   }
-  const decor = decorTarget(g,x,y,request);
-  if (decor) {
-    decor.ok &&= !request.automatic && clearPath(g,x,y);
-    return decor;
-  }
   // Keep placed furniture and its supporting block intact.
-  function fixture(top) {
-    const occupies = c => c.x >= x && c.x < x + CELL && c.y === (request.place ? top + CELL : top);
-    return decorAt(g,x,request.place ? top : top-CELL) || g.chests?.some(occupies) ||
-      g.workbenches?.some(occupies) || g.stations?.some(occupies);
-  }
+  const occupied = fixtureAt(g,x,request.place ? y+CELL : y) || (!request.place && decorAt(g,x,y-CELL));
   const item = houseItem(material);
   if (item) {
-    const door = item==='door';
+    const door = item === 'door';
     const bottom = !request.place && door ? doorAt(g,x,y)?.y : y;
     const cells = door ? [bottom,bottom-CELL] : [bottom];
     const ok = bottom !== undefined && clearPath(g,x,y) && (request.place
-      ? Object.hasOwn(houseParts,material) && stockCount(g,item)>0 && cells.every(top=>
-          top>=g.map.top+height && !front(g,x,top) && !filled(g,x,top) && !touches(h.x,h.y,x,top) && !fixture(top))
-      : stockRoom(g,item)>0 && cells.every(top=>!fixture(top)));
+      ? Object.hasOwn(houseParts,material) && stockCount(g,item)>0 && cells.every(top =>
+          top >= g.map.top + height && !front(g,x,top) && !filled(g,x,top) && !decorAt(g,x,top) &&
+          !touches(h.x,h.y,x,top) && !fixtureAt(g,x,top+CELL))
+      : stockRoom(g,item)>0 && cells.every(top=>!fixtureAt(g,x,top) && !decorAt(g,x,top-CELL)));
     return {x,y:bottom,material:item,part:material,place:!!request.place,ok};
   }
-  const occupied = fixture(y);
-  const ok = (known || buildingMaterials.includes(material)) && !occupied && (request.place
+  const ok = known && !occupied && (request.place
     ? !current && !filled(g,x,y) && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
-    : stockRoom(g,material,material==='wood'?g.materials.wood.get(x+','+y):undefined) > 0 && clearPath(g, x, y));
+    : stockRoom(g, material, g.materials?.wood.get(x+','+y)) > 0 && clearPath(g, x, y));
   return { x, y, material, place: !!request.place, ok };
 }
 
@@ -222,7 +226,7 @@ export function editBlock(g, request) {
     ? place(g.grid, x, y, target.part ?? material, layer, g.map.baseAt)
     : mine(g.grid, x, y, layer, g.map.baseAt);
   if (!result.ok) return null;
-  if (material==='door') {
+  if (material === 'door') {
     if (target.place) place(g.grid,x,y-CELL,'doorTop',layer,g.map.baseAt);
     else mine(g.grid,x,y-CELL,layer,g.map.baseAt);
   }
@@ -236,8 +240,8 @@ export function editBlock(g, request) {
     removeStock(g, material, result.consumed);
   } else if (target.refund !== false) addStock(g, material, 1, g.materials?.wood.get(key));
   if (g.water && layer === 'front') g.water.settled = false;
-  if (layer==='front') wakeMaterial(g,x,y);
   if (!target.place) clearFinish(g,x,y,layer);
+  if (layer==='front') wakeMaterial(g,x,y);
   if (naturalRock) noteMining(g.professions);
   return target;
 }

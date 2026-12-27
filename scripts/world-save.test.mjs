@@ -41,7 +41,7 @@ test('Two independent slots: old valley, explicit seed, relaunch, switch back an
   for (const k of ['Digit9', 'Digit6', 'Backspace', 'Digit0']) p.play.keyDown(k);
   p.click(310, 184, 'world-create');
   assert.equal(files.get(valley), old);
-  assert.deepEqual(JSON.parse(files.get(world)).mapSpec, { ...spec(90), generatorVersion: 8 });
+  assert.deepEqual(JSON.parse(files.get(world)).mapSpec, { ...spec(90), generatorVersion: 9 });
   assert.equal(files.get(active), world);
   p = launch(files);
   p.play.save();
@@ -85,9 +85,9 @@ test('Fresh seed 0 keeps the selected hero, replacement requires a second visibl
   p.play.keyDown('Enter');
   assert.equal(JSON.parse(files.get(world)).mapSpec.seed, 7);
   p.menu();
-  p.click(370, 224, 'valley-new');
-  assert.equal(files.get(active), valley);
-  assert.equal(JSON.parse(files.get(valley)).version, 1);
+  assert.equal(p.play.point(370,224)?.id,undefined);
+  assert.equal(files.get(active),world);
+  assert.equal(files.has(valley),false);
 });
 
 test('Distant edits, independent back wall, inventory and exact position survive two application sessions', () => {
@@ -126,7 +126,7 @@ test('Optional fields may be absent and unsupported generator versions never aut
   const data = snapshot(createGame(undefined, 'rabbit', spec(24)));
   for (const key of ['professions','cropKeys','cropSeq','timers','slimes','dirt']) delete data[key];
   assert.ok(createGame(data).used);
-  data.mapSpec.generatorVersion = 9;
+  data.mapSpec.generatorVersion = 10;
   const raw = JSON.stringify(data);
   const files = new Map([[world, raw], [active, world]]);
   const p = launch(files);

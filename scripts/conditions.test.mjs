@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyCondition, tickConditions, movementRate, attackRate, copyConditions } from '../game/conditions.js';
 import { createGame, tick, STEP, snapshot } from '../game/world.js';
-
+import { runSpeed } from '../game/mob-tactics.js';
 
 const hero = () => ({hp:100});
 const advance = (g, frames, input) => {
@@ -57,10 +57,6 @@ test('Frost caps at three, refreshes at cap and recedes one step per three secon
 });
 
 test('Movement and sword input use the strongest slow and only frost III slows swings',()=>{
-  const baseline = createGame();
-  advance(baseline,30,{right:true});
-  const runSpeed = baseline.h.vx;
-  assert.ok(runSpeed > 0);
   for (const [levels,slow,rate] of [[0,true,.7],[1,false,.9],[2,false,.8],[3,true,.7]]) {
     const g=createGame();
     for(let i=0;i<levels;i++) applyCondition(g.h,'frost');

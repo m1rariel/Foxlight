@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, tick, snapshot, ready, growth, STEP } from '../game/world.js';
 import { ground, SPAWN, BEACON } from '../game/valley.js';
-import { newDemo, stepDemo } from '../game/demo.js';
+import { newBeaconRoute, stepBeaconRoute } from './beacon-route.mjs';
 import { itemCount } from '../game/catalog.js';
 import { addStock, removeStock, stockCount, stockRoom } from '../game/inventory.js';
 import { renderer } from '../game/render.js';
@@ -125,21 +125,21 @@ test('Damage, invulnerability window, revival and resources', () => {
   assert.equal(g.h.x, SPAWN);
   assert.equal(g.bag[0], 1);
 });
-test('The playable demo completes the beacon quest using real actions and PixelFX', () => {
-  const d = newDemo(),
+test('The recorded test route completes the beacon quest using real actions and PixelFX', () => {
+  const d = newBeaconRoute(),
     r = renderer(),
     ids = new Set(),
     poses = new Set();
   let beforeIgnition;
   while (!d.done && d.frames < 4000) {
-    stepDemo(d);
+    stepBeaconRoute(d);
     const g = d.world;
     if (!g.lit && ready(g)) beforeIgnition = g.bag.slice();
     if (!g.h.grounded) poses.add('jump');
     if (Math.abs(g.h.vx) > 80) poses.add('run');
     if (g.h.action) poses.add(g.h.action.tool);
     for (const f of g.effects) ids.add(f.id);
-    if (!(d.frames % 20)) r(g, { demo: d, mode: 'play', demoTitle: d.title, px: -1, py: -1 });
+    if (!(d.frames % 20)) r(g, { mode: 'play', px: -1, py: -1 });
   }
   assert.ok(d.done && d.world.lit);
   assert.deepEqual(beforeIgnition, [1, 1, 1, 1]);

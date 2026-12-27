@@ -1,7 +1,10 @@
+import { syncBow, bowTool, selectedBow, durability, wearBow } from './bow.js';
+import { spend, syncRingBonuses } from './vitals.js';
+import { gearItems } from './gear.js';
 import { workshopNames } from './workshop.js';
 import { discoverMaterial } from './recipe-discovery.js';
 import { ITEMS } from './catalog.js';
-import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, woodSpecies, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
+import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
 import { materials, stockCount, insert, withdraw } from './stock.js';
 export { materials, stockCount, stockRoom, canAddStock } from './stock.js';
 
@@ -12,8 +15,9 @@ const pendingApple = new WeakSet();
 const names = { ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
   plank:'Доска', furnace:'Печь', anvil:'Наковальня', ironOre:'Железная руда', iron:'Железо', nail:'Гвозди',
   fence:'Забор', paving:'Мощение', campfire:'Костёр', apple:'Яблоко', dirt:'Земля', ore:'Руда', rareOre:'Редкая руда', chest:'Сундук', workbench:'Верстак' };
-const tools = { sword:0, pickaxe:1, axe:2, seeds:3, apple:4, dirt:1, stone:1 };
+const tools = { bow:bowTool, fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, mintSeeds:3, apple:4, dirt:1, stone:1 };
 export const itemSection = id => equipment.includes(id) ? 'equipment' : materials.includes(id) ? 'materials' : null;
+export const packSection = id => Object.hasOwn(gearItems,id)?'equipment':itemSection(id);
 const fields = {dirt:'dirt',ore:'ore',rareOre:'rareOre',apple:'fruit',chest:'chestKits',workbench:'workbenchKits'};
 const starter = item => ({item,count:1,instanceId:'starter:'+item});
 
@@ -137,6 +141,12 @@ export function restoreInventory(g, saved) {
 
 export function syncInventory(g) {
   if (!g.pack) return restoreInventory(g);
+  if(g.gear){
+    const hadBow=g.equippedBowId;
+    syncBow(g);
+    if(hadBow && !g.equippedBowId && g.h?.tool===bowTool)resetSelection(g);
+    syncRingBonuses(g);
+  }
   if (g.knownRecipes) for (const cell of g.pack.cells) if (cell) discoverMaterial(g, cell.item);
   if (pendingApple.has(g) && !g.pack.quick[4]) g.pack.quick[4]=refFor(g.pack,'apple');
   if (g.h && g.quickSlot>=0 && !g.pack.quick[g.quickSlot]) resetSelection(g);
@@ -156,12 +166,31 @@ export function removeStock(g,item,n,slot) {
   return moved;
 }
 
+export function spendArrow(g,kind,charged=false){
+  const bow=selectedBow(g);
+  if(!bow)return 'Нужен лук';
+  if(!durability(bow))return 'Лук изношен · B у верстака';
+  if(charged && g.h.stamina<2)return 'Не хватает выносливости';
+  if(!removeStock(g,kind,1))return kind==='arrow'?'Нет стрел':'Нет отравленных стрел';
+  if(charged)spend(g.h,'stamina',2);
+  wearBow(g,bow);
+  // Count fired arrows only. A charged shot is a separate move.
+  const h=g.h;
+  const previous=h.seriesBow===bow ? h.bowSeries : 0;
+  h.seriesBow=bow;
+  h.bowSeries=charged || h.tool!==bowTool ? 0 :
+    kind==='arrow' ? (previous===1 || previous===2 ? 2 : 1) : previous===2 ? 3 : 0;
+  return null;
+}
+
 export function activateTool(g, item) {
   g.h.tool = toolFor(item);
-  g.quickSlot = g.pack.quick.findIndex((_, i) => quickItem(g,i) === item);
+  g.quickSlot = g.pack.quick.findIndex((ref,i)=>quickItem(g,i)===item &&
+    (item!=='bow' || g.pack.cells[ref.slot].bowId===g.equippedBowId));
 }
 
 export function onDisplay(g,item) {
+  if(item==='sword' && g.h?.fangBlade)return false;
   return !!g.decor?.some(d=>d.display?.item===item) && !g.pack.cells.some(c=>c?.item===item);
 }
 
@@ -189,7 +218,7 @@ export function inventoryDelta(g) {
   if (layout.capacity!==BASE_SLOTS || !layout.appleDefault) return layout;
   if (layout.cells.some(c => c && !c.instanceId && !Object.hasOwn(ITEMS,c.item) && !Object.hasOwn(fields,c.item))) return layout;
   const ids=[...materials.filter(item=>stockCount(g,item)>0),...equipment];
-  if (layout.cells.some((cell,i)=>cell?.item!==ids[i] || cell?.favorite || woodSpecies(cell) || (cell?.instanceId &&
+  if (layout.cells.some((cell,i)=>cell?.item!==ids[i] || cell?.favorite || (cell?.instanceId &&
       (cell.instanceId!=='starter:'+cell.item || cell.rarity!==undefined || cell.properties || cell.flags)))) return layout;
   for (const [i,ref] of layout.quick.entries()) {
     const item=ref && layout.cells[ref.slot]?.item;
@@ -198,13 +227,12 @@ export function inventoryDelta(g) {
   return null;
 }
 
-export function itemName(id) { return Object.hasOwn(ITEMS, id) ? ITEMS[id].name : Object.hasOwn(names, id) ? names[id] : String(id ?? ''); }
 const woodNames = {valley:'долина',woodland:'лес',shade:'тенистое',green:'зелёное',maple:'клён',jungle:'джунгли',mushroom:'грибное'};
 export function stackName(stack) {
-  const species = woodSpecies(stack);
-  const name = itemName(stack.item);
-  return species ? name+' · '+woodNames[species] : name;
+  const name=itemName(stack.item);
+  return Object.hasOwn(woodNames,stack.species) ? name+' · '+woodNames[stack.species] : name;
 }
+export function itemName(id) { return Object.hasOwn(ITEMS, id) ? ITEMS[id].name : Object.hasOwn(names, id) ? names[id] : String(id ?? ''); }
 export function toolFor(id) { return Object.hasOwn(tools, id) ? tools[id] : null; }
 
 // A hot-path read: do not normalize or change layout here.

@@ -1,3 +1,4 @@
+import { miningTargets } from '../game/mining-hold.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, tick, snapshot, STEP, useFurnishing } from '../game/world.js';
@@ -7,7 +8,6 @@ import { editBlock, blocked } from '../game/terrain.js';
 import { place } from '../game/grid.js';
 import { SPAWN } from '../game/valley.js';
 import { session } from '../game/session.js';
-import { miningTargets } from '../game/mining-hold.js';
 
 const reload = g => createGame(JSON.parse(JSON.stringify(snapshot(g))));
 const put = (g,material,x,y=192) => editBlock(g,{x,y,material,place:true});
@@ -85,6 +85,18 @@ for(const spec of [undefined,{seed:147,size:'small',generatorVersion:7}]) {
   });
 }
 
+test('a plank teaches table, shelf and bed while the workshop charges every ingredient',()=>{
+  const g=home();
+  g.stations.push({item:'sawmill',x:232,y:208});
+  addStock(g,'plank',6);addStock(g,'nail',4);
+  for (const item of ['table','shelf']) assert.ok(makeFixture(g,item));
+  assert.equal(stockCount(g,'plank'),0);
+  assert.equal(stockCount(g,'nail'),0);
+  assert.ok(put(g,'table',272));
+  assert.ok(put(g,'shelf',288,160));
+  assert.deepEqual(reload(g).decor,g.decor);
+});
+
 function playHome(g) {
   const files=new Map([['foxlight.valley.v1',JSON.stringify(snapshot(g))]]);
   const play=session({storage:{probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)},sound:{enable(){},play(){}}});
@@ -102,15 +114,29 @@ function playHome(g) {
   return {play,frames,read,click,key,button,right};
 }
 
-test('secondary click assigns a bed and selects destinations through the game UI',()=>{
+test('pickaxe menu installs prepared sign and edits text via native-style key events',()=>{
   const g=home();
-  addStock(g,'bed',1);
+  addStock(g,'sign',1);
   const p=playHome(g);
   p.key('Digit2');
   p.button('decor-list');
-  p.button('decor:bed');
-  p.right(272);p.frames(12);
-  assert.equal(p.read().decor[0]?.item,'bed');
+  p.button('decor:sign');
+  p.right(288);p.frames(12);
+  assert.equal(p.read().decor[0]?.item,'sign');
+  p.right(288);
+  assert.equal(p.play.status().mode,'decor');
+  for(const ch of 'Дом 1!') p.key('Text',ch);
+  p.key('Enter');
+  assert.equal(p.read().decor[0].text,'Дом 1!');
+  p.right(288);
+  p.key('Backspace');p.key('Escape');
+  assert.equal(p.read().decor[0].text,'Дом 1!');
+});
+
+test('secondary click assigns a bed and selects destinations through the game UI',()=>{
+  const g=home();
+  addStock(g,'bed',1);assert.ok(put(g,'bed',272));
+  const p=playHome(g);
   p.right(288);p.button('decor-bed');
   assert.equal(p.read().bed.x,272);
   const travel=home();
@@ -123,29 +149,42 @@ test('secondary click assigns a bed and selects destinations through the game UI
   assert.equal(t.read().h.x,248);
 });
 
-test('studying altar unlocks a pair of craftable teleporters, including prior altar saves',()=>{
-  const g=home({size:'small',seed:42,generatorVersion:7});
-  addStock(g,'enchantBlank',2);
-  addStock(g,'crystal',4);
-  assert.ok(!g.knownRecipes.has('R163'));
-  const {x,y}=g.workshopSites.find(s=>s.item==='altar');
-  Object.assign(g.h,{x,y,grounded:true});
-  tick(g,STEP,{press:true,use:true});
-  for(let i=0;i<0.75/STEP;i++) tick(g,STEP);
-  assert.ok(g.knownRecipes.has('R163'));
-  const save=snapshot(g);
-  save.knownRecipes=save.knownRecipes.filter(id=>id!=='R163');
-  assert.ok(createGame(save).knownRecipes.has('R163'));
-  Object.assign(g.h,{x:264,y:208,grounded:true});
-  g.stations.push({item:'enchanting',x:232,y:208});
-  for(const x of [240,288]){
-    assert.ok(makeFixture(g,'teleporter'));
-    assert.ok(editBlock(g,{x,y:192,material:'teleporter',place:true}));
+test('the displayed sword cannot attack or charge until it is taken back',()=>{
+  const g=home();
+  addStock(g,'rack',1);
+  assert.ok(put(g,'rack',288));
+  const p=playHome(g);
+  p.right(288);
+  p.button('display:'+g.pack.cells.findIndex(c=>c?.item==='sword'));
+  const loaded=p.read();
+  assert.equal(loaded.decor[0].display.item,'sword');
+  assert.notEqual(loaded.h.tool,0);
+  for(let i=0;i<100;i++) {
+    tick(loaded,STEP,{slash:true,charge:true});
+    assert.equal(loaded.h.action,null);
+    assert.equal(loaded.h.charge,0);
   }
-  assert.equal(stockCount(g,'enchantBlank')+stockCount(g,'crystal'),0);
-  const [a,b]=g.decor;
-  assert.ok(useFurnishing(g,a,b));
-  assert.ok(useFurnishing(g,b,a));
+  p.right(288);p.button('decor-take');
+  const returned=p.read();
+  tick(returned,STEP,{slash:true});
+  assert.equal(returned.h.action.tool,0);
+});
+
+test('the largest furniture menu and palette stay clear of the quick belt',async()=>{
+  const {hud}=await import('../game/ui.js');
+  const {surface}=await import('../game/art.js');
+  const {furnishings}=await import('../game/decor.js');
+  const g=home();
+  for(const item of [...furnishings,'paint']) addStock(g,item,1);
+  g.h.tool=1;
+  const app={mode:'play',decorList:true};
+  hud(surface(512,288),g,0,app);
+  const hits=app.hits.filter(h=>h.id.startsWith('decor:'));
+  assert.equal(hits.length,furnishings.length+6);
+  for(const a of hits) for(const b of app.hits) {
+    if (a===b) continue;
+    assert.ok(a.x>=b.x+b.w || a.y>=b.y+b.h || b.x>=a.x+a.w || b.y>=a.y+a.h,a.id+' vs '+b.id);
+  }
 });
 
 test('Held mining preserves the bed, the adjacent teleporter and their supports',()=>{
@@ -180,4 +219,21 @@ test('Held mining preserves the bed, the adjacent teleporter and their supports'
   assert.equal(removed.bed,null);
   assert.deepEqual(removed.decor,[g.decor[1]]);
   assert.equal(stockCount(removed,'bed'),1);
+});
+
+
+test('teleporting onto a platform clears the previous drop through input',()=>{
+  const g=home();
+  addStock(g,'teleporter',2);
+  addStock(g,'platform',1);
+  assert.ok(put(g,'platform',288,176));
+  assert.ok(put(g,'teleporter',240));
+  assert.ok(put(g,'teleporter',288,160));
+  g.h.x=248;
+  g.drop=.22;
+  assert.ok(useFurnishing(g,g.decor[0],g.decor[1]));
+  assert.equal(g.drop,0);
+  tick(g,STEP);
+  assert.equal(g.h.y,176);
+  assert.equal(g.h.grounded,true);
 });

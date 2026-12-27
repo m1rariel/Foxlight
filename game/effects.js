@@ -1,4 +1,8 @@
 import { createFrame, clearFrame, createFx, composite, Bits, B, Rng } from 'pixelfx';
+import { drawWind } from './elements.js';
+import * as iceLance from 'pixelfx/fx/ice/ice-lance';
+import * as shield from 'pixelfx/fx/holy/divine-shield';
+import * as healing from 'pixelfx/fx/holy/heal';
 import * as slash from 'pixelfx/fx/melee/sword-slash';
 import * as spark from 'pixelfx/fx/impacts/hit-spark';
 import * as poof from 'pixelfx/fx/spawn/poof';
@@ -45,6 +49,7 @@ const settings = {
   chip: [spark, 0.65, { height: 16, light: 0.72 }],
   poof: [poof, 0.75, { palette: ['#482647', '#754e9e', '#b685d5', '#e3c9f8', '#fff3de', '#ffffff'] }],
   loot: [loot, 0.9, { palette: ['#71301a', '#ed712d', '#ffd343', '#fff379', '#fff5dc', '#ffffff'] }],
+  handTorch: [bonfire,.58,{flameOnly:true,light:0,height:16}],
   burningWood: [bonfire, .75, { flameOnly:true, light:.55, height:19 }],
   camp: [bonfire, 0.8, { light: 0.8, height: 23 }],
   torch: [
@@ -52,11 +57,15 @@ const settings = {
     1,
     { flameOnly: true, light: 1.3, height: 34, palette: ['#38145f', '#9a326b', '#fa6849', '#ffa735', '#fee876', '#fffecd'] },
   ],
+  falseTrail: [manaBurst,.48,{light:.8,palette:['#612936','#a74235','#e46a39','#ff9a41','#ffd06a','#ffedab','#fffedc']}],
   awakening: [
     manaBurst,
     0.81,
     { light: 0.78, palette: ['#34326b', '#645497', '#856ac1', '#b989de', '#f3a5dc', '#ffccbe', '#fff0cb', '#ffffff'] },
   ],
+  iceLance:[iceLance,.4,{light:.62}],
+  barrier:[shield,.6,{light:.55}],
+  heal:[healing,.5,{light:.55}],
   projectile: [fireball, 0.66, { radius: 4.7, speed: 101, light: 0.65 }],
 };
 // Generate only the animation frames seen by the player. Reuse across instances.
@@ -126,14 +135,30 @@ export function drawStun(b, x, feet, remaining, duration, broken = false) {
   if (broken) effect(b, 'poise', x, feet, age);
 }
 
-export function drawProjectile(b, { x, y, dx, dy, age }, cam) {
+export function drawProjectile(b, { x, y, dx, dy, age, kind, charged }, cam) {
   x = round(x - cam);
   y = round(y);
   if (x < -80 || x >= b.w + 80 || y < -b.offsetY - 80 || y >= b.h - b.offsetY + 80) return;
 
-  const { sprite, cx, cy } = frameAt('projectile', age);
-  b.glow(x, y, 34, 'ff932d', 0.62);
-  b.glow(x - dx * 14, y - dy * 14, 21, 'ff683a', min(0.27, age * 5));
+  if(kind==='wind') return drawWind(b,x,y,age);
+  if(kind==='arrow' || kind==='poisonArrow') {
+    const poisoned=kind==='poisonArrow';
+    if(charged)b.glow(x,y,16,'ffce63',.7);
+    if(poisoned) b.glow(x,y,14,'77ef66',.5);
+    b.line(x-dx*14,y-dy*14,x,y,'673d32');
+    b.line(x-dx*12,y-dy*12-1,x,y-1,'ffcd84');
+    for(const d of [-1,1]) {
+      b.line(x-dx*10,y-dy*10,x-dx*14+dy*d*2,y-dy*14-dx*d*2,'ece2c4');
+      b.line(x,y,x-dx*4+dy*d*2,y-dy*4-dx*d*2,poisoned?'97ff57':'d4edff');
+    }
+    return;
+  }
+  const ice=kind==='ice';
+  const frame=frameAt(ice?'iceLance':'projectile',age);
+  if(!frame) return;
+  const {sprite,cx,cy}=frame;
+  b.glow(x,y,34,ice?'82eaff':'ff932d',.62);
+  b.glow(x-dx*14,y-dy*14,21,ice?'63bcff':'ff683a',min(.27,age*5));
 
   // Sample the cached pixel art along the exact flight vector. The tail grows from the muzzle.
   const tail = max(10, age * sparkSpeed);

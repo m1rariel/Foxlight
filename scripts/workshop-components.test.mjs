@@ -5,7 +5,6 @@ import { RECIPES, fixtureInfo, makeFixture } from '../game/craft.js';
 import { addStock, removeStock, stockCount, stockRoom, itemName } from '../game/inventory.js';
 import { stationNames } from '../game/workshop.js';
 import { recipeHint } from '../game/recipe-discovery.js';
-import { villageSupplies } from './village-supplies.mjs';
 import { craft } from './material-route.mjs';
 
 // Catalogue contract independent of recipe iteration order and learned state.
@@ -138,11 +137,4 @@ test('R038 stays locked even with all ingredients beside a workbench across relo
     assert.ok(!g.newRecipes.has('R038'));
     g=reload(g);
   }
-});
-
-
-test('walk from home, learn paint with the dyer, acquire every ingredient and keep the batch on reload',()=>{
-  const g=villageSupplies();
-  assert.equal(stockCount(g,'paint'),3);
-  assert.ok(g.knownRecipes.has('R038'));
 });

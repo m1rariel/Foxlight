@@ -6,12 +6,13 @@ import { BEACON, ground } from '../game/valley.js';
 import { characters } from '../game/characters.js';
 
 // Use a save at the final stop of the quest. All interactions go through player input.
-function atBeacon(species, legacy = false) {
+function atBeacon(species, legacy = false, outside = false) {
   const save = snapshot(createGame(undefined, species));
   save.x = BEACON - 23;
   save.lit = legacy;
   save.bag = legacy ? [0, 0, 0, 0] : [1, 1, 1, 1];
   if (legacy) delete save.knowsSpark;
+  if (outside) Object.assign(save,{x:918,lit:true,knowsSpark:true,bag:[0,0,0,0]});
   const data = new Map([['foxlight.valley.v1', JSON.stringify(save)]]);
   return function load(w = 512, h = 288) {
     const play = session({
@@ -95,7 +96,7 @@ test('Separate key presses between frames each cast once, entering pause cancels
   assert.deepEqual(bars(), [3, 5]);
 });
 
-test('Aimed K hits the slime beyond the beacon and shows two remaining health segments', () => {
+test('Aimed K from the protected beacon leaves the outside slime untouched', () => {
   const { play, press, advance, bars } = atBeacon('rabbit')();
   press('KeyE', 12);
   play.point(388, 161);
@@ -110,7 +111,21 @@ test('Aimed K hits the slime beyond the beacon and shows two remaining health se
       if (frame[i] === 255 && frame[i + 1] === 100 && frame[i + 2] === 111) filled++;
     }
   }
-  assert.equal(filled, 2 * 7 * 3);
+  assert.equal(filled, 0);
+});
+
+test('Aimed K outside protection hits the slime and shows two remaining health segments',()=>{
+  const {play,advance,bars}=atBeacon('rabbit',false,true)();
+  play.point(270,ground(932)-14);
+  play.keyDown('KeyK');
+  const frame=advance(3);
+  assert.deepEqual(bars(),[4,5]);
+  let filled=0;
+  for(let y=110;y<150;y++)for(let x=250;x<300;x++) {
+    const i=(y*512+x)*4;
+    if(frame[i]===255 && frame[i+1]===100 && frame[i+2]===111)filled++;
+  }
+  assert.equal(filled,2*7*3);
 });
 
 test('A missed spark lights the cursor direction in both wide and tall frames', () => {

@@ -8,7 +8,7 @@ import { Screen } from '../game/art.js';
 import { craftIcon, paintDiscoveries } from '../game/discovery-art.js';
 import { workshopIcons, workshopSites as sourceArt } from '../game/workshop-art.js';
 
-const spec={seed:42,size:'small',generatorVersion:7};
+const spec={seed:42,size:'small',generatorVersion:9};
 const source=g=>g.workshopSites.find(s=>s.item==='mushroom');
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
 function stand(g) {
@@ -22,7 +22,7 @@ function use(g) {
 }
 
 test('each supported map has one clear, approachable mushroom-forest source',()=>{
-  for(const generatorVersion of [3,4,5,6,7])for(const size of ['small','medium','large'])
+  for(const generatorVersion of [3,4,5,6,7,8,9])for(const size of ['small','medium','large'])
     for(const seed of [0,1,42,147,999999]) {
       const params={seed,size,generatorVersion},map=generateMap(params);
       const sites=workshopSites(map,params).filter(s=>s.item==='mushroom');
@@ -125,7 +125,7 @@ test('mushroom source and inventory icon render through the existing discovery p
 
 test('walk west from spawn to the mushroom, gather by E and reload',async()=>{
   const {walk,run}=await import('./material-route.mjs');
-  for(const generatorVersion of [3,7]){
+  for(const generatorVersion of [3,7,9]){
     const g=createGame(undefined,'fox',{...spec,generatorVersion});
     walk(g,source(g).x);
     assert.equal(promptFor(g)?.entity,source(g));

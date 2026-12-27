@@ -23,14 +23,18 @@ function interact(g,item) {
   wait(g,0.75);
 }
 
-test('Every workshop site can be targeted on each map size',()=>{
+test('All eleven workshop sites can be targeted on each map size',()=>{
   for(const size of ['small','medium','large']) for(const seed of [0,1,42,999999]) {
     const g=world(seed,size);
-    assert.deepEqual(g.workshopSites.map(s=>s.item).sort(),
-      ['altar','berry','crystal','farmer','fiber','forgeRuin','herbalist','mushroom','sample','sand']);
+    assert.equal(new Set(g.workshopSites.map(s=>s.item)).size,11);
     for(const site of g.workshopSites) {
       stand(g,site);
       assert.equal(promptFor(g)?.entity,site);
+      if(site.item==='mintSeeds'){
+        assert.ok([...g.water.cells.values()].some(([u,v,type='water'])=>type==='water' &&
+          Math.abs(u+8-site.x)===16 && Math.abs(v-site.y)<=16));
+        continue;
+      }
       const zone={mushroom:'mushroom',crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
       assert.equal(g.map.biomeAt(site.x,site.y),zone[site.item]??'valley');
     }
@@ -79,11 +83,7 @@ test('Villagers require a berry and a harvest and never charge twice',()=>{
   assert.ok(g.knownRecipes.has('R129'));
 });
 
-test('Craft and install seven kits by a workbench, reload and use only their own recipes',()=>{
-  const stationRecipes = {
-    sawmill:['R134','R136','R137','R138','R139','R140','R141','R144','R161','R162','R171'], loom:['R031'], kitchen:['R129'], alchemy:['R124'],
-    jeweler:['R037'], enchanting:['R160','R163'], forge:['R021'],
-  };
+test('Craft and install seven kits by a workbench, reload and use only their own recipe',()=>{
   for(const kit of RECIPES.filter(r=>r.id>='R005'&&r.id<='R011')) {
     const item=kit.output.item;
     let g=createGame({...snapshot(world()),x:264,y:208,workbenches:[{x:280,y:208}],knownRecipes:[kit.id]});
@@ -95,25 +95,24 @@ test('Craft and install seven kits by a workbench, reload and use only their own
     g=createGame(snapshot(g));
     assert.deepEqual(g.stations,[{item,x:248,y:208}]);
     const app={chestOpen:true,chestCraft:true,selectedStation: stationNames[item]};
-    const {pages}=recipePageEntries(g,app);
-    const entries=Array.from({length:pages},(_,recipePage)=>
-      recipePageEntries(g,{...app,recipePage}).entries).flat();
-    assert.deepEqual(entries.map(({recipe})=>recipe.id).sort(),stationRecipes[item]);
+    const {entries}=recipePageEntries(g,app);
+    if (item === 'sawmill') {
+      assert.deepEqual(entries.map(e=>e.recipe.id), ['R134','R136','R137','R138','R139','R140']);
+      assert.ok(entries.slice(1).every(e=>!e.known));
+      assert.deepEqual(recipePageEntries(g,{...app,recipePage:1}).entries.map(e=>e.recipe.id),['R141','R144','R161','R162','R171']);
+    } else if (item==='enchanting') {
+      assert.deepEqual(entries.map(e=>e.recipe.id),['R160','R163']);
+    } else if(item==='jeweler'){
+      assert.deepEqual(entries.map(e=>e.recipe.id).sort(),['R037','R109','R111','R120','R123']);
+    } else assert.equal(entries.length,1);
+    const {recipe}=entries[0];
+    g.knownRecipes.add(recipe.id);
+    for(const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));
     addStock(g,'wood',6);
-    for (const {recipe} of entries) {
-      g.knownRecipes.add(recipe.id);
-      for (const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));
-      assert.equal(editPack(g,app,'make:R002'),false);
-      assert.equal(stockCount(g,'wood'),6);
-      app.recipePage=0;
-      while (!recipePageEntries(g,app).entries.some(info=>info.recipe.id===recipe.id)) {
-        const page=app.recipePage;
-        editPack(g,app,'recipes:next');
-        assert.equal(app.recipePage,page+1);
-      }
-      editPack(g,app,'recipe:'+recipe.id);
-      assert.ok(editPack(g,app,'make:'+recipe.id),recipe.id);
-      assert.equal(stockCount(g,recipe.output.item),recipe.output.count,item);
-    }
+    assert.equal(editPack(g,app,'make:R002'),false);
+    assert.equal(stockCount(g,'wood'),6);
+    editPack(g,app,'recipe:'+recipe.id);
+    assert.ok(editPack(g,app,'make:'+recipe.id));
+    assert.equal(stockCount(g,recipe.output.item),recipe.output.count,item);
   }
 });

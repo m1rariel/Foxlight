@@ -1,9 +1,10 @@
+import { equippedBow, durability } from './bow.js';
 import { gearItems, gearSlots } from './gear.js';
 import { characterFor } from './characters.js';
 import { drawHero } from './hero.js';
 import { packItem } from './item-art.js';
 import { toolFor } from './inventory.js';
-import { maxVitals } from './vitals.js';
+import { vitalLimit } from './vitals.js';
 import { mix, surface, TAU } from './art.js';
 import { text } from './type.js';
 
@@ -71,9 +72,10 @@ function handMedallion(b,g,app,button,id,x,y,choice) {
   else symbol(b,cx,y+9,'hand',rim);
   if (compatible) b.r(x+2,y+3,2,2,mint);
   text(b,main?'Основная':'Вторая',tx,y+1,compatible?mint:cream,0.5);
-  text(b,gear?.name ?? 'Пусто',tx,y+10,gear?amber:'c4a59e',0.5);
-  if (gear) text(b,gear.effect,x+44,y+20,mint,0.5);
-  if (hover) return labels.get(id)+(gear?' · '+gear.effect:' · Пусто');
+  text(b,item==='fangBlade'?'Клинок':gear?.name ?? 'Пусто',tx,y+10,gear?amber:'c4a59e',0.5);
+  const bow=item==='bow' && equippedBow(g);
+  if (gear) text(b,bow?durability(bow)+'/100':gear.effect,x+44,y+20,mint,0.5);
+  if (hover) return labels.get(id)+(gear?' · '+(item==='fangBlade'?gear.name+' · ':'')+gear.effect:' · Пусто');
 }
 
 const meters = [
@@ -84,33 +86,38 @@ const meters = [
 
 export function gearPanel(b,g,app,button,x,y) {
   const hero = characterFor(g.h.species);
-  const equipped = Object.values(g.gear ?? {});
+  const equipped = [g.gear?.mainHand,g.gear?.offHand].filter(Boolean);
   const tool = equipped.find(item=>toolFor(item)===g.h.tool) ?? equipped[0];
   b.r(x,y,178,170,'241e36');
   b.blit(sky,x+29,y);
-  drawHero(b,{species:hero.id,grounded:true,vx:0,stride:0,face:1,tool:tool?toolFor(tool):5},x+87,y+80,0);
+  drawHero(b,{species:hero.id,grounded:true,vx:0,stride:0,face:1,tool:tool?toolFor(tool):5,
+    fangBlade:g.h.fangBlade,springBoots:g.h.springBoots,goldGlove:g.h.goldGlove},x+87,y+80,0);
   text(b,hero.name,x+89,y+89,cream,0.5);
   let hovered;
+  const choice=gearItems[app.packSelection?.item];
   for (const slot of orbit) {
     const cx=x+slot.x, cy=y+slot.y;
     const hot=button(b,app,'wear:'+slot.id,cx-8,cy-8,17,17,'plain')===amber;
-    b.oval(cx,cy,8,8,hot?amber:bronze);
+    const item=g.gear?.[slot.id], gear=gearItems[item];
+    const compatible=choice?.slots.includes(slot.id);
+    b.oval(cx,cy,8,8,compatible?mint:hot?amber:bronze);
     b.oval(cx,cy,7,7,'211932');
     b.oval(cx,cy,6,6,hot?'644567':'3e3155');
-    symbol(b,cx,cy,slot.id,hot?cream:'e1c49c');
-    if (hot) hovered=labels.get(slot.id)+' · Пусто';
+    if (gear) packItem(b,cx,cy,item);
+    else symbol(b,cx,cy,slot.id,hot?cream:'e1c49c');
+    if (compatible) b.r(cx-6,cy-6,2,2,mint);
+    if (hot) hovered=labels.get(slot.id)+(gear?' · '+gear.name+' · '+gear.effect:' · Пусто');
   }
-  const choice=gearItems[app.packSelection?.item];
   for (const [id,dx] of [['mainHand',0],['offHand',90]]) {
     hovered=handMedallion(b,g,app,button,id,x+dx,y+121,choice) ?? hovered;
   }
   for (const [i,[key,color,map]] of meters.entries()) {
     const sx=x+3+i*59;
-    const value=Math.ceil(g.h[key]);
+    const value=Math.ceil(g.h[key]), limit=vitalLimit(g.h,key);
     b.stamp(sx,y+155,map,{'#':color});
-    text(b,value+'/'+maxVitals[key],sx+48,y+154,color,1);
+    text(b,value+'/'+limit,sx+48,y+154,color,1);
     b.r(sx,y+164,48,3,'100f1c');
-    b.r(sx,y+164,Math.round(48*g.h[key]/maxVitals[key]),3,color);
+    b.r(sx,y+164,Math.round(48*g.h[key]/limit),3,color);
   }
   return hovered;
 }

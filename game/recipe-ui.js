@@ -163,13 +163,23 @@ function actions(b,app,button,info,x,y,w) {
   const legacy=item==='workbench'?'Workbench':item==='chest'?'Chest':null;
   const suffix=legacy || ':'+recipe.id;
   const canPlace=legacy || Object.hasOwn(stationNames,item);
+  if (info.maxBatch > 1) {
+    const left = x + floor((w-204)/2);
+    text(b,'Порции',left,y+206,tan);
+    for (let n=1;n<=info.maxBatch;n++) {
+      const bx = left+46+(n-1)*32;
+      const color = button(b,app,'batch:'+n,bx,y+200,29,18,'thin');
+      if (n===info.batches) b.r(bx+2,y+216,25,2,gold);
+      text(b,n,bx+14,y+206,n===info.batches?gold:color,0.5);
+    }
+  }
   const shortage=costs.filter(c=>c.missing).map(c=>itemName(c.item)+' '+c.missing);
   const state=app.packSelection?'На курсоре есть предмет':
     !stationReady?'Подойди к станции · '+recipe.station:
     shortage.length?'Не хватает · '+shortage.join(', '):
     !ready?'Нет места в рюкзаке':'Можно создать';
   text(b,fit(app.packHint || state,w-4),x+w/2,y+226,app.packHint?cream:ready&&!app.packSelection?mint:rose,0.5);
-  if (!ready && app.recipeFilter==='ready') {
+  if (!ready && info.batches===1 && app.recipeFilter==='ready') {
     const color=button(b,app,'recipes:reveal',x,y+244,w,21,'thin');
     text(b,'Показать в списке всех рецептов',x+w/2,y+251,color,0.5);
     return;

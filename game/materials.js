@@ -3,7 +3,8 @@ import { CELL, materialAt, mine, place } from './grid.js';
 import { filled, fluidLimit, loadWater } from './water.js';
 import { decorAt } from './decor.js';
 
-export const buildingMaterials = ['sand','gravel','wood','ice','snow'];
+import { reactionProducts } from './mixtures.js';
+export const buildingMaterials = ['sand','gravel','wood','ice','snow',...reactionProducts];
 const loose = item => item==='sand' || item==='gravel';
 const frozen = item => item==='ice' || item==='snow';
 const at = (g,x,y) => materialAt(g.grid,x,y,'front',g.map.baseAt);
