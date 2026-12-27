@@ -2,6 +2,7 @@ import { CELL, materialAt } from './grid.js';
 import { wet } from './water.js';
 
 const origin = p => Math.floor(p / CELL) * CELL;
+const regionalRims = new Set(['mushroom','frost','desert']);
 const age = g => Math.max(0, Number.isFinite(g.clock) ? g.clock : 0);
 const at = (g,x,y) => materialAt(g.grid,x,y,'front',g.map.baseAt);
 const open = (g,x,y) => x >= g.map.west && x < g.map.east && y >= g.map.top && y < g.map.bottom && !at(g,x,y);
@@ -69,7 +70,10 @@ export function drawFlora(b,g,cam) {
       const material=at(g,x,y);
       if (!material || (material!=='dirt' && !g.water?.cells.size)) continue;
       const f=floraAt(g,x,y), sx=x-cam;
-      if (f.grass) {
+      // These biomes already have their own exposed rim in terrain painting.
+      // Keep grass growth derived from soil, but do not cover sand, snow or
+      // fungal turf with the ordinary green strip and repeated blades.
+      if (f.grass && !regionalRims.has(g.map.biomeAt?.(x,y))) {
         b.r(sx,y,CELL,2,'548449');
         for (let dx=2;dx<CELL;dx+=5) b.r(sx+dx,y-3-(dx%3),1,5,'80aa58');
       }
