@@ -2,6 +2,7 @@ import { viewport } from './viewport.js';
 import { drawCreature } from './creature-art.js';
 import { slimePose } from './slime-motion.js';
 import { chestTarget } from './chest-placement.js';
+import { paintVillageBackdrop } from './village-art.js';
 import { paintDiscoveries } from './discovery-art.js';
 import { drawSenses } from './sense-art.js';
 import { drawTerrain, drawTarget } from './grid-art.js';
@@ -58,6 +59,7 @@ export function renderer() {
     land(b, t, cam, !!g.mapSpec);
     paintObjects(b, g, cam);
     drawTerrain(b, g, cam);
+    paintVillageBackdrop(b,g,cam);
     paintDiscoveries(b, g, cam);
     for (const bench of g.workbenches) {
       const x = round(bench.x - cam), y = round(bench.y);

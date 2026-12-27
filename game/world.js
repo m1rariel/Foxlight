@@ -1,3 +1,4 @@
+import { visitVillage, villageTargets } from './village.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
@@ -277,6 +278,8 @@ export function createGame(save, species, spec) {
   restoreRecipes(g, g.used ? save : null);
   const ruin = g.map.biomeAt && landmarks(g.map,g.mapSpec.seed).ruins[0];
   g.recipeSites = {
+    dyer: {x:-250,y:ground(-250)},
+    villager: {x:-184,y:ground(-184)},
     carpenter: {x:144,y:ground(144)},
     cache: ruin ? {x:ruin.x,y:g.map.ground(ruin.x)} : null,
   };
@@ -349,7 +352,7 @@ export function promptFor(g, tool = -1) {
     const d = abs(x - h.x);
     if (d > range || abs(y - h.y) > 30 || dist <= d) return;
     dist = d;
-    best = { type, x, y, entity, slot, label: type === 'workshop' ? entity.label : names[type] };
+    best = { type, x, y, entity, slot, label: names[type] ?? entity?.label };
   }
   for (const n of g.nodes) if (n.respawn <= 0) candidate(n.kind, n.x, n.y, 39, n, n.kind === 'ore' ? 1 : 2);
   for (let i = 0; i < 3; i++) {
@@ -369,6 +372,7 @@ export function promptFor(g, tool = -1) {
       candidate('studyFire', BEACON, ground(BEACON), 38, null, 3);
     const { carpenter, cache } = g.recipeSites;
     if (cache && !g.knownRecipes.has('R153')) candidate('blueprint',cache.x,cache.y,24,null,3);
+    villageTargets(g,candidate);
     candidate('carpenter',carpenter.x,carpenter.y,19,null,3);
     candidate('home', 109, ground(109), 23, null, 4);
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
@@ -607,6 +611,12 @@ function interact(g, h, a) {
       break;
     case 'blueprint':
       if (learnRecipe(g,'R153')) tell(g,'Чертёж изучен · Мощение');
+      break;
+    case 'waypost':
+    case 'dyeBush':
+    case 'dyer':
+    case 'villager':
+      if (abs(h.x-x)<=22 && abs(h.y-y)<=12 && !blocked(g,x,y,4,12)) tell(g,visitVillage(g,type),3);
       break;
     case 'carpenter':
       if (!g.workbenches.length) tell(g,'Плотник · Поставь верстак и вернись',3);
