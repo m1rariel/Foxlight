@@ -80,7 +80,7 @@ test('Villagers require a berry and a harvest and never charge twice',()=>{
 
 test('Craft and install seven kits by a workbench, reload and use only their own recipes',()=>{
   const stationRecipes = {
-    sawmill:['R134','R140'], loom:['R031'], kitchen:['R129'], alchemy:['R124'],
+    sawmill:['R134','R140','R141','R144','R161','R162'], loom:['R031'], kitchen:['R129'], alchemy:['R124'],
     jeweler:['R037'], enchanting:['R160','R163'], forge:['R021'],
   };
   for(const kit of RECIPES.filter(r=>r.id>='R005'&&r.id<='R011')) {

@@ -5,7 +5,8 @@ import { chestTarget } from './chest-placement.js';
 import { paintVillageBackdrop } from './village-art.js';
 import { paintDiscoveries } from './discovery-art.js';
 import { drawSenses } from './sense-art.js';
-import { drawDecor } from './decor-art.js';
+import { materialAt } from './grid.js';
+import { drawDecor, drawFinish } from './decor-art.js';
 import { drawWater } from './water.js';
 import { drawTerrain, drawTarget } from './grid-art.js';
 import { blockTarget, vertical } from './terrain.js';
@@ -64,6 +65,11 @@ export function renderer() {
     paintVillageBackdrop(b,g,cam);
     drawWater(b,g,cam);
     paintDiscoveries(b, g, cam);
+    for (const f of g.finishes.values()) {
+      if (f.x+16<=cam || f.x>=cam+b.w || f.y+16<=top || f.y>=top+b.h) continue;
+      if (f.layer==='back' && materialAt(g.grid,f.x,f.y,'front',g.map.baseAt)) continue;
+      drawFinish(b,f.x-cam,f.y,f);
+    }
     drawDecor(b, g, cam);
     for (const bench of g.workbenches) {
       const x = round(bench.x - cam), y = round(bench.y);
@@ -173,7 +179,7 @@ export function renderer() {
     motes(t, cam, night, g.map.ground);
     for (const n of g.texts) text(b, n.str, n.x - cam, n.y, n.col, 0.5, 1, 2);
     if (h.tool === 1 && app.mode === 'play' && !app.demo && app.px >= 0 && app.py >= 0) {
-      const cursor = { x: app.px + cam, y: app.py - b.offsetY, material: app.blockMaterial, layer: app.blockLayer };
+      const cursor = { x: app.px + cam, y: app.py - b.offsetY, material: app.blockMaterial, layer: app.blockLayer, finish:app.finish };
       const target = blockTarget(g, app.miningTarget ?? cursor);
       drawTarget(b, cam, app.miningTarget ? (target?.ok ? target : null)
         : target?.material ? target : blockTarget(g, { ...cursor, place: true }));
@@ -190,6 +196,8 @@ export function renderer() {
           b.r(tx,ty+edge,16,1,color);
         }
       } else if (app.mode === 'play') {
+        const sign = g.decor.find(d => d.item==='sign' && d.text && px>=d.x && px<d.x+16 && py>=d.y && py<d.y+16);
+        if (sign) text(b,sign.text,limit(sign.x+8-cam,100,width-100),max(sign.y-15,3-b.offsetY),'fff2c5',.5,1,2);
         const chest = g.chests.find(c => c.name && px >= c.x-8 && px < c.x+8 && py >= c.y-16 && py < c.y);
         if (chest) text(b,chest.name,limit(chest.x-cam,60,width-60),max(chest.y-30,3-b.offsetY),'fff2c5',0.5,1,2);
       }

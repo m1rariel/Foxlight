@@ -1,5 +1,5 @@
 import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
-import { decorAt, decorTarget, editDecor } from './decor.js';
+import { decorAt, decorTarget, editDecor, finishTarget, clearFinish } from './decor.js';
 import { wet } from './water.js';
 import { noteMining } from './professions.js';
 import { CELL, hasFrontEdit, hasPlacedWall, materialAt, mine, place } from './grid.js';
@@ -99,6 +99,11 @@ export function blockTarget(g, request) {
   const current = materialAt(g.grid, x, y, layer, g.map.baseAt);
   const material = request.place ? request.material : current;
   const known = material === 'stone' || material === 'dirt' || (!request.place && (material === 'ore' || material === 'rareOre' || ORES.includes(material)));
+  if (request.place && request.finish && request.material==='paint') {
+    const target=finishTarget(g,x,y,layer,request);
+    target.ok &&= clearPath(g,x,y);
+    return target;
+  }
   if (layer === 'back') {
     const refund = !request.place && hasPlacedWall(g.grid, x, y);
     const ok = (material === 'stone' || material === 'dirt') && clearPath(g, x, y) &&
@@ -123,7 +128,7 @@ export function blockTarget(g, request) {
 export function editBlock(g, request) {
   const target = blockTarget(g, request);
   if (!target?.ok) return null;
-  if (target.decor) return editDecor(g,target);
+  if (target.decor || target.finish) return editDecor(g,target);
   const { x, y, material, layer = 'front' } = target;
   const naturalRock = layer === 'front' && !target.place && material !== 'dirt' && !hasFrontEdit(g.grid, x, y);
   const result = target.place
@@ -133,6 +138,7 @@ export function editBlock(g, request) {
   if (target.place) removeStock(g, material, result.consumed);
   else if (target.refund !== false) addStock(g, material, 1);
   if (g.water && layer === 'front') g.water.settled = false;
+  if (!target.place) clearFinish(g,x,y,layer);
   if (naturalRock) noteMining(g.professions);
   return target;
 }

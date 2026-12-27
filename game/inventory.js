@@ -161,8 +161,13 @@ export function activateTool(g, item) {
   g.quickSlot = g.pack.quick.findIndex((_, i) => quickItem(g,i) === item);
 }
 
+export function onDisplay(g,item) {
+  return !!g.decor?.some(d=>d.display?.item===item) && !g.pack.cells.some(c=>c?.item===item);
+}
+
 export function resetSelection(g) {
-  activateTool(g, g.gear?.mainHand ?? g.gear?.offHand ?? 'sword');
+  const preferred=g.gear?.mainHand ?? g.gear?.offHand ?? 'sword';
+  activateTool(g,onDisplay(g,preferred) ? 'seeds' : preferred);
 }
 
 export function inventoryView(g) {
