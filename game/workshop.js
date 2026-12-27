@@ -13,12 +13,12 @@ export const workshopNames = {
   sign:'Табличка', paint:'Краска',
   fiber:'Волокно', berry:'Ягода', sand:'Песок', crystal:'Кристалл', coal:'Уголь', glass:'Стекло', vial:'Флакон',
   floor:'Пол', cloth:'Ткань', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
-  deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар',
+  bronze:'Бронза', steel:'Сталь', deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар',
   bed:'Кровать', teleporter:'Телепорт',
 };
 export const workshopCategories = {sign:'fixtures', paint:'building', fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
-  soup:'produce', lens:'building', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures'};
+  soup:'produce', lens:'building', bronze:'ores', steel:'ores', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures'};
 for (const [id,label] of Object.entries(stationNames)) {
   workshopNames[id] = label[0].toUpperCase()+label.slice(1);
   workshopCategories[id] = 'fixtures';
@@ -41,6 +41,8 @@ export const workshopRecipes = [
   recipe('R010','workbench','enchanting',1,{plank:4,gold:2,crystal:2}),
   recipe('R011','workbench','forge',1,{stone:8,titanium:4,cobalt:2}),
   ...metals.map(([item],i)=>recipe('R0'+(12+i),'furnace',item,1,{[item+'Ore']:2,wood:1})),
+  recipe('R019','furnace','bronze',3,{copper:2,tin:1,wood:1}),
+  recipe('R020','furnace','steel',2,{iron:2,coal:1}),
   recipe('R021','forge','deepAlloy',2,{titanium:1,cobalt:1,coal:1}),
   recipe('R029','furnace','coal',2,{wood:2}),
   recipe('R031','loom','cloth',1,{fiber:3}),
