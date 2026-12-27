@@ -324,6 +324,7 @@ export function useFurnishing(g,source,destination) {
   if (!point) return false;
   Object.assign(g.h,point,{vx:0,vy:0,grounded:true,climbing:false,dash:0,wall:0,leap:null,highJump:false,
     queue:0,action:null,buffer:0,coyote:0,knock:0});
+  g.drop=0;
   g.cam=limit(point.x-W/2,g.map.west,g.map.east-W);
   g.camY=cameraDepth(g,point.y);
   fx(g,'poof',point.x,point.y);
