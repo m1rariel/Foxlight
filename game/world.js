@@ -1603,6 +1603,7 @@ export function tick(g, dt, input = {}) {
       Object.assign(g.h, makeHero(g.h.species), { inv: 2 });
       restoreVitals(g.h);
       resetSelection(g);
+      g.drop=0;
       const spawn=g.bed && landing(g,g.bed);
       if (spawn) g.h.x=spawn.x;
       settleHero(g,spawn?.y);

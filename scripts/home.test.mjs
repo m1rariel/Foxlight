@@ -237,3 +237,22 @@ test('teleporting onto a platform clears the previous drop through input',()=>{
   assert.equal(g.h.y,176);
   assert.equal(g.h.grounded,true);
 });
+
+
+test('respawning over a platform clears drop through after defeat',()=>{
+  const g=home();
+  g.h.x=272;
+  addStock(g,'bed',1);
+  addStock(g,'platform',2);
+  for(const x of [288,304]) assert.ok(put(g,'platform',x,176));
+  assert.ok(put(g,'bed',288,160));
+  assert.ok(useFurnishing(g,g.decor[0]));
+  g.drop=.22;
+  die(g);
+  assert.equal(g.h.x,304);
+  assert.equal(g.h.y,176);
+  assert.equal(g.drop,0);
+  tick(g,STEP);
+  assert.equal(g.h.y,176);
+  assert.equal(g.h.grounded,true);
+});
