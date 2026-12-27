@@ -2,7 +2,7 @@ import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hearingCells } from './desert-weather.js';
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
-import { mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
+import { coinReward, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { cloudFloor } from './flora.js';
 import { airCapacity, submerged, tickBreath } from './breath.js';
 import { lakeFloor, fluidAt, filled, contactFluid, flow, loadWater, wet } from './water.js';
@@ -655,10 +655,7 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x) {
     const spark = (!m.id || m.id==='slime') && !gain(g, 'spark', m.x, y);
     victoryHeal(g);
     if(m.id==='mimic') g.coinDrops.push(mimicDrop(g,m.x,y));
-    else {
-      if (mobStats[m.id]?.heavy) g.coinDrops.push({x:m.x-5,y,vy:0});
-      g.coinDrops.push({x:m.x, y, vy:0, ...(spark && {spark:true})});
-    }
+    else g.coinDrops.push({x:m.x,y,vy:0,amount:coinReward(g,m,mobStats[m.id]?.heavy),...(spark && {spark:true})});
     chips(g, m.x, y - 13, ['9cfdf8', 'ffc644', 'ec89ff'], 15);
   }
 }

@@ -14,16 +14,17 @@ function win(g=createGame({...snapshot(createGame()),x:315,bag:[999,999,999,999]
 
 function approach(g) {
   // A continuing combo slows movement. Assert pickup at the actual radius.
-  const x=g.coinDrops[0].x;
+  const {x,amount}=g.coinDrops[0];
+  assert.ok(amount===1 || amount===2);
   for (let i=0;i<65 && Math.abs(g.h.x-x)>18;i++) {
     assert.equal(g.coins,0);
     tick(g,STEP,{right:true});
   }
   assert.ok(Math.abs(g.h.x-x)<=18);
-  assert.equal(g.coins,1);
+  assert.equal(g.coins,amount);
 }
 
-test('A defeated slime leaves one coin until approached, across saves before and after pickup',()=>{
+test('A defeated slime leaves one bundle until approached, across saves before and after pickup',()=>{
   const save = snapshot(win());
   const g = createGame(save);
   assert.equal(g.coinDrops.length,1);
@@ -34,7 +35,7 @@ test('A defeated slime leaves one coin until approached, across saves before and
   assert.equal(save.coinDrops.length,1);
   const loaded = createGame(snapshot(g));
   for (let i=0;i<120;i++) tick(loaded,STEP,{left:true});
-  assert.equal(loaded.coins,1);
+  assert.equal(loaded.coins,save.coinDrops[0].amount);
   assert.deepEqual(loaded.coinDrops,[]);
 });
 
@@ -59,6 +60,7 @@ test('A slime spark waits through reload after the coin is picked up with full s
   win(g);
   assert.equal(g.coinDrops[0].spark,true);
   g=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+  const reward=g.coinDrops[0].amount;
   approach(g);
   assert.equal(stockCount(g,'spark'),999);
   assert.equal(g.coinDrops.length,1);
@@ -72,7 +74,7 @@ test('A slime spark waits through reload after the coin is picked up with full s
   removeStock(g,'stone',999);
   Object.assign(g.h,{x:drop.x,y:drop.y});
   tick(g,STEP);
-  assert.equal(g.coins,1);
+  assert.equal(g.coins,reward);
   assert.equal(stockCount(g,'spark'),1000);
   assert.deepEqual(g.coinDrops,[]);
 });
