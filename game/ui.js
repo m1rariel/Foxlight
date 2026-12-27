@@ -376,7 +376,7 @@ function book(b, app, g) {
     if (!g.lit) text(b, 'Маяк расходует по 1 единице каждого ресурса', center, y0 + 84, tan, 0.5);
     else text(b, g.knowsSpark ? 'Заклинание Искра  ·  K в сторону курсора' : 'Нажми E у маяка, чтобы изучить заклинание', center, y0 + 84, amber, 0.5);
     const instr = {
-      crop: 'Посади семя у дома. Собери через 9 с',
+      crop: practiceRate(g.professions,'farming')>1 ? 'Посади семя у дома. Собери через 7,5 с' : 'Посади семя у дома. Собери через 9 с',
       stone: 'Разбей руду с голубыми кристаллами',
       wood: 'Сруби дерево у тропы',
       spark: 'Источник · Искристый слизень',
@@ -392,6 +392,7 @@ function book(b, app, g) {
     const bonuses=[];
     if(levelFor(g.professions.mining.xp)>=5)bonuses.push('Руда +25%');
     if(practiceRate(g.professions,'woodcutting')>1)bonuses.push('Рубка +25%');
+    if(practiceRate(g.professions,'farming')>1)bonuses.push('Рост +20%');
     if(bonuses.length)text(b,bonuses.join(' · '),center,y0+254,amber,.5);
   } else {
     const lines = [
