@@ -62,7 +62,7 @@ export function cursorClick(g, app, chest, inChest, slot, secondary, modifiers) 
     else if (held.count < original.count) held.count++;
     return false;
   }
-  if (!secondary && stack && (stack.item !== original.item || original.item === 'bow')) {
+  if (!secondary && stack && (stack.item !== original.item || original.item === 'bow' || stack.instanceId || original.instanceId)) {
     if (held.count !== original.count ||
         (inChest && !materials.includes(original.item)) ||
         (held.chestId !== undefined && !materials.includes(stack.item))) return false;

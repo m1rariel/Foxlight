@@ -1,8 +1,8 @@
 import { combatNumber, heroNumber } from './combat-numbers.js';
-import { enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
+import { enemyCoins, hungerHeal, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { noteCombat } from './professions.js';
 import { bossNames } from './gates.js';
-import { swing, swingDuration, swordDamage, chargeWeapon, canCancelSwing } from './sword.js';
+import { swing, swingDuration, startBite, swordDamage, chargeWeapon, canCancelSwing } from './sword.js';
 import { attackPower } from './abilities.js';
 import { bowTool, selectedBow, durability } from './bow.js';
 import { onDisplay, spendArrow } from './inventory.js';
@@ -85,7 +85,9 @@ function message(m,label) {
 }
 function strike(g,s,m) {
   const id=s.portal.biome;
-  const reach=x=>Math.abs(x-s.x)<=60+(g.h.action.reach??0) && (x-s.x)*g.h.action.face>=-12;
+  const reach=x=>g.h.action.fangMove==='bite'
+    ? (x-s.x)*g.h.action.face>=0 && Math.abs(x-s.x)<=118
+    : Math.abs(x-s.x)<=60+(g.h.action.reach??0) && (x-s.x)*g.h.action.face>=-12;
   if(id==='mushroom' && m.phase===2){
     for(const [i,x] of copies.entries())if(m.mask&(1<<i) && reach(x)){
       m.mask&=~(1<<i);
@@ -103,6 +105,7 @@ function strike(g,s,m) {
   if(action.strong)s.shakeUntil=g.t+.115;
   if(action.critical)s.criticalHit={at:g.t,x:bossX,y:arenaFloor(id,bossX,m.phase)-24,dir:g.h.face};
   hitBoss(g,s,m,swordDamage(m,action.power,g.h),action.critical?'critical':'normal');
+  if(!m.hp)heroNumber(g,hungerHeal(g.h),'heal');
 }
 function hitBoss(g,s,m,damage,kind='normal') {
   const id=s.portal.biome;
@@ -216,6 +219,7 @@ export function tickArena(g,s,input,dt) {
   if(m.intro>0){m.intro=timer(m.intro,dt);return;}
   m.inv=timer(m.inv,dt);m.flash=timer(m.flash,dt);m.hurt=timer(m.hurt,dt);
   m.change=Math.min(1,m.change+dt*.6);
+  if(input.bite)startBite(g);
   const charged=chargeWeapon(g,!h.guarding && input.charge,dt);
   arrows(g,s,m,input,dt,charged);
   if(!s.boss)return;

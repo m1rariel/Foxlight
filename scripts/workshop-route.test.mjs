@@ -106,9 +106,10 @@ test('Craft and install seven kits by a workbench, reload and use only their own
       assert.deepEqual(entries.map(e=>e.recipe.id),['R160','R163']);
     } else if(item==='jeweler'){
       assert.deepEqual(all.map(e=>e.recipe.id).sort(),['R037',...Array.from({length:15},(_,i)=>'R'+(109+i))]);
-    } else if (item==='forge') {
-      const ids=['R021','R055','R056','R057','R058','R075','R076','R077','R078','R103','R104','R105','R106','R107','R108'];
-      assert.deepEqual(all.map(e=>e.recipe.id).sort(),ids.sort());
+    } else if (item==='forge' || item==='alchemy') {
+      const ids=['R021','R172','R055','R056','R057','R058','R075','R076','R077','R078','R103','R104','R105','R106','R107','R108'];
+      assert.deepEqual(all.map(e=>e.recipe.id).sort(),item==='forge'?ids.sort():['R124','R173']);
+      assert.equal(all.find(e=>e.recipe.id===(item==='forge'?'R172':'R173')).known,false);
     } else assert.equal(entries.length,1);
     const {recipe}=item==='forge'?all.find(e=>e.recipe.id==='R021'):entries[0];
     g.knownRecipes.add(recipe.id);

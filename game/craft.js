@@ -120,8 +120,10 @@ const practice = new Map([
 ]);
 
 const bowRepair={id:'repairBow',station:'верстак',inputs:[{item:'plank',count:1},{item:'fiber',count:1}],output:{item:'bow',count:1}};
-function fixturePlan(g, product, batches = 1, repair=false) {
-  const base = repair ? bowRepair : RECIPES.find(r => r.output.item === product);
+function fixturePlan(g, product, batches, {recipeId,repair=false}) {
+  // Product-only callers keep the original route. An explicit ID must match both fields.
+  const base = repair ? bowRepair : RECIPES.find(r => r.output.item === product &&
+    (recipeId === undefined || r.id === recipeId));
   if (!base || !validRecipe(base, product)) return null;
   const skill = practice.get(base.id);
   const maxBatch = skill ? batchLimit(g.professions,skill[0]) : 1;
@@ -171,8 +173,8 @@ function fixturePlan(g, product, batches = 1, repair=false) {
   return {info,pack,changes};
 }
 
-export function fixtureInfo(g, product, batches = 1) {
-  return fixturePlan(g,product,batches)?.info;
+export function fixtureInfo(g, product, batches = 1, recipeId) {
+  return fixturePlan(g,product,batches,{recipeId})?.info;
 }
 
 export function recipeVisible(info, filter = 'all') {
@@ -186,7 +188,7 @@ export function recipeVisible(info, filter = 'all') {
 export function repairBow(g,slot) {
   const bow=g.pack.cells[slot];
   if(bow?.item!=='bow' || durability(bow)>=100)return false;
-  const plan=fixturePlan(g,'bow',1,true);
+  const plan=fixturePlan(g,'bow',1,{repair:true});
   if(!plan?.info.ready)return false;
   plan.pack.cells[slot]={...bow,durability:100};
   delete plan.pack.cells[slot].wearQuarter;
@@ -199,8 +201,8 @@ function commitPlan(g,plan){
   g.pack = plan.pack;
   syncInventory(g);
 }
-export function makeFixture(g, product, batches = 1) {
-  const plan = fixturePlan(g, product, batches);
+export function makeFixture(g, product, batches = 1, recipeId) {
+  const plan = fixturePlan(g, product, batches, {recipeId});
   if (!plan?.info.ready) return false;
   commitPlan(g,plan);
   const skill = practice.get(plan.info.recipe.id);

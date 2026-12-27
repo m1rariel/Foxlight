@@ -189,7 +189,9 @@ function actions(b,app,button,info,x,y,w) {
   const active=ready&&!app.packSelection;
   b.r(x,y+244,size,21,active?(hot?'ffdc87':gold):'523b4b');
   b.r(x,y+263,size,2,active?'a85d39':line);
-  text(b,'Создать · '+recipe.output.count,x+size/2,y+251,active?plum:tan,0.5,1,0);
+  const returned=recipe.returns?.find(part=>part.item==='bucket');
+  const label='Создать · '+recipe.output.count+(returned?' · Вернётся ведро ×'+returned.count:'');
+  text(b,label,x+size/2,y+251,active?plum:tan,0.5,1,0);
   if(canPlace) {
     const color=button(b,app,'place'+suffix,x+size+4,y+244,size,21,'thin');
     text(b,'Установить · '+kits,x+size+4+size/2,y+251,kits&&!app.packSelection?color:tan,0.5);

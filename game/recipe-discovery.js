@@ -1,8 +1,10 @@
 import { workshopRecipes, workshopNames, workshopPlans } from './workshop.js';
 const sources = {
   stone: ['R003'], iron: ['R004', 'R035'], wood: ['R030'], plank:['R168','R169','R170'],
+  lavaBucket:['R172'], poisonBucket:['R173'],
 };
 const hints = {
+  R172:'Набери лаву в ведро', R173:'Набери ядовитую жижу в ведро',
   R120:'Изучи линзу у горящего маяка',
   R110:'Изучи линзу у воды', R115:'Изучи линзу у воды',
   R168:'Найди материал · Доска', R169:'Найди материал · Доска', R170:'Найди материал · Доска',
