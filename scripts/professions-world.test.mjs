@@ -162,7 +162,7 @@ test('Saved practice bars show exact progress at every level including the cap',
   const tracks = [
     ['woodcutting','Лесорубство',160,187,78],
     ['farming','Земледелие',256,187,78],
-    ['athletics','Атлетика',160,203,78],
+    ['athletics','Атлетика',142,203,68],
   ];
   for (let level=1;level<=10;level++) {
     for (const [id] of tracks) g.professions[id].xp = Math.min(MAX_XP,(level-1)*10+5);
@@ -225,5 +225,40 @@ test('Athletics applies to dry platforms, not submerged floors or lava', async()
     const s={portal:{room},x,y,vy:0,grounded:true};
     tickPlatformRoom(s,{right:true},STEP,g);
     assert.ok(Math.abs(s.vx-speed)<1e-8,[room,s.vx]);
+  }
+});
+
+test('Quest renders the saved fishing level and progress beside the existing practice labels', async () => {
+  const { c, surface } = await import('../game/art.js');
+  const { text } = await import('../game/type.js');
+  const { hud } = await import('../game/ui.js');
+  const g = createGame();
+  for (const id of ['athletics', 'mining', 'magic']) g.professions[id].xp = MAX_XP;
+
+  for (const [w,h] of [[512,288],[700,320]]) {
+    const center = w/2;
+    const row = 203 + (h-288)/2;
+    const fishX = center+114;
+    function expectLabel(screen, label, x, y, color='fff1c8') {
+      const expected = surface(w,h,b=>text(b,label,x,y,color,.5));
+      for (const [i,pixel] of expected.data.entries()) {
+        if (pixel===c(color)) assert.equal(screen.data[i],pixel,label);
+      }
+    }
+
+    for (const [xp,level,filled] of [[0,1,0],[15,2,34],[MAX_XP,MAX_LEVEL,68]]) {
+      g.professions.fishing.xp = xp;
+      const screen = surface(w,h);
+      hud(screen, roundtrip(g), 0, {mode:'quest'});
+      expectLabel(screen,'Рыбалка '+level,fishX,row);
+      const start = (row+9)*w + fishX-34;
+      assert.deepEqual([...screen.data.slice(start,start+68)],
+        [...Array(filled).fill(c('ffcb62')),...Array(68-filled).fill(c('694450'))]);
+
+      expectLabel(screen,'Атлетика 10',center-114,row);
+      expectLabel(screen,'Горное дело 10',center-38,row);
+      expectLabel(screen,'Магия 10',center+38,row);
+      expectLabel(screen,'Руда +25% · Бег +10%',center,row+31,'ffcb62');
+    }
   }
 });

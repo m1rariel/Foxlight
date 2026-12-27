@@ -46,6 +46,7 @@ export const JUMP_XP = 2;
 export const MINING_XP = 5;
 export const WOODCUT_XP = 5;
 export const HARVEST_XP = 5;
+export const FISHING_XP = 5;
 export const SMITHING_XP = 5;
 export const ALCHEMY_XP = 5;
 export const COOKING_XP = 5;
@@ -141,6 +142,10 @@ export function noteCooking(profs) {
 
 export function noteWoodcut(profs) {
   return addExperience(profs, 'woodcutting', WOODCUT_XP);
+}
+
+export function noteCatch(profs) {
+  return addExperience(profs, 'fishing', FISHING_XP);
 }
 
 export function noteHarvest(profs, cropKey) {

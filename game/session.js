@@ -28,6 +28,7 @@ import { gearItems } from './gear.js';
 import { activeTool, furnitureTarget } from './series-tools.js';
 import { miningHold } from './mining-hold.js';
 import { combatOptions, combatRows } from './combat-options.js';
+import { cycleFishingMode, hasSelectedRod } from './fishing.js';
 
 // Advance the simulation in fixed steps. Input coordinates are in game pixels.
 export function session({ storage, sound, fullscreen, touch = false }) {
@@ -128,6 +129,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     for (let i = blocks.length - 1; i >= 0; i--) if (!blocks[i].place) blocks.splice(i, 1);
   }
   function clear() {
+    game.fishing=null;
     game.h.guarding=game.h.guardHeld=false;game.h.parryTime=0;
     game.h.charge=0;game.h.chargeBlocked=false;
     stopMining();
@@ -219,6 +221,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function ui(id, secondary = false, modifiers = {}) {
+    if (app.mode==='play' && (id==='fishing-prev' || id==='fishing-next')) {
+      if (!secondary && !fresh.attack && cycleFishingMode(game,id==='fishing-next'?1:-1) && !app.mute)
+        sound.play('click');
+      return;
+    }
     if(app.mode==='create' || app.mode==='worlds'){
       if(id==='difficulty' || app.difficultyOpen){
         if(id==='difficulty')app.difficultyOpen=true;
@@ -752,7 +759,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, layer: app.blockLayer, material: app.blockMaterial, finish: app.finish };
         if (secondary || blockTarget(game, request)?.ok) blocks.push(request);
         if (!wall && !secondary && !isTouch) mining.start(idKey, game.quickSlot);
-      } else press(idKey, secondary ? 'use' : 'attack', x + app.cam);
+      } else {
+        press(idKey,secondary?'use':'attack',x+app.cam);
+        if (!secondary && hasSelectedRod(game)) fresh.fishingAim={x:x+app.cam,y:y-app.viewTop};
+      }
     }
   }
   function wheel(delta) {

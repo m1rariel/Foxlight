@@ -1,3 +1,4 @@
+import { fishingRod } from './fishing-items.js';
 import { series } from './series.js';
 export const workshopPlans = ['R136','R137','R138','R139','R152','R171'];
 import { mimicItems } from './gear.js';
@@ -110,5 +111,6 @@ export const workshopRecipes = [
   recipe('R168','workbench','bow',1,{plank:4,fiber:2}),
   recipe('R169','workbench','arrow',10,{plank:1}),
   {...recipe('R170','workbench','poisonArrow',5,{arrow:5,poisonBucket:1}), returns:[{item:'bucket',count:1}]},
+  recipe('R174','workbench',fishingRod,1,{plank:2,fiber:2}),
   ...Object.values(series).map(({id,station,item,costs})=>recipe(id,station,item,1,costs)),
 ];

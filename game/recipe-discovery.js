@@ -1,11 +1,12 @@
 import { workshopRecipes, workshopNames, workshopPlans } from './workshop.js';
 const sources = {
-  stone: ['R003'], iron: ['R004', 'R035'], wood: ['R030'], plank:['R168','R169','R170'],
+  stone: ['R003'], iron: ['R004', 'R035'], wood: ['R030'], plank:['R168','R169','R170','R174'],
 };
 const hints = {
   R120:'Изучи линзу у горящего маяка',
   R110:'Изучи линзу у воды', R115:'Изучи линзу у воды',
   R168:'Найди материал · Доска', R169:'Найди материал · Доска', R170:'Найди материал · Доска',
+  R174:'Найди материал · Доска',
   R003: 'Добудь камень',
   R004: 'Выплавь железный слиток',
   R010:'Исследуй алтарь в пещерах', R011:'Осмотри кузницу в глубинах',
@@ -23,6 +24,7 @@ const hints = {
 for (const id of workshopPlans) hints[id] = 'Чертёж · Домик в старой мастерской';
 // The same discoveries apply when replaying known recipes from older worlds.
 const linked = {
+  R168:['R174'],
   R136:['R040','R042','R044','R046','R061','R065','R084','R090','R096','R102'],
   R004:['R048','R050','R052','R054','R069','R073'],
   R011:['R055','R056','R057','R058','R077'],
