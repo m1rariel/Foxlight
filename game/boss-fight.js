@@ -10,7 +10,7 @@ import { updateGuard, defend } from './defense.js';
 import { walkingRate, dashCost, dashProtected, dashTime, shielded, spend } from './vitals.js';
 import { rageRate, tickWolves, wolfHit, wolfHurt, wolfVictory } from './wolf-pack.js';
 import { attackRate, movementRate, incomingDamage } from './conditions.js';
-import { enemyHealth, enemyDamage } from './difficulty.js';
+import { enemyHealth } from './difficulty.js';
 
 export const altar=-96, bossX=130, bossMax=18;
 export const copies=[-24,62], plantX=26;
@@ -184,8 +184,7 @@ function attacks(g,s,m,dt) {
     const h=g.h;
     if(h.inv || !lava && dashProtected(h))return;
     if(h.charge){h.charge=0;h.chargeBlocked=true;}
-    const damage=incomingDamage(h,lava?5:enemyDamage(g,12));
-    const loss=shielded(h,lava?damage:defend(g,null,null,false,s.x-bossX,damage));
+    const loss=shielded(h,lava?incomingDamage(h,5):defend(g,null,null,false,s.x-bossX,12));
     h.hp=Math.max(0,h.hp-loss);
     if(loss>0){g.heroHitAt=g.t;heroNumber(g,loss,lava?'periodic':'hero');}
     wolfHurt(g,loss);

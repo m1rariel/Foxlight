@@ -18,5 +18,6 @@ export function changeRule(rules,key){
   return {...rules,[key]:values[(values.indexOf(rules[key])+1)%values.length]};
 }
 export const enemyHealth=(g,base)=>Math.max(1,Math.round(base*(g?.rules?.hp??100)/100));
-export const enemyDamage=(g,base)=>base>0?Math.max(1,Math.round(base*(g?.rules?.damage??100)/100)):0;
+export const scaledDamage=(g,base)=>base*(g?.rules?.damage??100)/100;
+export const enemyDamage=(g,base)=>base>0?Math.max(1,Math.round(scaledDamage(g,base))):0;
 export const ruleDelta=g=>Object.keys(presets[1]).some(k=>g.rules[k]!==presets[1][k])?{rules:{...g.rules}}:{};

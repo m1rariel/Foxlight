@@ -1,7 +1,10 @@
+import { scaledDamage } from './difficulty.js';
+import { vulnerableDamage } from './conditions.js';
 import { counterWindow } from './professions.js';
 import { spend } from './vitals.js';
 import { strikePoise } from './poise.js';
 import { hop } from './slime-motion.js';
+import { armorLimit, armorPoints } from './armor.js';
 
 export const guardCost=2;
 const parryWindow=.18;
@@ -37,11 +40,17 @@ function melee(m) {
 }
 export function defend(g,m,stats,attack,dx,damage) {
   const h=g.h;
-  if(!h.guarding || dx*h.face>=0) return damage;
-  if(h.stamina<guardCost) {
-    if(h.stamina>0) spend(h,'stamina',h.stamina);
-    h.parryTime=-1;
-    return damage;
+  if(damage<=0) return 0;
+  // Direct hits keep fractional damage until armor and the guard are applied.
+  const scaled=vulnerableDamage(h,scaledDamage(g,damage));
+  const reduced=scaled*(100-Math.min(armorLimit,armorPoints(g)));
+  const guarding=h.guarding && dx*h.face<0;
+  if(!guarding || h.stamina<guardCost) {
+    if(guarding) {
+      if(h.stamina>0) spend(h,'stamina',h.stamina);
+      h.parryTime=-1;
+    }
+    return Math.max(1,Math.round(reduced/100));
   }
   spend(h,'stamina',guardCost);
   if(attack && m && h.parryTime>=-1e-9 && melee(m)) {
@@ -62,7 +71,7 @@ export function defend(g,m,stats,attack,dx,damage) {
     return 0;
   }
   h.guardFlash=.14;
-  return Math.max(1,Math.round(damage*.3));
+  return Math.max(1,Math.round(reduced*3/1000));
 }
 
 export function drawGuard(b,h,x,y) {

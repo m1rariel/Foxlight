@@ -7,6 +7,7 @@ import { toolFor } from './inventory.js';
 import { vitalLimit } from './vitals.js';
 import { mix, surface, TAU } from './art.js';
 import { text } from './type.js';
+import { armorLimit, armorPoints } from './armor.js';
 
 const amber = 'ffcb62', mint = 'a4e6cc', cream = 'fff1c8', bronze = 'b68b65';
 const labels = new Map(gearSlots.map(slot => [slot.id,slot.label]));
@@ -92,6 +93,13 @@ export function gearPanel(b,g,app,button,x,y) {
   const tool = equipped.find(item=>toolFor(item)===g.h.tool) ?? equipped[0];
   b.r(x,y,178,170,'241e36');
   b.blit(sky,x+29,y);
+  const armor=armorPoints(g);
+  text(b,'Защита',x+22,y+1,cream,0.5);
+  text(b,Math.min(armor,armorLimit)+'%',x+22,y+10,mint,0.5);
+  if (armor>armorLimit) {
+    text(b,'Избыток',x+155,y+1,cream,0.5);
+    text(b,'+'+(armor-armorLimit)+'%',x+155,y+10,amber,0.5);
+  }
   drawHero(b,{species:hero.id,grounded:true,vx:0,stride:0,face:1,tool:tool?toolFor(tool):5,
     fangBlade:g.h.fangBlade,springBoots:g.h.springBoots,goldGlove:g.h.goldGlove},x+87,y+80,0);
   text(b,hero.name,x+89,y+89,cream,0.5);
