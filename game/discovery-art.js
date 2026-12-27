@@ -1,3 +1,4 @@
+import { paintVillagers } from './village-art.js';
 import { workshopColors, workshopIcons, workshopSites, workshopStations, metalColors } from './workshop-art.js';
 import { decorIcon } from './decor-art.js';
 import { furnishings } from './decor.js';
@@ -5,6 +6,7 @@ import { furnishings } from './decor.js';
 // Original static pixel maps. Coordinates in craftIcon describe the icon centre;
 // world sprites use the same maps with their last row immediately above the feet.
 const colors = {
+  H:'fff8da', R:'ff9d89',
   ...workshopColors,
   '#':'281f30', w:'a66a43', h:'ebbc7e', d:'714535',
   s:'8792a0', l:'d2dee1', m:'586373', r:'b76f50',
@@ -13,6 +15,38 @@ const colors = {
 };
 const palettes = Object.fromEntries(Object.entries(metalColors).map(([item, ramp]) => [item, { ...colors, ...ramp }]));
 const icons = {
+  sign: [
+    '..............',
+    '......##......',
+    '.#####tw#####.',
+    '#yehhhhhthhtw#',
+    '#htdddddttttw#',
+    '#tttttttttwww#',
+    '#wwdddwddddwd#',
+    '#wwwwwwwwwwdd#',
+    '.############.',
+    '.....#hw#.....',
+    '.....#tw#.....',
+    '.....#wd#.....',
+    '.....#wd#.....',
+    '.....####.....',
+  ],
+  paint: [
+    '..........##..',
+    '.........#hy#.',
+    '........#tw#..',
+    '.......#tw#...',
+    '...####sl#....',
+    '..#HKKRmm##...',
+    '.#RKKKkkkkk#..',
+    '.#illsKKssl#..',
+    '.#sKKsKklmm#..',
+    '.#lKkskssss#..',
+    '.#lksmssmmm#..',
+    '.#lmmmmmmm#...',
+    '..#llssssm#...',
+    '...#######....',
+  ],
   ...workshopIcons,
   plank: [
     '..............',
@@ -157,31 +191,6 @@ const icons = {
   ],
 };
 
-const carpenter = [
-  '..###......###..',
-  '.#ttt#....#ttt#.',
-  '.#tet######tet#.',
-  '..#tttttttttt#..',
-  '..#thhhhhhhht#..',
-  '.#thhhhhhhhhht#.',
-  '.#th#hhhh#hht#..',
-  '.#th#heeh#hht#..',
-  '..#hhe##ehhh#...',
-  '...#hheehhh#....',
-  '....#######.....',
-  '...#nnppnnn#....',
-  '..#tnnppnnnt#...',
-  '.#tt#ppppp#tt#..',
-  '.#tt#ppppp#tt#..',
-  '..###ppapp###...',
-  '....#ppapp#.....',
-  '....#ppppp#.....',
-  '....#aaaaa#.....',
-  '....#nn#nn#.....',
-  '....#nn#nn#.....',
-  '...#ddd#ddd#....',
-  '...#########....',
-];
 const cache = [
   '.......####...',
   '......#papp#..',
@@ -222,7 +231,7 @@ function atFeet(b, x, y, map) {
 
 export function paintDiscoveries(b, g, cam) {
   for (const site of g.workshopSites ?? []) {
-    if (site.cooldown > 0) continue;
+    if (site.cooldown > 0 || site.item === 'farmer' || site.item === 'herbalist') continue;
     const map = workshopSites[site.item];
     if (map) atFeet(b, site.x - cam, site.y, map);
   }
@@ -232,7 +241,7 @@ export function paintDiscoveries(b, g, cam) {
     }
   }
   const sites = g.recipeSites;
-  if (sites?.carpenter) atFeet(b, sites.carpenter.x - cam, sites.carpenter.y, carpenter);
+  paintVillagers(b, g, cam, colors);
   if (sites?.cache && !g.knownRecipes?.has('R153')) {
     atFeet(b, sites.cache.x - cam, sites.cache.y, cache);
   }
