@@ -20,11 +20,19 @@ export const isArena=p=>!!bossNames[p?.biome];
 const near=(s,x)=>Math.abs(s.x-x)<24 && !s.y;
 const timer=(v,dt)=>v>dt+1e-8?v-dt:0;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const warningLength=1.5, impactLength=.6;
+function fightHealth(g,enhanced) {
+  const base=enemyHealth(g,bossMax);
+  return enhanced?Math.round(base*1.25):base;
+}
 export function arenaPrompt(g,s) {
-  if(g.bossWins.has(s.portal.biome))return 'Победа · выход слева';
   const m=s.boss;
-  if(!m)return near(s,altar)?'E · Начать бой':'Подойди к алтарю · E';
-  if(m.intro>0)return bossNames[s.portal.biome];
+  if(!m) {
+    if(g.bossWins.has(s.portal.biome))
+      return near(s,altar)?'E · Вызвать усиленного босса':'Победа · усиленный бой у алтаря';
+    return near(s,altar)?'E · Начать бой':'Подойди к алтарю · E';
+  }
+  if(m.intro>0)return (m.enhanced?'Усиленный бой · ':'')+bossNames[s.portal.biome];
   if(m.flash>0)return m.message;
   if(s.portal.biome==='frost' && m.phase===2)return 'Лёд сохраняет инерцию · тормози заранее или прыгай';
   if(s.portal.biome==='jungle' && m.plant)return 'Разруши цветок мечом, чтобы прервать лечение';
@@ -35,10 +43,14 @@ export function arenaPrompt(g,s) {
 }
 
 export function restoreFight(s,raw,g) {
-  const maxHp=enemyHealth(g,bossMax);
-  if(!isArena(s.portal) || !Number.isInteger(raw?.hp) || raw.hp<1 || raw.hp>maxHp)return;
+  if(!isArena(s.portal) || !Number.isInteger(raw?.hp) || raw.hp<1)return;
+  const enhanced=raw.enhanced===true;
+  if(enhanced!==g.bossWins.has(s.portal.biome))return;
+  const maxHp=fightHealth(g,enhanced);
+  if(raw.hp>maxHp)return;
   const number=(v,lo,hi)=>Number.isFinite(v)?clamp(v,lo,hi):lo;
   s.boss={hp:raw.hp,maxHp,phase:raw.phase===2 || raw.hp<=maxHp/2?2:1,
+    ...(enhanced && {enhanced:true}),
     intro:number(raw.intro,0,1.4),time:number(raw.time,0,10),target:number(raw.target,-224,224),
     inv:number(raw.inv,0,1),hurt:0,flash:0,hit:raw.hit===true,mask:Number.isInteger(raw.mask)?raw.mask&3:0,
     poison:number(raw.poison,0,1),
@@ -59,9 +71,12 @@ export function arenaFloor(id,x,phase){
   }
   return 0;
 }
-export const period=m=>m.phase===2?2.25:3;
-export const danger=m=>m.time>=period(m)-.6;
-export const warning=m=>m.time>=period(m)-1.5;
+export function period(m) {
+  const pause=m.phase===2?.75:1.5;
+  return (m.enhanced?pause*.8:pause)+warningLength;
+}
+export const danger=m=>m.time>=period(m)-impactLength;
+export const warning=m=>m.time>=period(m)-warningLength;
 export const lavaY=m=>m.phase===2?16-48*Math.min(1,m.change):16;
 export const frostPatch=m=>m?.phase===2?{left:180-220*clamp(m.change??0,0,1),right:180}:null;
 function move(s,input,dt,g){
@@ -130,8 +145,16 @@ function hitBoss(g,s,m,damage,kind='normal') {
   g.sounds.push('hit');
   if(!m.hp){
     rememberDefeat(s,m,g.t);
-    if(!g.bossWins.has(id)){enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);g.sounds.push('win');}
-    wolfVictory(g,{x:bossX,y:arenaFloor(id,bossX,m.phase)});
+    if(m.enhanced){
+      if(!g.bossRematchWins.has(id)){
+        enemyCoins(g,60);
+        g.bossRematchWins.add(id);
+      }
+    }else if(!g.bossWins.has(id)){
+      enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);
+      wolfVictory(g,{x:bossX,y:arenaFloor(id,bossX,m.phase)});
+    }
+    g.sounds.push('win');
     s.boss=null;g.h.action=null;g.h.charge=0;return;
   }
   if(m.hp<=(m.maxHp??bossMax)/2 && m.phase===1){
@@ -226,8 +249,10 @@ export function tickArena(g,s,input,dt) {
   }
   move(s,input,dt,g);
   h.dash=timer(h.dash,dt);
-  if(!s.boss && input.press && input.use && near(s,altar) && !g.bossWins.has(id)){
-    restoreFight(s,{hp:enemyHealth(g,bossMax),intro:1.4,plant:id==='jungle',target:s.x},g);
+  if(!s.boss && input.press && input.use && near(s,altar)){
+    const enhanced=g.bossWins.has(id);
+    delete s.arrows;
+    restoreFight(s,{hp:fightHealth(g,enhanced),enhanced,intro:1.4,plant:id==='jungle',target:s.x},g);
     g.sounds.push('rattle');
   }
   const m=s.boss;
