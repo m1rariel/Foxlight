@@ -1,4 +1,5 @@
 import { seriesIcons, seriesPalettes } from './series-art.js';
+import { drawStarShard } from './rare-event-art.js';
 import { paintVillagers } from './village-art.js';
 import { packIcons } from './pack-icons.js';
 import { fixtureIcons } from './fixture-icons.js';
@@ -185,6 +186,7 @@ export function recipeSilhouette(b, x, y, item) {
 }
 
 export function craftIcon(b, x, y, item) {
+  if (item === 'starShard') return drawStarShard(b,Math.round(x),Math.round(y));
   if (!Object.hasOwn(icons, item)) return;
   const map = icons[item];
   const palette = palettes[item] ?? colors;

@@ -13,6 +13,7 @@ const metals = [
   ['cobalt','Кобальт','Кобальтовая руда'], ['titanium','Титан','Титановая руда'],
 ];
 export const workshopNames = {
+  starShard:'Звёздный осколок',
   mushroom:'Гриб', ribbon:'Лента', beaconLens:'Линза-маяк', mintSeeds:'Семена мяты', mint:'Мята', bronze:'Бронза', heartRing:'Кольцо сердца', trailRing:'Кольцо тропы',
   torch:'Факел', bow:'Лук', arrow:'Стрела', poisonArrow:'Отравленная стрела',
   bucket:'Ведро', waterBucket:'Вода', lavaBucket:'Лава', poisonBucket:'Ядовитая жижа', honeyBucket:'Мёд', dewBucket:'Звёздная роса',

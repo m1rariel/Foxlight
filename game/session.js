@@ -1,3 +1,4 @@
+import { beaconAction, beaconKey, enterBeacon } from './rare-event-beacon.js';
 import { presets, rulesFor, changeRule } from './difficulty.js';
 import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
@@ -15,7 +16,7 @@ import { buildingMaterials } from './materials.js';
 import { houseParts } from './house.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
-import { furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip } from './world.js';
+import { promptFor, furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip } from './world.js';
 import { renderer } from './render.js';
 import { includes } from './ui.js';
 import { characters } from './characters.js';
@@ -220,6 +221,13 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function ui(id, secondary = false, modifiers = {}) {
+    if (app.mode==='beacon') {
+      if (secondary) return;
+      const result=beaconAction(game,app,id,()=>promptFor(game)?.type==='beaconMenu');
+      if(result==='close' || result==='started')change('play');
+      if(result==='started')save();
+      return;
+    }
     if(app.mode==='create' || app.mode==='worlds'){
       if(id==='difficulty' || app.difficultyOpen){
         if(id==='difficulty')app.difficultyOpen=true;
@@ -470,6 +478,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (app.mode==='village-trade') {
       if (k==='Escape') ui('trade-close');
       if (k==='Enter' && app.villageTrade.quote) ui('trade-confirm:'+app.villageTrade.quote.id);
+      return true;
+    }
+    if(app.mode==='beacon') {
+      const id=beaconKey(game,app,k);
+      if(id)ui(id);
       return true;
     }
     if (app.mode==='blueprint') {
@@ -812,6 +825,14 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           if (menu) {
             app.villageTrade=menu;
             change('village-trade');
+            break;
+          }
+        }
+        if (game.openBeaconMenu) {
+          delete game.openBeaconMenu;
+          if (promptFor(game)?.type==='beaconMenu') {
+            enterBeacon(app);
+            change('beacon');
             break;
           }
         }
