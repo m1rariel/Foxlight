@@ -37,6 +37,7 @@ import { applyCondition, copyConditions, movementRate, attackRate, incomingDamag
 import { forestDamage } from './valley-forest.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
+import { fishingInput } from './fishing.js';
 import { mobStats, tickMob } from './mob-ai.js';
 import { beginGrab, tickGrab, jumpGrab, hitGrab, releaseGrab } from './mob-grab.js';
 import { coordinatePack, separatePack } from './mob-pack.js';
@@ -1631,6 +1632,7 @@ export function tick(g, dt, input = {}) {
   }
   if(g.stop<=0 && g.h.barrier>0) g.h.barrier=g.h.barrier<=dt+1e-9?0:g.h.barrier-dt;
   if(g.expedition) {
+    g.fishing=null;
     const h=g.h;
     tickSoup(h,dt);
     recoverMana(h,dt);
@@ -1670,6 +1672,7 @@ export function tick(g, dt, input = {}) {
   g.win = max(0, g.win - dt);
   g.shake = max(0, g.shake - dt);
   if (g.respawn > 0) {
+    g.fishing=null;
     g.respawn -= dt;
     if (g.respawn <= 0) {
       delete g.h.soupTime;
@@ -1712,9 +1715,12 @@ export function tick(g, dt, input = {}) {
   tickGrab(g,dt,drainHero);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.respawn>0) return;
-  if (g.noclip) fly(g, dt, input);
+  if (g.noclip) {
+    g.fishing=null;
+    fly(g,dt,input);
+  }
   else {
-    tickPlayer(g, dt, input);
+    tickPlayer(g,dt,fishingInput(g,dt,input,message=>tell(g,message,2)));
     tickDecoys(g,dt);
     tickBreath(g,dt);
     const damage = shielded(g.h,contactFluid(g,dt) + tickConditions(g.h, dt));
