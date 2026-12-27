@@ -7,7 +7,6 @@ import { openVillageTrade, villageTradeAction } from './village-trade.js';
 import { openBlueprint, clickBlueprint } from './blueprint.js';
 import { canWire, openCircuit, clickCircuit } from './circuit.js';
 import { stationNames } from './workshop.js';
-import { tell } from './world.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
 import { chestName, nearbyChests, personalChest } from './chests.js';
