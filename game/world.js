@@ -1,3 +1,4 @@
+import { restoreScribe, scribeDelta, scribePrompt, useScribe } from './scribe-ruins.js';
 import { visitVillage, villageTargets } from './village.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
@@ -287,6 +288,7 @@ export function createGame(save, species, spec) {
   };
   g.workshopSites = workshopSites(g.map,g.mapSpec,g.used ? save?.workshopTimers : null);
   restoreDecor(g,g.used ? save : null);
+  restoreScribe(g,g.used ? save : null);
   loadWater(g, g.used ? save : null);
   resetSelection(g);
   for (const m of g.slimes) settleSlime(g, m);
@@ -344,6 +346,7 @@ export function snapshot(g) {
     ...(g.workbenches.length && {workbenches:g.workbenches.map(w=>({...w}))}),
     ...chestDelta(g),
     ...decorDelta(g),
+    ...scribeDelta(g),
     ...recipeDelta(g),
     ...workshopDelta(g),
     ...(g.stations.length && {stations:g.stations.map(s=>({...s}))}),
@@ -415,6 +418,8 @@ export function promptFor(g, tool = -1) {
     candidate('carpenter',carpenter.x,carpenter.y,19,null,3);
     candidate('home', 109, ground(109), 23, null, 4);
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
+    const scribe=scribePrompt(g);
+    if (scribe && abs(h.x-scribe.x)<=dist) return scribe;
   }
   return best;
 }
@@ -648,6 +653,9 @@ function interact(g, h, a) {
     case 'workshop':
       if (abs(h.y-y)<=12 && abs(h.x-x)<=22 && !blocked(g,x,y,4,12)) tell(g,useWorkshopSite(g,n),2);
       break;
+    case 'scribe':
+      tell(g,useScribe(g,n),3);
+      return;
     case 'blueprint':
       if (learnRecipe(g,'R153')) tell(g,'Чертёж изучен · Мощение');
       break;
