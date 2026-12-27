@@ -12,6 +12,11 @@ const styles={
   depths:{warning:1.1,active:.8,recovery:1.4,color:'ffb16d'},
   sky:{warning:1,active:.65,recovery:1.5,color:'e0edff'},
 };
+const idleTime=.6;
+export function miniBossTimings(biome) {
+  const style=styles[biome];
+  return {idle:idleTime,warning:style.warning,attack:style.active,recover:style.recovery};
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const point=(x,y)=>({x,y});
 function floorAt(g,x,y) {
@@ -190,7 +195,7 @@ function step(g,m,dt) {
   }
   m.time+=dt;
   const s=styles[m.biome];
-  if(m.phase==='idle') {if(m.time>=.6) prepare(g,m);return false;}
+  if(m.phase==='idle') {if(m.time>=idleTime) prepare(g,m);return false;}
   if(m.phase==='warning') {
     if(m.time+1e-9>=s.warning) {
       if(m.biome==='desert') {

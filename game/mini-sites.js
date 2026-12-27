@@ -1,4 +1,5 @@
 import { createMiniBoss } from './mini-boss.js';
+import { rememberDefeat } from './boss-exit.js';
 import { enemyCoins } from './mimic-loot.js';
 import { landscapeAt } from './biomes.js';
 import { blocked, solid } from './terrain.js';
@@ -98,6 +99,7 @@ export function damageMini(g,m,power) {
   m.hp=Math.max(0,m.hp-power);
   if(m.hp>0)g.miniHealth.set(m.biome,m.hp);
   else {
+    rememberDefeat(g,m,g.t);
     g.miniHealth.delete(m.biome);
     g.miniWins.add(m.biome);
     enemyCoins(g,10);
