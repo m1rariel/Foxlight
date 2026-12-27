@@ -182,3 +182,12 @@ test('the native sheet, a claw strike and the two tail actions never share a cac
     else delete globalThis.nativeCreatureSheet;
   }
 });
+
+test('#123: ordinary creatures have distinct silhouettes without colour',()=>{
+  const seen=new Map();
+  for(const [id,frame] of sheets){
+    const mask=Array.from(frame(atlas.clips.idle.row,0).data,p=>p?'1':'0').join('');
+    assert.ok(!seen.has(mask),id+' matches '+seen.get(mask));
+    seen.set(mask,id);
+  }
+});
