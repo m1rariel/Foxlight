@@ -57,8 +57,12 @@ export function restorePortal(g,save) {
         y:(portal.room || portal.biome) && Number.isFinite(y) && y>=-192 && y<=64?y:0,
         roomSeen:data.inside.roomSeen===true,grounded:data.inside.grounded===true,
         progress:Number.isSafeInteger(progress)?progress:0,portal};
-      if(portal?.room===132 && Number.isFinite(data.inside.slide))
-        g.expedition.slide=Math.max(-147,Math.min(147,data.inside.slide));
+      if(portal?.room===132 && Number.isFinite(data.inside.slide)) {
+        // Momentum survives unequipping gear on ice. Bound by the fastest
+        // dry approach with athletics, wind ring, sky amulet and ribbon.
+        const limit=runSpeed*1.15*1.1;
+        g.expedition.slide=Math.max(-limit,Math.min(limit,data.inside.slide));
+      }
       if(portal?.biome==='frost' && Number.isFinite(data.inside.iceVx))
         g.expedition.iceVx=Math.max(-400,Math.min(400,data.inside.iceVx));
       if(portal && !g.bossWins.has(portal.biome))restoreFight(g.expedition,data.inside.boss,g);
