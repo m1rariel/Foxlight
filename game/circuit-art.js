@@ -1,4 +1,5 @@
 import { machines, machineNames } from './machines.js';
+import { paintMachine } from './machine-art.js';
 import { text } from './type.js';
 import { minutesAt } from './calendar.js';
 
@@ -41,7 +42,7 @@ function device(b,n,x,y,selected) {
     b.r(x+3,y+6,10,4,light);
     b.r(x+5,y+5,6,6,light);
     b.r(x+7,y+6,2,4,ink);
-  } else text(b,{and:'И',or:'Л',not:'!'}[n.kind],x+8,y+4,light,.5);
+  } else if (!paintMachine(b,n,x,y)) text(b,{and:'И',or:'Л',not:'!'}[n.kind],x+8,y+4,light,.5);
   b.r(x+6,y+12,4,2,light);
 }
 

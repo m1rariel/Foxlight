@@ -56,6 +56,8 @@ const heights = [
   [1442, 196],
   [1530, 180],
 ];
+export const beds = [179, 201, 223];
+
 export function ground(x) {
   x = floor(x / CELL) * CELL + CELL / 2;
   let y = GROUND;

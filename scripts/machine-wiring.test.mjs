@@ -57,3 +57,35 @@ test('lift, cart and belt stop on wire removal and reload mid-route',()=>{
     }
   }
 });
+
+test('one pressure plate pumps a unit, irrigates and harvests only the ripe crop',()=>{
+  const {g,click}=setup();
+  g.h.x=200;
+  g.crops=[0,0,-1];
+  g.decor=[
+    {item:'tank',x:144,y:176,amount:1,liquid:'water'},
+    {item:'pipe',x:160,y:176},
+    {item:'pump',x:176,y:176,enabled:false,elapsed:0},
+    {item:'tank',x:192,y:176,amount:0,liquid:null},
+  ];
+  const plate=[216,200], pump=[184,184], tank=[200,184], harvest=[168,200];
+  click('pressure',plate,'pump',pump,'water',tank,'machine:bed0','harvest',harvest,
+    'wire',plate,pump,plate,tank,plate,harvest);
+  assert.equal(g.circuit.links.length,3);
+  g.h.x=216;
+  for(let i=0;i<130;i++) tick(g,STEP);
+  assert.equal(g.decor[0].amount,0);
+  assert.equal(g.decor[3].amount,0);
+  assert.ok(g.watered[0]);
+  const next=reload(g);
+  assert.ok(next.watered[0]);
+  next.h.x=200;
+  tickCircuit(next,STEP);
+  next.crops[0]=growth;
+  next.h.x=216;
+  next.h.grounded=true;
+  tickCircuit(next,STEP);
+  assert.equal(stockCount(next,'crop'),1);
+  assert.equal(next.watered[0],false);
+  assert.ok(next.crops[1]>=0);
+});

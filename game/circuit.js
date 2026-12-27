@@ -22,7 +22,8 @@ const validCell = (g,x,y) => aligned(x) && aligned(y) &&
 const same = (a,b) => a.x===b.x && a.y===b.y;
 
 export function canWire(g) {
-  if (g.circuit?.nodes.length) return true;
+  if (g.circuit?.nodes.length ||
+      g.decor.some(d=>d.item==='pump' || d.item==='tank')) return true;
   return Object.values(g.grid.chunks).some(chunk => Object.entries(chunk).some(([key,cell])=>{
     if (cell.front!=='doorBottom' && cell.front!=='openDoorBottom') return false;
     const [x,y]=key.split(',').map(Number);
