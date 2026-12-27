@@ -898,13 +898,13 @@ function interact(g, h, a) {
   const { type, x, y, entity: n } = target;
   if (abs(h.x - x) > 46 || abs(y - h.y) > 39) return;
   switch (type) {
-    case 'yard':
-      tell(g,visitYard(g,n),3);
-      return;
     case 'openDoor':
     case 'closeDoor':
       if (toggleDoor(g,n)) sound(g,'click');
       else tell(g,'Освободи проход');
+      return;
+    case 'yard':
+      tell(g,visitYard(g,n),3);
       return;
     case 'tree':
     case 'ore': {
