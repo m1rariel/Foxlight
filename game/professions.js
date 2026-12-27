@@ -34,7 +34,7 @@ export const PROFESSIONS = Object.freeze({
   smithing: Object.freeze({ name: 'Кузнечное дело', unlocks: batchCrafting }),
   alchemy: Object.freeze({ name: 'Алхимия', unlocks: batchCrafting }),
   cooking: Object.freeze({ name: 'Кулинария', unlocks: batchCrafting }),
-  athletics: Object.freeze({ name: 'Атлетика', unlocks: Object.freeze([]) }),
+  athletics: Object.freeze({ name: 'Атлетика', unlocks: Object.freeze([Object.freeze({level:5,rate:1.1})]) }),
   combat: Object.freeze({ name: 'Боевые навыки', unlocks: Object.freeze([Object.freeze({level:5,counterSeconds:1})]) }),
   magic: Object.freeze({ name: 'Магия', unlocks: Object.freeze([Object.freeze({level:5,every:3,mana:1})]) }),
 });

@@ -1214,7 +1214,9 @@ function tickPlayer(g, dt, input) {
   }
   const accel = !h.grounded ? 602 : !dir && (icyFloor(g) || lakeFloor(g,h,h.y)===h.y) ? 160 : 960;
   const waterRate = fluidAt(g,h.x,h.y-6)==='honey' ? .45 : submerged(g,h) ? .48 : swimming ? .62 : 1;
-  const speed = dir * (h.guarding || h.sneaking ? .5 : 1) * waterRate * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed*walkingRate(h,h.grounded));
+  const running = h.grounded && !h.guarding && !h.sneaking && !h.climbing && !h.dash &&
+    waterRate===1 && !fluidAt(g,h.x,h.y-1) && !icyFloor(g) && lakeFloor(g,h,h.y)!==h.y;
+  const speed = dir * (h.guarding || h.sneaking ? .5 : 1) * waterRate * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed*walkingRate(h,h.grounded)*(running?practiceRate(g.professions,'athletics'):1));
   if (h.dash > 0) h.vx = h.face * dashSpeed * min(1,h.dash/dt);
   else {
     h.vx += limit(speed - h.vx, -accel * dt, accel * dt);

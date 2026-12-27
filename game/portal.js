@@ -1,6 +1,7 @@
 import { tickFortress, fortressPrompt } from './ice-fortress.js';
 import { walkingRate } from './vitals.js';
 import { jumpVelocity } from './mimic-loot.js';
+import { practiceRate } from './professions.js';
 import { tickTrailRoom, trailPrompt } from './trail-rooms.js';
 import { tickPlatformRoom, platformPrompt } from './platform-rooms.js';
 import { isArena, tickArena, arenaPrompt, restoreFight } from './boss-fight.js';
@@ -56,8 +57,12 @@ export function restorePortal(g,save) {
         y:(portal.room || portal.biome) && Number.isFinite(y) && y>=-192 && y<=64?y:0,
         roomSeen:data.inside.roomSeen===true,grounded:data.inside.grounded===true,
         progress:Number.isSafeInteger(progress)?progress:0,portal};
-      if(portal?.room===132 && Number.isFinite(data.inside.slide))
-        g.expedition.slide=Math.max(-147,Math.min(147,data.inside.slide));
+      if(portal?.room===132 && Number.isFinite(data.inside.slide)) {
+        // Momentum may outlast food, potions or equipped gear. Accept saves
+        // with the combined walking bonuses (30%) and athletics (10%).
+        const limit=runSpeed*1.30*1.1;
+        g.expedition.slide=Math.max(-limit,Math.min(limit,data.inside.slide));
+      }
       if(portal?.biome==='frost' && Number.isFinite(data.inside.iceVx))
         g.expedition.iceVx=Math.max(-400,Math.min(400,data.inside.iceVx));
       if(portal && !g.bossWins.has(portal.biome))restoreFight(g.expedition,data.inside.boss,g);
@@ -114,14 +119,16 @@ export function tickExpedition(g,input,dt) {
   if(isArena(p))tickArena(g,s,input,dt);
   else if(p.room){
     const old=s.x;
-    if(p.room===132)tickFortress(s,input,dt,h);
+    const runRate=practiceRate(g.professions,'athletics');
+    if(p.room===132)tickFortress(s,input,dt,h,runRate);
     else if(isPlatformRoom(p))tickPlatformRoom(s,input,dt,g);
-    else tickTrailRoom(s,input,dt,h);
+    else tickTrailRoom(s,input,dt,h,runRate);
     h.vx=(s.x-old)/dt;
     if(dir)h.face=dir;
     if(!s.vy)h.stride+=Math.abs(s.x-old)/strideLength;
   } else {
-    const speed=runSpeed*walkingRate(h,!s.y && !s.vy);
+    const speed=runSpeed*walkingRate(h,!s.y && !s.vy)*
+      (!s.y && !s.vy && !input.jump?practiceRate(g.professions,'athletics'):1);
     s.x=Math.max(-edge,Math.min(edge,s.x+dir*speed*dt));
     if(dir) h.face=dir;
     if(input.jump && !s.y) s.vy=jumpVelocity(h,-260);

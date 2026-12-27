@@ -26,7 +26,7 @@ test('The registry lists the ten professions from the spec with Russian display 
   for (const id of PROFESSION_IDS) {
     assert.match(PROFESSIONS[id].name, /^[А-ЯЁа-яё ]+$/);
     const rewards={
-      mining:{oreRate:1.25}, woodcutting:{rate:1.25}, farming:{rate:1.2},
+      mining:{oreRate:1.25}, woodcutting:{rate:1.25}, farming:{rate:1.2}, athletics:{rate:1.1},
       smithing:{maxBatch:5},alchemy:{maxBatch:5},cooking:{maxBatch:5},
       combat:{counterSeconds:1},magic:{every:3,mana:1},
     };

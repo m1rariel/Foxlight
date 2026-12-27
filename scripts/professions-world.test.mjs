@@ -153,3 +153,77 @@ test('Farming speeds future growth only, persists mid-cycle and permits one earl
   use();
   assert.equal(g.professions.farming.xp,45);
 });
+
+test('Saved practice bars show exact progress at every level including the cap', async () => {
+  const { c, surface } = await import('../game/art.js');
+  const { text } = await import('../game/type.js');
+  const { hud } = await import('../game/ui.js');
+  const g = createGame();
+  const tracks = [
+    ['woodcutting','Лесорубство',160,187,78],
+    ['farming','Земледелие',256,187,78],
+    ['athletics','Атлетика',160,203,78],
+  ];
+  for (let level=1;level<=10;level++) {
+    for (const [id] of tracks) g.professions[id].xp = Math.min(MAX_XP,(level-1)*10+5);
+    const screen = surface(512,288);
+    hud(screen,roundtrip(g),0,{mode:'quest'});
+    for (const [id,label,x,y,w] of tracks) {
+      const expected = surface(512,288,b=>text(b,label+' '+level,x,y,'fff1c8',.5));
+      for (let i=y*512;i<(y+9)*512;i++)
+        if (expected.data[i]===c('fff1c8')) assert.equal(screen.data[i],expected.data[i],id);
+      const start=(y+9)*512+x-w/2;
+      const fill=level===10?w:w/2;
+      assert.deepEqual([...screen.data.slice(start,start+w)],
+        [...Array(fill).fill(c('ffcb62')),...Array(w-fill).fill(c('694450'))],id);
+    }
+  }
+});
+
+test('Opening the journal suspends movement practice even with direction held', async () => {
+  const {session}=await import('../game/session.js');
+  const key='foxlight.valley.v1';
+  const files=new Map([[key,JSON.stringify(snapshot(createGame()))]]);
+  const storage={probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)};
+  const app=session({storage,sound:{enable(){},play(){}}});
+  let now=0;
+  const frame=()=>app.frame(now+=80,512,288);
+  frame();
+  app.keyDown('KeyD');
+  for(let i=0;i<15;i++)frame();
+  app.keyDown('KeyQ');app.release('KeyQ');frame();
+  assert.equal(app.status().mode,'quest');
+  const read=()=>createGame(JSON.parse(files.get(key))).professions.athletics;
+  const before=read();
+  assert.ok(before.xp>0);
+  for(let i=0;i<18;i++)frame();
+  app.save();
+  assert.deepEqual(read(),before);
+});
+
+test('Athletics opens a faster ground run at level five without changing jumps, stealth or dashes',()=>{
+  function move(xp,input) {
+    const g=createGame();
+    g.professions.athletics.xp=xp;
+    const loaded=roundtrip(g);
+    advance(loaded,.17,{right:true,...input});
+    const {vx,vy,stamina}=loaded.h;
+    return {vx,vy,stamina};
+  }
+  assert.equal(move(39).vx,140);
+  assert.equal(move(40).vx,154);
+  assert.equal(move(MAX_XP).vx,154);
+  for(const input of [{jump:true},{sneak:true},{dash:true,press:true},{guard:true}])
+    assert.deepEqual(move(40,input),move(0,input));
+});
+
+test('Athletics applies to dry platforms, not submerged floors or lava', async()=>{
+  const {tickPlatformRoom}=await import('../game/platform-rooms.js');
+  const g=createGame();
+  g.professions.athletics.xp=40;
+  for(const [room,x,y,speed] of [[137,-176,0,143],[137,32,48,130],[130,0,64,85]]){
+    const s={portal:{room},x,y,vy:0,grounded:true};
+    tickPlatformRoom(s,{right:true},STEP,g);
+    assert.ok(Math.abs(s.vx-speed)<1e-8,[room,s.vx]);
+  }
+});
