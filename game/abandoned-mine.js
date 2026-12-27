@@ -25,7 +25,7 @@ export function minePrompt(s) {
   return s.x<s.cart ? 'Вагонетка справа · Выход слева' : 'Вагонетка и выход слева';
 }
 
-export function tickMine(s,input,dt,h) {
+export function tickMine(s,input,dt,h,runRate=1) {
   const dir=Number(!!input.right)-Number(!!input.left);
   if (input.press && input.use && nearCart(s)) {
     s.riding=!s.riding;
@@ -48,7 +48,7 @@ export function tickMine(s,input,dt,h) {
     } else s.cart+=s.speed*dt;
     s.x=s.cart;
   } else {
-    s.x=Math.max(-224,Math.min(224,s.x+dir*runSpeed*walkingRate(h,s.grounded)*dt));
+    s.x=Math.max(-224,Math.min(224,s.x+dir*runSpeed*walkingRate(h,s.grounded)*(s.grounded && !input.jump?runRate:1)*dt));
     if (input.jump && s.grounded) s.vy=jumpVelocity(h,-260);
     s.vy+=780*dt;
     s.y=Math.min(0,s.y+s.vy*dt);

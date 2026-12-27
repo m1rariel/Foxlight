@@ -57,6 +57,11 @@ const maxKeyLength = 64;
 const sane = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
 const fraction = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1;
 
+export function practiceRate(profs,id) {
+  const reward=PROFESSIONS[id].unlocks[0];
+  return reward?.rate && levelFor(profs?.[id]?.xp)>=reward.level ? reward.rate : 1;
+}
+
 export function miningRate(profs) {
   const reward=PROFESSIONS.mining.unlocks[0];
   return levelFor(profs.mining.xp)>=reward.level?reward.oreRate:1;

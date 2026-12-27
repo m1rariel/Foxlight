@@ -5,6 +5,7 @@ import { jumpVelocity } from './mimic-loot.js';
 import { tickTrailRoom, trailPrompt } from './trail-rooms.js';
 import { tickPlatformRoom, platformPrompt } from './platform-rooms.js';
 import { isArena, tickArena, arenaPrompt, restoreFight } from './boss-fight.js';
+import { practiceRate } from './professions.js';
 import { gateId, bossNames, restoreGates, gateLabel, unlocked } from './gates.js';
 import { CELL } from './grid.js';
 import { blocked, vertical } from './terrain.js';
@@ -57,11 +58,11 @@ export function restorePortal(g,save) {
         y:(portal.room || portal.biome) && Number.isFinite(y) && y>=-192 && y<=64?y:0,
         roomSeen:data.inside.roomSeen===true,grounded:data.inside.grounded===true,
         progress:Number.isSafeInteger(progress)?progress:0,portal};
-      if(portal?.room===126)restoreMine(g.expedition,data.inside);
       if(portal?.room===132 && Number.isFinite(data.inside.slide))
         g.expedition.slide=Math.max(-147,Math.min(147,data.inside.slide));
       if(portal?.biome==='frost' && Number.isFinite(data.inside.iceVx))
         g.expedition.iceVx=Math.max(-400,Math.min(400,data.inside.iceVx));
+      if(portal?.room===126)restoreMine(g.expedition,data.inside);
       if(portal && !g.bossWins.has(portal.biome))restoreFight(g.expedition,data.inside.boss,g);
     }
 }
@@ -118,16 +119,22 @@ export function tickExpedition(g,input,dt) {
   g.t+=dt;
   const dir=Number(!!input.right)-Number(!!input.left);
   if(isArena(p))tickArena(g,s,input,dt);
-  else if(p.room){
+  else if(p.room===126){
     const old=s.x;
-    if(p.room===126)tickMine(s,input,dt,h);
-    else if(p.room===132)tickFortress(s,input,dt,h);
-    else if(isPlatformRoom(p))tickPlatformRoom(s,input,dt,g);
-    else tickTrailRoom(s,input,dt,h);
+    tickMine(s,input,dt,h,practiceRate(g.professions,'athletics'));
     h.vx=s.riding?0:(s.x-old)/dt;
     if(s.riding)h.face=s.direction;
     else if(dir)h.face=dir;
     if(!s.riding && !s.vy)h.stride+=Math.abs(s.x-old)/strideLength;
+  }
+  else if(p.room){
+    const old=s.x;
+    if(p.room===132)tickFortress(s,input,dt,h);
+    else if(isPlatformRoom(p))tickPlatformRoom(s,input,dt,g);
+    else tickTrailRoom(s,input,dt,h);
+    h.vx=(s.x-old)/dt;
+    if(dir)h.face=dir;
+    if(!s.vy)h.stride+=Math.abs(s.x-old)/strideLength;
   } else {
     const speed=runSpeed*walkingRate(h,!s.y && !s.vy);
     s.x=Math.max(-edge,Math.min(edge,s.x+dir*speed*dt));
