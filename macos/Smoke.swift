@@ -8,7 +8,7 @@ func selfTest() throws {
     var game = try Engine(store: store, silent: true)
     func check(_ ok: Bool, _ why: String) throws { if !ok { throw GameError(why) } }
     func flag(_ name: String) -> Bool { game.send("status").forProperty(name).toBool() }
-    try check(game.send("checkCreatures").toBool(), "42 creature sheets, 3024 atlas frames and 288 scorpion composites")
+    try check(game.send("checkCreatures").toBool(), "48 creature sheets, 3456 atlas frames and 288 scorpion composites")
     var time = 0.0
     func step() throws -> CGImage {
         time += 1000 / 30
@@ -1138,7 +1138,7 @@ func selfTest() throws {
     worldReload.send("save")
     let back = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
     try check(store.read("foxlight.active") == "foxlight.valley.v1" && back["y"] as? Int == 320, "Return to valley")
-    print("PASS · 3024 creature frames, independent world slots, seed, shaft, slime landing, camera, hero selection, native frames, input, pause, beacon, no demo, spell and reserves after reload")
+    print("PASS · 3456 creature frames, independent world slots, seed, shaft, slime landing, camera, hero selection, native frames, input, pause, beacon, no demo, spell and reserves after reload")
 }
 
 // Exercise both old inventory layouts through the native store and a fresh engine.

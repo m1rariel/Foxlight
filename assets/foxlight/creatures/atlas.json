@@ -48,7 +48,8 @@
     "Пустыня",
     "Морозные вершины",
     "Кристальные пещеры",
-    "Огненные глубины"
+    "Огненные глубины",
+    "Небесные острова"
   ],
   "creatures": [
     {
@@ -493,6 +494,66 @@
       "name": "Хранитель углей",
       "tier": 7,
       "file": "sheets/ember-keeper.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "winged-guard",
+      "name": "Крылатый страж",
+      "tier": 8,
+      "file": "sheets/winged-guard.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "storm-spirit",
+      "name": "Грозовой дух",
+      "tier": 8,
+      "file": "sheets/storm-spirit.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "cloud-drake",
+      "name": "Облачный дракончик",
+      "tier": 8,
+      "file": "sheets/cloud-drake.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "sky-automaton",
+      "name": "Небесный автоматон",
+      "tier": 8,
+      "file": "sheets/sky-automaton.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "star-deer",
+      "name": "Звёздный олень",
+      "tier": 8,
+      "file": "sheets/star-deer.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "moon-phantom",
+      "name": "Лунный фантом",
+      "tier": 8,
+      "file": "sheets/moon-phantom.png",
       "motion": "ground",
       "overrides": {},
       "moveHeight": 0,

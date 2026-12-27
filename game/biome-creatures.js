@@ -1,4 +1,4 @@
-// #120–121. The approved local rosters, in atlas order.
+// #120–122. The approved local rosters, in atlas order.
 export const biomeCreatures = {
   crystal: [
     ['crystal-crab','Кристальный краб',12,5,.62,'pincer',29],
@@ -15,6 +15,14 @@ export const biomeCreatures = {
     ['weeping-soul','Плачущая душа',9,3,.70,'wave',64,true],
     ['hell-hound','Адская гончая',12,4,.70,'bounds',71],
     ['ember-keeper','Хранитель углей',14,5,1.05,'pillars',112],
+  ],
+  sky: [
+    ['winged-guard','Крылатый страж',12,4,.62,'spear',46,true],
+    ['storm-spirit','Грозовой дух',9,3,.88,'lightning',144,true],
+    ['cloud-drake','Облачный дракончик',8,2,.62,'gust',92,true],
+    ['sky-automaton','Небесный автоматон',16,5,.80,'orb',144],
+    ['star-deer','Звёздный олень',11,4,.64,'dash',62],
+    ['moon-phantom','Лунный фантом',10,3,.80,'mirror',128],
   ],
 };
 

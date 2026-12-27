@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, tick, snapshot, STEP } from '../game/world.js';
-import { createGrid, place } from '../game/grid.js';
+import { CELL, createGrid, place } from '../game/grid.js';
 import { blocked, editBlock } from '../game/terrain.js';
 import { fluidAt } from '../game/water.js';
 import { editPack } from '../game/pack-controls.js';
-import { addStock } from '../game/inventory.js';
+import { addStock, stockCount } from '../game/inventory.js';
 import { biomeCreatures, biomeMobStats } from '../game/biome-creatures.js';
 import { creature, tickEncounters } from '../game/encounters.js';
 import { encounterSites } from '../game/encounter-sites.js';
@@ -14,6 +14,7 @@ import { tickMob } from '../game/mob-ai.js';
 import { viewport } from '../game/viewport.js';
 import { renderer } from '../game/render.js';
 import { session } from '../game/session.js';
+import { act, at } from './route-actions.mjs';
 
 const spec={size:'small',seed:42,generatorVersion:9};
 const fresh=()=>createGame(undefined,'fox',spec);
@@ -226,6 +227,34 @@ test('#121: the imp waits by lava until a dry attack can reach the hero',()=>{
   assert.equal(h.hp,80);
 });
 
+test('#122: the phantom waits across a gap and resumes at the limit of its reach',()=>{
+  const terrain=(x,y)=>y>=-64 && y<-32 && (x<560 || x>=576 && x<592)?'stone':null;
+  const {g,m,h}=scene('moon-phantom','sky',584,512,terrain,-64);
+  for(let i=0;i<960;i++){
+    tick(g,STEP);
+    assert.ok(!m.warning && !m.attacking);
+  }
+  assert.equal(m.x,512);
+  assert.equal(h.hp,100);
+  h.x=582;
+  until(g,()=>m.warning);
+  assert.deepEqual(m.ai.blink,{x:548,y:-64});
+  until(g,()=>m.didHit);
+  assert.equal(h.hp,80);
+});
+
+const island=(x,y)=>y>=-64 && y<-32 && (x<544||x>=576)?'stone':null;
+test('#122: the phantom can pick the opposite bank but cannot retarget a dodge',()=>{
+  const {g,m,h}=scene('moon-phantom','sky',584,512,island,-64);
+  until(g,()=>m.warning);
+  assert.deepEqual(m.ai.blink,{x:616,y:-64});
+  until(g,()=>m.attacking,180,{right:true});
+  assert.equal(m.x,616);
+  assert.ok(h.x>650);
+  until(g,()=>!m.attacking);
+  assert.equal(h.hp,100);
+});
+
 test('#121: the imp waits for a target within vertical reach and respects its facing',()=>{
   const {g,m,h}=scene('ash-imp','depths',570,620);
   h.face=-1;
@@ -238,6 +267,117 @@ test('#121: the imp waits for a target within vertical reach and respects its fa
   think(g,m,1);
   assert.equal(m.warning,true);
   assert.deepEqual(m.ai.blink,{x:598,y:208});
+});
+
+test('#122: flight follows, the automaton fires from its lip and the deer tests the landing',()=>{
+  {
+    const {g,m}=scene('winged-guard','sky',632,524,island,-64,-75);
+    think(g,m,120);
+    assert.ok(m.x>576 && m.warning,m.x);
+    assert.equal(m.ai.kind,'spear');
+  }
+  {
+    const {g,m}=scene('sky-automaton','sky',624,524,island,-64);
+    think(g,m,135);
+    assert.ok(m.x>=524 && m.x<=532,m.x);
+    assert.equal(m.ai.kind,'orb');
+    assert.equal(g.enemyShots.length,1);
+    assert.ok(g.enemyShots[0].vx>0);
+  }
+  for(const large of [false,true]){
+    const terrain=(x,y)=>y>=-64&&y<-32&&(x<544||x>=(large?656:560))?'stone':null;
+    const {g,m}=scene('star-deer','sky',680,525,terrain,-64);
+    think(g,m,93);
+    assert.ok(large?m.x<544:m.x>560,m.x);
+    assert.ok(m.y<=-64);
+  }
+});
+
+test('#122: after retreating at 60 Hz, the deer returns to the edge and jumps to a new landing',()=>{
+  const dt=1/60;
+  const terrain=(x,y)=>y>=-64&&y<-32&&(x<544||x>=656)?'stone':null;
+  const {g,m}=scene('star-deer','sky',680,525,terrain,-64);
+  for(let i=0;i<60 && !(m.ai?.backing>0);i++)think(g,m,1,dt);
+  assert.ok(m.ai.backing>0);
+  const edgeX=m.x;
+  think(g,m,34,dt);
+  assert.ok(m.x<edgeX-20);
+  assert.equal(m.y,-64);
+
+  // Add a landing while the deer is away from the edge.
+  for(const x of [560,576,592])place(g.grid,x,-64,'stone','front',g.map.baseAt);
+  for(let i=0;i<90 && !m.ai.jump;i++)think(g,m,1,dt);
+  assert.ok(m.ai.jump,'the deer should check the landing again after returning');
+  assert.ok(m.x>=edgeX-1);
+  assert.equal(m.ai.backing,0);
+  for(let i=0;i<60 && m.ai.jump;i++)think(g,m,1,dt);
+  assert.ok(m.x>560);
+  assert.equal(m.y,-64);
+});
+
+test('#122: the hero mines and jumps a gap on a v9 island while an automaton fires from the near bank',()=>{
+  const g=fresh();
+  const floor=-336, gapX=704, landingX=736, landingY=floor-CELL;
+  Object.assign(g.h,{x:gapX-1,y:floor,grounded:true,face:1});
+  g.slimes=[];
+  assert.equal(g.map.biomeAt(g.h.x,g.h.y-1),'sky');
+  assert.equal(at(g,landingX,landingY),null);
+
+  // The two outer columns of this natural island are each two blocks deep.
+  const dirt=stockCount(g,'dirt');
+  for(let x=gapX;x<landingX;x+=CELL) {
+    assert.equal(g.map.baseAt(x,floor+2*CELL,'front'),null);
+    for(const y of [floor,floor+CELL]) {
+      assert.equal(g.map.baseAt(x,y,'front'),'dirt');
+      act(g,x,y);
+    }
+  }
+  assert.equal(stockCount(g,'dirt'),dirt+4);
+  act(g,landingX,landingY,'dirt');
+  assert.equal(stockCount(g,'dirt'),dirt+3);
+  assert.equal(g.h.y,floor);
+
+  const m=creature('sky-automaton',648,floor,'sky',g);
+  g.slimes.push(m);
+  let crossedInAir=false;
+  for(let i=0;i<120;i++) {
+    tick(g,STEP,{right:g.h.x<landingX-2,jump:i===0});
+    if(!g.h.grounded && g.h.x>=gapX && g.h.x<landingX)crossedInAir=true;
+    if(crossedInAir && g.h.grounded)break;
+  }
+  assert.ok(crossedInAir && g.h.grounded);
+  assert.ok(g.h.x>=landingX && g.h.x<landingX+CELL);
+  assert.equal(g.h.y,landingY);
+
+  until(g,()=>m.ai?.shot && g.enemyShots.some(p=>p.kind==='skyOrb'));
+  assert.ok(m.x<gapX);
+  assert.equal(m.y,floor);
+  assert.equal(g.h.y,landingY);
+});
+
+test('#122: lightning locks its mark, the drake flanks and the phantom blinks only to free ground',()=>{
+  const storm=scene('storm-spirit','sky',620,517,island,-64,-80);
+  think(storm.g,storm.m,1);
+  assert.equal(storm.m.ai.targetX,620);
+  storm.h.x=662;
+  assert.equal(think(storm.g,storm.m,125),false);
+  const drake=scene('cloud-drake','sky',615,552,island,-64,-94);
+  think(drake.g,drake.m,92);
+  assert.equal(drake.m.ai.kind,'gust');
+  assert.equal(drake.g.enemyShots[0].kind,'skyGust');
+  const phantom=scene('moon-phantom','sky',632,523,island,-64);
+  think(phantom.g,phantom.m,1);
+  assert.equal(phantom.m.ai.blink.x,600);
+  const draw=renderer();
+  phantom.g.cam=465;phantom.g.camY=-204;
+  assert.doesNotThrow(()=>draw(phantom.g,{},512,288));
+  think(phantom.g,phantom.m,102);
+  assert.equal(phantom.m.x,600);
+  const trap=scene('moon-phantom','sky',632,523,island,-64);
+  think(trap.g,trap.m,1);
+  place(trap.g.grid,592,-80,'stone','front',trap.g.map.baseAt);
+  think(trap.g,trap.m,102);
+  assert.equal(trap.m.x,523);
 });
 
 test('Local ordinary mobs can be defeated with sword and normal movement inputs',()=>{

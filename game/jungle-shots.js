@@ -1,3 +1,4 @@
+import { drawSkyShot } from './mob-biome-art.js';
 import { blade, venomDrop } from './mob-attack-art.js';
 import { blocked } from './terrain.js';
 import { eliteDamage } from './elite.js';
@@ -9,7 +10,7 @@ const arcLife=1.4, straightLife=3;
 export function shoot(g,m,kind,tx,ty) {
   const x=m.x, y=m.y-14, dx=tx-x, dy=ty-y;
   const arc=kind==='rock' || kind==='mud' || kind==='venomArc', gravity=arc?520:0;
-  const flight=arc ? .65 : Math.max(.1,Math.hypot(dx,dy)/(kind==='feather'?145:kind==='venom'?120:72));
+  const flight=arc ? .65 : Math.max(.1,Math.hypot(dx,dy)/(kind==='feather'?145:kind==='venom'?120:kind==='skyOrb'?170:kind==='skyGust'?190:72));
   (g.enemyShots??=[]).push({kind,x,y,vx:dx/flight,vy:dy/flight-gravity*flight/2,
     eliteDamage:eliteDamage(g,m),gravity,life:arc?arcLife:straightLife});
 }
@@ -38,6 +39,7 @@ export function tickShots(g,dt,onHit) {
 export function drawShots(b,g,cam,trails=true) {
   for(const p of g.enemyShots??[]) {
     const x=Math.round(p.x-cam), y=Math.round(p.y);
+    if(drawSkyShot(b,p,x,y))continue;
     if(p.kind==='feather') {
       const dx=p.vx*.08,dy=p.vy*.08;
       for(const side of [-1,1]) {

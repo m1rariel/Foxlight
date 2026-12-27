@@ -24,7 +24,7 @@ footer{padding:10px 14px}
 footer a{font:13px monospace}
 p{color:#afc2bf}
 </style>
-<header><div><small>FOXLIGHT &nbsp; / &nbsp; 42 СУЩЕСТВ</small><h1>Мастерская анимации</h1></div>
+<header><div><small>FOXLIGHT &nbsp; / &nbsp; 48 СУЩЕСТВ</small><h1>Мастерская анимации</h1></div>
 <a href="atlas.json">Метаданные JSON</a></header>
 <nav aria-label="Биом"></nav>
 <div class="tools">
@@ -95,7 +95,8 @@ const atlas={
     "Пустыня",
     "Морозные вершины",
     "Кристальные пещеры",
-    "Огненные глубины"
+    "Огненные глубины",
+    "Небесные острова"
   ],
   "creatures": [
     {
@@ -544,6 +545,66 @@ const atlas={
       "overrides": {},
       "moveHeight": 0,
       "attackHeight": 0
+    },
+    {
+      "id": "winged-guard",
+      "name": "Крылатый страж",
+      "tier": 8,
+      "file": "sheets/winged-guard.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "storm-spirit",
+      "name": "Грозовой дух",
+      "tier": 8,
+      "file": "sheets/storm-spirit.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "cloud-drake",
+      "name": "Облачный дракончик",
+      "tier": 8,
+      "file": "sheets/cloud-drake.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "sky-automaton",
+      "name": "Небесный автоматон",
+      "tier": 8,
+      "file": "sheets/sky-automaton.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "star-deer",
+      "name": "Звёздный олень",
+      "tier": 8,
+      "file": "sheets/star-deer.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "moon-phantom",
+      "name": "Лунный фантом",
+      "tier": 8,
+      "file": "sheets/moon-phantom.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
     }
   ]
 };
@@ -554,7 +615,7 @@ let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, index=0, la
 function select(tier){
   $('main').replaceChildren();
   document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===tier-1));
-  document.body.style.setProperty('--sky',['#436452','#31595d','#5b3968','#764433','#374e72','#554c78','#54252f'][tier-1]);
+  document.body.style.setProperty('--sky',['#436452','#31595d','#5b3968','#764433','#374e72','#554c78','#54252f','#54729e'][tier-1]);
   actors=atlas.creatures.filter(a=>a.tier===tier).map(a=>{
     const card=document.createElement('article');
     const canvas=document.createElement('canvas');

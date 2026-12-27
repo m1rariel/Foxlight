@@ -1,3 +1,4 @@
+import { drawCreature } from './creature-art.js';
 import { biomeMobStats } from './biome-creatures.js';
 import { beamEnd } from './mob-biomes.js';
 
@@ -20,6 +21,7 @@ export function drawBiomeMob(b,g,m,cam) {
     b.line(x-7,y-21,x+7,y-18,'f4ffee',3);
     b.star(x+4,y-26,2,'d3fff6');
   }
+  if(m.id==='star-deer' && a.backing>0)b.star(x-12*d,y-15,3,'ffe8a9');
   if(!tell && !danger)return;
   const p=Math.min(1,a.time/(tell?a.windup:a.duration));
   switch(a.kind) {
@@ -39,6 +41,13 @@ export function drawBiomeMob(b,g,m,cam) {
       if(danger)slashes(b,x,y,d,'ffc0a9');
       break;
     }
+    case 'mirror':
+      for(const side of [-1,1]){
+        const px=a.blink? a.blink.x-cam+side*(14+12*p):x+side*20;
+        drawCreature(b,m.id,'idle',t,px,a.blink?.y??y,side,true,false,.34*(1-(danger?p:0)));
+      }
+      if(danger)slashes(b,x,y,d,'e8faff');
+      break;
     case 'wave': {
       const r=danger?Math.max(4,64*Math.min(1,a.time/.38)):8+19*p;
       ring(b,x,y-14,Math.max(4,r-5),danger?'623285':'6f487a');
@@ -58,6 +67,22 @@ export function drawBiomeMob(b,g,m,cam) {
         }
       }
       break;
+    case 'lightning': {
+      const mark=a.marks[0];
+      if(!mark)break;
+      const u=mark.x-cam,floor=mark.y;
+      b.line(u-11,floor-1,u+11,floor-1,'6bcfff',2);
+      b.line(u-7,floor-4,u+7,floor-4,'fff1ab',2);
+      b.star(u,floor-6,3,'fffad1');
+      if(danger){
+        const pts=[[u+6,floor-76],[u-5,floor-54],[u+4,floor-48],[u-4,floor-24],[u+4,floor-19],[u,floor]];
+        for(let i=1;i<pts.length;i++) {
+          b.line(...pts[i-1],...pts[i],'6098ff',6);
+          b.line(...pts[i-1],...pts[i],'fffeee',2);
+        }
+      }
+      break;
+    }
     case 'dust':
       for(let i=0;i<9;i++) {
         const q=((i*7)%11+1)/12, spread=danger?49*Math.min(1,a.time/.24):11;
@@ -71,9 +96,15 @@ export function drawBiomeMob(b,g,m,cam) {
     case 'bounds':
       for(let i=0;i<4;i++)b.oval(x+d*(13+i*4),y-10-Math.sin(p*6+i)*4,4,3,i%2?'482548':'292238');
       break;
+    case 'orb':case 'gust':
+      if(tell)b.glow(x+10*d,y-14,10+8*p,a.kind==='orb'?'82caff':'dbfaff',.62);
+      break;
     case 'sword':
       if(tell)b.line(x+2,y-20,x-2,y-15,'fff3bb',2);
       else b.line(x+d*11,y-14,x+d*49,y-10,'ffb796',4);
+      break;
+    case 'spear':
+      if(danger)b.line(x+d*8,y-16,x+d*45,y-11,'ffe39b',3);
       break;
     default:
       if(danger)slashes(b,x,y,d,m.zone==='crystal'?'d4ffff':'ffe7ab');
@@ -88,4 +119,22 @@ function ring(b,x,y,r,color) {
     const a=i*Math.PI/16, q=a+Math.PI/16;
     b.line(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(q)*r,y+Math.sin(q)*r,color);
   }
+}
+
+export function drawSkyShot(b,p,x,y) {
+  if(p.kind==='skyOrb') {
+    b.glow(x,y,13,'70bbff',.65);
+    b.oval(x,y,5,5,'3b6bbc');
+    b.star(x,y,4,'edf7ff');
+    return true;
+  }
+  if(p.kind==='skyGust') {
+    const d=Math.sign(p.vx)||1;
+    for(let i=-1;i<=1;i++) {
+      b.line(x-d*8,y+i*4,x+d*2,y+i*4-3,'92bad1',2);
+      b.p(x+d*3,y+i*4-3,'effeff');
+    }
+    return true;
+  }
+  return false;
 }
