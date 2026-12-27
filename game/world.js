@@ -1,7 +1,7 @@
-import { award, loadProgress, progressDelta } from './progression.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hearingCells } from './desert-weather.js';
+import { award, loadProgress, progressDelta } from './progression.js';
 import { combatNumber, heroNumber, advanceTexts } from './combat-numbers.js';
 import { mobBarOffset, mobImpact, parryImpact } from './combat-feedback.js';
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
