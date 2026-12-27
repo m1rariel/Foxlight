@@ -8,7 +8,7 @@ import { attackPower } from './abilities.js';
 import { bowTool, selectedBow, durability } from './bow.js';
 import { onDisplay, spendArrow } from './inventory.js';
 import { updateGuard, defend } from './defense.js';
-import { walkingRate, dashCost, dashProtected, dashTime, shielded, spend } from './vitals.js';
+import { walkingRate, spendDash, dashProtected, dashTime, shielded } from './vitals.js';
 import { rageRate, tickWolves, wolfHit, wolfHurt, wolfVictory } from './wolf-pack.js';
 import { attackRate, movementRate, incomingDamage } from './conditions.js';
 import { enemyHealth, enemyDamage } from './difficulty.js';
@@ -203,7 +203,7 @@ export function tickArena(g,s,input,dt) {
   const h=g.h;
   h.comboLeft=timer(h.comboLeft,dt);
   updateGuard(h,input,dt);
-  if(input.dash && !h.dash && (!h.action || canCancelSwing(h.action)) && spend(h,'stamina',dashCost)){
+  if(input.dash && !h.dash && (!h.action || canCancelSwing(h.action)) && spendDash(h)){
     h.action=null;h.combo=0;h.charge=0;h.dash=dashTime;
   }
   move(s,input,dt,g);

@@ -1,3 +1,4 @@
+import { loadTalents, talentDelta } from './talents.js';
 import { activeWeapon } from './series.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
@@ -73,7 +74,8 @@ import { SPAWN, BEACON, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
 import { rulesFor, ruleDelta, enemyHealth, enemyDamage } from './difficulty.js';
 import { bowTool, selectedBow } from './bow.js';
-import { walkingRate, manaLimit, staminaLimit, shielded, dashTime, dashProtected, dashCost, healthLimit, tickSoup, heartHP, loadAbilityReserves, maxVitals, recoverMana, recoverStamina, restoreVitals, savedHealth, spend } from './vitals.js';
+import { leaveSparkLight, tickSparkLights } from './common-talents.js';
+import { spendDash, walkingRate, manaLimit, staminaLimit, shielded, dashTime, dashProtected, dashCost, healthLimit, tickSoup, heartHP, loadAbilityReserves, maxVitals, recoverMana, recoverStamina, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
   createProfessions, miningRate,
@@ -384,7 +386,6 @@ export function createGame(save, species, spec, rules) {
   restoreDecor(g, g.used ? save : null);
   restoreFox(g, g.used ? save : null);
   restoreMiniSites(g,g.used ? save : null);
-  restoreWolves(g,g.used ? save : null);
   g.pendingCharm=!!(g.used && save.pendingCharm===true && g.h.species==='cat' && g.miniWins.has('mushroom'));
   restoreTrials(g,g.used ? save : null);
   restorePortal(g,g.used ? save : null);
@@ -393,6 +394,8 @@ export function createGame(save, species, spec, rules) {
   restoreBlueprint(g,g.used ? save : null);
   restoreCircuit(g,g.used ? save : null);
   loadProgress(g,g.used ? save : null);
+  loadTalents(g,g.used ? save : null);
+  restoreWolves(g,g.used ? save : null);
   resetSelection(g);
   g.fires = fires;
   loadMaterials(g,save?.placedWood);
@@ -450,6 +453,7 @@ export function snapshot(g) {
     ...(g.mapSpec ? { version: 2, mapSpec: { ...g.mapSpec } } : { version: 1 }),
     species: h.species,
     ...progressDelta(g),
+    ...talentDelta(g),
     ...(h.species==='cat' ? {lives:g.lives,shadowCooldown:h.shadowCooldown} : {}),
     clock: g.clock,
     ...(h.hp>0 && h.airSeconds<airCapacity && {airSeconds:h.airSeconds}),
@@ -799,11 +803,15 @@ function slimeContact(spark, x, y, distance, size) {
   }
   return near <= far ? near : Infinity;
 }
-function crossesGround(g, { x, y, dx, dy }, distance) {
+function crossesGround(g, spark, distance) {
+  const { x, y, dx, dy } = spark;
   const steps = Math.max(1, Math.ceil(distance));
   for (let i = 0; i <= steps; i++) {
     const d = distance * i / steps;
-    if ((g.mapSpec || y + dy * d >= 0) && solid(g, x + dx * d, y + dy * d)) return true;
+    if ((g.mapSpec || y + dy * d >= 0) && solid(g, x + dx * d, y + dy * d)) {
+      leaveSparkLight(g,spark,d);
+      return true;
+    }
   }
   return false;
 }
@@ -825,6 +833,7 @@ function tickSparks(g, dt) {
     }
     if (crossesGround(g, spark, impact)) return false;
     if (hit) {
+      leaveSparkLight(g,spark,impact);
       if (!spark.protectedOrigin && !mobProtected(g,hit.x)) {
         if(spark.kind==='wind') {
           pushWind(g,hit,spark.dx);
@@ -859,7 +868,7 @@ function tickSparks(g, dt) {
   });
 }
 function dash(g, h) {
-  if (!spend(h, 'stamina', dashCost)) {
+  if (!spendDash(h)) {
     tell(g, 'Не хватает выносливости');
     return;
   }
@@ -1742,6 +1751,7 @@ export function tick(g, dt, input = {}) {
   }
   tickWolves(g,dt,input.ability,damageMob);
   tickSpirit(g,dt,damageMob);
+  tickSparkLights(g,dt);
   if (g.sparks.length) tickSparks(g, dt);
   const night = dark(g) >= 0.5;
   tickTrail(g,dt);

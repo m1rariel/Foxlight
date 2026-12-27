@@ -1,3 +1,4 @@
+import { thirdSwingReach } from './common-talents.js';
 import { activeWeapon } from './series.js';
 import { bowTool, selectedBow } from './bow.js';
 import { onDisplay } from './inventory.js';
@@ -26,7 +27,7 @@ export function swing(g,heavy=false) {
   const dagger=weapon?.kind==='dagger';
   const strength=(1+(weapon?.tier??0)/10)*(dagger ? .8 : 1);
   return {tool:0,face:h.face,t:0,index,heavy,critical,
-    reach:reachBonus(weapon),interval:dagger ? .8 : weapon?.kind==='spear' ? 1.25 : 1,
+    reach:reachBonus(weapon)+thirdSwingReach(h,weapon,index),interval:dagger ? .8 : weapon?.kind==='spear' ? 1.25 : 1,
     power:attackPower(h)*scale*(critical?1.75:1)*strength,
     poise:(heavy?3:1)+(critical?1:0),strong:heavy || index===3};
 }

@@ -1,4 +1,5 @@
-import { level } from './progression.js';
+import { buyTalent, choose } from './talents.js';
+import { level } from './level.js';
 import { presets, rulesFor, changeRule } from './difficulty.js';
 import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
@@ -152,6 +153,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         save();
       }
     }
+    app.talentPick = null;
     app.mode = mode;
     app.hits = [];
     pointerReady = false;
@@ -221,6 +223,18 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function ui(id, secondary = false, modifiers = {}) {
+    if (app.mode==='quest' && id==='talents') return change('talents');
+    if (app.mode==='talents') {
+      if (secondary) return;
+      if (id==='quest') return change('quest');
+      if (id==='learn-confirm' && app.talentPick) {
+        const [kind,key,side]=app.talentPick.split(':');
+        const ok=kind==='learn' ? buyTalent(game,key) : choose(game,Number(key),side);
+        app.talentPick=null;
+        if (ok) save();
+      } else if (id.startsWith('learn:') || id.startsWith('path:')) app.talentPick=id;
+      return;
+    }
     if(app.mode==='create' || app.mode==='worlds'){
       if(id==='difficulty' || app.difficultyOpen){
         if(id==='difficulty')app.difficultyOpen=true;
@@ -817,7 +831,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     game.viewHeight = height;
     if (app.mode === 'play') {
       const arena=game.expedition?.boss,boss=game.miniBoss,trip=game.expedition,claimed=game.greenPortal?.claimed;
-      const priorLevel = level(game);
+      const priorLevel = level(game), priorCooldown=game.ultimateCooldown;
       const alreadyLearned = game.knowsSpark;
       carry += delta;
       timer += delta;
@@ -841,7 +855,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           for (const [id, input] of held) if (input.key === 'attack') held.delete(id);
         }
       }
-      if (timer >= 2 || level(game)!==priorLevel || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
+      if (timer >= 2 || game.ultimateCooldown>priorCooldown || level(game)!==priorLevel || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
         timer = 0;
         save();
       }
