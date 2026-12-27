@@ -1,8 +1,8 @@
 import { yardTargets, visitYard } from './yard-discovery.js';
 import { saveEffects, clearEffects } from './consumables.js';
-import { activeAncient } from './ancient-items.js';
+import { activeAncient, dawnThread } from './ancient-items.js';
 import { ancientRewardsDelta, restoreAncientRewards } from './ancient-rewards.js';
-import { recordAncientStrike, releaseAncientCharge, tickAncientCombat } from './ancient-combat.js';
+import { followBridge, formDawnBridge, landOnBridge, recordAncientStrike, releaseAncientCharge, threadSlows, tickAncientCombat } from './ancient-combat.js';
 import { activeWeapon } from './series.js';
 import { eclipseActive, underOpenSky, rareManaTime, bloodMoonPower, loadRareCall, rareCallDelta } from './rare-event.js';
 import { beaconMenuTarget } from './rare-event-call.js';
@@ -725,6 +725,10 @@ function inSwordReach(g,h,m,down,bite=false,bonus=reachBonus(activeWeapon(h))) {
 function specialSword(g) {
   const h=g.h;
   if(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab || onDisplay(g,'sword'))return;
+  if(activeAncient(h)===dawnThread) {
+    tell(g,formDawnBridge(g));
+    return;
+  }
   const counter=h.counterUntil>=g.t-1e-9;
   if(!counter && !g.slimes.some(m=>canFinish(g,m) && inSwordReach(g,h,m,false)))return;
   h.queue=0;
@@ -752,6 +756,7 @@ function hurtMobs(g, h, swingHit) {
     return;
   }
   if (move==='bite' && h.fangTier!==5) return;
+  let mark;
   for (const m of combatTargets(g)) {
     if(!inSwordReach(g,h,m,swingHit.down,move==='bite',swingHit.reach) || (swingHit.finish && !canFinish(g,m)))continue;
     const y=m.y-hop(m);
@@ -769,6 +774,8 @@ function hurtMobs(g, h, swingHit) {
     const previousHP=m.hp;
     const damage=swingHit.finish ? m.hp : swordDamage(m,hit.power,h);
     damageMob(g,m,y,h.face,damage,hit);
+    if(swingHit.ancient===dawnThread && previousHP>0 && (!mark || abs(m.x-h.x)<abs(mark.x-h.x)))
+      mark={x:m.x,y:y-10};
     if(ambush)h.sneaking=false;
     if(m.hp<previousHP){
       const healed=m.hp<=0 && hungerHeal(h);
@@ -781,6 +788,7 @@ function hurtMobs(g, h, swingHit) {
     }
     if(swingHit.strong && m.hp>0) m.knock=h.face*270;
   }
+  recordAncientStrike(g,swingHit,mark);
 }
 function echoStrike(g,origin,stroke) {
   const anchor={...origin,face:stroke.face};
@@ -939,7 +947,6 @@ function interact(g, h, a) {
     if(a.ancient && a.ancient!==activeAncient(h))return;
     if(a.heavy && a.ancient)releaseAncientCharge(g,a);
     hurtMobs(g, h, a);
-    recordAncientStrike(g,a);
     return;
   }
   if (!target) {
@@ -1313,6 +1320,7 @@ function tickPlayer(g, dt, input) {
   }
   const prevX = h.x;
   h.x = nx;
+  followBridge(g,prevX,blocked);
   if (swimming) {
     h.stride += Math.hypot(h.x-prevX,h.vy*dt)/strideLength;
   } else if (h.grounded) {
@@ -1335,6 +1343,7 @@ function tickPlayer(g, dt, input) {
   let bottom = vertical(g, h, nextY, 6, 32, g.drop > 0);
   if(h.vy>=0)bottom=min(bottom,lakeFloor(g,h,nextY));
   if (g.drop <= 0 && h.vy >= 0 && old < 0) bottom = min(bottom,cloudFloor(g,h,nextY));
+  if (g.drop<=0 && h.vy>=0) bottom=min(bottom,landOnBridge(g,nextY));
   h.y = nextY;
   if (h.vy < 0 && nextY <= bottom) {
     h.y = bottom;
@@ -1458,7 +1467,8 @@ function tickMobs(g, elapsed, night) {
     if (m.hp>0 && !(m.respawn>0)) views.set(m,lureView(g,m,night));
   coordinatePack(g,night,elapsed,views);
   for (let m of g.slimes) {
-    const dt=m.chill>0 ? elapsed*(m.chillRate??.6) : elapsed;
+    const chilled=m.chill>0 ? m.chillRate??.6 : 1;
+    const dt=elapsed*Math.min(chilled,threadSlows(g,m) ? .6 : 1);
     if(m.chill>0) m.chill=Math.max(0,m.chill-elapsed);
     if (m.respawn > 0) {
       m.respawn -= elapsed;
@@ -1817,7 +1827,7 @@ export function tick(g, dt, input = {}) {
   }
   tickWolves(g,dt,input.ability,damageMob);
   tickSpirit(g,dt,damageMob);
-  tickAncientCombat(g,echoStrike);
+  tickAncientCombat(g,damageMob,echoStrike);
   if (g.sparks.length) tickSparks(g, dt);
   const night = eclipseActive(g) || dark(g) >= 0.5;
   tickTrail(g,dt);
@@ -1828,7 +1838,7 @@ export function tick(g, dt, input = {}) {
   tickMobs(g, dt, night);
   resumeNearby(g);
   const boss=g.miniBoss;
-  if(boss && tickMiniBoss(g,dt) && g.h.inv<=0 && !dashProtected(g.h) && !mobProtected(g,g.h.x)) {
+  if(boss && tickMiniBoss(g,threadSlows(g,boss) ? dt*.6 : dt) && g.h.inv<=0 && !dashProtected(g.h) && !mobProtected(g,g.h.x)) {
     const melee=['valley','jungle','sky'].includes(boss.biome);
     applyHit(g,melee?boss:null,true,g.h.x-boss.x);
   }

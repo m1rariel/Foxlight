@@ -1,6 +1,6 @@
 import { combatNumber, heroNumber } from './combat-numbers.js';
-import { activeAncient, yesterdayLight } from './ancient-items.js';
-import { recordAncientStrike, releaseAncientCharge, tickAncientCombat } from './ancient-combat.js';
+import { activeAncient, dawnThread, yesterdayLight } from './ancient-items.js';
+import { bridgeFloor, formDawnBridge, recordAncientStrike, releaseAncientCharge, threadSlows, tickAncientCombat } from './ancient-combat.js';
 import { rememberDefeat } from './boss-exit.js';
 import { enemyCoins, hungerHeal, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { noteCombat } from './professions.js';
@@ -31,6 +31,7 @@ export function arenaPrompt(g,s) {
   if(s.portal.biome==='frost' && m.phase===2)return 'Лёд сохраняет инерцию · тормози заранее или прыгай';
   if(s.portal.biome==='jungle' && m.plant)return 'Разруши цветок мечом, чтобы прервать лечение';
   if(activeAncient(g.h)===yesterdayLight)return 'X · Три удара   G · Повтор силуэта';
+  if(activeAncient(g.h)===dawnThread)return 'X · Два попадания   F · Дорожка   G · Взрыв';
   if(s.portal.biome==='crystal' && (g.knowsIce || g.knowsBarrier))
     return ['J / X · Удар',g.knowsIce && 'I · Ледяное копьё',g.knowsBarrier && 'U · Барьер'].filter(Boolean).join('   ');
   if(g.h.tool===bowTool)return 'J / Z · стрела   V · яд   G · заряд   Лук '+durability(selectedBow(g))+'/100';
@@ -84,10 +85,16 @@ function move(s,input,dt,g){
   const x=clamp(s.x+speed*dt,-218,218);
   const floor=arenaFloor(id,x,phase);
   const prev=arenaFloor(id,s.x,phase);
-  if(s.y<=floor || prev===floor)s.x=x;
-  const ground=arenaFloor(id,s.x,phase);
+  if(s.y<=floor || prev===floor) {
+    const nextBridge=bridgeFloor(s,x);
+    if(!input.down && s.grounded && s.y===bridgeFloor(s,s.x) && nextBridge<=floor)s.y=nextBridge;
+    s.x=x;
+  }
   s.vy+=dt*(id==='sky' && phase===2?435:780);
-  s.y=Math.min(ground,s.y+s.vy*dt);
+  const nextY=s.y+s.vy*dt;
+  const bridge=!input.down && s.vy>=0 ? bridgeFloor(s,s.x) : Infinity;
+  const ground=Math.min(arenaFloor(id,s.x,phase),s.y<=bridge ? bridge : Infinity);
+  s.y=Math.min(ground,nextY);
   s.grounded=s.y===ground;
   if(s.grounded)s.vy=0;
   h.vx=speed;
@@ -143,7 +150,8 @@ function hitBoss(g,s,m,damage,kind='normal') {
     rememberDefeat(s,m,g.t);
     if(!g.bossWins.has(id)){enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);g.sounds.push('win');}
     wolfVictory(g,{x:bossX,y:arenaFloor(id,bossX,m.phase)});
-    delete s.ancient;
+    if(s.ancient?.bridge)s.ancient={bridge:s.ancient.bridge};
+    else delete s.ancient;
     s.boss=null;g.h.action=null;g.h.charge=0;return;
   }
   if(m.hp<=(m.maxHp??bossMax)/2 && m.phase===1){
@@ -153,6 +161,22 @@ function hitBoss(g,s,m,damage,kind='normal') {
     message(m,id==='frost'?'Пожиратель замораживает пол':id==='crystal'?'На полу выросли кристаллы':'Вторая фаза');
   }
 }
+function arenaAncientCombat(g,s,m) {
+  if(!s.ancient)return false;
+  const floor=x=>arenaFloor(s.portal.biome,x,m.phase);
+  const target={id:'arenaBoss',x:bossX,y:floor(bossX),hp:m.hp};
+  const clear=(_game,x,y,toX,toY)=>{
+    const steps=Math.max(1,Math.ceil(Math.hypot(toX-x,toY-y)));
+    for(let i=0;i<=steps;i++)if(y+(toY-y)*i/steps>=floor(x+(toX-x)*i/steps))return false;
+    return true;
+  };
+  tickAncientCombat(g,(_game,_m,_y,_dir,power)=>{
+    if(s.boss===m)hitBoss(g,s,m,power,'periodic');
+  },(_game,anchor,stroke)=>strike(g,s,m,stroke,anchor),s,[target],clear);
+  target.y=floor(bossX);
+  return !!s.boss && threadSlows(g,target,s,clear);
+}
+
 function arrows(g,s,m,input,dt,charged){
   if(m.poison>0){
     m.poison=timer(m.poison,dt);
@@ -260,6 +284,9 @@ export function tickArena(g,s,input,dt) {
     if (!s.boss || h.hp<=0) return;
     if(input.cast)castAtMirror(g,s,m,input.cast,label=>message(m,label));
   }
+  if(input.special && activeAncient(h)===dawnThread &&
+      !(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab))
+    message(m,formDawnBridge(g,s));
   if(input.bite)startBite(g);
   const charged=chargeWeapon(g,!h.guarding && input.charge,dt);
   arrows(g,s,m,input,dt,charged);
@@ -275,13 +302,13 @@ export function tickArena(g,s,input,dt) {
       a.hit=true;
       if(!a.ancient || a.ancient===activeAncient(h)) {
         if(a.heavy && a.ancient)releaseAncientCharge(g,a,s);
-        strike(g,s,m,a);
-        if(s.boss)recordAncientStrike(g,a,s);
+        const point=strike(g,s,m,a);
+        if(s.boss)recordAncientStrike(g,a,point,s);
       }
     }
     if(a.t>=swingDuration(a)){h.action=null;h.comboLeft=.8;}
     if(!s.boss)return;
   }
-  tickAncientCombat(g,(_game,anchor,stroke)=>strike(g,s,m,stroke,anchor),s);
-  if(s.boss && !m.mirror?.copy)attacks(g,s,m,dt);
+  const slowed=arenaAncientCombat(g,s,m);
+  if(s.boss && !m.mirror?.copy)attacks(g,s,m,slowed?dt*.6:dt);
 }

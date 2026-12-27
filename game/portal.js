@@ -109,6 +109,8 @@ export function enterPortal(g) {
   if(g.ancient) {
     delete g.ancient.strokes;
     delete g.ancient.replay;
+    delete g.ancient.mark;
+    delete g.ancient.burst;
   }
   Object.assign(g.h,{action:null,queue:0,charge:0,dash:0,knock:0,vx:0,vy:0,guarding:false,comboLeft:0});
   return true;

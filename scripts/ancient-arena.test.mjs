@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { c } from '../game/art.js';
-import { yesterdayLight } from '../game/ancient-items.js';
+import { dawnThread, yesterdayLight } from '../game/ancient-items.js';
 import { arenaFloor, bossX } from '../game/boss-fight.js';
 import { editPack } from '../game/pack-controls.js';
 import { renderer } from '../game/render.js';
@@ -97,4 +97,61 @@ test('#106 · смена фазы и выход не переносят мест
   assert.equal(g.expedition,null);
   assert.equal(g.ancient.echo.x,2400);
   assert.equal(begin(g).ancient,undefined);
+});
+
+test('#107 · на арене обычный удар и заряд создают нить, замедляют босса и дают дорожку',()=>{
+  const g=approach(dawnThread,'valley'),s=begin(g);
+  position(s,106);
+  swing(g);
+  tick(g,STEP,{special:true});
+  assert.equal(s.ancient.bridge,undefined);
+  charge(g);
+  assert.ok(s.ancient.thread);
+  assert.equal(s.ancient.burst,undefined);
+  position(s,76);
+  assert.ok(painted(g,'ffe8a2'));
+  run(g,60);
+  s.boss.time=0;
+  const before=s.boss.hp;
+  run(g,80);
+  assert.ok(s.boss.time<80*STEP);
+  assert.equal(s.boss.hp,before-1);
+  tick(g,STEP,{special:true});
+  assert.ok(s.ancient.bridge);
+  assert.equal(s.ancient.thread,undefined);
+  assert.ok(painted(g,'92576f'));
+});
+
+test('#107 · заряд вне досягаемости руки всё равно взрывает готовую нить на боссе',()=>{
+  const g=approach(dawnThread,'valley'),s=begin(g);
+  position(s,106);
+  swing(g);swing(g);
+  assert.ok(s.ancient.thread);
+  position(s,-30);
+  // Arm the charge before the next periodic tick to isolate the explosion.
+  run(g,84,{charge:true});
+  const before=s.boss.hp;
+  tick(g,STEP);
+  run(g,23);
+  assert.equal(s.ancient.thread,undefined);
+  assert.equal(s.ancient.mark,undefined);
+  assert.ok(s.ancient.burst?.fired);
+  assert.equal(s.boss.hp,before-3);
+  assert.ok(painted(g,'fff6b8'));
+});
+
+test('#107 · опора пропускает героя снизу, поддерживает сверху и отпускает по Down',()=>{
+  const g=approach(dawnThread,'valley'),s=begin(g);
+  s.ancient={bridge:{a:{x:-120,y:-24},b:{x:-60,y:-24},at:g.t}};
+  position(s,-100);
+  run(g,65,{jump:true});
+  assert.ok(s.y<=-24);
+  run(g,24);
+  assert.equal(s.y,-24);
+  assert.ok(s.grounded);
+  run(g,20,{right:true});
+  assert.ok(s.x>-90);
+  assert.equal(s.y,-24);
+  run(g,32,{down:true});
+  assert.equal(s.y,0);
 });
