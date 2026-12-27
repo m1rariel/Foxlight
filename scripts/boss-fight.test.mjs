@@ -59,8 +59,7 @@ function finishBoss(g) {
 }
 for(const id of Object.keys(bossNames))test(id+' ordinary and enhanced victories, reload and no duplicate reward',()=>{
   let g=scene(id);
-  const story=['valley','mushroom','sky'].includes(id);
-  assert.equal(['valley','mushroom','sky'].some(biome=>g.bossWins.has(biome)),false);
+  assert.deepEqual([...g.bossWins],[]);
   const p=g.expedition.portal,clock=g.clock,baseHp=g.expedition.boss.maxHp;
   approachBoss(g);
   for(let i=0;i<650 && g.expedition.boss.phase===1;i++)tick(g,STEP,{slash:true});
@@ -71,7 +70,7 @@ for(const id of Object.keys(bossNames))test(id+' ordinary and enhanced victories
   assert.equal(g.expedition.boss.phase,2);
   finishBoss(g);
   assert.ok(g.bossWins.has(id));
-  assert.equal(['valley','mushroom','sky'].some(biome=>g.bossWins.has(biome)),story);
+  assert.deepEqual([...g.bossWins],[id]);
   assert.equal(g.coins,30);
   assert.equal(snapshot(g).bossRematchWins,undefined);
   // This is also the save format of ordinary victories from earlier versions.
@@ -102,7 +101,6 @@ for(const id of Object.keys(bossNames))test(id+' ordinary and enhanced victories
   g=reload(g);
   assert.deepEqual([...g.bossRematchWins],[id]);
   assert.deepEqual([...g.bossWins],[id]);
-  assert.equal(['valley','mushroom','sky'].some(biome=>g.bossWins.has(biome)),story);
   assert.equal(g.coins,90);
   move(g,-176);use(g);
   assert.ok(!g.expedition);
