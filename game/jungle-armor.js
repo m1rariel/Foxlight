@@ -1,3 +1,4 @@
+import { blade, pincer } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { aim, runSpeed, shellDamage } from './mob-tactics.js';
 import { vertical } from './terrain.js';
@@ -131,6 +132,8 @@ export function drawArmor(b,m,x,feet,cam,g) {
   const a=m.ai;
   if(!a) return;
   const dir=a.dir||m.dir||1,crab=m.id==='crab',color=crab?'e9d1a0':'b5b487';
+  // Once held, the renderer attaches the same claw to the moving hero.
+  if(crab && g?.h?.grab?.mob===m) return;
   if(a.state==='shell') {
     b.line(x-13,feet-6,x-9,feet-20,color);b.line(x-9,feet-20,x+10,feet-20,color);
     b.line(x+10,feet-20,x+14,feet-6,color);return;
@@ -145,22 +148,20 @@ export function drawArmor(b,m,x,feet,cam,g) {
     b.r(x+9,feet-25,3,5,'65573c');return;
   }
   if(m.warning) {
-    const pulse=Math.floor(a.time*12)%2*2;
+    const pulse=Math.round(2*Math.sin(a.time*9));
     if(a.move==='overhead') {
-      b.line(x-dir*9,feet-16,x+dir*4,feet-37-pulse,color);
-      b.line(x+dir*4,feet-37-pulse,x+dir*18,feet-34,color);
+      blade(b,x-dir*9,feet-16,x+dir*4,feet-37-pulse,dir*5,8,'3c3a30','79764a',color);
+      blade(b,x+dir*4,feet-37-pulse,x+dir*18,feet-34,-dir*3,8,'3c3a30','79764a',color);
     } else if(a.move==='mud') {
-      b.line(x-dir*5,feet-12,x+dir*9,feet-24-pulse,'a18b61');
-      b.line(x+dir*9,feet-24-pulse,x+dir*19,feet-16,'a18b61');
+      blade(b,x-dir*5,feet-12,x+dir*9,feet-24-pulse,-dir*4,6,'412f35','76543a','a18b61');
+      blade(b,x+dir*9,feet-24-pulse,x+dir*19,feet-16,-dir*3,6,'412f35','76543a','a18b61');
+    } else if(a.move==='grab') {
+      blade(b,x+dir*4,feet-10,x+dir*13,feet-14,-dir*3,7,'442438','b55339',color);
+      pincer(b,x+dir*13,feet-14,dir,5+pulse);
     } else {
-      b.line(x+dir*9,feet-12,x+dir*(19+pulse),feet-20,color);
-      b.line(x+dir*(19+pulse),feet-20,x+dir*(a.move==='grab'?30:25),feet-12,color);
-      if(a.move==='sweep') b.line(x-dir*12,feet-10,x-dir*23,feet-18,color);
-      if(a.move==='grab') {
-        b.line(x+dir*30,feet-12,x+dir*34,feet-20,color);
-        b.line(x+dir*30,feet-12,x+dir*38,feet-9,color);
-        b.line(x-dir*8,feet-7,x-dir*18,feet-4,'aa9878');
-      }
+      blade(b,x+dir*9,feet-12,x+dir*(19+pulse),feet-20,-dir*2,7,'442438',crab?'b55339':'79764a',color);
+      blade(b,x+dir*(19+pulse),feet-20,x+dir*25,feet-12,-dir*3,7,'442438',crab?'b55339':'79764a',color);
+      if(a.move==='sweep') blade(b,x-dir*12,feet-10,x-dir*23,feet-18,-dir*3,7,'3c3a30','79764a',color);
       if(a.move==='counter') {
         b.line(x-dir*9,feet-14,x-dir*15,feet-23,'fff0c2');
         b.line(x-dir*15,feet-23,x-dir*4,feet-22,'fff0c2');
@@ -168,8 +169,11 @@ export function drawArmor(b,m,x,feet,cam,g) {
     }
   } else if(m.attacking && a.move!=='mud') {
     const high=a.move==='overhead' && a.time<.05;
-    b.line(x+dir*8,feet-12,x+dir*(high?18:39),feet-(high?35:8),color);
-    b.line(x+dir*(high?18:39),feet-(high?35:8),x+dir*(high?24:43),feet-(high?28:17),color);
-    if(a.move==='sweep') b.line(x-dir*8,feet-16,x+dir*31,feet-4,color);
+    const reach=crab?(a.move==='grab'?13:30):(high?18:39);
+    const u=x+dir*reach,v=feet-(high?35:10);
+    blade(b,x+dir*8,feet-12,u,v,-dir*6,8,'442438',crab?'b55339':'79764a',color);
+    if(crab) pincer(b,u,v,dir,1);
+    else blade(b,u,v,x+dir*(high?24:43),feet-(high?28:17),dir*4,7,'3c3a30','79764a',color);
+    if(a.move==='sweep') blade(b,x-dir*8,feet-16,x+dir*31,feet-4,dir*3,7,'3c3a30','79764a',color);
   }
 }

@@ -146,3 +146,23 @@ test('missing plumbing or malformed entries do not draw',()=>{
     drawPlumbing(b,g,0);
   assert.ok(b.data.every(pixel=>pixel===0));
 });
+
+test('only transfer progress drives the pump piston, leaving its lamp and arrow intact', () => {
+  const pump = {item:'pump',x:16,y:16,enabled:true};
+  const idle = plumbing([pump]);
+  assert.deepEqual(plumbing([pump],0,0,5).data,idle.data);
+  assert.deepEqual(plumbing([{...pump,enabled:false,elapsed:.5}]).data,plumbing([{...pump,enabled:false}]).data);
+  const moving = plumbing([{...pump,elapsed:.5}]);
+  assert.notDeepEqual(moving.data,idle.data);
+  for (let i = 0; i < idle.data.length; i++) if (moving.data[i] !== idle.data[i]) {
+    const x = i % idle.w - 16, y = Math.floor(i / idle.w) - 16;
+    assert.ok(x >= 8 && x <= 11 && y >= 3 && y <= 4);
+  }
+  assert.deepEqual(plumbing([{...pump,elapsed:.99}]).data,idle.data);
+});
+
+test('vertical pipes stop at a pump with horizontal ports only', () => {
+  const b = plumbing([{item:'pump',x:32,y:32},{item:'pipe',x:32,y:16},{item:'pipe',x:32,y:48}]);
+  assert.equal(pixel(b,40,31),0);
+  assert.equal(pixel(b,40,48),0);
+});

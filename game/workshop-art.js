@@ -148,63 +148,165 @@ export const workshopIcons = {
     '....######....',
     '..............',
   ],
-  ribbon:[
-    '..............','..###....###..','.#KKk#..#KKk#.','.#KKKk##KKKk#.','..#KKKkkKKk#..',
-    '...###kk###...','.....#kk#.....','....#KKkk#....','...#KK#Kkk#...','..#KK#.#Kkk#..',
-    '..###...###...','..............','..............','..............',
+  ribbon: [
+    '..............',
+    '..###....###..',
+    '.#HRK#..#RKK#.',
+    '#RKkkK##KkkKk#',
+    '#Kkkc#yo#ckKk#',
+    '#RKKK#Ho#KKkk#',
+    '.#Kkk#oo#kkk#.',
+    '..###K##K###..',
+    '...#RK##Rk#...',
+    '..#RKk##KKk#..',
+    '.#KKk#..#KKk#.',
+    '.##Kk#..#K###.',
+    '...##....##...',
+    '..............',
   ],
-  beaconLens:[
-    '..............','....######....','...#iillss#...','..#iBBBBVvs#..','..#iBBhBVvs#..',
-    '..#lBhBBVvs#..','..#lBBVVvvs#..','...#lsvvss#...','....##ss##....','.....#ss#.....',
-    '....#Kkkk#....','....#Kkkk#....','.....####.....','..............',
+  beaconLens: [
+    '....######....',
+    '...#Hllssm#...',
+    '..#iibbBBsm#..',
+    '.#ilBbiBBbbm#.',
+    '.#lBbiHiBbbm#.',
+    '.#sBiiHiiBvm#.',
+    '.#sbViHiBvvm#.',
+    '..#mVviVvvm#..',
+    '...#mvvvvm#...',
+    '....#yooo#....',
+    '....#RKKk#....',
+    '...#RK##Kk#...',
+    '...#k#..#k#...',
+    '....#....#....',
   ],
-  greedRing:[
-    '..............','.....####.....','....#iyyo#....','...#iyooof#...',
-    '...#yofkof#...','...#yoooff#...','..#yo#ff#of#..','..#y..##..o#..',
-    '..#y......f#..','..#o......f#..','...#o....f#...','....#ooff#....',
-    '.....####.....','..............',
+  greedRing: [
+    '.....####.....',
+    '....#Hyyo#....',
+    '...#yooooo#...',
+    '...#yooyoow#..',
+    '...#yowwoow#..',
+    '...#yooyow#...',
+    '..#yyooooof#..',
+    '.#Ho######ow#.',
+    '.#yo#....#ow#.',
+    '.#yo#....#of#.',
+    '..#of#..#ff#..',
+    '..#yoo##oow#..',
+    '...#yoooff#...',
+    '....######....',
   ],
-  springBoots:[
-    '..............','..#######.....','..#iyyyo#.....','..#oooff#.....',
-    '.##bbBBb#.....','#ii#bbBb#.....','.#ii#bbB##....','..#i#bobbb##..',
-    '...#bbyoBBBb#.','...#bbbbbbbj#.','..#yj#jjjjjj#.','..#o#.#yyoyo#.',
-    '..##...#####..','..............',
+  springBoots: [
+    '...#######....',
+    '..#Hyyyyo#....',
+    '..#ooffff#....',
+    '..#iBBbbb#....',
+    '###BBbbmb#....',
+    '#Hil#bbbB#....',
+    '.#Hl#bHyo##...',
+    '..#l#byoffb##.',
+    '...#BibBBbbbm#',
+    '...#bbbbmmmmm#',
+    '...#mmm######.',
+    '...#yo#.#yoyo#',
+    '...#of#.#ofof#',
+    '...###...####.',
   ],
-  fangBlade:[
-    '..............','..........###.','.........#ii#.','........#ils#.',
-    '.......#ils#..','......#ils##..','...#.#ilsll#..','..#o#ils###...',
-    '...#yo#sl#....','...#doy##.....','..#d#.#o#.....','.#o#...#......',
-    '.##...........','..............',
+  fangBlade: [
+    '..........####',
+    '.........#Hil#',
+    '........#Hils#',
+    '.......#Hils#.',
+    '......#Hilm##.',
+    '.....#Hilmsl#.',
+    '..###Hilm###..',
+    '..#yoilmil#...',
+    '...#Hyom##....',
+    '...#kyo##.....',
+    '..#Kk##o#.....',
+    '.#yk#..#......',
+    '#of#..........',
+    '.##...........',
   ],
-  mimicNecklace:[
-    '..............','..##......##..','.#yo#....#yo#.','..#o#....#o#..',
-    '..#fo#..#of#..','...#oo##oo#...','....##yy##....','....#ioof#....',
-    '...#oKKkko#...','...#yiiilo#...','....#iyil#....','.....#il#.....',
-    '......##......','..............',
+  mimicNecklace: [
+    '..##......##..',
+    '.#Hy#....#yo#.',
+    '.#ow#....#of#.',
+    '..#yo#..#ow#..',
+    '..#of#..#of#..',
+    '...#yw##ow#...',
+    '....#oyyo#....',
+    '...#HyKKko#...',
+    '..#yRKKkkko#..',
+    '..#oi#ii#lf#..',
+    '...#oi##lf#...',
+    '....#ollf#....',
+    '.....#ff#.....',
+    '......##......',
   ],
-  goldGlove:[
-    '..............','......##......','....##iy##....','..##iy#y#y#...',
-    '..#y#y#y#o#...','..#o#o#o#o###.','..#oooooo#iy#.','..#oyyyyooy#..',
-    '..#fyKKyyo#...','...#oyyoo#....','...#fffff#....','...#iyyyo#....',
-    '...#######....','..............',
+  goldGlove: [
+    '......##......',
+    '....##Hy##....',
+    '..##Hy#y#y#...',
+    '..#y#y#y#o#...',
+    '..#o#o#o#o###.',
+    '..#ofofof#Hy#.',
+    '..#yyyyyooyf#.',
+    '..#yooKoooof#.',
+    '..#yoRKkoof#..',
+    '...#yoKoff#...',
+    '...#fofffw#...',
+    '...#Hyyyyo#...',
+    '...#ooffff#...',
+    '...#######....',
   ],
-  mimicHeart:[
-    '..............','...###..###...','..#yyo##yyo#..','.#yiKKooKKko#.',
-    '.#yKKKKKKKko#.','.#oKKKKKKkko#.','.#ofiiiilifo#.','..#oikkkklo#..',
-    '...#oKkkko#...','....#oKko#....','.....#oo#.....','......##......',
-    '..............','..............',
+  mimicHeart: [
+    '...###..###...',
+    '..#Hyyooyyo#..',
+    '.#yRKKooKKko#.',
+    '#HyRKKKKKKkko#',
+    '#yRKKKKKKkkko#',
+    '#oKKKKKKkkkkf#',
+    '#ofiillllilfo#',
+    '.#oicillcclo#.',
+    '..#oicccclo#..',
+    '...#oKkkko#...',
+    '....#oKko#....',
+    '.....#oo#.....',
+    '......##......',
+    '..............',
   ],
-  heartRing:[
-    '..............','...###..###...','..#iKK##KKk#..','..#KKKKKKkk#..',
-    '...#KKKKkk#...','...##KKkk##...','..#il#kk#ll#..','..#l..##..s#..',
-    '..#l......s#..','..#l......s#..','...#l....s#...','....#llss#....',
-    '.....####.....','..............',
+  heartRing: [
+    '...###..###...',
+    '..#HRK##RKK#..',
+    '..#RKKKKKKk#..',
+    '..#KKKKKKkk#..',
+    '...#fKKKkk#...',
+    '...##Kkkk##...',
+    '..#il#kk#ls#..',
+    '.#Hlmm##mmsm#.',
+    '.#ls#....#sm#.',
+    '.#ls#....#sm#.',
+    '..#sm#..#sm#..',
+    '..#ils##lsm#..',
+    '...#illssm#...',
+    '....######....',
   ],
-  trailRing:[
-    '..............','......###.....','....##GGg#....','...#iGGgj#....',
-    '...#GGgj#.....','...#Gj##o#....','..#yy#..#fo#..','..#y......f#..',
-    '..#y......f#..','..#o......f#..','...#o....f#...','....#ooff#....',
-    '.....####.....','..............',
+  trailRing: [
+    '.........###..',
+    '......###YG#..',
+    '....##YGggg#..',
+    '...#YGGGGjg#..',
+    '...#GGgggg#...',
+    '...#Ggjjj#....',
+    '..#yj####yo#..',
+    '.#Hyof##oofw#.',
+    '.#yo#....#of#.',
+    '.#yo#....#of#.',
+    '..#of#..#of#..',
+    '..#yoo##oof#..',
+    '...#yoooff#...',
+    '....######....',
   ],
   catCharm: [
     '.....####.....',
@@ -486,50 +588,113 @@ export const workshopIcons = {
   ],
 };
 
-// The rock, ingot and vein share a metal ramp. Keep a distinct shape for
-// each inclusion so players can tell ores apart even in dim cave lighting.
-const ingot = [
-  '..............',
-  '..............',
-  '....#######...',
-  '...#LLLLLLL#..',
-  '..#LLMMMMMLD#.',
-  '.###########D#',
-  '.#LMMMMMMMMD##',
-  '.#MMMMMMMMMD#.',
-  '.#DDDDDDDDDD#.',
-  '..##########..',
-  '..............',
-  '..............',
-  '..............',
-  '..............',
-];
+// A cast bar, rounded billet, stacked bars and a faceted alloy ingot.
+// The three middle rows on the front face take the maker's mark.
+const ingots = {
+  cast: [
+    '..............',
+    '..............',
+    '....########..',
+    '...#HLLLLLML#.',
+    '..#HLLMMLLMM#.',
+    '.#HLLLLLLLLLD#',
+    '.#LMMDMMMDMMD#',
+    '#LMMMDMMMDMMD#',
+    '#LMMMDMMMDMMD#',
+    '#MDDDDDDDDDDN#',
+    '#DNNNNNNNNNN#.',
+    '.###########..',
+    '..............',
+    '..............',
+  ],
+  billet: [
+    '..............',
+    '..............',
+    '......####....',
+    '....##HLLL##..',
+    '..##HLLLMMML#.',
+    '.#HLLLLLLLLMD#',
+    '#LLMMDMMMDMMD#',
+    '#LMMMDMMMDMDN#',
+    '#MMDDDMMMDDDN#',
+    '#DDNNNNNNNNN#.',
+    '.##NNNNNNN##..',
+    '...#######....',
+    '..............',
+    '..............',
+  ],
+  stacked: [
+    '..............',
+    '......######..',
+    '.....#HLLLML#.',
+    '....#LLLLLLMD#',
+    '...#MMLMMMDN#.',
+    '..#HLLLLLLL#..',
+    '.#LMMDMMMDML#.',
+    '.#MMMDMMMDMMD#',
+    '.#MMDDMMMDDDN#',
+    '.#DDDDDDDDDN#.',
+    '..#LLLLLLLLMD#',
+    '..#MMDDDDDDDN#',
+    '...##########.',
+    '..............',
+  ],
+  alloy: [
+    '..............',
+    '.......##.....',
+    '.....##HL##...',
+    '...##HLLLLL##.',
+    '..#HLLMMMMLLD#',
+    '.#HLLLLLLLLDN#',
+    '#LLMMDMMMDMDN#',
+    '#LMMMDMMMDMDN#',
+    '#MMMDDMMMDDN#.',
+    '.#MDDDDDDDN#..',
+    '..##NNNNN##...',
+    '....#####.....',
+    '..............',
+    '..............',
+  ],
+};
+const marks = {
+  copper:   ['LLL','LML','LDL'],
+  tin:      ['LML','LML','LDL'],
+  iron:     ['LLL','MLM','DLD'],
+  silver:   ['MLM','LLL','MLM'],
+  gold:     ['LML','LLL','DDD'],
+  cobalt:   ['MLM','LML','MLM'],
+  titanium: ['LLL','MLM','LLL'],
+  bronze:   ['LMM','LLM','LLL'],
+  steel:    ['LML','MLM','LML'],
+  deepAlloy:['MML','LLL','LMM'],
+};
 const rock = [
-  '..............',
-  '....#####.....',
-  '...#lsssm##...',
-  '..#lssssssm#..',
-  '.#lsssssssm#..',
-  '.#ssssssssmm#.',
-  '.#ssssssssmm#.',
-  '#lsssssssssmm#',
-  '#ssmsssssssmm#',
-  '.#ssssssssmm#.',
-  '.#mssssssmmm#.',
-  '..#mmmmmmmm#..',
+  '.....###......',
+  '...##Hll##....',
+  '..#illlsss##..',
+  '.#llsssssmmm#.',
+  '.#lsmsssmmnm#.',
+  '.#ssmsmmmmmn#.',
+  '#lssmmmmmnnnc#',
+  '#smmnnmmmmmnc#',
+  '#mmmmnmmnnnnc#',
+  '.#mnnmmmnnnc#.',
+  '.#mnnnnnnccc#.',
+  '..#nncccccc#..',
   '...########...',
   '..............',
 ];
 const metals = {
-  copper: ['ffcc85','f18043','953e2d'],
-  tin: ['e1e4d7','acb7ac','6b7976'],
-  iron: ['f9ad7d','bc6345','7f3932'],
-  silver: ['ffffff','d4edff','86a7c7'],
-  gold: ['ffffac','ffd238','bf741b'],
-  cobalt: ['89dcff','3f87fe','2843b7'],
-  titanium: ['fce1ff','d18bf9','8448be'],
-  steel: ['d5f7ff','658da8','354560'],
-  deepAlloy: ['a8fff5','667ed9','533887'],
+  copper:   ['ffcc85','f18043','953e2d','6a2d39', 'cast'],
+  tin:      ['e1e4d7','acb7ac','6b7976','414358', 'billet'],
+  iron:     ['e2f0fc','96aec6','586e8c','373753', 'cast'],
+  silver:   ['ffffff','d4edff','86a7c7','435088', 'stacked'],
+  gold:     ['ffffac','ffd238','bf741b','853a32', 'cast'],
+  cobalt:   ['89dcff','3f87fe','2843b7','262060', 'billet'],
+  titanium: ['fce1ff','d18bf9','8448be','4d2e77', 'alloy'],
+  bronze:   ['ffd48c','c78a44','845034','562c36', 'billet'],
+  steel:    ['d5f7ff','658da8','354560','27243b', 'stacked'],
+  deepAlloy:['a8fff5','667ed9','533887','2d214f', 'alloy'],
 };
 const inclusions = {
   copperOre: [
@@ -603,22 +768,24 @@ const inclusions = {
     '..D....D..',
   ],
 };
-workshopIcons.bronze=ingot;
-export const metalColors = {bronze:{L:'ffcc86',M:'ba7744',D:'764235'}};
-for (const [metal, [L, M, D]] of Object.entries(metals)) {
-  const palette = { L, M, D };
+export const metalColors = {};
+for (const [metal, [L, M, D, N, shape]] of Object.entries(metals)) {
+  metalColors[metal] = { L, M, D, N };
+  workshopIcons[metal] = ingots[shape].map((row, y) => {
+    const mark = marks[metal][y - 6];
+    return mark ? row.slice(0, 6) + mark + row.slice(9) : row;
+  });
   const ore = metal + 'Ore';
-  metalColors[metal] = palette;
-  if (metal !== 'iron') workshopIcons[metal] = ingot;
   const pattern = inclusions[ore];
   if (!pattern) continue;
-  metalColors[ore] = palette;
-  if (metal !== 'iron') {
-    workshopIcons[ore] = rock.map((row, y) => row.replace(/./g, (pixel, x) => {
-      const fleck = pattern[y - 3]?.[x - 2];
-      return fleck && fleck !== '.' ? fleck : pixel;
-    }));
-  }
+  // Iron ore has a rusty inclusion; only the smelted metal is blue-grey.
+  metalColors[ore] = metal === 'iron' ? { L:'f9ad7d', M:'bc6345', D:'7f3932' } : { L, M, D };
+  workshopIcons[ore] = rock.map((row, y) => row.replace(/./g, (pixel, x) => {
+    const fleck = pattern[y - 3]?.[x - 2];
+    if (fleck && fleck !== '.') return fleck;
+    const above = pattern[y - 4]?.[x - 2];
+    return above && above !== '.' && pixel !== '#' ? 'c' : pixel;
+  }));
 }
 
 const veinShadow = { L:'251d34', M:'251d34', D:'251d34' };

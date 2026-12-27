@@ -128,12 +128,15 @@ function filterButtons(b, app, button, filter, x, y) {
 
 const stackRarity = stack => rarityFor(stack.rarity ?? 0) ?? RARITIES[0];
 
-function rarityMark(b, stack, x, y) {
+function rarityMark(b, stack, x, y, vertical = false) {
   const { color } = stackRarity(stack);
   if (color === 'rainbow') {
-    for (const [i, stripe] of rainbow.entries()) b.r(x + i, y, 1, 2, stripe);
+    for (const [i, stripe] of rainbow.entries()) {
+      if (vertical) b.r(x, y + i, 2, 1, stripe);
+      else b.r(x + i, y, 1, 2, stripe);
+    }
   } else {
-    b.r(x, y, 6, 2, rarityColors[color]);
+    b.r(x, y, vertical ? 2 : 6, vertical ? 6 : 2, rarityColors[color]);
   }
 }
 
@@ -163,7 +166,9 @@ function packGrid(b, pack, app, button, filter, x, y) {
     if (stack.count > 1) text(b, stack.count, cx + 23, cy + 13, cream, 1);
     if (stack.favorite) favoriteMark(b, cx + 18, cy + 2);
     if (pack.quick.some(ref => ref?.slot === slot)) b.star(cx + 4, cy + 4, 2, mint);
-    rarityMark(b, stack, cx + 3, cy + 18);
+    // Three digits leave room for the full six-pixel stripe on the left.
+    if (stack.count >= 100) rarityMark(b, stack, cx + 2, cy + 14, true);
+    else rarityMark(b, stack, cx + 3, cy + 18);
   }
   return hovered;
 }

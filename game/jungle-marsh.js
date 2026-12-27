@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { mobGravity } from './mob-navigation.js';
 import { vertical } from './terrain.js';
@@ -99,7 +100,7 @@ export function drawMarshAttack(b,m,x,y) {
       b.line(x-10,y-3,x+8,y-3,'7cba76');
       b.r(x+m.dir*5,y-5,2,2,'f5dfa1');
     } else if(m.attacking) {
-      b.line(x-m.dir*18,y-6,x-m.dir*6,y-9,'73dfc8',2);
+      blade(b,x-m.dir*6,y-9,x-m.dir*18,y-6,m.dir*3,6,'244342','418b7c','73dfc8');
     }
     return;
   }
@@ -110,8 +111,8 @@ export function drawMarshAttack(b,m,x,y) {
     b.oval(u,y-11,r,r,'95cc47');
     b.r(u-2,y-10-r,3,2,'efff9c');
   } else if(m.warning && a.move==='leap') {
-    for(const side of [-1,1]) b.line(x+side*5,y-4,x+side*15,y-2,'bade54',2);
-    b.line(x+m.dir*10,y-18,x+m.dir*17,y-24,'efff9c',2);
+    for(const side of [-1,1]) blade(b,x+side*5,y-4,x+side*15,y-2,-side*3,5,'244238','6a973c','bade54');
+    blade(b,x+m.dir*10,y-18,x+m.dir*17,y-24,-m.dir*2,4,'244238','95cc47','efff9c');
   } else if(m.attacking && a.move==='splash') {
     const t=a.time/.2;
     for(const side of [-1,1]) for(let i=0;i<5;i++) {

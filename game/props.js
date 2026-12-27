@@ -5,6 +5,7 @@ import { ground, tree, BEACON } from './valley.js';
 import { effect } from './effects.js';
 import { growth, ledges, beds, ready } from './world.js';
 import { BEACON_ITEMS, itemCount } from './catalog.js';
+import { growthFor } from './seeds.js';
 import { waveArrival } from './magic-art.js';
 
 const outline = '271d38';
@@ -34,41 +35,56 @@ export function sprout(b, x, y, s = 1) {
     b.p(x + z * n, v - 2, 'f6ec69');
   }
 }
+const gardenBox = [
+  '..##################..',
+  '.#hwddddddddddddddwh#.',
+  '#ghdrwdrwddwrdwdrddwg#',
+  '#wrdrrddrrrddrrddrdrw#',
+  '#gyhhhhhhwhhhhhhhhhyb#',
+  '#g#wwrrwwwwrrwwwwrr#b#',
+  '#b#rrrddddrrrddddrr#b#',
+  '######################',
+];
+const gardenColors = {
+  '#':outline, d:'532637', r:'8a4333', w:'bf6936', h:'f9ac53', y:'ffe39c', g:'d18b42', b:'90533b',
+};
 function garden(b, x, y, age, t, mint) {
-  b.r(x - 11, y - 1, 22, 6, outline);
-  b.r(x - 10, y - 2, 21, 5, '8a4333');
-  b.r(x - 10, y - 2, 20, 1, 'e08844');
-  b.r(x - 11, y + 2, 21, 2, 'b76137');
-  for (let i = 0; i < 4; i++) {
-    b.r(x - 8 + i * 5, y - 1, 2, 2, '532637');
-    b.p(x - 7 + i * 5, y - 2, 'ffd779');
-  }
+  if (x < -11 || x >= b.w + 11) return;
+  b.stamp(x - 11, y - 3, gardenBox, gardenColors);
   if (age < 0) return;
-  if(mint){
-    const pairs=1+floor(age/4);
-    b.r(x-1,y-4*pairs-2,2,4*pairs,'357557');
-    for(let i=0;i<pairs;i++)for(const side of [-1,1]){
-      const u=x+side*(4-i*.5),v=y-4-4*i;
-      b.oval(u,v,4,2,outline);
-      b.oval(u,v-1,3,2,side<0?'50b98a':'79db9b');
-      b.line(x,v+1,u+side,v-2,'bee8ab');
+  const sway = round(0.8 * sin(t * 2.2));
+  if (mint) {
+    const pairs = 1 + floor(age / 4);
+    b.line(x, y - 1, x + sway, y - 4 * pairs - 2, '285041', 2);
+    for (let i = 0; i < pairs; i++) {
+      const stem = x + round(sway * (i + 1) / pairs);
+      for (const side of [-1, 1]) {
+        const u = stem + side * (4 - i * 0.5), v = y - 4 - 4 * i;
+        b.oval(u, v, 4, 2, outline);
+        b.oval(u, v - 1, 3, 2, side < 0 ? '50b98a' : '79db9b');
+        b.line(stem, v + 1, u + side, v - 2, 'bee8ab');
+        b.p(u + side, v - 1, '337968');
+      }
     }
-    if(age>=12)b.star(x+6,y-21,round(1.7+sin(t*5)),'fffacd');
+    if (age >= growthFor('mint')) b.star(x + 6, y - 21, 2 + round(sin(t * 4)), 'fffacd');
     return;
   }
   if (age < 3) {
-    b.r(x, y - 6, 1, 5, '83832d');
-    b.r(x - 3, y - 6, 3, 2, 'a4c631');
-    b.r(x + 1, y - 7, 3, 2, 'cbe92b');
+    b.line(x, y - 1, x + sway, y - 6, '35563a', 2);
+    b.r(x - 3 + sway, y - 6, 3, 2, 'a4c631');
+    b.r(x + 1 + sway, y - 7, 3, 2, 'cbe92b');
+    b.p(x + 3 + sway, y - 7, 'ffed7d');
     return;
   }
-  sprout(b, x, y - (age >= 6 ? 10 : 7), age >= 6 ? 1 : 0.7);
+  sprout(b, x + sway, y - (age >= 6 ? 10 : 7), age >= 6 ? 1 : 0.7);
   if (age >= 6) {
     b.oval(x, y - 4, 5, 4, outline);
-    b.oval(x, y - 4, 4, 3, age >= growth ? 'fc7833' : 'e7cc88');
-    b.r(x - 2, y - 6, 4, 2, 'ffee98');
+    b.oval(x, y - 4, 4, 3, age >= growth ? 'c54829' : '98704b');
+    b.oval(x - 1, y - 5, 3, 2, age >= growth ? 'fc8531' : 'e7cc88');
+    b.r(x - 2, y - 6, 3, 1, 'ffee98');
+    b.p(x + 3, y - 4, 'fbad44');
   }
-  if (age >= growth) b.star(x + 6, y - 19, round(1.7 + sin(t * 5)), 'fffacd');
+  if (age >= growth) b.star(x + 6, y - 19, 2 + round(sin(t * 4)), 'fffacd');
 }
 export function ore(b, x, y, sm = false) {
   if (sm) {
@@ -198,7 +214,9 @@ export function paintObjects(b, g, cam) {
       b.r(x - 9, y - 30, n.hp * (n.kind === 'tree' ? 6 : 9), 2, 'ffe17b');
     }
   }
-  for (let i = 0; i < 3; i++) garden(b, beds[i] - cam, ground(beds[i]), g.crops[i], g.t, g.cropKinds?.[i]==='mint');
+  for (const [i, bed] of beds.entries()) {
+    garden(b, bed - cam, ground(bed), g.crops[i], g.t + i, g.cropKinds?.[i] === 'mint');
+  }
 }
 
 const runes = [
@@ -225,33 +243,98 @@ export function paintRunes(b, g, cam, age) {
   }
 }
 
+const finial = [
+  '.##.........',
+  '.#y#........',
+  '.#hg#.......',
+  '.#hbg#......',
+  '.#gbdg#.....',
+  '..#gdmg#....',
+  '..#hdatg#...',
+  '...#gbatg#..',
+  '...#ybdatt##',
+  '....#ghbdaat',
+  '.....#ghbbdd',
+  '......##ggbh',
+  '........####',
+];
+const bronze = {
+  '#':outline, y:'fff0ab', h:'ffc863', g:'d7893e', b:'a3543a', d:'603044',
+  a:'26324a', m:'48647a', t:'51b8b0',
+};
+const jewels = ['ddeb47', '83eff2', 'f69738', 'e994ff'];
+
+// A bevel catching light from the upper left. Separate joints keep the
+// stone plinth distinct from the two bronze bands on the brazier.
+function plinth(b, x, y, halfWidth, height) {
+  const left = x - halfWidth;
+  b.r(left, y, halfWidth * 2 + 1, height, outline);
+  b.r(left + 1, y + 1, halfWidth * 2 - 1, height - 2, '474061');
+  b.r(left + 2, y + 1, halfWidth * 2 - 8, height - 3, '6d6280');
+  b.r(left + 2, y + 1, 7, height - 3, '988499');
+  b.r(left + 2, y + 1, halfWidth * 2 - 5, 1, 'cfb3a9');
+  for (const dx of [-halfWidth + 8, halfWidth - 8]) {
+    b.r(x + dx, y + 1, 1, height - 2, '393150');
+    b.r(x + dx + 1, y + 2, 1, height - 4, 'a693a5');
+  }
+}
+
 export function beacon(b, g, cam) {
-  const x = BEACON - cam,
-    y = ground(BEACON);
+  const x = BEACON - cam, y = ground(BEACON);
   if (x < -78 || x > b.w + 78) return;
-  for (let i = 0; i < 8; i++) {
-    const w = i < 2 ? 26 - i * 6 : 15;
-    b.r(x - w, y - 7 - i * 7, w * 2, 8, outline);
-    b.r(x - w + 1, y - 6 - i * 7, w * 2 - 2, 6, '555074');
-    b.r(x - w + 2, y - 6 - i * 7, 8, 6, '877494');
-    b.r(x - w + 2, y - 6 - i * 7, w * 2 - 7, 1, 'bea4ab');
+  plinth(b, x, y - 7, 26, 8);
+  plinth(b, x, y - 13, 21, 7);
+  b.r(x - 18, y - 51, 37, 39, outline);
+  b.r(x - 14, y - 49, 29, 34, '403452');
+  b.r(x - 13, y - 47, 27, 31, '182339');
+  b.r(x - 12, y - 46, 25, 29, '243a49');
+  for (const side of [-1, 1]) {
+    const u = x + side * 16;
+    b.r(u - 1, y - 49, 3, 34, side < 0 ? '8e7a95' : '554c70');
+    b.r(u - 1, y - 47, 1, 32, side < 0 ? 'c4acb7' : '928099');
+    for (const v of [y - 50, y - 18]) {
+      b.r(u - 3, v, 7, 6, outline);
+      b.r(u - 2, v + 1, 5, 4, bronze.b);
+      b.r(u - 2, v + 1, 5, 1, bronze.h);
+      b.r(u - 1, v + 2, 2, 2, bronze.g);
+    }
   }
-  b.r(x - 21, y - 62, 42, 10, outline);
-  b.r(x - 20, y - 61, 40, 5, 'c26c42');
-  b.r(x - 17, y - 57, 34, 2, 'f7c362');
   for (const [i, id] of BEACON_ITEMS.entries()) {
-    const u = x + ((i % 2) * 13 - 6),
-      v = y - 38 + floor(i / 2) * 14;
+    const u = x + (i % 2) * 13 - 6, v = y - 38 + floor(i / 2) * 14;
     const filled = g.lit || itemCount(g.bag, id) >= 1;
-    b.oval(u, v, 6, 6, '252544');
-    b.oval(u, v, 4, 4, filled ? ['ddeb47', '83eff2', 'f69738', 'e994ff'][i] : '504664');
-    if (filled) b.star(u, v, 2, 'fffed5');
+    b.oval(u, v, 6, 6, outline);
+    b.oval(u, v, 5, 5, filled ? bronze.g : '675873');
+    b.oval(u, v, 4, 4, '1e1a33');
+    if (filled) {
+      b.oval(u, v, 3, 3, jewels[i]);
+      b.r(u - 1, v + 2, 3, 1, mix(jewels[i], outline, 0.4));
+      b.star(u, v, 2, 'fffed5');
+      b.p(u - 2, v - 2, 'ffffff');
+    } else {
+      b.oval(u, v + 1, 3, 2, '403651');
+      b.r(u - 1, v + 3, 3, 1, '756682');
+    }
   }
+
+  // Bronze bowl, dark empty basin and two swept wings above the sockets.
+  b.poly(outline, x - 21, y - 62, x + 21, y - 62, x + 14, y - 48, x - 14, y - 48);
+  b.poly(bronze.b, x - 19, y - 61, x + 19, y - 61, x + 13, y - 50, x - 13, y - 50);
+  b.r(x - 15, y - 56, 31, 3, bronze.d);
+  b.r(x - 13, y - 52, 27, 1, bronze.h);
+  b.oval(x, y - 61, 20, 4, outline);
+  b.oval(x, y - 61, 19, 3, bronze.g);
+  b.oval(x, y - 62, 17, 2, outline);
+  b.r(x - 13, y - 59, 16, 1, bronze.y);
+  b.stamp(x - 24, y - 68, finial, bronze);
+  b.stamp(x + 13, y - 68, finial, bronze, true);
+  b.stamp(x - 4, y - 57, [
+    '....#....', '...#y#...', '..#yhg#..', '.#yhdbg#.', '#yhdadbg#',
+    '.#ghdbg#.', '..#gbg#..', '...#b#...', '....#....',
+  ], bronze);
   if (g.lit) {
     effect(b, 'torch', x, y - 61, g.t);
     b.glow(x, y - 78, 76, 'ff961c', 0.48);
-  } else {
-    b.oval(x, y - 61, 16, 3, outline);
-    if (ready(g)) b.star(x, y - 76, 4 + round(sin(g.t * 6)), 'ffeba9');
+  } else if (ready(g)) {
+    b.star(x, y - 76, 4 + round(sin(g.t * 6)), 'ffeba9');
   }
 }

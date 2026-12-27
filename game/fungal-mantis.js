@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { sporeRate } from './spores.js';
 import { CELL } from './grid.js';
 import { aim, runSpeed } from './mob-tactics.js';
@@ -136,15 +137,15 @@ export function drawMantis(b,m,x,feet,cam,g) {
   const a=m.ai;if(!a?.mantisMove) return;
   const d=a.dir||m.dir||1,color='f5cf83',kind=a.mantisMove;
   if(a.state==='parry' || m.warning && kind==='parry') {
-    b.line(x+d*9,feet-23,x+d*20,feet-7,color,2);
-    b.line(x+d*9,feet-7,x+d*20,feet-23,color,2);
+    blade(b,x+d*9,feet-23,x+d*20,feet-7,-d*3,6,'54304c','c16758',color);
+    blade(b,x+d*9,feet-7,x+d*20,feet-23,d*3,6,'54304c','c16758',color);
     b.line(x+d*23,feet-21,x+d*23,feet-9,'fff0bc');
   } else if(m.warning) {
     const offset=kind==='feint'?Math.sin(a.time*28)*3:0;
     for(const side of [-1,1]) {
       const y=feet-15+side*7;
-      b.line(x-d*5,feet-15,x+d*(14+offset),y,color,2);
-      b.line(x+d*(14+offset),y,x+d*10,y-side*4,color);
+      blade(b,x+d*3,feet-15,x+d*(14+offset),y,d*side*4,6,'54304c','c16758',color);
+      blade(b,x+d*(14+offset),y,x+d*10,y-side*4,-d*side*2,4,'54304c','c16758','fff0bc');
     }
     if(kind==='jump') b.line(x+d*12,feet-27,x+d*23,feet-33,color);
     if(kind==='feint') b.line(x-d*13,feet-20,x-d*9,feet-24,'a77965');
@@ -152,7 +153,8 @@ export function drawMantis(b,m,x,feet,cam,g) {
       b.line(x-6+i*5,feet-31,x-4+i*5,feet-34,color);
   } else if(m.attacking && kind!=='jump') {
     const reach=kind==='lunge'?22:32;
-    for(const side of [-1,1]) b.line(x+d*4,feet-15+side*9,x+d*reach,feet-15-side*6,color,2);
+    const sweep=Math.sin(Math.PI*a.time/a.duration);
+    for(const side of [-1,1]) blade(b,x+d*4,feet-15+side*9,x+d*reach,feet-15-side*(3+6*sweep),d*side*6,7,'54304c','c16758',color);
   } else if(a.state==='recover' && a.mantisOffBalance) {
     b.line(x-d*10,feet-7,x-d*18,feet-2,'c19a6e');
     b.line(x+d*6,feet-4,x+d*15,feet,color);

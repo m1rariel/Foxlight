@@ -8,6 +8,9 @@ import { createGame, tick, STEP } from '../game/world.js';
 import { creature } from '../game/encounters.js';
 import { mobPose } from '../game/mob-ai.js';
 import { CELL } from '../game/grid.js';
+import { renderer } from '../game/render.js';
+import { applyElite } from '../game/elite.js';
+import { hop } from '../game/slime-motion.js';
 
 const x=96,y=80;
 function setup(dir,cycle,wounded=false) {
@@ -113,4 +116,30 @@ test('no phantom strike on loss of sight and no tail overlay on stunned, buried 
   for(const overrides of [{stun:.3},{freeze:.2},{hp:0},{respawn:1},{id:'cobra'}])
     assert.equal(articulated({...m,warning:true,...overrides}),false);
   assert.equal(articulated({...m,warning:true,ai:{...m.ai,hiddenSand:true}}),false);
+});
+
+test('showing the health bar keeps every pixel of a winding scorpion tail visible',()=>{
+  const draw=renderer(), app={mode:'play',px:-1,py:-1};
+  for(const giant of [false,true]) {
+    const {g,m,until}=setup(giant?-1:1,4);
+    if(giant) applyElite(m,['giant']);
+    g.cam=258;
+    for(const phase of [0,.74]) {
+      m.hp=m.maxHp;
+      until(()=>m.warning && m.ai.time>=phase*m.ai.windup);
+      const full=draw(g,app).data.slice();
+      m.hp--;
+      const b=draw(g,app);
+      const u=Math.round(m.x-app.cam), v=Math.round(m.y-hop(m))+app.viewTop;
+      const tail=new Screen(b.w,b.h);
+      drawVenom(tail,m,u,v,app.cam,g);
+      assert.ok(tail.data.includes(c('fff6d8')));
+      let healthBar=false;
+      for(let i=0;i<tail.data.length;i++) {
+        if(tail.data[i])assert.equal(b.data[i],full[i],'health bar occludes tail');
+        if(b.data[i]===c('ff646f') && full[i]!==b.data[i])healthBar=true;
+      }
+      assert.ok(healthBar);
+    }
+  }
 });

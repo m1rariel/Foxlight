@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { solid, blocked } from './terrain.js';
 import { mobGravity } from './mob-navigation.js';
@@ -99,7 +100,7 @@ export function drawHound(b,m,x,y,now) {
   const a=m.ai;
   if(!a) return;
   if(m.angryUntil>now) {
-    for(const d of [-1,1]) b.line(x+d*5,y-20,x+d*10,y-26,'ff7846',2);
+    for(const d of [-1,1]) blade(b,x+d*5,y-20,x+d*10,y-26,d*2,4,'752d3d','ff7846','ffbd60');
   }
   if(!m.warning && !m.attacking) return;
   const d=a.dir,r=m.warning?Math.round(8*a.time/a.windup):9;
@@ -107,10 +108,13 @@ export function drawHound(b,m,x,y,now) {
     for(let i=0;i<5;i++) b.p(x+d*(7+i*4),y-22-i*(7-i),'ffd995');
     return;
   }
-  const tip=x+d*(13+r);
+  const tip=x+d*(m.attacking && a.houndMove==='bite'?35:13+r);
   for(const sign of [-1,1]) {
     const gap=sign*(m.warning?7:2);
-    b.line(x+d*6,y-10,tip,y-10+gap,'bc603b',2);
-    for(let i=0;i<3;i++) b.line(tip-d*i*4,y-10+gap,tip-d*(i*4+1),y-10+gap-sign*3,'fff0bb');
+    blade(b,x+d*8,y-10,tip,y-10+gap,d*sign*3,6,'472039','bc603b','ffad5a');
+    for(let i=0;i<3;i++) {
+      const u=tip-d*(2+i*4),v=y-10+gap;
+      blade(b,u,v,u-d,v-sign*(i?3:5),d,3,'89423a','efb469','fff0bb');
+    }
   }
 }

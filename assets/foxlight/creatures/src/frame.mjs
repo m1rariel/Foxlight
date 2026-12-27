@@ -53,9 +53,9 @@ function brushes(b, x0, y0) {
   return {dot,rect,oval,line,poly,orb,eye};
 }
 
-export function frame(draw,clip,i,bodyOnly=false) {
+export function frame(draw,clip,i,layer=false) {
   const s=pose(clip,i);
-  s.bodyOnly=bodyOnly;
+  s.attackLayer=layer===true?'tail':layer;
   const {moveHeight,attackHeight}=profile(draw);
   const heightPx=clip==='move'?moveHeight:clip==='attack'?attackHeight:0;
   s.jump=heightPx?Math.max(0,1-((i-5)/4)**2):0;

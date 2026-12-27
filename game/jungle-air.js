@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { aim, runSpeed } from './mob-tactics.js';
 import { mobLineOfSight, mobProtected } from './mob-perception.js';
@@ -137,10 +138,10 @@ export function drawJungleAir(b,m,x,feet,cam,g) {
   const dir=a.dir||m.dir||1,color=m.id==='heron'?'dcebd3':'f5eaa1';
   if(m.warning) {
     const spread=8+Math.floor((a.time||0)*12)%3;
-    b.line(x-dir*8,feet-15,x-dir*18,feet-15-spread,color);
-    b.line(x-dir*8,feet-15,x-dir*18,feet-15+spread,color);
+    for(const side of [-1,1]) blade(b,x-dir*8,feet-15,x-dir*18,feet-15+side*spread,side*dir*3,5,'2f4350','769d93',color);
+    // During a flash the lower wings open as well.
     if(a.jungleMove==='flash') {
-      for(const wing of [-1,1]) b.line(x-dir*12,feet-8,x-dir*22,feet-8+wing*spread,'fff3ac');
+      for(const wing of [-1,1]) blade(b,x-dir*12,feet-8,x-dir*22,feet-8+wing*spread,wing*dir*3,4,'5c5552','c4a664','fff3ac');
     } else if(Number.isFinite(a.targetX) && Number.isFinite(a.targetY) &&
       mobLineOfSight(g,m.x,m.y-8,a.targetX,a.targetY-8)) {
       const tx=a.targetX-cam,ty=a.targetY-8;
@@ -158,10 +159,10 @@ export function drawJungleAir(b,m,x,feet,cam,g) {
       const speed=Math.hypot(a.vx,a.vy)||1;
       for(let i=0;i<3;i++) b.line(x-a.vx/speed*(12+i*5),feet-8-a.vy/speed*(12+i*5),
         x-a.vx/speed*(17+i*5),feet-8-a.vy/speed*(17+i*5),i?'7d9e91':color);
-      b.line(x+dir*6,feet-8,x+dir*19,feet-5,color);
+      blade(b,x+dir*6,feet-8,x+dir*19,feet-5,-dir*2,5,'493754','b78250',color);
     }
   } else if(a.jungleStuck && a.state==='recover' && a.time<.9) {
-    b.line(x+dir*8,feet-6,x+dir*14,feet,color);
+    blade(b,x+dir*8,feet-6,x+dir*14,feet,-dir*2,5,'493754','b78250',color);
     b.line(x+dir*10,feet+1,x+dir*18,feet+1,'8d9a71');
   }
 }

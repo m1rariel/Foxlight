@@ -76,7 +76,7 @@ test('Mimic phases and its health bar use scaled maximum HP',()=>{
   const b=new Screen(128,128);
   drawMimic(b,{hp:12,maxHp:23},64,90,0);
   const width=Math.ceil(48*12/23),start=40;
-  for(let x=0;x<48;x++)assert.equal(b.data[46*128+start+x],c([14,29].includes(x)?'ffdf82':x<width?'df7244':'351e32'));
+  for(let x=0;x<48;x++)assert.equal(b.data[37*128+start+x],c([14,29].includes(x)?'ffdf82':x<width?'df7244':'351e32'));
 });
 
 for(const id of Object.keys(bossNames))test(id+' arena preserves scaled HP and changes phase at half maximum',()=>{

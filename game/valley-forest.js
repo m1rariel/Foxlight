@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { horizontal, solid, vertical } from './terrain.js';
 import { aim } from './mob-tactics.js';
@@ -141,14 +142,14 @@ export function drawForest(b,m,x,feet,cam,g) {
   const pulse=Math.sin((g.t||0)*18)>0?'fff0a0':'f3b357';
   if(m.id==='boar') {
     if(warning) {
-      b.line(x+d*9,feet-6,x+d*(a.move==='charge'?33:22),feet-6,pulse,2);
-      if(a.move==='uppercut') b.line(x+d*22,feet-6,x+d*22,feet-27,pulse,2);
+      blade(b,x+d*9,feet-6,x+d*(a.move==='charge'?33:22),feet-6,d*3,6,'753e32','dea965',pulse);
+      if(a.move==='uppercut') blade(b,x+d*19,feet-6,x+d*22,feet-27,d*6,5,'753e32','dea965',pulse);
       if(a.move==='charge') for(let i=0;i<3;i++) b.r(x-d*(8+i*5),feet-1,3,2,'bb9766');
     }
     if(attack && a.move==='uppercut') {
       const lift=Math.round(Math.sin(Math.PI*Math.min(1,a.time/a.duration))*20);
-      b.line(x+d*10,feet-7,x+d*22,feet-8-lift,'fff2cc',3);
-    } else if(attack && a.move==='tusks') b.line(x+d*9,feet-10,x+d*26,feet-12,'fff2cc',3);
+      blade(b,x+d*10,feet-7,x+d*22,feet-8-lift,d*5,7,'794337','df9c60','fff2cc');
+    } else if(attack && a.move==='tusks') blade(b,x+d*9,feet-10,x+d*26,feet-12,d*4,7,'794337','df9c60','fff2cc');
     return;
   }
   if(a.move==='bark' && a.state==='shell') {
@@ -162,7 +163,7 @@ export function drawForest(b,m,x,feet,cam,g) {
   }
   if(a.move==='claw' && (warning || attack)) {
     const reach=attack?Math.round(14+Math.sin(Math.PI*a.time/a.duration)*20):17;
-    for(let i=0;i<3;i++) b.line(x+d*9,feet-15+i*4,x+d*reach,feet-17+i*4,warning?pulse:'ecdaa8',2);
+    for(let i=0;i<3;i++) blade(b,x+d*9,feet-15+i*4,x+d*(reach-i),feet-17+i*4,-d*3,4,'583b31','ac7347',warning?pulse:'ecdaa8');
   }
   if(a.move==='wave' && (warning || attack)) {
     if(warning) for(let i=0;i<3;i++) b.r(x+d*(14+i*9),feet-2,5,2,pulse);
@@ -178,8 +179,8 @@ export function drawForest(b,m,x,feet,cam,g) {
       b.line(u+side*9,y-4,u+side*17,y-1,warning?pulse:'46372b');
       if(attack) {
         const lift=Math.round(Math.sin(Math.PI*Math.min(1,a.time/a.duration))*30);
-        b.line(u+side*11,y,u+side*7,y-lift,'70583a',4);
-        b.line(u+side*7,y-lift,u+side*14,y-lift-3,'a8b35c',2);
+        blade(b,u+side*11,y,u+side*7,y-lift,-side*3,7,'46372b','70583a','cb9b58');
+        blade(b,u+side*7,y-lift,u+side*14,y-lift-3,-side*2,4,'384335','779342','c3db70');
       }
     }
   }

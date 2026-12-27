@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { aim, runSpeed } from './mob-tactics.js';
 import { ceilingGrip, mobGravity } from './mob-navigation.js';
@@ -171,21 +172,24 @@ export function drawHunter(b,m,x,feet,cam,g) {
   }
   if(cat && (a.hunterStalk || m.warning)) {
     const spread=m.warning?14:5;
-    for(const side of [-1,1]) b.line(x-d*6,feet-9,x-d*(18+side*3),feet-12+side*spread,'b7c9e7',2);
+    for(const side of [-1,1]) blade(b,x-d*6,feet-9,x-d*(18+side*3),feet-12+side*spread,-d*side*4,5,'343551','687ba1','b7c9e7');
   }
   if(!m.warning && !m.attacking) return;
   const c=m.warning?'eff4cb':cat?'dceeff':'bbdd89';
   if(kind==='leap'||kind==='vault') {
-    b.line(x-d*9,feet-3,x+d*12,feet-3,c,2);
+    blade(b,x-d*9,feet-3,x+d*12,feet-3,d*2,4,'425171','94aac5',c);
     if(m.warning)b.line(x+d*9,feet-19,x+d*17,feet-25,c);
   } else if(kind==='claws') {
     const reach=m.warning?15:36;
-    for(let i=0;i<3;i++)b.line(x+d*7,feet-18+i*5,x+d*reach,feet-23+i*5,c,2);
+    for(let i=0;i<3;i++)blade(b,x+d*7,feet-18+i*5,x+d*(reach-i),feet-23+i*5,d*4,4,'373951','779ac7',c);
   } else if(kind==='tail') {
-    for(const side of [-1,1])b.line(x-d*7,feet-8,x+d*(m.warning?19:39),feet-12+side*10,c,2);
+    const end=m.warning?19:41;
+    const sweep=m.warning?-9:Math.round(10*Math.cos(Math.PI*a.time/a.duration));
+    blade(b,x-d*7,feet-8,x+d*end,feet-12+sweep,d*6,8,'2d304b','7789b1',c);
   } else if(kind==='jaws') {
     const reach=m.warning?12:28;
-    for(const side of [-1,1])b.line(x+d*7,feet-9,x+d*reach,feet-9+side*7,c,2);
+    const gap=m.warning?7:2+Math.round(4*Math.abs(2*a.time/a.duration-1));
+    for(const side of [-1,1])blade(b,x+d*7,feet-9,x+d*reach,feet-9+side*gap,d*side*4,6,'2d304b','5d9464',c);
     if(m.warning)for(let i=0;i<3;i++)b.r(x-d*(3+i*5),feet-12,3,2,c);
   } else if(kind==='drop') {
     for(let i=-2;i<=2;i++)b.r(x+4*i,feet+Math.floor(((a.time||0)*38+17*i+40)%25),2,2,c);

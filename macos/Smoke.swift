@@ -8,7 +8,7 @@ func selfTest() throws {
     var game = try Engine(store: store, silent: true)
     func check(_ ok: Bool, _ why: String) throws { if !ok { throw GameError(why) } }
     func flag(_ name: String) -> Bool { game.send("status").forProperty(name).toBool() }
-    try check(game.send("checkCreatures").toBool(), "30 creature sheets, 2160 atlas frames and 216 scorpion composites")
+    try check(game.send("checkCreatures").toBool(), "30 creature sheets, 2160 atlas frames and 288 scorpion composites")
     var time = 0.0
     func step() throws -> CGImage {
         time += 1000 / 30

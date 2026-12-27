@@ -1,3 +1,4 @@
+import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { runSpeed } from './mob-tactics.js';
 import { solid } from './terrain.js';
@@ -134,11 +135,11 @@ export function drawFrostAir(b,m,x,feet,cam,g) {
   const dir=a.dir||m.dir||1,color=m.id==='owl'?'e0f6ff':'b9d5ff';
   if(m.id==='bat' && a.frostAirEarsUntil>g.t) {
     const ear=a.frostAirEarDir||dir;
-    b.line(x-4,feet-14,x-4+ear*5,feet-24,color);
-    b.line(x+4,feet-14,x+4+ear*5,feet-24,color);
+    blade(b,x-4,feet-14,x-4+ear*5,feet-24,-ear*2,5,'312748','9069ae',color);
+    blade(b,x+4,feet-14,x+4+ear*5,feet-24,-ear*2,5,'312748','9069ae',color);
   }
   if(m.warning) {
-    for(const wing of [-1,1]) b.line(x-dir*10,feet-8+wing*8,x+dir*8,feet-8,color);
+    for(const wing of [-1,1]) blade(b,x+dir*8,feet-8,x-dir*10,feet-8+wing*8,dir*wing*3,5,'3d426e','7296b8',color);
     b.line(x+dir*3,feet-14,x+dir*7,feet-14,'fff4a7');
     if(a.frostAirMove==='wave') {
       b.line(x+dir*8,feet-12,x+dir*14,feet-16,color);
@@ -159,9 +160,9 @@ export function drawFrostAir(b,m,x,feet,cam,g) {
     const angle=a.time*24;
     for(let i=0;i<4;i++) {
       const u=angle+i*Math.PI/2;
-      b.line(x+Math.cos(u)*12,feet-8+Math.sin(u)*12,x+Math.cos(u+.5)*17,feet-8+Math.sin(u+.5)*17,color);
+      blade(b,x+Math.cos(u)*12,feet-8+Math.sin(u)*12,x+Math.cos(u+.5)*17,feet-8+Math.sin(u+.5)*17,-3,5,'435585','7499b9',color);
     }
   } else if(m.attacking && a.frostAirMove!=='feathers') {
-    for(const y of [-12,-7,-2]) b.line(x-dir*10,feet+y,x-dir*22,feet+y+3,color);
+    for(const y of [-12,-7,-2]) blade(b,x-dir*10,feet+y,x-dir*22,feet+y+3,dir*2,3,'526790','85aabb',color);
   }
 }
