@@ -6,7 +6,7 @@ const facets=(b,x,y,n,palette)=>{
   b.poly([[x+1,y-n-3],[x+n,y-n+3],[x+3,y-4]],palette[2]);
 };
 
-const crystal=['304b79','55bfd1','d6fff4'];
+const crystal=['304b79','55bfd1','d6fff4'], fire=['251e35','83364d','ff9676'];
 const sway=s=>Math.round(2*Math.sin(s.phase)), floating=s=>-10+Math.round(4*Math.sin(s.phase));
 const feet=(b,s,x,y,toe,color,phase)=>{
   const p=stride(s,phase,4);
@@ -53,10 +53,10 @@ function glassSpider(b,s) {
   b.oval(6,y,5,4,'5e85a1');
   b.dot(8,y-1,'fff5aa');b.dot(9,y+1,'d7fff8');
 }
-function eye(b,s) {
-  const y=floating(s)-7, rim='36568d', iris='74efec';
+function eye(b,s,abyss) {
+  const y=floating(s)-7, rim=abyss?'4c264c':'36568d', iris=abyss?'cd6ff7':'74efec';
   b.poly([[-17,y-4],[-11,y-12],[8,y-13],[18,y],[10,y+8],[-9,y+8]],rim);
-  b.oval(0,y-2,14,7,'a6e3ed');
+  b.oval(0,y-2,14,7,abyss?'9050b0':'a6e3ed');
   b.oval(4,y-2,7,7,iris);
   b.oval(5,y-2,Math.max(1,4-Math.round(3*s.wind)),6,'281d43');
   b.oval(3,y-5,2,2,'fff4f7');
@@ -71,15 +71,70 @@ function livingGeode(b,s) {
   facets(b,8,y-1,5,crystal);
   if(lifted)b.line(3,y+2,12+Math.round(5*s.hit),y+3,'e5fff4',2);
 }
-function spirit(b,s) {
+function spirit(b,s,kind) {
   const y=floating(s)-12;
-  const [shade,body,edge]=['2b2349','55417b','c9a1ed'];
+  const [shade,body,edge]=kind==='shadow'?['2b2349','55417b','c9a1ed']:['37263d','84627e','f4bdc9'];
   b.poly([[-12,y+2],[-10,y-9],[0,y-14],[10,y-9],[13,y],
     [17,y+7],[6,y+6],[-4,y+10+sway(s)],[-21,y+5]],shade);
   b.poly([[-9,y-5],[0,y-12],[9,y-5],[8,y+2],[-6,y+6],[-13,y+7]],body);
   b.oval(3,y-4,5,3,edge);
   b.dot(4,y-4,shade);b.dot(7,y-4,shade);
-  b.line(10,y,17+s.hit*10,y-6,edge,2);
+  if(kind==='weeping') {
+    b.line(4,y-2,2,y+4,edge);b.line(7,y-2,8,y+4,edge);
+    b.oval(7,y,2,2,shade);
+  } else b.line(10,y,17+s.hit*10,y-6,edge,2);
   points(b,-8,y+8,s,edge);
 }
-export default [crystalCrab,prismMoth,glassSpider,eye,livingGeode,spirit];
+function ashImp(b,s) {
+  const y=-12+sway(s);
+  for(const d of [-1,1])feet(b,s,d*5,-8,2,fire[1],d<0?0:6);
+  b.line(-8,y+3,-18,y-1+sway(s),fire[0],3);
+  b.poly([[-8,y+3],[-8,y-7],[1,y-12],[9,y-8],[9,y+4],[1,y+8]],fire[1]);
+  b.poly([[-7,y-8],[-10,y-18],[-3,y-12],[4,y-12],[8,y-17],[9,y-8]],'343044');
+  b.eye(7,y-6,'ffa87d',s.blink);
+  const claw=12+Math.round(s.hit*14);
+  b.line(5,y+1,claw,y+2,'993b50',4);
+  b.line(claw,y+2,claw+4,y-3,'ffd5c0',2);
+  points(b,-6,y-2,s,'67536d');
+}
+function armor(b,s) {
+  const p=fire, y=-17+sway(s);
+  for(const d of [-1,1])feet(b,s,d*6,-8,d*2,p[0],d<0?0:6);
+  b.poly([[-11,y-7],[8,y-7],[14,y-1],[9,y+10],[-8,y+10],[-13,y]],p[0]);
+  b.poly([[-10,y-6],[9,y-5],[9,y+5],[-6,y+7]],p[1]);
+  b.rect(-6,y-17,12,10,p[0]);b.rect(-5,y-16,11,5,p[2]);
+  b.line(0,y-11,8,y-11,'ff7155',2);
+  const mark=s.wind>.3||s.hit>.3?'fff4b2':p[2];
+  b.line(-1,y-4,3,y+1,mark);b.line(3,y+1,-1,y+5,mark);b.line(-1,y+5,-1,y-4,mark);
+  const x=11+Math.round(s.hit*13), wy=y+3-Math.round(16*s.wind);
+  b.line(7,y-1,x,wy,p[1],5);
+  const sx=x+Math.round(15*s.hit),sy=wy-15+Math.round(13*s.hit);
+  b.line(x,wy,sx,sy,'c84352',7);b.line(x,wy,sx,sy,'ffad78',3);
+  b.line(x-4,wy-1,x+4,wy-1,'f5c985',2);
+}
+function beast(b,s) {
+  const y=-13+sway(s)+Math.round(3*s.wind), p=fire;
+  for(let i=0;i<4;i++)feet(b,s,(i<2?-10:8)+(i%2)*3,-8,i%2?1:-2,p[i%2],i*3);
+  b.oval(-2,y,15,6,p[0]);b.oval(-3,y-2,12,4,p[1]);
+  b.line(-13,y,-20,y-4+sway(s),p[0],3);
+  const x=16+Math.round(5*s.hit), v=y-4;
+  b.line(7,y,x-3,v,p[1],5);b.oval(x,v,7,4,p[0]);
+  b.eye(x+2,v,'ffe5a0',s.blink);
+  b.poly([[x-8,v-3],[x-8,v-11],[x-2,v-5]],p[1]);b.line(x+1,v+3,x+5,v+3,'e6beaa');
+  if(s.wind>.2)b.poly([[x+5,v+2],[x+22,v-5+sway(s)],[x+15,v+4]],'352238');
+}
+function caster(b,s) {
+  const y=-16+sway(s), p=fire;
+  b.poly([[-10,y-7],[7,y-7],[11,y+9],[4,y+12],[-13,y+12]],p[0]);
+  b.poly([[-7,y-7],[-1,y-4],[3,y+11],[-10,y+10]],p[1]);
+  b.poly([[-8,y-8],[-6,y-18],[1,y-21],[9,y-14],[9,y-8],[1,y-6]],p[0]);
+  b.oval(3,y-12,5,4,'d3a695');b.dot(4,y-12,p[0]);b.dot(6,y-12,p[0]);
+  const x=15+Math.round(s.hit*7);
+  b.line(7,y,x,y-4,p[1],4);
+  b.line(x+2,y-16,x+2,-2,'654453',2);
+  b.oval(x+2,y-17,4,4,'ff8560');
+  points(b,x+2,y-12,s,'ffb35e');
+}
+export default [crystalCrab,prismMoth,glassSpider,(b,s)=>eye(b,s,false),livingGeode,(b,s)=>spirit(b,s,'shadow'),
+  ashImp,(b,s)=>eye(b,s,true),armor,(b,s)=>spirit(b,s,'weeping'),
+  beast,caster];

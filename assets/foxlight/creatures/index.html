@@ -24,7 +24,7 @@ footer{padding:10px 14px}
 footer a{font:13px monospace}
 p{color:#afc2bf}
 </style>
-<header><div><small>FOXLIGHT &nbsp; / &nbsp; 36 СУЩЕСТВ</small><h1>Мастерская анимации</h1></div>
+<header><div><small>FOXLIGHT &nbsp; / &nbsp; 42 СУЩЕСТВ</small><h1>Мастерская анимации</h1></div>
 <a href="atlas.json">Метаданные JSON</a></header>
 <nav aria-label="Биом"></nav>
 <div class="tools">
@@ -94,7 +94,8 @@ const atlas={
     "Грибной лес",
     "Пустыня",
     "Морозные вершины",
-    "Кристальные пещеры"
+    "Кристальные пещеры",
+    "Огненные глубины"
   ],
   "creatures": [
     {
@@ -483,6 +484,66 @@ const atlas={
       "overrides": {},
       "moveHeight": 0,
       "attackHeight": 0
+    },
+    {
+      "id": "ash-imp",
+      "name": "Пепельный бес",
+      "tier": 7,
+      "file": "sheets/ash-imp.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "abyss-eye",
+      "name": "Око бездны",
+      "tier": 7,
+      "file": "sheets/abyss-eye.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "cursed-knight",
+      "name": "Проклятый рыцарь",
+      "tier": 7,
+      "file": "sheets/cursed-knight.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "weeping-soul",
+      "name": "Плачущая душа",
+      "tier": 7,
+      "file": "sheets/weeping-soul.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "hell-hound",
+      "name": "Адская гончая",
+      "tier": 7,
+      "file": "sheets/hell-hound.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "ember-keeper",
+      "name": "Хранитель углей",
+      "tier": 7,
+      "file": "sheets/ember-keeper.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
     }
   ]
 };
@@ -493,7 +554,7 @@ let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, index=0, la
 function select(tier){
   $('main').replaceChildren();
   document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===tier-1));
-  document.body.style.setProperty('--sky',['#436452','#31595d','#5b3968','#764433','#374e72','#554c78'][tier-1]);
+  document.body.style.setProperty('--sky',['#436452','#31595d','#5b3968','#764433','#374e72','#554c78','#54252f'][tier-1]);
   actors=atlas.creatures.filter(a=>a.tier===tier).map(a=>{
     const card=document.createElement('article');
     const canvas=document.createElement('canvas');

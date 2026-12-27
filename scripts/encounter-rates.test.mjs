@@ -29,8 +29,8 @@ test('Approved species weights and original and local atlas IDs match the plan',
     assert.equal(Object.values(weights).reduce((a,b)=>a+b,0),100);
   }
   const ids=Object.values(rates).flatMap(row=>Object.keys(row.weights));
-  assert.equal(ids.length,36);
-  assert.equal(new Set(ids).size,36);
+  assert.equal(ids.length,42);
+  assert.equal(new Set(ids).size,42);
   assert.deepEqual(ids.toSorted(),atlas.creatures.map(a=>a.id).toSorted());
   assert.ok(Object.isFrozen(rates));
   for(const row of Object.values(rates)) {

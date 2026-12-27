@@ -47,7 +47,8 @@
     "Грибной лес",
     "Пустыня",
     "Морозные вершины",
-    "Кристальные пещеры"
+    "Кристальные пещеры",
+    "Огненные глубины"
   ],
   "creatures": [
     {
@@ -433,6 +434,66 @@
       "tier": 6,
       "file": "sheets/shadow-spirit.png",
       "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "ash-imp",
+      "name": "Пепельный бес",
+      "tier": 7,
+      "file": "sheets/ash-imp.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "abyss-eye",
+      "name": "Око бездны",
+      "tier": 7,
+      "file": "sheets/abyss-eye.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "cursed-knight",
+      "name": "Проклятый рыцарь",
+      "tier": 7,
+      "file": "sheets/cursed-knight.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "weeping-soul",
+      "name": "Плачущая душа",
+      "tier": 7,
+      "file": "sheets/weeping-soul.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "hell-hound",
+      "name": "Адская гончая",
+      "tier": 7,
+      "file": "sheets/hell-hound.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "ember-keeper",
+      "name": "Хранитель углей",
+      "tier": 7,
+      "file": "sheets/ember-keeper.png",
+      "motion": "ground",
       "overrides": {},
       "moveHeight": 0,
       "attackHeight": 0

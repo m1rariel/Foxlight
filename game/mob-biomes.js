@@ -39,6 +39,31 @@ function walk(g,m,dir,dist,ops) {
   return !ops.move(g,m,dir*dist,0,raised);
 }
 
+function landing(g,x,y) {
+  if(!clear(g,x,y) || !dry(g,x,y))return false;
+  return solid(g,x-width+1,y+1) && solid(g,x+width-1,y+1);
+}
+
+const blinkClearance=22, blinkReach=34, blinkHeight=21;
+const impOffsets=Array.from({length:blinkReach-blinkClearance+1},(_,i)=>blinkClearance+i)
+  .sort((a,b)=>Math.abs(a-28)-Math.abs(b-28));
+
+// Check the locked target, not the hero's position after a dodge.
+function canBlink(g,a,x,y) {
+  return Math.abs(a.targetY-(y-14))<blinkHeight &&
+    Math.abs(a.targetX-x)<=blinkReach && landing(g,x,y) &&
+    mobLineOfSight(g,x,y-14,a.targetX,a.targetY) &&
+    mobLineOfSight(g,x,y-8,a.targetX,a.targetY-1);
+}
+
+function blinkSpot(g,a) {
+  const floors=[a.floor,a.floor-CELL,a.floor+CELL,a.floor+2*CELL];
+  for(const offset of impOffsets) {
+    const x=a.targetX+offset*a.behind;
+    for(const y of floors)if(canBlink(g,a,x,y))return {x,y};
+  }
+}
+
 function fly(g,m,x,y,dt,speed,ops) {
   const a=m.ai;
   const detour=a.obstructed || !mobLineOfSight(g,m.x,sourceY(m),x,y-14);
@@ -52,16 +77,40 @@ function prepare(g,m,s,perception,kind,ops) {
   const a=m.ai,h=g.h;
   const floor=vertical(g,h,h.y+4*CELL,6,32);
   const target={targetX:h.x,targetY:h.y-15,floor:Number.isFinite(floor)?floor:h.y,behind:-(h.face||1)};
+  const blinkAttack=kind==='blinkClaws';
+  const blink=blinkAttack?blinkSpot(g,target):null;
+  if(blinkAttack && !blink)return;
+
   ops.stage(m,'warning');
-  Object.assign(a,target,{kind});
+  Object.assign(a,target,{kind,blink});
   a.dir=m.dir=Math.sign(h.x-m.x)||m.dir||1;
+  if(kind==='pillars') {
+    a.marks=[-25,0,25].flatMap(offset=>{
+      const x=a.targetX+offset;
+      const y=vertical(g,{x,y:a.floor-16},a.floor+32,1,1);
+      return Number.isFinite(y) && dry(g,x,y) &&
+        mobLineOfSight(g,m.x,sourceY(m),x,y-12) ? [{x,y}] : [];
+    });
+  }
   a.windup=s.windup*perception.reaction;
+  a.leaps=0;
   m.didHit=false;
 }
 
 function startAttack(g,m,ops) {
   const a=m.ai;
-  a.duration={drop:Math.max(.46,(a.floor-m.y)/300+.15)}[a.kind]??.28;
+  if(a.kind==='blinkClaws') {
+    const p=a.blink;
+    if(!p || !canBlink(g,a,p.x,p.y) || (Math.abs(p.x-g.h.x)<blinkClearance && Math.abs(p.y-g.h.y)<32)) {
+      ops.finish(m);
+      return;
+    }
+    a.origin={x:m.x,y:m.y};
+    m.x=p.x;m.y=p.y;m.vy=0;
+    a.dir=m.dir=Math.sign(a.targetX-m.x)||m.dir;
+  }
+  a.duration={drop:Math.max(.46,(a.floor-m.y)/300+.15),bounds:1.40,pillars:.32,wave:.44}[a.kind]??.28;
+  if(a.kind==='bounds')m.vy=-111;
   ops.stage(m,'attack');
 }
 
@@ -70,6 +119,15 @@ function attack(g,m,dt,ops) {
   if(a.time+1e-8>=a.duration) {ops.finish(m);return;}
   if(a.kind==='drop') {
     ops.move(g,m,limit(a.targetX-m.x,112*dt),limit(a.floor-m.y,300*dt));
+  } else if(a.kind==='bounds') {
+    if(a.leaps<2 && m.vy>=0 && grounded(g,m)) {
+      a.leaps++;
+      m.vy=-111;
+      m.didHit=false;
+    }
+    const x=m.x+a.dir*156*dt;
+    if(!grounded(g,m) && solid(g,x+a.dir*width,a.startY+1) && dry(g,x,a.startY))
+      ops.move(g,m,x-m.x,0);
   }
 }
 
@@ -136,8 +194,10 @@ export function biomeMobStep(g,m,s,dt,perception,_seen,ops) {
   if(a.camouflaged)return true;
 
 
-  if(active && supported && distance<=s.reach && (s.fly || Math.abs(h.y-m.y)<CELL)) {
-    prepare(g,m,s,perception,s.action,ops);
+  const kind=s.action;
+  if(active && supported && distance<=s.reach && (s.fly || Math.abs(h.y-m.y)<CELL ||
+      ['pillars','blinkClaws'].includes(kind))) {
+    prepare(g,m,s,perception,kind,ops);
     return true;
   }
 
@@ -179,12 +239,16 @@ export function biomeMobContact(g,m,s) {
       return f>=0 && f<=1.05 && Math.hypot(x-(m.x+dx*f),y-(sourceY(m)+dy*f))<=8;
     }
     case 'dust':return distance<=s.reach*Math.min(1,a.time/.24) && (x-m.x)*a.dir>=-5;
+    case 'wave':return Math.abs(distance-64*Math.min(1,a.time/.38))<=9;
+    case 'pillars':return a.marks.some(p=>Math.abs(x-p.x)<=7 && h.y>=p.y-44 && h.y<=p.y+16);
+    case 'bounds':return m.vy>=0 && melee(20);
     case 'drop':return Math.abs(x-m.x)<=17 && Math.abs(h.y-m.y)<=28;
+    case 'blinkClaws':return melee(blinkReach,blinkHeight);
     default:return melee(s.reach);
   }
 }
 
 export const biomeAction = {step:biomeMobStep,contact:biomeMobContact};
 export const biomeOpacity=m=>m.id==='glass-spider' && !m.ai?.lit && !m.warning && !m.attacking && !(m.hurt>0)
-  ? .31 : 1;
+  ? .31 : m.id==='ash-imp' && m.warning && m.ai?.blink && m.ai.time>m.ai.windup*.45 ? 0 : 1;
 export const isBiomeMob=m=>Object.hasOwn(biomeMobStats,m.id);

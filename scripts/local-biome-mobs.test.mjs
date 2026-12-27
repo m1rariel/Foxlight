@@ -12,6 +12,7 @@ import { encounterSites } from '../game/encounter-sites.js';
 import { biomeOpacity } from '../game/mob-biomes.js';
 import { tickMob } from '../game/mob-ai.js';
 import { viewport } from '../game/viewport.js';
+import { renderer } from '../game/render.js';
 import { session } from '../game/session.js';
 
 const spec={size:'small',seed:42,generatorVersion:9};
@@ -39,6 +40,10 @@ function think(g,m,n,dt=STEP) {
     assert.equal(blocked(g,m.x,m.y,12,17),false,m.id);
   }
   return hit;
+}
+function until(g,predicate,n=250,input={}) {
+  for(let i=0;i<n&&!predicate();i++)tick(g,STEP,input);
+  assert.ok(predicate(),'required state not reached');
 }
 function torch(g,on) {
   if(on)addStock(g,'torch',1);
@@ -134,6 +139,105 @@ test('Local species resume combat after losing sight and returning home',()=>{
     assert.ok(fights(),id+' resumed combat');
     assert.equal(m.perception.returning,false,id+' finished returning home');
   }
+});
+
+const depths={
+  'ash-imp':['blinkClaws',580,504,208],
+  'abyss-eye':['beam',600,500,186],
+  'cursed-knight':['sword',543,500,208],
+  'weeping-soul':['wave',554,500,195],
+  'hell-hound':['bounds',553,500,208],
+  'ember-keeper':['pillars',597,500,208],
+};
+
+test('#121: each attack has a tell, hits a stationary hero and can be avoided with movement input',()=>{
+  for(const [id,[kind,x,mx,my]] of Object.entries(depths))for(const evade of [false,true]) {
+    const {g,m,h}=scene(id,'depths',x,mx,flat,208,my);
+    until(g,()=>m.warning);
+    assert.equal(m.ai.kind,kind,id);
+    assert.equal(h.hp,100,id);
+    if(!evade) {
+      for(let i=0;i<260&&!m.didHit;i++)tick(g,STEP);
+      assert.equal(m.didHit,true,id);
+      assert.equal(h.hp,100-20*biomeMobStats[id].damage,id);
+    } else {
+      const duration=m.ai.windup+.40;
+      for(let i=0;i<Math.ceil(duration/STEP);i++) {
+        tick(g,STEP,{right:true,jump:id==='hell-hound' && i>=50&&i<70});
+      }
+      assert.ok(h.x>x+40,id);
+      assert.equal(h.hp,100,id);
+    }
+  }
+});
+
+test('#121: stepping into lava loses HP independently of the attack',()=>{
+  const {g,h}=scene('cursed-knight','depths',520,800);
+  g.slimes=[];
+  for(const x of [560,576,592,608])g.water.cells.set(x+',192',[x,192,'lava']);
+  until(g,()=>h.contactType==='lava',120,{right:true});
+  assert.equal(fluidAt(g,h.x,h.y-6),'lava');
+  assert.equal(h.hp,95);
+  assert.equal(g.enemyShots.length,0);
+});
+
+test('#121: the ash imp waits for a dry landing before telegraphing its blink',()=>{
+  const {g,m,h}=scene('ash-imp','depths',569,620);
+  const addLava=()=>{
+    for(const x of [496,512,528,544])g.water.cells.set(x+',192',[x,192,'lava']);
+  };
+  addLava();
+  for(let i=0;i<600;i++) {
+    tick(g,STEP);
+    assert.equal(m.warning,false);
+    assert.equal(m.attacking,false);
+  }
+  assert.equal(h.hp,100);
+
+  // Recheck safety if the dry landing disappears after the warning.
+  g.water.cells.clear();
+  until(g,()=>m.warning);
+  assert.equal(m.ai.blink.x,541);
+  addLava();
+  until(g,()=>!m.warning);
+  assert.equal(m.attacking,false);
+  assert.equal(m.x,620);
+
+  g.water.cells.clear();
+  until(g,()=>m.didHit);
+  assert.equal(m.x,541);
+  assert.equal(h.hp,80);
+});
+
+test('#121: the imp waits by lava until a dry attack can reach the hero',()=>{
+  const {g,m,h}=scene('ash-imp','depths',570,620);
+  g.water.cells.set('544,192',[544,192,'lava']);
+  for(let i=0;i<960;i++){
+    tick(g,STEP);
+    assert.ok(!m.warning && !m.attacking);
+  }
+  assert.equal(m.x,620);
+  assert.equal(h.hp,100);
+  // At x566 only the last pixel of reach leaves both feet on dry ground.
+  h.x=566;
+  until(g,()=>m.warning);
+  assert.deepEqual(m.ai.blink,{x:532,y:208});
+  until(g,()=>m.didHit);
+  assert.equal(h.hp,80);
+});
+
+test('#121: the imp waits for a target within vertical reach and respects its facing',()=>{
+  const {g,m,h}=scene('ash-imp','depths',570,620);
+  h.face=-1;
+  h.y=180;
+  h.grounded=false;
+  think(g,m,12);
+  assert.equal(m.warning,false);
+  h.y=208;
+  h.grounded=true;
+  think(g,m,1);
+  assert.equal(m.warning,true);
+  assert.deepEqual(m.ai.blink,{x:598,y:208});
 });
 
 test('Local ordinary mobs can be defeated with sword and normal movement inputs',()=>{
