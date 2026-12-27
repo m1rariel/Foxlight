@@ -1,3 +1,5 @@
+import { decorIcon } from './decor-art.js';
+import { furnishings } from './decor.js';
 import { workshopColors, workshopIcons, workshopSites, workshopStations, metalColors } from './workshop-art.js';
 
 // Original static pixel maps. Coordinates in craftIcon describe the icon centre;
@@ -205,6 +207,7 @@ export function recipeSilhouette(b, x, y, item) {
 }
 
 export function craftIcon(b, x, y, item) {
+  if (furnishings.includes(item)) return decorIcon(b,x,y,item);
   const map = icons[item];
   if (!map) return;
   const palette = palettes[item] ?? colors;

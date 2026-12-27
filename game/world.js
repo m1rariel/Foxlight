@@ -1,6 +1,7 @@
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
+import { decorDelta, restoreDecor } from './decor.js';
 import { chestDelta, restoreChests } from './chests.js';
 import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
@@ -281,6 +282,7 @@ export function createGame(save, species, spec) {
     cache: ruin ? {x:ruin.x,y:g.map.ground(ruin.x)} : null,
   };
   g.workshopSites = workshopSites(g.map,g.mapSpec,g.used ? save?.workshopTimers : null);
+  restoreDecor(g,g.used ? save : null);
   resetSelection(g);
   for (const m of g.slimes) settleSlime(g, m);
   return g;
@@ -288,21 +290,54 @@ export function createGame(save, species, spec) {
 function savedDrop({x,y,coin,spark}) {
   return {x,y,...(coin === false && {coin:false}),...(spark === true && {spark:true})};
 }
+function landing(g,d) {
+  const x=d.x+(d.item==='bed'?CELL:CELL/2), y=d.y+CELL;
+  if (blocked(g,x,y) || vertical(g,{x,y},y)!==y) return null;
+  return {x,y};
+}
+
+export function furnishingInRange(g,source) {
+  return g.decor.includes(source) && g.respawn<=0 && !g.noclip && g.h.hp>0 &&
+    Math.hypot(source.x+CELL/2-g.h.x,source.y+CELL/2-g.h.y+CELL)<=3*CELL;
+}
+
+export function useFurnishing(g,source,destination) {
+  if (!furnishingInRange(g,source)) return false;
+  if (source.item==='bed') {
+    if (!landing(g,source)) return false;
+    g.bed=source;
+    tell(g,'Место возрождения · Кровать');
+    return true;
+  }
+  if (source.item!=='teleporter' || destination===source || !g.decor.includes(destination) ||
+      destination.item!=='teleporter') return false;
+  const point=landing(g,destination);
+  if (!point) return false;
+  Object.assign(g.h,point,{vx:0,vy:0,grounded:true,dash:0,wall:0,leap:null,highJump:false,
+    queue:0,action:null,buffer:0,coyote:0,knock:0});
+  g.cam=limit(point.x-W/2,g.map.west,g.map.east-W);
+  g.camY=cameraDepth(g,point.y);
+  fx(g,'poof',point.x,point.y);
+  return true;
+}
+
 export function snapshot(g) {
   const { h } = g;
   const inventory = inventoryDelta(g);
+  const spawn = h.hp<=0 && g.bed ? landing(g,g.bed) : null;
   return {
     ...(g.mapSpec ? { version: 2, mapSpec: { ...g.mapSpec } } : { version: 1 }),
     species: h.species,
     ...(h.species==='cat' ? {lives:g.lives} : {}),
     clock: g.clock,
-    x: h.hp > 0 ? (g.noclip?.x ?? h.x) : SPAWN,
-    y: h.hp > 0 ? (g.noclip?.y ?? h.y) : ground(SPAWN),
+    x: h.hp > 0 ? (g.noclip?.x ?? h.x) : (spawn?.x ?? SPAWN),
+    y: h.hp > 0 ? (g.noclip?.y ?? h.y) : (spawn?.y ?? ground(SPAWN)),
     grid: serializeGrid(g.grid),
     dirt: g.dirt,
     ...(g.workbenchKits && {workbenchKits:g.workbenchKits}),
     ...(g.workbenches.length && {workbenches:g.workbenches.map(w=>({...w}))}),
     ...chestDelta(g),
+    ...decorDelta(g),
     ...recipeDelta(g),
     ...workshopDelta(g),
     ...(g.stations.length && {stations:g.stations.map(s=>({...s}))}),
@@ -1018,8 +1053,10 @@ export function tick(g, dt, input = {}) {
     if (g.respawn <= 0) {
       Object.assign(g.h, makeHero(g.h.species), { inv: 2 });
       resetSelection(g);
-      settleHero(g);
-      g.cam = 0;
+      const spawn=g.bed && landing(g,g.bed);
+      if (spawn) g.h.x=spawn.x;
+      settleHero(g,spawn?.y);
+      g.cam = spawn ? limit(spawn.x-W/2,g.map.west,g.map.east-W) : 0;
       g.camY = cameraDepth(g, g.h.y);
       fx(g, 'poof', g.h.x, g.h.y);
       sound(g, 'eat');

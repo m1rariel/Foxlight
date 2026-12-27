@@ -12,6 +12,7 @@ const hints = {
   R035: 'Выплавь железный слиток',
   R150: 'Плотник у дома ждёт верстак',
   R153: 'Обыщи руины в пустыне',
+  R163: 'Изучи алтарь в пещерах',
   R157: 'Изучи огонь зажжённого маяка',
 };
 for (const {id,inputs} of workshopRecipes) {
@@ -44,6 +45,7 @@ export function restoreRecipes(g, save) {
     for (const id of save.knownRecipes) if (typeof id === 'string') learnRecipe(g, id, false);
   if (Array.isArray(save?.newRecipes))
     for (const id of save.newRecipes) if (g.knownRecipes.has(id)) g.newRecipes.add(id);
+  if (g.knownRecipes.has('R010')) learnRecipe(g,'R163',false);
   // Pre-discovery worlds may have already moved every ingredient into storage.
   for (const cell of g.pack.cells) if (cell) discoverMaterial(g, cell.item, false);
   for (const chest of g.chests)

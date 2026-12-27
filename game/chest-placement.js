@@ -1,6 +1,7 @@
 import { isStationKit } from './workshop.js';
 import { removeStock, stockCount } from './inventory.js';
 import { CHEST_SIZE, nearbyChests } from './chests.js';
+import { decorAt } from './decor.js';
 import { CELL } from './grid.js';
 import { blocked, solid } from './terrain.js';
 import { BEACON, ground } from './valley.js';
@@ -22,7 +23,7 @@ function spaceFree(g, x, y) {
   objects.push(...g.workbenches, ...g.stations, ...g.workshopSites, g.recipeSites.carpenter);
   if (g.recipeSites.cache && !g.knownRecipes.has('R153')) objects.push(g.recipeSites.cache);
   return !(x - CELL / 2 < g.map.west || x + CELL / 2 > g.map.east || y - CELL < g.map.top || y >= g.map.bottom ||
-        blocked(g,x,y,CELL / 2,CELL) || !solid(g,x-CELL / 2,y) || !solid(g,x+CELL / 2-1,y) ||
+        decorAt(g,x,y-CELL) || blocked(g,x,y,CELL / 2,CELL) || !solid(g,x-CELL / 2,y) || !solid(g,x+CELL / 2-1,y) ||
         overlaps(x,y,h.x,h.y,6,32) || chests.some(c=>overlaps(x,y,c.x,c.y)) ||
         objects.some(o=>overlaps(x,y,o.x,o.y)));
 }

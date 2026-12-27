@@ -4,6 +4,7 @@ import { slimePose } from './slime-motion.js';
 import { chestTarget } from './chest-placement.js';
 import { paintDiscoveries } from './discovery-art.js';
 import { drawSenses } from './sense-art.js';
+import { drawDecor } from './decor-art.js';
 import { drawTerrain, drawTarget } from './grid-art.js';
 import { blockTarget, vertical } from './terrain.js';
 import { Screen, W, H, abs, min, max, round, mod, sin, cos, limit, random } from './art.js';
@@ -58,6 +59,7 @@ export function renderer() {
     land(b, t, cam, !!g.mapSpec);
     paintObjects(b, g, cam);
     drawTerrain(b, g, cam);
+    drawDecor(b, g, cam);
     paintDiscoveries(b, g, cam);
     for (const bench of g.workbenches) {
       const x = round(bench.x - cam), y = round(bench.y);

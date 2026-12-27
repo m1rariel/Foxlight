@@ -1,4 +1,5 @@
 import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
+import { decorAt, decorTarget, editDecor } from './decor.js';
 import { noteMining } from './professions.js';
 import { CELL, hasFrontEdit, hasPlacedWall, materialAt, mine, place } from './grid.js';
 import { ground, WEST, EAST } from './valley.js';
@@ -103,9 +104,14 @@ export function blockTarget(g, request) {
       (request.place ? !current && stockCount(g, material) > 0 : !refund || stockRoom(g, material) > 0);
     return { x, y, material, layer, place: !!request.place, refund, ok };
   }
+  const decor = decorTarget(g,x,y,request);
+  if (decor) {
+    decor.ok &&= clearPath(g,x,y);
+    return decor;
+  }
   // Keep placed furniture and its supporting block intact.
   const occupies = c => c.x >= x && c.x < x + CELL && c.y === (request.place ? y + CELL : y);
-  const occupied = g.chests?.some(occupies) || g.workbenches?.some(occupies) || g.stations?.some(occupies);
+  const occupied = (request.place && decorAt(g,x,y)) || g.chests?.some(occupies) || g.workbenches?.some(occupies) || g.stations?.some(occupies);
   const ok = known && !occupied && (request.place
     ? !current && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
     : stockRoom(g, material) > 0 && clearPath(g, x, y));
@@ -115,6 +121,7 @@ export function blockTarget(g, request) {
 export function editBlock(g, request) {
   const target = blockTarget(g, request);
   if (!target?.ok) return null;
+  if (target.decor) return editDecor(g,target);
   const { x, y, material, layer = 'front' } = target;
   const naturalRock = layer === 'front' && !target.place && material !== 'dirt' && !hasFrontEdit(g.grid, x, y);
   const result = target.place
