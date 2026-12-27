@@ -32,6 +32,7 @@ import { armorDamage } from './jungle-armor.js';
 import { tickShots } from './jungle-shots.js';
 import { villageTradeTargets } from './village-trade.js';
 import { restoreBlueprint, blueprintDelta } from './blueprint.js';
+import { restoreCircuit, circuitDelta, circuitPrompt, useCircuit, tickCircuit, wiredDoor } from './circuit.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { forestDamage } from './valley-forest.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
@@ -383,6 +384,7 @@ export function createGame(save, species, spec, rules) {
   loadCaveLife(g,g.used ? save : null);
   restoreScribe(g,g.used ? save : null);
   restoreBlueprint(g,g.used ? save : null);
+  restoreCircuit(g,g.used ? save : null);
   resetSelection(g);
   g.fires = fires;
   loadMaterials(g,save?.placedWood);
@@ -456,6 +458,7 @@ export function snapshot(g) {
     ...decorDelta(g),
     ...saveFox(g),
     ...blueprintDelta(g),
+    ...circuitDelta(g),
     ...scribeDelta(g),
     ...recipeDelta(g),
     ...(g.modelLadder && {modelLadder:true}),
@@ -541,7 +544,10 @@ export function promptFor(g, tool = -1) {
     candidate('workshop',site.x,site.y,18,site,rock?1:3);
   }
   if (tool === -1) {
-    const door = nearbyDoor(g);
+    const control = circuitPrompt(g);
+    if (control) return control;
+    const nearby = nearbyDoor(g);
+    const door = wiredDoor(g,nearby) ? null : nearby;
     if (door && (h.face === sign(door.x+CELL/2-h.x) || abs(door.x+CELL/2-h.x) <= 14)) {
       const type = door.open ? 'closeDoor' : 'openDoor';
       return { type, x:door.x+CELL/2, y:door.y+CELL, entity:door, slot:3, label:names[type] };
@@ -879,8 +885,12 @@ function interact(g, h, a) {
   const { type, x, y, entity: n } = target;
   if (abs(h.x - x) > 46 || abs(y - h.y) > 39) return;
   switch (type) {
+    case 'circuit':
+      if (useCircuit(g,n)) sound(g,'click');
+      return;
     case 'openDoor':
     case 'closeDoor':
+      if (wiredDoor(g,n)) return;
       if (toggleDoor(g,n)) sound(g,'click');
       else tell(g,'Освободи проход');
       return;
@@ -1725,5 +1735,6 @@ export function tick(g, dt, input = {}) {
   // A long fall must not outrun the camera.
   g.camY = limit(g.camY + (depth - g.camY) * follow,
     limit(g.h.y - 214, g.map.top, g.map.bottom - H), min(g.map.bottom - H, g.h.y - 32));
+  tickCircuit(g,dt);
   tickEncounters(g,dt,night);
 }

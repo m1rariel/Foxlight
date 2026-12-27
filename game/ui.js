@@ -2,6 +2,7 @@ import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
 import { drawGrimoire } from './grimoire.js';
 import { paintVillageTrade } from './village-trade-art.js';
 import { paintBlueprint } from './blueprint-art.js';
+import { paintCircuit } from './circuit.js';
 import { calendar } from './calendar.js';
 import { combatRows } from './combat-options.js';
 import { drawConditions } from './condition-art.js';
@@ -408,7 +409,7 @@ function book(b, app, g) {
       ...(g.h.species==='rabbit' ? [['R','Подкоп  ·  S при посадке для удара']] : []),
       ['S + X / F', 'Удар вниз / добивание до 20%'],
       ['F', 'Ур. 5 · 1 с на контратаку'],
-      ['M / ESC', 'Звук / Пауза'],
+      ['M ESC - =', 'Звук · Пауза · Чертёж · Проводка'],
     ];
     lines.forEach(([a, d], i) => {
       text(b, a, x0 + 116, y0 + 65 + i * 8, amber);
@@ -652,6 +653,7 @@ export function hud(b, g, cam, app) {
   if (app.difficultyOpen && ['create','worlds'].includes(app.mode)) return drawDifficulty(b,app,button,panel);
   if (app.mode === 'grimoire') return drawGrimoire(b,g,app);
   if (app.mode==='blueprint') return paintBlueprint(b,g,app);
+  if (app.mode==='circuit') return paintCircuit(b,g,app);
   if (app.mode==='village-trade') return paintVillageTrade(b,g,app,panel,button);
   if (app.mode === 'decor') return decorPanel(b,g,app);
   if (app.mode === 'combat') return combatMenu(b, app);
