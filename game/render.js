@@ -1,3 +1,5 @@
+import { drawRareSky, drawRareShards, drawRareForeground } from './rare-event-art.js';
+import { rareEventAt, underOpenSky } from './rare-event.js';
 import { drawFang } from './fang-art.js';
 import { paintAbandonedWorkshop } from './abandoned-workshop.js';
 import { paintScribe } from './scribe-ruins.js';
@@ -186,10 +188,13 @@ export function renderer() {
       dayNight = dark(g),
       night = dayNight + (1 - dayNight) * magicNight;
     app.cam = cam;
-    sky(b, cam, t, night, !!g.map.biomeAt);
+    const worldEvent=rareEventAt(g)?.id;
+    const replacedOrb=(worldEvent==='eclipse' || worldEvent==='bloodMoon') && underOpenSky(g);
+    sky(b, cam, t, night, !!g.map.biomeAt,!replacedOrb);
     paintGrove(b,g,cam);
     land(b, t, cam, !!g.mapSpec);
     drawWeather(b,g,cam);
+    drawRareSky(b,g,cam);
     paintObjects(b, g, cam);
     drawTerrain(b, g, cam);
     for (const f of g.finishes.values()) {
@@ -242,6 +247,7 @@ export function renderer() {
     if(g.spikes) drawSpikes(b,g,cam);
     drawAwakening(b, cam, age);
     paintRunes(b, g, cam, age);
+    drawRareShards(b,g,cam);
     for (const drop of g.coinDrops) {
       const x = round(drop.x - cam), y = round(drop.y) - 5;
       if (x < -7 || x >= width + 7) continue;
@@ -431,6 +437,7 @@ export function renderer() {
       }
     }
     drawAfflictions(b,h,x,y,t);
+    drawRareForeground(b,g,cam);
     drawBreath(b,g,x,y);
     b.offsetY = 0;
     if(options.edges)drawDamageEdges(b,g);

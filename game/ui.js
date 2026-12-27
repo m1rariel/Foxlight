@@ -1,3 +1,4 @@
+import { drawBeaconMenu } from './rare-event-beacon.js';
 import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
 import { drawGrimoire } from './grimoire.js';
 import { paintVillageTrade } from './village-trade-art.js';
@@ -652,6 +653,7 @@ export function hud(b, g, cam, app) {
   if (app.difficultyOpen && ['create','worlds'].includes(app.mode)) return drawDifficulty(b,app,button,panel);
   if (app.mode === 'grimoire') return drawGrimoire(b,g,app);
   if (app.mode==='blueprint') return paintBlueprint(b,g,app);
+  if (app.mode==='beacon') return drawBeaconMenu(b,app,g,button,panel);
   if (app.mode==='village-trade') return paintVillageTrade(b,g,app,panel,button);
   if (app.mode === 'decor') return decorPanel(b,g,app);
   if (app.mode === 'combat') return combatMenu(b, app);
