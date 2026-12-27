@@ -1,4 +1,5 @@
 import { durability } from './bow.js';
+import { rarityFor } from './rarity.js';
 import { stationNames, workshopRecipes } from './workshop.js';
 import { nearbyChests } from './chests.js';
 import { insert, materials, stockCount, withdraw } from './stock.js';
@@ -41,6 +42,13 @@ const amountAt = (source, slot) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
+function craftable(part) {
+  if (part.flags?.noCraft) return false;
+  if (part.rarity === undefined) return true;
+  const rarity = rarityFor(part.rarity);
+  return !!rarity && !rarity.flags.noCraft;
+}
+
 function validRecipe(recipe, product) {
   return (
     recipe !== null &&
@@ -54,10 +62,11 @@ function validRecipe(recipe, product) {
       (product ? materials.includes(input.item) : slotOf(input.item) !== undefined) && validAmount(input.count)) &&
     recipe.output !== null &&
     typeof recipe.output === 'object' &&
+    craftable(recipe.output) &&
     (product ? recipe.output.item === product : slotOf(recipe.output.item) !== undefined) &&
     validAmount(recipe.output.count) &&
     (recipe.returns === undefined || (Array.isArray(recipe.returns) && recipe.returns.every(part =>
-      part !== null && typeof part === 'object' &&
+      part !== null && typeof part === 'object' && craftable(part) &&
       (product ? materials.includes(part.item) : slotOf(part.item) !== undefined) && validAmount(part.count))))
   );
 }
