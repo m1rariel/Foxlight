@@ -66,8 +66,17 @@ for(const spec of [undefined,{seed:147,size:'small',generatorVersion:7}]) {
     assert.equal(useFurnishing(g,a,b),false);
     g.h.x=248;
     assert.equal(useFurnishing(g,a,a),false);
+    g.water ??= {cells:new Map()};
+    for (const top of [176,192]) {
+      g.water.cells.set('288,'+top,[288,top,'lava']);
+      assert.equal(useFurnishing(g,a,b),false);
+      assert.equal(g.h.x,248);
+      g.water.cells.delete('288,'+top);
+    }
+    g.drop=.2;
     assert.ok(useFurnishing(g,a,b));
     assert.equal(g.h.x,296);
+    assert.equal(g.drop,0);
     assert.ok(useFurnishing(g,b,a));
     assert.equal(g.h.x,248);
     assert.ok(place(g.grid,288,176,'stone','front',g.map.baseAt).ok);

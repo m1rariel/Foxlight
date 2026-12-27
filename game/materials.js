@@ -1,3 +1,4 @@
+import { woodSpecies } from './backpack.js';
 import { CELL, materialAt, mine, place } from './grid.js';
 import { filled, fluidLimit, loadWater } from './water.js';
 import { decorAt } from './decor.js';
@@ -17,16 +18,19 @@ export function wakeMaterial(g,x,y) {
   const item=at(g,x,y);
   if (buildingMaterials.includes(item)) active.set(id,{x,y});
   else active.delete(id);
-  if (item!=='wood') burning.delete(id);
+  if (item!=='wood') {burning.delete(id);g.materials.wood.delete(id);}
   if (loose(at(g,x,y-CELL))) active.set(key(x,y-CELL),{x,y:y-CELL});
 }
 
-export function loadMaterials(g) {
-  g.materials={active:new Map(),burning:new Map(),elapsed:0};
+export function loadMaterials(g,saved) {
+  g.materials={wood:new Map(),active:new Map(),burning:new Map(),elapsed:0};
   for (const chunk of Object.values(g.grid.chunks)) {
     for (const [id,delta] of Object.entries(chunk)) {
       if (delta.front===undefined) continue;
       const [cx,cy]=id.split(',').map(Number);
+      const k=key(cx*CELL,cy*CELL);
+      const species=woodSpecies({item:'wood',species:saved?.[k]});
+      if(delta.front==='wood' && species)g.materials.wood.set(k,species);
       wakeMaterial(g,cx*CELL,cy*CELL);
     }
   }

@@ -1,11 +1,11 @@
-import { MAX_STACK } from './backpack.js';
+import { MAX_STACK, woodSpecies } from './backpack.js';
 import { materials, syncInventory } from './inventory.js';
 
 // Only the UI reserves units. A save always contains exactly one copy in storage.
 function transfer(g, source, from, target, to, count) {
   const stack = source[from], other = target[to];
   if (!stack || (target !== g.pack.cells && !materials.includes(stack.item))) return 0;
-  if (other && (other.item !== stack.item || other.instanceId || stack.instanceId ||
+  if (other && (other.item !== stack.item || woodSpecies(other) !== woodSpecies(stack) || other.instanceId || stack.instanceId ||
       !!other.favorite !== !!stack.favorite)) return 0;
   const amount = Math.min(count, stack.count, MAX_STACK - (other?.count ?? 0));
   if (!amount) return 0;

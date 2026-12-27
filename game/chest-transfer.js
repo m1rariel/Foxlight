@@ -1,5 +1,5 @@
 import { workshopCategories } from './workshop.js';
-import { MAX_STACK } from './backpack.js';
+import { MAX_STACK, woodSpecies } from './backpack.js';
 import { addStock, inventoryView, materials, removeStock, syncInventory } from './inventory.js';
 import { CHEST_SIZE, nearbyChests, validChestStack } from './chests.js';
 
@@ -8,30 +8,30 @@ function validChest(chest) {
     chest.slots.every(cell => cell === null || validChestStack(cell));
 }
 
-function room(chests, item, protect) {
+function room(chests, item, protect, species) {
   let capacity = 0;
   for (const chest of chests) {
     for (const cell of chest.slots) {
       if (protect && cell?.favorite) continue;
       if (cell === null) capacity += MAX_STACK;
-      else if (cell?.item === item) capacity += MAX_STACK - cell.count;
+      else if (cell?.item === item && woodSpecies(cell) === species) capacity += MAX_STACK - cell.count;
     }
   }
   return capacity;
 }
 
-function fill(chests, item, amount, protect) {
+function fill(chests, item, amount, protect, species) {
   // Complete every existing stack before allocating any new stack.
   for (const empty of [false, true]) {
     for (const chest of chests) {
       for (let i = 0; i < chest.slots.length && amount > 0; i++) {
         const cell = chest.slots[i];
         if (protect && cell?.favorite) continue;
-        if (empty ? cell !== null : cell?.item !== item) continue;
+        if (empty ? cell !== null : cell?.item !== item || woodSpecies(cell) !== species) continue;
         const n = Math.min(amount, MAX_STACK - (cell?.count ?? 0));
         if (!n) continue;
         if (cell) cell.count += n;
-        else chest.slots[i] = { item, count: n };
+        else chest.slots[i] = { item, count: n, ...(species && {species}) };
         amount -= n;
       }
     }
@@ -39,10 +39,11 @@ function fill(chests, item, amount, protect) {
 }
 
 function store(g, chests, item, amount, slot, protect = false) {
-  const capacity = room(chests, item, protect);
+  const species = woodSpecies(g.pack?.cells[slot]);
+  const capacity = room(chests, item, protect, species);
   if (!capacity) return 0;
   const moved = removeStock(g, item, Math.min(amount, capacity), slot);
-  fill(chests, item, moved, protect);
+  fill(chests, item, moved, protect, species);
   return moved;
 }
 
@@ -59,7 +60,7 @@ export function take(g, chest, slot, one = false) {
   const cell = chest.slots[slot];
   if (!cell) return 0;
   if (!g.pack) syncInventory(g);
-  const moved = addStock(g, cell.item, one ? 1 : cell.count);
+  const moved = addStock(g, cell.item, one ? 1 : cell.count, woodSpecies(cell));
   cell.count -= moved;
   if (!cell.count) chest.slots[slot] = null;
   return moved;

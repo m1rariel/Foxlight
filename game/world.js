@@ -4,11 +4,14 @@ import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.
 import { mobStats, tickMob } from './mob-ai.js';
 import { healMobOutOfCombat, mobLineOfSight, mobProtected, updateMobPerception } from './mob-perception.js';
 import { checkProgress, dropAhead } from './mob-navigation.js';
+import { abandonedWorkshop } from './abandoned-workshop.js';
+import { visitVillage, villageTargets, modelComplete } from './village.js';
+import { minutesAt } from './calendar.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
 import { decorDelta, restoreDecor } from './decor.js';
-import { contactFluid, fluidAt, flow, loadWater, wet } from './water.js';
+import { contactFluid, filled, fluidAt, flow, loadWater, wet } from './water.js';
 import { cloudFloor } from './flora.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
 import { tickPumps } from './plumbing.js';
@@ -17,12 +20,13 @@ import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
 import { restoreGear } from './gear.js';
 import { MAX_STACK, MAX_SLOTS } from './backpack.js';
-import { itemName, stockRoom, canAddStock, addStock, removeStock, readableInventory, restoreInventory, inventoryDelta, resetSelection } from './inventory.js';
+import { onDisplay, itemName, stockRoom, canAddStock, addStock, removeStock, readableInventory, restoreInventory, inventoryDelta, resetSelection } from './inventory.js';
 import { extraTrees } from './trees.js';
 import { remainingLives, attackPower, burrow, quake } from './abilities.js';
 import { generateMap } from './generator.js';
 import { createGrid, restore as restoreGrid, serialize as serializeGrid, CELL } from './grid.js';
-import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked } from './terrain.js';
+import { nearbyDoor, toggleDoor } from './house.js';
+import { valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked, walkGround, ladderAtHero } from './terrain.js';
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
 import { SPAWN, BEACON, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
@@ -62,6 +66,7 @@ export const awakeningDuration = 5;
 const sparkLife = 0.8;
 const sparkCost = 1;
 const names = {
+  openDoor:'E · Открыть дверь', closeDoor:'E · Закрыть дверь',
   tree: 'Рубить',
   ore: 'Добывать',
   home: 'Отдохнуть',
@@ -114,6 +119,7 @@ function makeHero(species) {
     vx: 0,
     vy: 0,
     grounded: true,
+    climbing: false,
     stride: 0,
     action: null,
     land: 0,
@@ -293,14 +299,18 @@ export function createGame(save, species, spec) {
   restoreRecipes(g, g.used ? save : null);
   const ruin = g.map.biomeAt && landmarks(g.map,g.mapSpec.seed).ruins[0];
   g.recipeSites = {
+    dyer: {x:-250,y:ground(-250)},
+    villager: {x:-184,y:ground(-184)},
     carpenter: {x:144,y:ground(144)},
     cache: ruin ? {x:ruin.x,y:g.map.ground(ruin.x)} : null,
   };
   g.workshopSites = workshopSites(g.map,g.mapSpec,g.used ? save?.workshopTimers : null);
+  g.recipeSites.abandoned = abandonedWorkshop(g);
+  g.modelLadder = !!(g.recipeSites.abandoned && g.used && save.modelLadder===true && !modelComplete(g));
   restoreDecor(g,g.used ? save : null);
   loadWater(g, g.used ? save : null);
   g.fires = fires;
-  loadMaterials(g);
+  loadMaterials(g,save?.placedWood);
   resetSelection(g);
   g.fires = fires;
   startEncounters(g, save);
@@ -312,7 +322,8 @@ function savedDrop({x,y,coin,spark}) {
 }
 function landing(g,d) {
   const x=d.x+(d.item==='bed'?CELL:CELL/2), y=d.y+CELL;
-  if (blocked(g,x,y) || vertical(g,{x,y},y)!==y) return null;
+  if (blocked(g,x,y) || filled(g,x,y-1) || filled(g,x,y-CELL-1) ||
+      vertical(g,{x,y},y)!==y) return null;
   return {x,y};
 }
 
@@ -333,8 +344,9 @@ export function useFurnishing(g,source,destination) {
       destination.item!=='teleporter') return false;
   const point=landing(g,destination);
   if (!point) return false;
-  Object.assign(g.h,point,{vx:0,vy:0,grounded:true,dash:0,wall:0,leap:null,highJump:false,
+  Object.assign(g.h,point,{vx:0,vy:0,grounded:true,climbing:false,dash:0,wall:0,leap:null,highJump:false,
     queue:0,action:null,buffer:0,coyote:0,knock:0});
+  g.drop=0;
   g.cam=limit(point.x-W/2,g.map.west,g.map.east-W);
   g.camY=cameraDepth(g,point.y);
   fx(g,'poof',point.x,point.y);
@@ -350,6 +362,7 @@ export function snapshot(g) {
     species: h.species,
     ...(h.species==='cat' ? {lives:g.lives} : {}),
     clock: g.clock,
+    ...(g.materials.wood.size && {placedWood:Object.fromEntries(g.materials.wood)}),
     ...(g.water && {water:Array.from(g.water.cells.values(), p=>[...p])}),
     x: h.hp > 0 ? (g.noclip?.x ?? h.x) : (spawn?.x ?? SPAWN),
     y: h.hp > 0 ? (g.noclip?.y ?? h.y) : (spawn?.y ?? ground(SPAWN)),
@@ -360,6 +373,7 @@ export function snapshot(g) {
     ...chestDelta(g),
     ...decorDelta(g),
     ...recipeDelta(g),
+    ...(g.modelLadder && {modelLadder:true}),
     ...workshopDelta(g),
     ...(g.stations.length && {stations:g.stations.map(s=>({...s}))}),
     ...(g.chestKits && {chestKits:g.chestKits}),
@@ -393,7 +407,7 @@ export const ready = (g) =>
     const count = itemCount(g.bag, id);
     return Number.isFinite(count) && count >= 1;
   });
-export const time = (g) => 17 * 60 + 20 + g.clock * 5;
+export const time = (g) => minutesAt(g.clock);
 export const dark = (g) => {
   const m = mod(time(g), 1440);
   return m < 500 ? limit((500 - m) / 155) : limit((m - 1100) / 165);
@@ -404,10 +418,11 @@ export function promptFor(g, tool = -1) {
     dist = 1000;
   function candidate(type, x, y, range, entity, slot) {
     if (tool !== -1 && slot !== tool) return;
+    if ((slot===1 && onDisplay(g,'pickaxe')) || (slot===2 && onDisplay(g,'axe'))) return;
     const d = abs(x - h.x);
     if (d > range || abs(y - h.y) > 30 || dist <= d) return;
     dist = d;
-    best = { type, x, y, entity, slot, label: type === 'workshop' ? entity.label : names[type] };
+    best = { type, x, y, entity, slot, label: names[type] ?? entity?.label };
   }
   for (const n of g.nodes) if (n.respawn <= 0) candidate(n.kind, n.x, n.y, 39, n, n.kind === 'ore' ? 1 : 2);
   for (let i = 0; i < 3; i++) {
@@ -421,12 +436,19 @@ export function promptFor(g, tool = -1) {
     candidate('workshop',site.x,site.y,18,site,rock?1:3);
   }
   if (tool === -1) {
+    const door = nearbyDoor(g);
+    if (door && (h.face === sign(door.x+CELL/2-h.x) || abs(door.x+CELL/2-h.x) <= 14)) {
+      const type = door.open ? 'closeDoor' : 'openDoor';
+      return {type,x:door.x+CELL/2,y:door.y+CELL,entity:door,slot:3,label:names[type]};
+    }
+    if (door) candidate(door.open ? 'closeDoor' : 'openDoor',door.x+CELL/2,door.y+CELL,24,door,3);
     if (!g.lit || !g.knowsSpark)
       candidate(g.lit ? 'learnSpark' : 'beacon', BEACON, ground(BEACON), 38, null, 3);
     else if (!g.knownRecipes.has('R157'))
       candidate('studyFire', BEACON, ground(BEACON), 38, null, 3);
     const { carpenter, cache } = g.recipeSites;
     if (cache && !g.knownRecipes.has('R153')) candidate('blueprint',cache.x,cache.y,24,null,3);
+    villageTargets(g,candidate);
     candidate('carpenter',carpenter.x,carpenter.y,19,null,3);
     candidate('home', 109, ground(109), 23, null, 4);
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
@@ -461,8 +483,8 @@ function chips(g, x, y, colors, n = 6, speed = 66) {
 function number(g, x, y, str, col = 'fff2a1') {
   g.texts.push({ x, y, str, col, life: 0.84 });
 }
-function gain(g, id, x, y) {
-  if (!addStock(g, id, 1)) {
+function gain(g, id, x, y, species) {
+  if (!addStock(g, id, 1, species)) {
     tell(g, 'В рюкзаке нет места');
     return;
   }
@@ -618,12 +640,18 @@ function interact(g, h, a) {
   const { type, x, y, entity: n } = target;
   if (abs(h.x - x) > 46 || abs(y - h.y) > 39) return;
   switch (type) {
+    case 'openDoor':
+    case 'closeDoor':
+      if (toggleDoor(g,n)) sound(g,'click');
+      else tell(g,'Освободи проход');
+      return;
     case 'tree':
     case 'ore': {
       const woody = type === 'tree';
       if (n.respawn > 0) return;
       const item = woody ? 'wood' : 'stone';
-      if (n.hp === 1 && !stockRoom(g, item)) {
+      const species = woody ? n.style ?? 'valley' : undefined;
+      if (n.hp === 1 && !stockRoom(g, item, species)) {
         tell(g, 'В рюкзаке нет места');
         break;
       }
@@ -635,7 +663,7 @@ function interact(g, h, a) {
       fx(g, 'chip', x, y + 4, h.face);
       chips(g, x, y - 12, woody ? ['d96f35', 'ffc870', '90c636'] : ['6adcf1', 'adbbca', 'fffddc'], 11);
       if (!n.hp) {
-        if (gain(g, item, x, y)) {
+        if (gain(g, item, x, y, species)) {
           if (woody) noteWoodcut(g.professions);
           else noteMining(g.professions);
         }
@@ -676,6 +704,14 @@ function interact(g, h, a) {
     case 'blueprint':
       if (learnRecipe(g,'R153')) tell(g,'Чертёж изучен · Мощение');
       break;
+    case 'waypost':
+    case 'dyeBush':
+    case 'modelLadder':
+    case 'abandoned':
+    case 'dyer':
+    case 'villager':
+      if (abs(h.x-x)<=22 && abs(h.y-y)<=12 && !blocked(g,x,y,4,12)) tell(g,visitVillage(g,type),3);
+      break;
     case 'carpenter':
       if (!g.workbenches.length) tell(g,'Плотник · Поставь верстак и вернись',3);
       else if (learnRecipe(g,'R150')) tell(g,'Плотник научил делать забор',3);
@@ -713,6 +749,7 @@ function begin(g, input) {
     dash(g, h);
     return;
   }
+  if (input.block && h.tool===1 && onDisplay(g,'pickaxe')) { h.queue=0; return; }
   if (input.block && h.tool === 1) {
     h.queue = 0;
     h.face = sign(input.block.x - h.x) || h.face;
@@ -730,6 +767,7 @@ function begin(g, input) {
     active = target.slot;
     if (abs(target.x - h.x) > 2) h.face = sign(target.x - h.x);
   } else if (input.aim != null) h.face = sign(input.aim - h.x) || h.face;
+  if (active<=2 && onDisplay(g,['sword','pickaxe','axe'][active])) { h.queue=0; return; }
   h.action = { t: 0, tool: active, target, face: h.face, power:active===0 ? attackPower(h) : 1 };
   h.queue = 0;
 }
@@ -792,7 +830,16 @@ function tickPlayer(g, dt, input) {
     if (h.dash === 0) h.vx = limit(h.vx, -140, 140);
   }
   const swimming = wet(g,h.x,h.y-6);
-  if (input.jump) h.buffer = 0.14;
+  const climbDirection = +!!input.down - +!!input.up;
+  const onLadder = ladderAtHero(g,h,!!input.down || h.climbing);
+  if (!onLadder) h.climbing = false;
+  if (onLadder && climbDirection && !h.dash && h.hurt < .16) h.climbing = true;
+  if (input.jump && !(input.up && onLadder)) {
+    if (h.climbing) h.coyote = .09;
+    h.buffer = .14;
+    h.climbing = false;
+  }
+  if (h.climbing) { h.buffer = 0; h.coyote = 0; }
   if (h.grounded) h.coyote = 0.09;
   h.coyote = max(0, h.coyote - dt);
   const wall = h.wall && !h.grounded && horizontal(g,h,h.x+h.wall)!==h.x+h.wall ? h.wall : 0;
@@ -843,7 +890,7 @@ function tickPlayer(g, dt, input) {
   }
   let nx = limit(h.x + (h.vx + h.knock) * dt, g.map.west + 12, g.map.east - 12);
   h.knock *= Math.exp(-dt * 9.5);
-  const freeX = horizontal(g, h, nx);
+  const freeX = walkGround(g,h,nx);
   h.wall=0;
   if (freeX !== nx) {
     if (h.species==='cat' && !h.grounded && !h.dash && dir===sign(nx-h.x) && h.vy>=0 && !input.down)
@@ -863,10 +910,11 @@ function tickPlayer(g, dt, input) {
       if (dir && !a && !h.dash && h.x !== prevX) alertMobs(g, h.x, h.y);
     }
   }
-  h.vy = h.wall ? 0 : swimming ? min(54,h.vy+390*dt) : h.vy+696*dt;
+  if (h.climbing && !ladderAtHero(g,h,true)) h.climbing = false;
+  h.vy = h.climbing ? climbDirection * 76 : h.wall ? 0 : swimming ? min(54,h.vy+390*dt) : h.vy+696*dt;
   let old = h.y;
   const nextY = old + h.vy * dt;
-  let bottom = vertical(g, h, nextY);
+  let bottom = vertical(g,h,nextY,6,32,g.drop>0);
   if (g.drop <= 0 && h.vy >= 0 && old < 0) bottom = min(bottom,cloudFloor(g,h,nextY));
   h.y = nextY;
   if (h.vy < 0 && nextY <= bottom) {

@@ -2,7 +2,7 @@ import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
 import { MAX_SLOTS } from './backpack.js';
-import { inventoryView, itemName, itemSection } from './inventory.js';
+import { inventoryView, stackName, itemSection } from './inventory.js';
 import { RARITIES, rarityFor } from './rarity.js';
 import { text } from './type.js';
 import { gearPanel } from './gear-ui.js';
@@ -138,7 +138,7 @@ function rarityMark(b, stack, x, y) {
 
 function description(stack) {
   const count = stack.count > 1 ? ` · ${stack.count} шт.` : '';
-  return `${itemName(stack.item)}${count} · ${stackRarity(stack).name}`;
+  return `${stackName(stack)}${count} · ${stackRarity(stack).name}`;
 }
 
 function packGrid(b, pack, app, button, filter, x, y) {

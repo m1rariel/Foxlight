@@ -3,6 +3,7 @@ import { CELL, CHUNK_CELLS, materialAt } from './grid.js';
 import { drawBiomes } from './biome-surface.js';
 import { paintStrata, finishStrata } from './cave-art.js';
 import { WEST, EAST, shrub } from './valley.js';
+import { houseTile } from './house-art.js';
 import { paintVein } from './workshop-art.js';
 import { materialTile } from './material-art.js';
 
@@ -113,7 +114,7 @@ export function drawTerrain(b, g, cam) {
       const front = materialAt(grid, x, y, 'front', baseAt);
       const back = materialAt(grid, x, y, 'back', baseAt);
       const variant = (Math.imul(cx, 17) ^ Math.imul(cy, 31)) & 3;
-      const construction = materialTile(front);
+      const construction = houseTile(front) ?? materialTile(front);
       if (construction) {
         if (back) b.blit(tile(back, 'back', variant), sx, y);
         else if (y >= surface) b.r(sx, y, CELL, CELL, '181827');
@@ -182,7 +183,7 @@ function drawBiomeTerrain(b, g, cam) {
       const sx = x - cam;
       const front = at(x, y);
       const back = materialAt(grid, x, y, 'back', map.baseAt);
-      const construction = materialTile(front);
+      const construction = houseTile(front) ?? materialTile(front);
       if (construction) {
         if (textured && (back || y >= ground))
           paintStrata(b, g, biome, sx, x, y, null, back, at, lights, posts, Math.max(0, cover));

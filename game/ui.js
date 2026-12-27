@@ -1,4 +1,5 @@
 import { drawConditions } from './condition-art.js';
+import { calendar } from './calendar.js';
 import { W, H, round, abs, floor, cos, sin, max, limit, mix, surface } from './art.js';
 import { width, text } from './type.js';
 import { BEACON } from './valley.js';
@@ -12,9 +13,12 @@ import { characters } from './characters.js';
 import { names as biomeNames, landscapeAt } from './biomes.js';
 import { SIZES } from './generator.js';
 import { QUICK_SLOTS } from './backpack.js';
-import { furnishings, plumbingParts } from './decor.js';
+import { furnishings, plumbingParts, colors, textures } from './decor.js';
 import { buckets } from './buckets.js';
 import { buildingMaterials } from './materials.js';
+import { compatibleDisplay } from './display.js';
+import { drawFinish } from './decor-art.js';
+import { houseParts } from './house.js';
 import { itemName, quickItem, stockCount } from './inventory.js';
 import { backpackWindow, isPlacementMaterial, packCell, packIcon, packItem } from './pack-ui.js';
 
@@ -157,12 +161,12 @@ function top(b, g, app) {
     packIcon(b, 161, 66);
   }
   const m = time(g),
-    d = floor(m / 1440) + 1,
+    {season,day} = calendar(g.clock),
     hour = floor(m / 60) % 24,
     pad = (n) => String(n).padStart(2, '0');
   panel(b, edge + 366, y, 76, 26);
   sun(b, edge + 380, 23, hour >= 20 || hour < 6);
-  text(b, 'День ' + d, edge + 414, 15, cream, 0.5);
+  text(b, season + ' ' + day, edge + 414, 15, cream, 0.5);
   text(b, pad(hour) + ':' + pad(floor(m % 60)), edge + 414, 25, amber, 0.5);
   tinyButtons(b, app);
   const region = g.map.biomeAt ? biomeNames[landscapeAt(g, g.h.x, g.h.y)] :
@@ -217,30 +221,48 @@ function blockMaterials(b, g, app) {
     const color = button(b,app,'plumbing:'+item,x,y,104,18);
     text(b,itemName(item)+' '+stockCount(g,item),x+52,y+6,color,.5);
   }
-  const furniture = furnishings.filter(item=>stockCount(g,item)>0);
-  if (furniture.length) {
+  const furniture=furnishings.filter(item=>stockCount(g,item)>0);
+  const paint=stockCount(g,'paint');
+  if (paint || furniture.length) {
     const color=button(b,app,'decor-list',11,123,134,17);
-    const label=app.decorList ? 'К блокам' : furnishings.includes(selected) ? itemName(selected)+' >' : 'Оформление >';
-    text(b,label,78,128,color,.5);
+    text(b,app.decorList?'К блокам':(selected==='paint' || furnishings.includes(selected))?itemName(selected)+' >':'Оформление >',78,128,color,.5);
   }
-  if (app.decorList) for (const [i,item] of furniture.entries()) {
-    const x=11+i*76,y=160;
-    const color=button(b,app,'decor:'+item,x,y,74,18);
-    text(b,itemName(item)+' '+stockCount(g,item),x+37,y+6,color,.5);
+  if (app.decorList && (paint || furniture.length)) {
+    for (const [i,item] of furniture.entries()) {
+      const x=11+(i%3)*76,y=145+floor(i/3)*19;
+      const color=button(b,app,'decor:'+item,x,y,74,18);
+      text(b,itemName(item)+' '+stockCount(g,item),x+37,y+6,color,.5);
+    }
+    if (paint) {
+      const y=145+Math.ceil(furniture.length/3)*19;
+      for (const [i,texture] of textures.entries()) for (const [j,color] of colors.entries()) {
+        const x=11+(i*3+j)*32;
+        button(b,app,'decor:paint:'+color+':'+texture,x,y,29,22);
+        drawFinish(b,x+6,y+3,{color,texture});
+      }
+      text(b,'Кирпич       Доски',105,y+25,tan,.5);
+    }
   }
-  if (!plumbing && (!app.decorList || !furniture.length)) {
+  if (!plumbing && (!app.decorList || (!furniture.length && !paint))) {
     const options = buildingMaterials.filter(item=>selected===item || stockCount(g,item)>0);
     for (const [i,item] of options.entries()) {
       const x = 11 + (i % 3) * 86, y = 162 + floor(i / 3) * 19;
       const color = button(b,app,'block-'+item,x,y,84,18);
       text(b,itemName(item)+' '+stockCount(g,item),x+42,y+6,selected===item ? amber : color,.5);
     }
+    const choices=Object.entries(houseParts).filter(([part,item])=>selected===part || stockCount(g,item)>0);
+    for (const [i,[part,item]] of choices.entries()) {
+      const x=11+(i%3)*86,y=162+(Math.ceil(options.length/3)+floor(i/3))*19;
+      const color=button(b,app,'block-'+part,x,y,84,18);
+      const label=part==='slopeLeft' ? 'Скос <' : part==='slopeRight' ? 'Скос >' : itemName(item);
+      text(b,label+' '+stockCount(g,item),x+42,y+6,selected===part ? amber : color,.5);
+    }
   }
   // Ore is a resource, not a selectable placement material.
   pill(b, 151, 91, 64, 30);
   text(b, 'Руда', 159, 97, cream);
   text(b, g.ore || 0, 159, 108, g.ore ? cream : tan);
-  if (!pipes.length && (g.rareOre || g.map.biomeAt?.(g.h.x, g.h.y) === 'depths')) {
+  if (!pipes.length && !app.decorList && (g.rareOre || g.map.biomeAt?.(g.h.x, g.h.y) === 'depths')) {
     pill(b, 11, 140, 134, 18);
     text(b, 'Редкая руда  ' + g.rareOre, 18, 146, amber);
   }
@@ -605,6 +627,22 @@ function decorPanel(b,g,app) {
     if (!destinations.length) text(b,'Поставь второй телепорт',x,y-7,tan,.5);
     if (start>0) text(b,'<',x-107,y-5,button(b,app,'travel-prev',x-120,y-12,26,20),.5);
     if (start+3<destinations.length) text(b,'>',x+107,y-5,button(b,app,'travel-next',x+94,y-12,26,20),.5);
+  } else if (d.item==='sign') {
+    pill(b,x-115,y-32,230,22);
+    text(b,app.signDraft+'_',x,y-25,cream,.5);
+    text(b,app.signDraft.length+' / 32',x,y-3,tan,.5);
+    action('decor-save','Записать · Enter',17);
+  } else if (d.display) {
+    packItem(b,x,y-15,d.display.item);
+    action('decor-take','Забрать · '+itemName(d.display.item),10);
+  } else {
+    const seen=new Set();
+    for (const [slot,stack] of g.pack.cells.entries()) {
+      if (!compatibleDisplay(d.item,stack) || seen.has(stack.item)) continue;
+      action('display:'+slot,itemName(stack.item),-33+seen.size*20);
+      seen.add(stack.item);
+    }
+    if (!seen.size) text(b,'Нет подходящих предметов',x,y-7,tan,.5);
   }
   if (app.decorHint) text(b,app.decorHint,x,y+32,'ffac83',.5);
   action('decor-cancel','Назад · Esc',45);

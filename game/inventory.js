@@ -1,7 +1,7 @@
 import { workshopNames } from './workshop.js';
 import { discoverMaterial } from './recipe-discovery.js';
 import { ITEMS } from './catalog.js';
-import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
+import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, woodSpecies, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
 import { materials, stockCount, insert, withdraw } from './stock.js';
 export { materials, stockCount, stockRoom, canAddStock } from './stock.js';
 
@@ -143,8 +143,8 @@ export function syncInventory(g) {
   return g.pack;
 }
 
-export function addStock(g,item,n) {
-  const moved=insert(g.pack,item,n);
+export function addStock(g,item,n,species) {
+  const moved=insert(g.pack,item,n,species);
   if (moved) discoverMaterial(g,item);
   if (moved && item==='apple') syncInventory(g);
   return moved;
@@ -161,8 +161,13 @@ export function activateTool(g, item) {
   g.quickSlot = g.pack.quick.findIndex((_, i) => quickItem(g,i) === item);
 }
 
+export function onDisplay(g,item) {
+  return !!g.decor?.some(d=>d.display?.item===item) && !g.pack.cells.some(c=>c?.item===item);
+}
+
 export function resetSelection(g) {
-  activateTool(g, g.gear?.mainHand ?? g.gear?.offHand ?? 'sword');
+  const preferred=g.gear?.mainHand ?? g.gear?.offHand ?? 'sword';
+  activateTool(g,onDisplay(g,preferred) ? 'seeds' : preferred);
 }
 
 export function inventoryView(g) {
@@ -184,7 +189,7 @@ export function inventoryDelta(g) {
   if (layout.capacity!==BASE_SLOTS || !layout.appleDefault) return layout;
   if (layout.cells.some(c => c && !c.instanceId && !Object.hasOwn(ITEMS,c.item) && !Object.hasOwn(fields,c.item))) return layout;
   const ids=[...materials.filter(item=>stockCount(g,item)>0),...equipment];
-  if (layout.cells.some((cell,i)=>cell?.item!==ids[i] || cell?.favorite || (cell?.instanceId &&
+  if (layout.cells.some((cell,i)=>cell?.item!==ids[i] || cell?.favorite || woodSpecies(cell) || (cell?.instanceId &&
       (cell.instanceId!=='starter:'+cell.item || cell.rarity!==undefined || cell.properties || cell.flags)))) return layout;
   for (const [i,ref] of layout.quick.entries()) {
     const item=ref && layout.cells[ref.slot]?.item;
@@ -194,6 +199,12 @@ export function inventoryDelta(g) {
 }
 
 export function itemName(id) { return Object.hasOwn(ITEMS, id) ? ITEMS[id].name : Object.hasOwn(names, id) ? names[id] : String(id ?? ''); }
+const woodNames = {valley:'долина',woodland:'лес',shade:'тенистое',green:'зелёное',maple:'клён',jungle:'джунгли',mushroom:'грибное'};
+export function stackName(stack) {
+  const species = woodSpecies(stack);
+  const name = itemName(stack.item);
+  return species ? name+' · '+woodNames[species] : name;
+}
 export function toolFor(id) { return Object.hasOwn(tools, id) ? tools[id] : null; }
 
 // A hot-path read: do not normalize or change layout here.

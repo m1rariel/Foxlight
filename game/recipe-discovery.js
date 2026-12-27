@@ -1,4 +1,4 @@
-import { workshopRecipes, workshopNames } from './workshop.js';
+import { workshopRecipes, workshopNames, workshopPlans } from './workshop.js';
 const sources = {
   stone: ['R003'], iron: ['R004', 'R035'], wood: ['R030'],
 };
@@ -10,11 +10,14 @@ const hints = {
   R129:'Собери урожай и найди фермера',
   R030: 'Сруби дерево',
   R035: 'Выплавь железный слиток',
+  R038:'Осмотри полотна красильщика',
+  R154:'Исправь указатель у старика',
   R150: 'Плотник у дома ждёт верстак',
   R153: 'Обыщи руины в пустыне',
   R163: 'Изучи алтарь в пещерах',
   R157: 'Изучи огонь зажжённого маяка',
 };
+for (const id of workshopPlans) hints[id] = 'Чертёж · Домик в старой мастерской';
 for (const {id,inputs} of workshopRecipes) {
   if (hints[id]) continue;
   const item = inputs[0].item;
