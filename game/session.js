@@ -585,6 +585,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       ui('pack');
       return true;
     }
+    if (k==='Enter' && app.mode==='play' && game.h.choices[30]) {
+      start();
+      fresh.ultimate=true;
+      return true;
+    }
     if (k === 'KeyR') {
       if (app.mode !== 'play' || !['cat','rabbit','wolf'].includes(game.h.species)) return;
       start();

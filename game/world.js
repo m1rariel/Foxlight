@@ -1,3 +1,4 @@
+import { ultimate as wolfFinal } from './wolf-talents.js';
 import { loadTalents, talentDelta } from './talents.js';
 import { activeWeapon } from './series.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
@@ -395,7 +396,6 @@ export function createGame(save, species, spec, rules) {
   restoreCircuit(g,g.used ? save : null);
   loadProgress(g,g.used ? save : null);
   loadTalents(g,g.used ? save : null);
-  restoreWolves(g,g.used ? save : null);
   resetSelection(g);
   g.fires = fires;
   loadMaterials(g,save?.placedWood);
@@ -406,6 +406,7 @@ export function createGame(save, species, spec, rules) {
     m.hp=m.maxHp;
     settleSlime(g,m);
   }
+  restoreWolves(g,g.used ? save : null);
   return g;
 }
 function savedDrop(drop) {
@@ -741,7 +742,7 @@ function hurtMobs(g, h, swingHit) {
     damageMob(g,m,y,h.face,damage,hit);
     if(ambush)h.sneaking=false;
     if(m.hp<previousHP){
-      wolfHit(g);
+      wolfHit(g,m);
       noteCombat(g.professions);
       if(swingHit.counter || swingHit.finish)tell(g,swingHit.counter?'Контратака':'Добивание');
       if(swingHit.finish)break;
@@ -849,7 +850,7 @@ function tickSparks(g, dt) {
         }
         damageMob(g,hit,hitY,sign(spark.dx)||1,power,null,spark.x+spark.dx*impact);
         if(hit.hp<before) {
-          wolfHit(g);
+          wolfHit(g,hit);
           if(spark.kind==='arrow' || spark.kind==='poisonArrow')noteCombat(g.professions);
           if(spark.kind==='ice') {hit.chill=1.5;hit.chillRate=g.trials.ice?.learned ? .5 : .6;}
           if(spark.kind==='poisonArrow' && hit.hp>0) hit.arrowPoison=1;
@@ -1632,7 +1633,13 @@ function resolveDefeat(g) {
     tell(g, 'Возвращение домой', 1.25);
   }
 }
+const finales={wolf:wolfFinal};
+
 export function tick(g, dt, input = {}) {
+  if (g.stop<=0 && g.ultimateCooldown>0) {
+    g.ultimateCooldown-=dt;
+    if (g.ultimateCooldown<1e-8) g.ultimateCooldown=0;
+  }
   if(!g.expedition && g.stop<=0 && !(g.h.stun>0) && !g.h.action && !g.h.dash && input.press && input.use && (enterPortal(g) || summonMini(g))) return;
   if (g.stop<=0 && g.respawn<=0) tickStun(g.h,dt);
   if (g.h.stun>0 && !g.noclip) input={};
@@ -1737,6 +1744,13 @@ export function tick(g, dt, input = {}) {
   if (g.respawn>0) return;
   if (g.noclip) fly(g, dt, input);
   else {
+    if (input.ultimate && g.h.choices[30] && g.h.hp>0) {
+      if (g.ultimateCooldown>0) tell(g,'До готовности '+Math.ceil(g.ultimateCooldown)+' с');
+      else if (finales[g.h.species](g)) {
+        g.ultimateCooldown=30;
+        g.used=true;
+      }
+    }
     tickPlayer(g, dt, input);
     if(g.h.hp>0 && g.map.biomeAt) award(g,'biome',g.map.biomeAt(g.h.x,g.h.y-1));
     tickDecoys(g,dt);
