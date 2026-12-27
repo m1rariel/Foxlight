@@ -1,3 +1,4 @@
+import { fangBonus, savedFang, syncFang } from './fang.js';
 import { max, min } from './art.js';
 import { gearItems, mimicItems } from './gear.js';
 
@@ -5,10 +6,10 @@ export const heartHP = 20;
 export const maxVitals = Object.freeze({ hp: 5 * heartHP, mana: 5, stamina: 5 });
 
 export const soupDuration = 180;
-export const healthLimit = h => maxVitals.hp + (h.soupTime > 0 ? 10 : 0) + (h.heartRing ? 5 : 0) + (h.mimicHeart ? 20 : 0);
-export const walkingRate=(h,grounded)=>h?.ribbon && grounded?1.05:1;
+export const healthLimit = h => maxVitals.hp + (h.soupTime > 0 ? 10 : 0) + (h.heartRing ? 5 : 0) + (h.mimicHeart ? 20 : 0) + (fangBonus(h,'hp')?5:0);
+export const walkingRate=(h,grounded)=>grounded?(h?.ribbon?1.05:1)*(fangBonus(h,'walk')?1.05:1):1;
 export const manaLimit = h => maxVitals.mana + (h.beaconLens ? 5 : 0);
-export const staminaLimit = h => maxVitals.stamina + (h.trailRing ? 5 : 0);
+export const staminaLimit = h => maxVitals.stamina + (h.trailRing ? 5 : 0) + (fangBonus(h,'stamina')?5:0);
 export const vitalLimit = (h,key) => key==='hp'?healthLimit(h):key==='stamina'?staminaLimit(h):key==='mana'?manaLimit(h):maxVitals[key];
 
 const bonusItems=['heartRing','trailRing','ribbon','beaconLens',...Object.keys(mimicItems)];
@@ -16,6 +17,7 @@ const bonusItems=['heartRing','trailRing','ribbon','beaconLens',...Object.keys(m
 export function syncRingBonuses(g) {
   if(!g.h || !g.gear || !g.pack)return;
   const h=g.h;
+  syncFang(g);
   for(const item of bonusItems){
     const slot=gearItems[item].slots.find(id=>g.gear[id]===item);
     if(slot && !g.pack.cells.some(c=>c?.item===item && c.count>0))delete g.gear[slot];
@@ -45,7 +47,7 @@ export function savedHealth(save) {
   if (!Number.isFinite(save?.hp) || save.hp < 1) return null;
   const hp = save.hpUnit === undefined ? save.hp * heartHP : save.hpUnit === 'hp' ? save.hp : NaN;
   const mimicHeart=save.hpUnit==='hp' && gearItems.mimicHeart.slots.some(slot=>save.gear?.[slot]==='mimicHeart');
-  return hp <= healthLimit({soupTime:savedSoup(save),mimicHeart,heartRing:save.hpUnit==='hp' &&
+  return hp <= healthLimit({fang:savedFang(save),soupTime:savedSoup(save),mimicHeart,heartRing:save.hpUnit==='hp' &&
     [save.gear?.ring1,save.gear?.ring2].includes('heartRing')}) ? hp : null;
 }
 export const dashCost = 1;

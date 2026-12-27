@@ -1,3 +1,4 @@
+import { isFang, fangDescription } from './fang.js';
 import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
@@ -160,7 +161,7 @@ function packGrid(b, pack, app, button, filter, x, y) {
     const active = app.packSelection?.chestId === undefined && app.packSelection?.slot === slot;
     const stack = remainingStack(source, active ? app.packSelection : null);
     packCell(b, cx, cy, cellWidth, cellHeight, { active, hover, filled: !!stack, translucent: true });
-    if (hover) hovered = stack ? description(stack) : 'Пустая ячейка';
+    if (hover) hovered = isFang(stack) ? stack : stack ? description(stack) : 'Пустая ячейка';
     if (!stack) continue;
     packItem(b, cx + 11, cy + (stack.count > 1 ? 8 : 11), stack.item);
     if (stack.count > 1) text(b, stack.count, cx + 23, cy + 13, cream, 1);
@@ -261,11 +262,31 @@ export function backpackWindow(b, g, app, button) {
       rarityMark(b, stack, sx + 3, beltY + 20);
     }
     if (hover) {
-      hoverQuick = stack ? description(stack) : 'Свободный слот';
+      hoverQuick = isFang(stack) ? stack : stack ? description(stack) : 'Свободный слот';
     }
   }
 
   const target = hoverStash || hoverQuick || hoverCell || hoverGear;
+  const blade=isFang(target)?target:hoverGear?.includes('Зубастый клинок')?g.h.fang:null;
+  if (blade) {
+    // While inspecting, use the header for the reference blade. Moving back to
+    // the toolbar restores its buttons without hiding any inventory cells.
+    const reference=isFang(selected)?selected:g.h.fang;
+    const compare=reference && reference.instanceId!==blade.instanceId;
+    b.r(x+10,y+8,456,30,'241e36');
+    function line(c,label,dy) {
+      const [name,bonuses,power]=fangDescription(c);
+      const color=rarityColors[stackRarity(c).color] ?? mint;
+      rarityMark(b,c,x+15,dy+3);
+      text(b,label+' · '+name+' · '+bonuses,x+25,dy,color);
+      text(b,power || 'Зубастый клинок · +25% по раненым',x+25,dy+10,cream);
+    }
+    if(compare) line(reference,isFang(selected)?'Выбрано':'Надето',y+13);
+    else text(b,'Зубастый клинок · +25% урона по раненым',x+22,y+18,cream);
+    line(blade,g.equippedFangId===blade.instanceId?'Надето':'Клинок',beltY-22);
+    heldStack(b,g,app);
+    return;
+  }
   const meal = selected?.item === 'soup', potion = selected?.item === 'healingPotion';
   const charm = selected?.item === 'catCharm';
   const repair=selected?.item==='bow' && durability(selected)<100;
