@@ -1,5 +1,6 @@
 import { paintAbandonedWorkshop } from './abandoned-workshop.js';
 import { paintScribe } from './scribe-ruins.js';
+import { paintCircuitWorld } from './circuit.js';
 import { paintVillageBackdrop } from './village-art.js';
 import { combatOptions } from './combat-options.js';
 import { drawDisguise, drawMimic } from './desert-mimic.js';
@@ -204,6 +205,7 @@ export function renderer() {
     drawMarsh(b,g,cam);
     paintDiscoveries(b, g, cam);
     paintScribe(b,g,cam);
+    if (app.mode==='play') paintCircuitWorld(b,g,cam);
     drawVillageSellers(b,g,cam);
     for (const chest of g.chests) {
       const x = round(chest.x - cam), y = round(chest.y);

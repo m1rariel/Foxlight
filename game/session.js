@@ -3,6 +3,7 @@ import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
 import { openVillageTrade, villageTradeAction } from './village-trade.js';
 import { openBlueprint, clickBlueprint } from './blueprint.js';
+import { canWire, openCircuit, clickCircuit } from './circuit.js';
 import { stationNames } from './workshop.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
@@ -15,7 +16,7 @@ import { buildingMaterials } from './materials.js';
 import { houseParts } from './house.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
-import { furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip } from './world.js';
+import { furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip, tell } from './world.js';
 import { renderer } from './render.js';
 import { includes } from './ui.js';
 import { characters } from './characters.js';
@@ -439,7 +440,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     ShiftLeft:'guard', ShiftRight:'guard',
   };
   function closeEditor() {
-    delete app.blueprint;
+    delete app[app.mode];
     change('play');
     save();
   }
@@ -471,10 +472,24 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       if (k==='Escape' || k==='Minus') closeEditor();
       return true;
     }
+    if (app.mode==='circuit') {
+      if (k==='Escape' || k==='Equal') closeEditor();
+      return true;
+    }
     if (app.mode==='play' && k==='Minus' && !app.movingChest && !app.stashMenu) {
       if (game.respawn>0 || game.h.hp<=0) return true;
       app.blueprint=openBlueprint(game);
       change('blueprint');
+      return true;
+    }
+    if (app.mode==='play' && k==='Equal' && !app.movingChest && !app.stashMenu) {
+      if (game.respawn>0 || game.h.hp<=0) return true;
+      if (!canWire(game)) {
+        tell(game,'Для проводки сначала установи дверь',3);
+        return true;
+      }
+      app.circuit=openCircuit(game);
+      change('circuit');
       return true;
     }
     if(app.mode==='grimoire') {
@@ -699,6 +714,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       else if (before!==game.blueprint) save();
       return;
     }
+    if (app.mode==='circuit') {
+      if (x<0 || y<0 || x>=game.viewWidth || y>=game.viewHeight) return;
+      if (clickCircuit(game,app,x,y,secondary,hit?.id)) closeEditor();
+      return;
+    }
     if (app.movingChest) {
       if (secondary) app.movingChest = null;
       else if (x >= 0 && y >= 0 && moveChest(game,app.movingChest,x+app.cam,y-app.viewTop)) {
@@ -781,9 +801,9 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         }
       }
     }
+    game.viewWidth = width;
+    game.viewHeight = height;
     if (app.mode === 'play') {
-      game.viewWidth = width;
-      game.viewHeight = height;
       const arena=game.expedition?.boss,boss=game.miniBoss,trip=game.expedition,claimed=game.greenPortal?.claimed;
       const alreadyLearned = game.knowsSpark;
       carry += delta;
