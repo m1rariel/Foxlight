@@ -390,7 +390,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   }
   function press(id, key, aim) {
     if (app.mode !== 'play') return;
-    if ((key === 'jump' && !game.noclip) || key === 'dash' || key==='special') {
+    if ((key === 'jump' && !game.noclip) || key === 'dash' || key==='special' || key==='bite') {
       fresh[key] = true;
       if (id === 'KeyW' || id === 'ArrowUp') held.set(id, { key:'up' });
       return;
@@ -431,6 +431,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     ArrowDown: 'down',
     KeyJ: 'attack',
     KeyX: 'slash',
+    Comma: 'bite',
     KeyF: 'special',
     AltLeft:'sneak', AltRight:'sneak',
     KeyG: 'charge',
@@ -460,7 +461,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if(game.expedition && app.mode==='play' &&
        !['left','right','jump','use','down'].includes(binds[k]) &&
-       !(game.expedition.boss && (['attack','slash','charge','dash','guard'].includes(binds[k]) || k==='KeyZ' || k==='KeyV' || k==='KeyR' && game.h.species!=='rabbit')) &&
+       !(game.expedition.boss && (['attack','slash','charge','dash','guard','bite'].includes(binds[k]) || k==='KeyZ' || k==='KeyV' || k==='KeyR' && game.h.species!=='rabbit')) &&
        !['Escape','KeyP','KeyM','KeyH','Slash'].includes(k)) return true;
     if (app.mode==='village-trade') {
       if (k==='Escape') ui('trade-close');

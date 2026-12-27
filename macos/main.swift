@@ -9,7 +9,7 @@ final class GameView: NSView {
     private var tracking: NSTrackingArea?
     private var scroll = 0.0
     static let keys: [UInt16: String] = [
-        33:"BracketLeft", 30:"BracketRight",
+        43:"Comma", 33:"BracketLeft", 30:"BracketRight",
         6:"KeyZ", 9:"KeyV", 34:"KeyI", 37:"KeyL", 16:"KeyY", 17:"KeyT", 32:"KeyU", 31:"KeyO",
         0:"KeyA", 2:"KeyD", 1:"KeyS", 13:"KeyW", 14:"KeyE", 38:"KeyJ", 7:"KeyX", 5:"KeyG",
         45:"KeyN", 11:"KeyB", 48:"Tab", 8:"KeyC", 40:"KeyK", 15:"KeyR",
