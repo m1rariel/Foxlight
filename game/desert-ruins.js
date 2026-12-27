@@ -127,7 +127,7 @@ export function ruinsContact(g,m) {
   return hit;
 }
 
-export function drawRuins(b,m,x,feet,cam,g) {
+export function drawRuins(b,m,x,feet,cam,g,trails=true) {
   if(!belongs(m) || m.hp<=0 || m.respawn>0 || m.freeze>0 || m.stun>0) return;
   const a=m.ai;if(!a?.ruinsMove) return;
   const d=a.dir||m.dir||1,c=m.id==='vulture'?'e7d3a3':'d5b579';
@@ -142,7 +142,7 @@ export function drawRuins(b,m,x,feet,cam,g) {
       blade(b,x+d*6,feet-17,x+d*10,feet-11,-d*2,4,'49313b','a46341',c);
     } else if(m.attacking) {
       for(const i of [0,4]) blade(b,x+d*(3+i),feet-7,x+d*(16+i),feet-2,-d*4,5,'473343','9c634b',c);
-      for(let i=0;i<3;i++) b.line(x-d*(12+i*6),feet-2+i*2,x-d*(17+i*6),feet+i*2,'b49560');
+      if(trails) for(let i=0;i<3;i++) b.line(x-d*(12+i*6),feet-2+i*2,x-d*(17+i*6),feet+i*2,'b49560');
     }
   } else if(a.state==='shell') {
     b.line(x-14,feet-5,x-10,feet-20,c,2);b.line(x-10,feet-20,x+10,feet-20,c,2);

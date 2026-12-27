@@ -3,6 +3,7 @@ import { drawGrimoire } from './grimoire.js';
 import { paintVillageTrade } from './village-trade-art.js';
 import { paintBlueprint } from './blueprint-art.js';
 import { calendar } from './calendar.js';
+import { combatRows } from './combat-options.js';
 import { drawConditions } from './condition-art.js';
 import { W, H, round, abs, floor, cos, sin, max, limit, mix, surface } from './art.js';
 import { width, text } from './type.js';
@@ -444,7 +445,28 @@ function book(b, app, g) {
   if (app.mode !== 'quest') {
     const co = button(b, app, 'worlds', center - 46, y0 + 266, 92, 20);
     text(b, 'Мир', center, y0 + 273, co, 0.5);
+    const combat = button(b, app, 'combat', center + 51, y0 + 266, 92, 20);
+    text(b, 'Бой  C', center + 97, y0 + 273, combat, 0.5);
   }
+}
+
+function combatMenu(b, app) {
+  const cx = floor(b.w / 2), top = floor((b.h - H) / 2);
+  b.shade(0, 0, b.w, b.h, '150f25', 0.62);
+  panel(b, cx - 157, top + 9, 314, 270);
+  text(b, 'Бой', cx, top + 22, amber, 0.5, 2);
+  combatRows.forEach(([key, label, values, names = ['Вкл', 'Выкл']], i) => {
+    const y = top + 46 + i * 23;
+    const color = button(b, app, 'combat-' + key, cx - 141, y, 282, 21);
+    const value = names[values.indexOf(app.combatOptions[key])];
+    text(b, i + 1, cx - 130, y + 7, amber);
+    text(b, label, cx - 112, y + 7, color);
+    text(b, value, cx + 130, y + 7, value === 'Выкл' ? tan : 'a5f5bf', 1);
+  });
+  text(b, app.combatSaveError ? 'Не удалось сохранить настройки' : 'Общие настройки для всех миров',
+    cx, top + 231, app.combatSaveError ? 'ff9680' : tan, 0.5);
+  const back = button(b, app, 'combat-back', cx - 64, top + 244, 128, 21);
+  text(b, 'Назад  ESC', cx, top + 251, back, 0.5);
 }
 
 const portraits = characters.map(({ id }) => surface(80, 52, (b) => {
@@ -632,6 +654,7 @@ export function hud(b, g, cam, app) {
   if (app.mode==='blueprint') return paintBlueprint(b,g,app);
   if (app.mode==='village-trade') return paintVillageTrade(b,g,app,panel,button);
   if (app.mode === 'decor') return decorPanel(b,g,app);
+  if (app.mode === 'combat') return combatMenu(b, app);
   if (app.mode === 'worlds') {
     worldPicker(b, g, app);
     return;

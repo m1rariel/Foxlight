@@ -634,6 +634,29 @@ func selfTest() throws {
     let saved = store.read("valley")
     let obj = try JSONSerialization.jsonObject(with: Data(saved.utf8)) as! [String:Any]
     try check((obj["x"] as! Double) < 230 && flag("persistence"), "Movement or save")
+    let switches = ["numbers", "bars", "elite", "flashes", "trails", "edges"]
+    func checkCombat(_ engine: Engine, enabled: Bool) throws {
+        let options = engine.send("status").forProperty("combatOptions")!
+        for key in switches {
+            let value = options.forProperty(key)!
+            try check(value.isBoolean && value.toBool() == enabled, "Combat option " + key)
+        }
+        try check(options.forProperty("shake").toDouble() == (enabled ? 0.5 : 0), "Camera shake")
+        try check(options.forProperty("particles").toString() == (enabled ? "high" : "off"), "Particles")
+    }
+    try checkCombat(game, enabled: true)
+    game.send("keyDown", "KeyC")
+    _ = try step()
+    try check(game.send("status").forProperty("mode").toString() == "combat", "Combat menu")
+    for index in 1...8 {
+        game.send("keyDown", "Digit" + String(index))
+        game.send("release", "Digit" + String(index))
+    }
+    try checkCombat(game, enabled: false)
+    try check(!store.read("foxlight.combat.v1").isEmpty && store.read("valley") == saved,
+              "Combat settings must not overwrite the world")
+    game.send("keyDown", "Escape")
+    try check(game.send("status").forProperty("mode").toString() == "help", "Back to pause")
     game.send("keyDown","Escape")
     _ = try step()
     try check(game.send("point", 437, 260).isUndefined, "No legacy demo button")
@@ -644,6 +667,7 @@ func selfTest() throws {
     let reload = try Engine(store: SaveStore(store.directory), silent: true)
     _ = try reload.frame(1)
     try check(reload.send("status").forProperty("mute").toBool(), "Mute persistence")
+    try checkCombat(reload, enabled: false)
     try check(reload.send("status").forProperty("mode").toString() == "play" &&
               reload.send("status").forProperty("species").toString() == "cat", "Species after reload")
     reload.send("keyDown","Space")

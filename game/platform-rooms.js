@@ -1,3 +1,4 @@
+import { heroNumber } from './combat-numbers.js';
 import { airCapacity, tickBreath } from './breath.js';
 import { jumpVelocity } from './mimic-loot.js';
 import { contactFluid } from './water.js';
@@ -49,6 +50,7 @@ function fluids(s,g,dt) {
     g.h.barrierRemainder=h.barrierRemainder;
   }
   g.h.hp=Math.max(0,g.h.hp-damage);
+  if(damage>0){g.heroHitAt=g.t;heroNumber(g,damage,'periodic');}
   s.airSeconds=g.h.airSeconds=h.airSeconds;
   s.fluidDelay=h.contactDelay??0;s.contactType=h.contactType;
   if(local.lastBubbleAt!==undefined)g.lastBubbleAt=local.lastBubbleAt;

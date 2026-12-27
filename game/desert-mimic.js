@@ -1,5 +1,6 @@
 import { drawGrab } from './mob-attack-art.js';
-import { eliteSize } from './elite.js';
+import { drawEliteFrame } from './elite-art.js';
+import { particleCount, mimicBarOffset } from './combat-feedback.js';
 import { CELL } from './grid.js';
 import { mobGravity } from './mob-navigation.js';
 import { solid } from './terrain.js';
@@ -120,11 +121,16 @@ export function drawDisguise(b,x,y,t) {
   for(const d of [-8,7]) b.r(x+d,lid+1,2,5,'d4a054');
   b.r(x-2,y-12,5,5,'d5a14b');b.p(x,y-10,'41212d');
 }
-export function drawMimic(b,m,x,y,t) {
-  const a=m.ai;
-  const bar=y-54*eliteSize(m);
-  b.r(x-25,bar,50,6,'351e32');b.r(x-24,bar+1,Math.ceil(48*Math.min(1,m.hp/(m.maxHp??15))),4,'df7244');
-  for(const n of [14,29]) b.r(x-24+n,bar+1,1,4,'ffdf82');
+
+export function drawMimic(b, m, x, y, t, options={}) {
+  const a = m.ai;
+  if(options.bars!==false) {
+    const bar=y-mimicBarOffset(m);
+    b.r(x - 25, bar, 50, 6, "351e32");
+    b.r(x - 24, bar + 1, Math.ceil(48 * Math.min(1, m.hp / (m.maxHp ?? 15))), 4, "df7244");
+    for (const n of [14, 29]) b.r(x - 24 + n, bar + 1, 1, 4, "ffdf82");
+    if(options.elite!==false)drawEliteFrame(b,m,x-25,bar,50,6);
+  }
   if(!a || m.stun>0 || m.freeze>0)return;
   if(a.state==='shell') { drawDisguise(b,x,y,0);return; }
   if(!m.attacking && !m.warning)return;
@@ -137,10 +143,13 @@ export function drawMimic(b,m,x,y,t) {
     b.star(x+9*d,y-19,2+Math.round(3*a.time/a.windup),'fff59d');
     if(a.mimicMove==='feint') b.star(x-9*d,y-20,3,'e6b66b');
   } else {
-    for(let i=0;i<4;i++){
-      const u=x-d*(7+8*i),v=y-6-Math.round(9*Math.abs(Math.sin(t*14+i)));
-      b.oval(u,v,2,3,'ffb842');b.p(u,v-1,'fff59d');
-      if(a.vx)b.line(u,v+6,u-7*d,v+6,'dd8246');
+    for (let i = 0; i < 4; i++) {
+      const u = x - d * (7 + 8 * i), v = y - 6 - Math.round(9 * Math.abs(Math.sin(t * 14 + i)));
+      if(i<particleCount(options.particles,4)) {
+        b.oval(u, v, 2, 3, "ffb842");
+        b.p(u, v - 1, "fff59d");
+      }
+      if (a.vx && options.trails!==false) b.line(u, v + 6, u - 7 * d, v + 6, "dd8246");
     }
   }
 }

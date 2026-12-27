@@ -1,6 +1,7 @@
 import { paintAbandonedWorkshop } from './abandoned-workshop.js';
 import { paintScribe } from './scribe-ruins.js';
 import { paintVillageBackdrop } from './village-art.js';
+import { combatOptions } from './combat-options.js';
 import { drawDisguise, drawMimic } from './desert-mimic.js';
 import { drawHunter } from './frost-hunters.js';
 import { drawHeavy } from './frost-heavy.js';
@@ -8,7 +9,6 @@ import { drawFrostAir } from './frost-air.js';
 import { drawCanopy, drawTrail } from './fungal-canopy.js';
 import { drawHound } from './desert-hound.js';
 import { attackLayer } from './scorpion-tail.js';
-import { eliteSize } from './elite.js';
 import { drawVenom } from './desert-venom.js';
 import { drawGrab, drawHowl } from './mob-attack-art.js';
 import { drawRuins } from './desert-ruins.js';
@@ -32,7 +32,7 @@ import { solid } from './terrain.js';
 import { mobPose, mobStats } from './mob-ai.js';
 import { health } from './encounters.js';
 import { viewport } from './viewport.js';
-import { drawEliteCreature } from './elite-art.js';
+import { drawEliteCreature, drawEliteFrame } from './elite-art.js';
 import { craftIcon, paintDiscoveries } from './discovery-art.js';
 import { slimePose, drawHop } from './slime-motion.js';
 import { chestTarget } from './chest-placement.js';
@@ -68,7 +68,8 @@ import { drawTorches } from './torch-light.js';
 import { drawFoxMagic } from './fox-art.js';
 import { drawSpikes } from './elements.js';
 import { drawSpirit } from './combat-spells.js';
-import { drawGuard } from './defense.js';
+import { mobBarOffset, showMobBar, impactCanvas, drawImpact, drawDamageEdges } from './combat-feedback.js';
+import { drawGuard, drawParry } from './defense.js';
 import { drawHero } from './hero.js';
 import { effect, drawProjectile, drawStun } from './effects.js';
 import { paintGrove, paintObjects, paintRunes, beacon } from './props.js';
@@ -104,6 +105,14 @@ function drawMarsh(b,g,cam) {
   }
 }
 
+function drawDashTrail(b,h,x,y) {
+  if(!(h.dash>0) || h.shadow)return;
+  for(let i=0;i<3;i++) {
+    const u=x-h.face*(9+i*3);
+    b.line(u,y-9-i*5,u-h.face*(i===1?16:9),y-9-i*5,i===1?'fff3a5':'cffb97');
+  }
+}
+
 export function renderer() {
   const sky = makeSky(),
     land = makeLand();
@@ -131,13 +140,18 @@ export function renderer() {
   }
   return (g, app, width = W, height = H) => {
     if (b.w !== width || b.h !== height) b = new Screen(width, height);
+    const options=combatOptions(app.combatOptions);
     if(g.expedition) {
-      const s=g.expedition,center=Math.floor(width/2);
+      const s=g.expedition,mid=Math.floor(width/2);
+      const shake=Math.max(0,(s.shakeUntil??0)-g.t);
+      const center=mid+round(shake*options.shake*16*Math.sin(g.t*127));
       b.offsetY=app.viewTop=app.cam=0;
       app.hits=[];
       const floor=Math.floor(height/2)+64;
       if(isArena(s.portal)){
-        drawArena(b,g,s);
+        drawArena(b,g,s,options,center);
+        const hit=s.criticalHit;
+        if(hit && g.t-hit.at<.32)drawImpact(b,{...hit,critical:true,t:g.t-hit.at,y:floor+hit.y},-center,options.particles);
         drawWolves(b,g,-center,floor);
         drawGreenPortal(b,center-176,floor,g.t,'red');
       } else if(s.portal.room) {
@@ -148,16 +162,19 @@ export function renderer() {
       } else drawStoneCave(b,g.t,g.greenPortal.claimed,s.portal.color);
       const hero={...g.h,action:g.h.action,x:s.x,y:s.y,grounded:isPlatformRoom(s.portal)||isArena(s.portal)?s.grounded:!s.vy,vy:s.vy};
       const water=s.portal.room===130?{water:platformWater(s),h:hero,t:g.t,lastBubbleAt:g.lastBubbleAt}:null;
-      drawHero(b,hero,center+s.x,floor+s.y,g.t,water);
+      if(options.trails)drawDashTrail(b,hero,round(center+s.x),round(floor+s.y));
+      drawHero(b,hero,center+s.x,floor+s.y,g.t,water,options.flashes);
       if(water)drawBreath(b,water,center+s.x,floor+s.y);
-      text(b,gateTitle(s.portal),center,16,'fff2c5',.5,1,2);
-      text(b,'HP '+g.h.hp+' · Монеты '+g.coins+(g.greenPortal.claimed?' · Золотой ключ':''),center,33,'ffc967',.5,1,2);
+      if(options.numbers)for(const n of s.combatTexts??[])text(b,n.str,center+n.x,floor+n.y,n.col,.5,1,2);
+      if(options.edges)drawDamageEdges(b,g);
+      text(b,gateTitle(s.portal),mid,16,'fff2c5',.5,1,2);
+      text(b,'HP '+g.h.hp+' · Монеты '+g.coins+(g.greenPortal.claimed?' · Золотой ключ':''),mid,33,'ffc967',.5,1,2);
       const prompt=portalPrompt(g);
-      if(prompt) text(b,prompt,center,height-29,'fff2c5',.5,1,2);
+      if(prompt) text(b,prompt,mid,height-29,'fff2c5',.5,1,2);
       if(app.mode!=='play') hud(b,g,0,app);
       return b;
     }
-    const {x:cam, y:top} = viewport(g,width,height);
+    const {x:cam, y:top} = viewport(g,width,height,options.shake);
     b.offsetY = -top;
     app.viewTop = b.offsetY;
     const t = g.t,
@@ -236,9 +253,10 @@ export function renderer() {
       if(a.id==='slash'){
         const follow=a.t<.14;
         effect(b,a.id,(follow?h.x:a.x)-cam,follow?h.y+5:a.y,a.t,a.dir);
-      }else if(a.id==='hit')effect(b,a.id,a.x-cam,a.y,a.t,a.dir);
+      }else if(a.id==='hit' && options.flashes)effect(b,a.id,a.x-cam,a.y,a.t,a.dir);
     }
-    drawMiniBoss(b,g,cam);
+    for(const a of g.effects)if(a.id==='impact')drawImpact(b,a,cam,options.particles);
+    drawMiniBoss(options.flashes?impactCanvas(b,g.miniBoss,g.t):b,g,cam,options.bars);
     drawMiniAttack(b,g.miniBoss,cam,t,g);
     for (let m of g.slimes)
       if (abs(m.x - cam - width / 2) < width / 2 + (m.id==='scorpion' ? 90 : 54)) {
@@ -257,7 +275,7 @@ export function renderer() {
           const dim=m.ai?.state==='recover' && m.ai.canopyMove==='pulse';
           b.glow(x,feet-13,dim?12:31,'9ad7fa',dim?.12:.44);
         }
-        if(!hidden) drawEliteCreature(b,m,pose,x,feet,g.t,attackLayer(m,h.grab?.mob),mantisCamouflage(m));
+        if(!hidden) drawEliteCreature(options.flashes?impactCanvas(b,m,g.t):b,m,pose,x,feet,g.t,attackLayer(m,h.grab?.mob),mantisCamouflage(m),options);
         if (m.respawn > 0) continue;
         if(m.id==='ibex'||m.id==='golem') drawHeavy(b,m,x,feet,cam,g);
         if(!m.stun && !m.freeze) {
@@ -265,18 +283,19 @@ export function renderer() {
           if(m.id==='owl'||m.id==='bat') drawFrostAir(b,m,x,feet,cam,g);
           if(m.id==='hound') drawHound(b,m,x,feet,g.t);
           if(m.id==='scorpion'||m.id==='cobra') drawVenom(b,m,x,feet,cam,g);
-          if(m.id==='vulture'||m.id==='scarab') drawRuins(b,m,x,feet,cam,g);
+          if(m.id==='vulture'||m.id==='scarab') drawRuins(b,m,x,feet,cam,g,options.trails);
           if(m.id==='amanita'||m.id==='puffball') drawCaps(b,m,x,feet);
           if(m.id==='snail'||m.id==='jelly') drawCanopy(b,m,x,feet);
           if(m.id==='mantis') {
             drawMantis(b,m,x,feet,cam,g);
+            if(g.t-m.parryAt<.2)drawParry(b,x,feet,m.parryDir,.2-(g.t-m.parryAt));
           }
           if(m.id==='mole') drawMole(b,m,x,feet,cam,g);
           if(m.sporeBoost) b.star(x,feet-31,3,'77dbff');
-          if(m.id==='heron'||m.id==='dragonfly') drawJungleAir(b,m,x,feet,cam,g);
+          if(m.id==='heron'||m.id==='dragonfly') drawJungleAir(b,m,x,feet,cam,g,options.trails);
           if(m.id==='crab'||m.id==='doll') drawArmor(b,m,x,feet,cam,g);
           if(m.id==='frog'||m.id==='leech') drawMarshAttack(b,m,x,feet);
-          if(m.id==='wasp'||m.id==='magpie') drawAir(b,m,x,feet,cam,g);
+          if(m.id==='wasp'||m.id==='magpie') drawAir(b,m,x,feet,cam,g,options.trails);
           if(m.id==='boar'||m.id==='stump') drawForest(b,m,x,feet,cam,g);
           if(!m.id || m.id==='slime') drawHop(b,m,x,feet);
           if(m.id==='hedgehog') drawThorn(b,m,x,feet);
@@ -328,10 +347,11 @@ export function renderer() {
         }
         drawStun(b,x,feet,m.stun,0.5,true);
         const full = m.maxHp??health(m.id);
-        if(m.id==='mimic') drawMimic(b,m,x,feet,g.t);
-        else if (m.hp < full) {
-          const y = feet - (m.id==='scorpion' || m.id==='cobra'?Math.ceil(71*eliteSize(m)):39);
+        if(m.id==='mimic') drawMimic(b,m,x,feet,g.t,options);
+        else if (options.bars && !hidden && m.hp < full && showMobBar(m,t)) {
+          const y = feet - mobBarOffset(m);
           b.r(x - 12, y, 25, 5, '1c1834');
+          if(options.elite)drawEliteFrame(b,m,x-12,y,25,5);
           if(full>12) {
             b.r(x-11,y+1,23,3,'643855');
             b.r(x-11,y+1,Math.ceil(23*Math.min(1,m.hp/full)),3,'ff646f');
@@ -348,12 +368,13 @@ export function renderer() {
       y = round(h.y);
     const shadow = h.grounded ? y : vertical(g, h, h.y + 80);
     if (Number.isFinite(shadow)) b.oval(x, shadow, h.grounded ? 13 : 8, 2, '392635');
+    if(options.trails)drawDashTrail(b,h,x,y);
     if (h.shadow>0) {
       for (let i=0;i<5;i++) {
         const a=t*3+i*1.257;
         b.star(x+sin(a)*14,y-17+cos(a)*17,2,'d2a9fa');
       }
-    } else if (h.inv <= 0 || h.hurt > 0.01 || mod(t, 0.12) > 0.036) drawHero(b, h, x, y, t, g);
+    } else if (h.inv <= 0 || h.hurt > 0.01 || mod(t, 0.12) > 0.036) drawHero(b, h, x, y, t, g, options.flashes);
     if(h.barrier>0) effect(b,'barrier',x,y,5-h.barrier);
     drawGuard(b,h,x,y);
     if(h.counterUntil>g.t) {
@@ -365,15 +386,16 @@ export function renderer() {
     for (const a of g.effects)
       if(a.id!=='slash' && a.id!=='hit' && a.id!=='impact')effect(b,a.id,a.x-cam,a.y,a.t,a.dir);
     drawSpores(b,g,cam);
-    drawShots(b,g,cam);
+    drawShots(b,g,cam,options.trails);
     drawBalls(b,g,cam);
-    for (const spark of g.sparks) drawProjectile(b, spark, cam);
-    for (const p of g.particles) {
+    for (const spark of g.sparks) drawProjectile(b, spark, cam,options.trails);
+    if(options.particles!=='off') for(let i=0;i<g.particles.length;i+=options.particles==='low'?3:1) {
+      const p=g.particles[i];
       const r = round(p.r * limit(p.life * 8));
       b.r(p.x - cam, p.y, r, r, p.color);
     }
     motes(t, cam, night, g.map.ground);
-    for (const n of g.texts) text(b, n.str, n.x - cam, n.y, n.col, 0.5, 1, 2);
+    for (const n of g.texts) if(options.numbers || !n.combat) text(b, n.str, n.x - cam, n.y, n.col, 0.5, 1, 2);
     if (h.tool === 1 && app.mode === 'play' && app.px >= 0 && app.py >= 0) {
       const cursor = { x: app.px + cam, y: app.py - b.offsetY, material: app.blockMaterial, layer: app.blockLayer, finish:app.finish };
       const target = blockTarget(g, app.miningTarget ?? cursor);
@@ -408,6 +430,7 @@ export function renderer() {
     drawAfflictions(b,h,x,y,t);
     drawBreath(b,g,x,y);
     b.offsetY = 0;
+    if(options.edges)drawDamageEdges(b,g);
     if (g.respawn > 0) b.shade(0, 0, width, height, '301c40', 0.42);
     hud(b, g, cam, app);
     return b;

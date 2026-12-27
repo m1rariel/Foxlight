@@ -4,9 +4,9 @@ import { altar, bossX, bossMax, copies, plantX, arenaFloor, lavaY, frostPatch } 
 import { drawBossAttack, drawHealingPlant } from './boss-attack-art.js';
 import { text } from './type.js';
 
-export function drawArena(b,g,s) {
+export function drawArena(b,g,s,options={},cx=Math.floor(b.w/2)) {
   const id=s.portal.biome,m=s.boss,phase=m?.phase??1,t=g.t;
-  const cx=Math.floor(b.w/2),floor=Math.floor(b.h/2)+64;
+  const floor=Math.floor(b.h/2)+64;
   drawRealm(b,id,t,phase);
   const plinth=cx+altar;
   b.r(plinth-8,floor-18,17,18,'453955');
@@ -47,7 +47,7 @@ export function drawArena(b,g,s) {
   if(id==='jungle')drawHealingPlant(b,m,cx+plantX,floor,x,y,t);
   if(id==='mushroom')for(const [i,u] of copies.entries())
     if(m.mask&(1<<i))drawBoss(b,id,cx+u,y,t,phase,1,false,true);
-  drawBoss(b,id,x,y,t,phase,1-m.intro/1.4,m.hurt>0);
+  drawBoss(b,id,x,y,t,phase,1-m.intro/1.4,options.flashes!==false && m.hurt>0);
   drawBossAttack(b,id,m,cx,floor);
   if(id==='depths'){
     const level=floor+lavaY(m);
@@ -59,8 +59,9 @@ export function drawArena(b,g,s) {
   for(const a of s.arrows??[]){
     drawArrow(b, cx + a.x, floor + a.y, a.dx, a.dy, a.kind, a.charged);
   }
-  b.r(cx-92,48,184,7,'251729');
+  cx=Math.floor(b.w/2);
+  if(options.bars!==false)b.r(cx-92,48,184,7,'251729');
   const maxHp=m.maxHp??bossMax;
-  b.r(cx-90,50,Math.round(180*Math.min(1,m.hp/maxHp)),3,phase===2?'ff8756':'ec6474');
+  if(options.bars!==false)b.r(cx-90,50,Math.round(180*Math.min(1,m.hp/maxHp)),3,phase===2?'ff8756':'ec6474');
   text(b,'Фаза '+phase+' · '+m.hp+'/'+maxHp,cx,59,'fff1c8',.5,1,2);
 }

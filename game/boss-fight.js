@@ -1,3 +1,4 @@
+import { combatNumber, heroNumber } from './combat-numbers.js';
 import { enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { noteCombat } from './professions.js';
 import { bossNames } from './gates.js';
@@ -98,11 +99,15 @@ function strike(g,s,m) {
   if(!reach(bossX) || Math.abs(s.y-arenaFloor(id,bossX,m.phase))>70)return;
   wolfHit(g);
   noteCombat(g.professions);
-  hitBoss(g,s,m,swordDamage(m,g.h.action.power,g.h));
+  const action=g.h.action;
+  if(action.strong)s.shakeUntil=g.t+.115;
+  if(action.critical)s.criticalHit={at:g.t,x:bossX,y:arenaFloor(id,bossX,m.phase)-24,dir:g.h.face};
+  hitBoss(g,s,m,swordDamage(m,action.power,g.h),action.critical?'critical':'normal');
 }
-function hitBoss(g,s,m,damage) {
+function hitBoss(g,s,m,damage,kind='normal') {
   const id=s.portal.biome;
   if(!m.hp)return;
+  combatNumber(g,bossX,arenaFloor(id,bossX,m.phase)-44,damage,kind);
   m.hp=Math.max(0,m.hp-damage);
   m.hurt=.16;
   g.sounds.push('hit');
@@ -121,7 +126,7 @@ function hitBoss(g,s,m,damage) {
 function arrows(g,s,m,input,dt,charged){
   if(m.poison>0){
     m.poison=timer(m.poison,dt);
-    if(!m.poison)hitBoss(g,s,m,1);
+    if(!m.poison)hitBoss(g,s,m,1,'periodic');
     if(!s.boss)return;
   }
   const h=g.h;
@@ -167,6 +172,7 @@ function attacks(g,s,m,dt) {
   if(id==='jungle' && m.plant){
     m.heal+=dt;
     if(m.heal>=2 && m.hp<(m.maxHp??bossMax)){
+      combatNumber(g,bossX,arenaFloor(id,bossX,m.phase)-44,1,'heal');
       m.hp++;m.heal=0;message(m,'Сердце чащи +1');
     }
   }
@@ -181,6 +187,7 @@ function attacks(g,s,m,dt) {
     const damage=incomingDamage(h,lava?5:enemyDamage(g,12));
     const loss=shielded(h,lava?damage:defend(g,null,null,false,s.x-bossX,damage));
     h.hp=Math.max(0,h.hp-loss);
+    if(loss>0){g.heroHitAt=g.t;heroNumber(g,loss,lava?'periodic':'hero');}
     wolfHurt(g,loss);
     m.inv= 0.5;
     g.sounds.push('hurt');

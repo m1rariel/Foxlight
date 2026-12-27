@@ -130,7 +130,7 @@ function marker(b,site,cam) {
   else { line(-5,-17,0,-12);line(0,-12,5,-17);line(-5,-13,0,-8);line(0,-8,5,-13); }
 }
 
-export function drawMiniBoss(b,g,cam) {
+export function drawMiniBoss(b,g,cam,bars=true) {
   const boss=g.miniBoss;
   for(const site of Array.isArray(g.miniSites)?g.miniSites:[]) {
     if(!valid(site) || g.miniWins?.has(site.biome) || boss?.biome===site.biome) continue;
@@ -143,6 +143,7 @@ export function drawMiniBoss(b,g,cam) {
   if(x+18<0 || x-18>=b.w || screenY<0 || screenY-42>=b.h) return;
   const pose=['warning','attack','recover'].includes(boss.phase)?boss.phase:'idle';
   b.blit(sprite(boss.biome,pose,boss.time),x-17,y-35,boss.dir<0);
+  if(!bars)return;
   const maxHp=Number.isFinite(boss.maxHp)&&boss.maxHp>0?boss.maxHp:12;
   const hp=Number.isFinite(boss.hp)?Math.max(0,Math.min(1,boss.hp/maxHp)):1;
   b.r(x-16,y-41,33,4,'292936');

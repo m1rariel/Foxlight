@@ -49,6 +49,7 @@ export function defend(g,m,stats,attack,dx,damage) {
     h.parryFlash=.2;
     const window=counterWindow(g.professions);
     if(window)h.counterUntil=g.t+window;
+    h.parryDir=h.face;
     m.didHit=true;
     m.hitAt=g.t;
     m.parriedUntil=g.t+.7;
@@ -66,9 +67,15 @@ export function defend(g,m,stats,attack,dx,damage) {
 
 export function drawGuard(b,h,x,y) {
   if(!h.guarding && !h.parryFlash && !h.guardFlash) return;
-  const flash=h.parryFlash>0,dir=h.face;
-  const radius=flash?18+Math.round((.2-h.parryFlash)*40):13;
-  const edge=flash?'fff7ac':h.guardFlash?'ffffff':h.stamina<guardCost?'ce7767':'9be9fc';
+  if(h.parryFlash>0)return drawParry(b,x,y,h.parryDir??h.face,h.parryFlash);
+  drawArc(b,x,y,h.face,13,h.guardFlash?'ffffff':h.stamina<guardCost?'ce7767':'9be9fc',false);
+}
+
+export function drawParry(b,x,y,dir,remaining) {
+  drawArc(b,x,y,dir,18+Math.round((.2-remaining)*40),'fff7ac',true);
+}
+
+function drawArc(b,x,y,dir,radius,edge,flash) {
   for(let i=-10;i<=10;i++) {
     const u=x+dir*(radius-Math.round(i*i/20)),v=y-17+i;
     b.r(u-1,v,3,1,'263757');

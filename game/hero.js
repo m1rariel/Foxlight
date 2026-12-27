@@ -285,7 +285,7 @@ function drawTail(b, id, u, v, tail, ax, ay) {
 
 // Leave room below the feet for the falling strike's 31 px blade.
 const sprite = surface(121, 109);
-export function drawHero(b, h, x, y, t, world) {
+export function drawHero(b, h, x, y, t, world, flashes=true) {
   const id = characterFor(h.species).id;
   const { height, width, coat, sleeve, scarf } = outfits[id];
   const q = sprite;
@@ -439,5 +439,5 @@ export function drawHero(b, h, x, y, t, world) {
   q.r(u - 8 - width, collar, 3, 2, 'ffe363');
   if (hx >= 0) arm();
   if (world) tintUnderwater(q,world,h,X,Y);
-  b.blit(q, x - X, y - Y, h.face < 0, h.hurt > 0.21);
+  b.blit(q, x - X, y - Y, h.face < 0, flashes && h.hurt > 0.21);
 }

@@ -1,3 +1,4 @@
+import { heroNumber } from './combat-numbers.js';
 import { combatTargets } from './mini-sites.js';
 import { levelFor, noteMagic, PROFESSIONS } from './professions.js';
 import { spend, healthLimit, manaLimit } from './vitals.js';
@@ -65,6 +66,7 @@ export function useSpell(g,{kind,x,y}) {
   }
   const gain=Math.min(30,healthLimit(h)-h.hp);
   h.hp+=gain;
+  heroNumber(g,gain,'heal');
   g.effects.push({id:'heal',x:h.x,y:h.y,t:0,dir:1});
   return 'Лечение · +'+gain;
 }

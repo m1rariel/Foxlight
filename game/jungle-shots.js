@@ -35,7 +35,7 @@ export function tickShots(g,dt,onHit) {
   });
 }
 
-export function drawShots(b,g,cam) {
+export function drawShots(b,g,cam,trails=true) {
   for(const p of g.enemyShots??[]) {
     const x=Math.round(p.x-cam), y=Math.round(p.y);
     if(p.kind==='feather') {
@@ -56,7 +56,7 @@ export function drawShots(b,g,cam) {
       const mud=p.kind==='mud',age=(p.gravity?arcLife:straightLife)-p.life;
       // Evaluate earlier positions on the same parabola. Never paint a trail
       // behind the launch point, even on the first rendered physics tick.
-      for(let i=3;i>0;i--) {
+      if(trails) for(let i=3;i>0;i--) {
         const dt=i*.032;
         if(age<dt) continue;
         const u=x-p.vx*dt,v=y-p.vy*dt+p.gravity*dt*dt/2;

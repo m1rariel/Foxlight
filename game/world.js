@@ -1,6 +1,8 @@
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hearingCells } from './desert-weather.js';
+import { combatNumber, heroNumber, advanceTexts } from './combat-numbers.js';
+import { mobBarOffset, mobImpact, parryImpact } from './combat-feedback.js';
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
 import { coinReward, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { cloudFloor } from './flora.js';
@@ -605,13 +607,14 @@ function gain(g, id, x, y, species) {
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
   return true;
 }
-function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x) {
+function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x, periodic=false) {
   m.hitAt = g.t;
   if(m===g.miniBoss) {
     damageMini(g,m,power);
     fx(g,m.hp?'hit':'poof',m.x,y,dir);
     sound(g,'hit');
-    number(g,m.x,y-44,'-'+power,'fff7e2');
+    mobImpact(g,m,y,dir,power,power,swingHit,impactX);
+    combatNumber(g,m.x,y-44,power,swingHit?.critical?'critical':'normal');
     if(!m.hp){
       noteForestWin(g,m,y);
       wolfVictory(g,m);
@@ -620,6 +623,7 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x) {
     if(!m.hp){victoryHeal(g);tell(g,g.h.greedRing?'Победа · +12 монет':'Победа · +10 монет');}
     return;
   }
+  const raw=power;
   power=eliteIncoming(m,power);
   switch(m.id) {
     case 'centipede': power=hunterDamage(m,power,impactX);break;
@@ -631,6 +635,7 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x) {
   }
   if(m.id==='crab' && (m.ai?.state==='shell' || (m.ai?.state!=='opening' && (impactX-m.x)*m.dir>=0)))
     chips(g,m.x,y-13,['c0dde7','fff6cc','82aab9'],5,56);
+  const armored=mobImpact(g,m,y,dir,raw,power,swingHit,impactX);
   m.hp = max(0,m.hp-power);
   if (m.warning && (m.id==='leech' || m.ai?.move==='grab' || m.ai?.move==='bubble' || (m.id==='puffball' && m.ai?.move==='open'))) m.hurt=.23;
   if (strikePoise(m,mobStats[m.id],swingHit?.poise) && (!m.id || m.id==='slime')) {
@@ -642,7 +647,9 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x) {
   hitGrab(g,m);
   fx(g, 'hit', m.x, y + 6, dir);
   sound(g, 'hit');
-  number(g, m.x, y - 28, power ? '-'+power : 'Блок', swingHit?.critical?'ffce52':'fff7e2');
+  if(power>0)m.damagedAt=g.t;
+  const kind=periodic?'periodic':!power || armored?'armor':swingHit?.critical?'critical':'normal';
+  combatNumber(g,m.x,y-mobBarOffset(m)-16,power,kind);
   if (m.hp <= 0) {
     m.respawn = 24;
     fx(g, 'poof', m.x, y);
@@ -692,8 +699,7 @@ function hurtMobs(g, h, swingHit) {
     if(!inSwordReach(g,h,m,swingHit.down) || (swingHit.finish && !canFinish(g,m)))continue;
     const y=m.y-hop(m);
     if (parrySword(m)) {
-      chips(g,m.x,y-14,['fcffc2','dfa755','ffc45b'],6,55);
-      sound(g,'hit');
+      parryImpact(g,m,-h.face);
       continue;
     }
     const ambush=m!==g.miniBoss && ambushReady(m,h);
@@ -702,7 +708,6 @@ function hurtMobs(g, h, swingHit) {
       m.knock = h.face * 129;
       m.hurt = 0.23;
     }
-    g.shake = 0.115;
     g.stop = 0.061;
     const previousHP=m.hp;
     const damage=swingHit.finish ? m.hp : swordDamage(m,hit.power,h);
@@ -862,7 +867,9 @@ function interact(g, h, a) {
     if (a.tool === 4) {
       if (h.hp >= healthLimit(h)) tell(g, 'Здоровье полное');
       else if (removeStock(g, 'apple', 1)) {
-        h.hp = min(healthLimit(h), h.hp + 2 * heartHP);
+        const gain=min(healthLimit(h)-h.hp,2*heartHP);
+        h.hp+=gain;
+        heroNumber(g,gain,'heal');
         sound(g, 'eat');
         fx(g, 'loot', h.x, h.y);
       } else tell(g, 'Нет яблок');
@@ -930,12 +937,15 @@ function interact(g, h, a) {
       tell(g, 'Ещё ' + Math.ceil(growTime(g,n) - g.crops[n]) + ' с');
       break;
     case 'home':
-    case 'fire':
+    case 'fire': {
+      const previous=h.hp;
       restoreVitals(h);
+      heroNumber(g,h.hp-previous,'heal');
       fx(g, 'loot', h.x, h.y);
       tell(g, 'Запасы восстановлены');
       sound(g, 'eat');
       break;
+    }
     case 'workshop':
       if (abs(h.y-y)<=12 && abs(h.x-x)<=22 && !blocked(g,x,y,4,12)) tell(g,useWorkshopSite(g,n),2);
       break;
@@ -1330,7 +1340,7 @@ function tickMobs(g, elapsed, night) {
     if (m.respawn > 0) {
       m.respawn -= elapsed;
       if (m.respawn <= 0) {
-        Object.assign(m, { x: m.home, hp: enemyHealth(g,3), hurt: 0, knock: 0, freeze: 0,arrowPoison:0,swordRemainder:0 });
+        Object.assign(m, { x: m.home, damagedAt:undefined, lastCombatAt:undefined, hp: enemyHealth(g,3), hurt: 0, knock: 0, freeze: 0,arrowPoison:0,swordRemainder:0 });
         settleSlime(g, m);
       }
       continue;
@@ -1340,7 +1350,7 @@ function tickMobs(g, elapsed, night) {
       m.arrowPoison=Math.max(0,m.arrowPoison-elapsed);
       if(m.arrowPoison<1e-8) {
         m.arrowPoison=0;
-        damageMob(g,m,m.y-hop(m),1,1,null,m.x);
+        damageMob(g,m,m.y-hop(m),1,1,null,m.x,true);
         if(m.hp<=0) continue;
       }
     }
@@ -1349,10 +1359,12 @@ function tickMobs(g, elapsed, night) {
       m.hurt=max(0,m.hurt-dt);
       continue;
     }
+    const beforeHeal=m.hp;
     const stunned=m.freeze>0 || m.stun>0;
     const view=views.get(m) ?? g;
     if (m.id && m.id!=='slime') {
       const attack=tickMob(view,m,dt,night);
+      if(m.hp>beforeHeal)combatNumber(g,m.x,m.y-mobBarOffset(m)-16,m.hp-beforeHeal,'heal');
       updateSporeBoost(g,m);
       if (!stunned && !m.ai?.buried) hitHero(g,m,view===g && attack);
       continue;
@@ -1372,6 +1384,7 @@ function tickMobs(g, elapsed, night) {
     const repelled = g.lit && abs(m.x - BEACON) < 82;
     if (repelled || awake) m.heard = null;
     healMobOutOfCombat(m,dt,m.maxHp??3);
+    if(m.hp>beforeHeal)combatNumber(g,m.x,m.y-mobBarOffset(m)-16,m.hp-beforeHeal,'heal');
     // A roaming slime chooses a jump before takeoff. The beacon tutorial
     // and old fixed encounters keep their original idle behaviour.
     const withdrawing = m.perception.withdraw > 0;
@@ -1490,7 +1503,9 @@ function applyHit(g,m,attack,dx,shotPower=1) {
     }
     return;
   }
-  h.hp=max(0,h.hp-shielded(h,loss));
+  const taken=shielded(h,loss);
+  h.hp=max(0,h.hp-taken);
+  if(taken)heroNumber(g,taken);
   if (attack) {
     if (m) m.didHit=true;
     if (m?.id==='bat' && m.ai?.frostAirMove==='wave') applyCondition(h,'slow');
@@ -1513,7 +1528,8 @@ function applyHit(g,m,attack,dx,shotPower=1) {
     m.ai.time=0;
     tell(g,'Захват · Два прыжка или два удара',2);
   }
-  g.shake = 0.13;
+  g.heroHitAt=g.t;
+  if(heavySting || (attack && stats?.heavy))g.shake=.13;
   sound(g, 'hurt');
   chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);
   resolveDefeat(g);
@@ -1522,11 +1538,12 @@ function drainHero(g,m) {
   const h=g.h;
   const loss=min(h.hp,shielded(h,incomingDamage(h,enemyDamage(g,1))));
   h.hp-=loss;
-  number(g,h.x,h.y-37,'-'+loss,'cc91ff');
+  if(loss>0)g.heroHitAt=g.t;
+  heroNumber(g,loss,'periodic');
   const gain=min(loss,(m.maxHp??enemyHealth(g,mobStats[m.id].hp))-m.hp);
   if (gain>0) {
     m.hp+=gain;
-    number(g,m.x,m.y-26,'+'+gain,'93efb9');
+    combatNumber(g,m.x,m.y-mobBarOffset(m)-16,gain,'heal');
   }
   resolveDefeat(g);
 }
@@ -1582,7 +1599,10 @@ export function tick(g, dt, input = {}) {
     recoverStamina(h,dt);
     h.inv=max(0,h.inv-dt);
     h.hurt=max(0,h.hurt-dt);
-    h.hp=max(0,h.hp-shielded(h,tickConditions(h,dt)));
+    g.expedition.combatTexts=advanceTexts(g.expedition.combatTexts??[],dt);
+    const damage=shielded(h,tickConditions(h,dt));
+    h.hp=max(0,h.hp-damage);
+    if(damage>0){g.heroHitAt=g.t;heroNumber(g,damage,'periodic');}
     if(h.hp>0)tickExpedition(g,input,dt);
     if(h.hp<=0) {
       resolveDefeat(g);
@@ -1662,7 +1682,8 @@ export function tick(g, dt, input = {}) {
     const damage = shielded(g.h,contactFluid(g,dt) + tickConditions(g.h, dt));
     if (damage) {
       g.h.hp = max(0, g.h.hp - damage);
-      number(g, g.h.x, g.h.y - 37, '-' + damage, 'cc91ff');
+      g.heroHitAt=g.t;
+      heroNumber(g,damage,'periodic');
       resolveDefeat(g);
     }
   }
@@ -1687,6 +1708,8 @@ export function tick(g, dt, input = {}) {
     g.pendingCharm=false;
     tell(g,'+10 монет · Кошачий оберег в рюкзаке');
   }
+  for(const m of g.slimes)
+    if(Number.isFinite(m.damagedAt) && (m.perception?.engaged || m.attacking || m.warning))m.lastCombatAt=g.t;
   tickDrops(g, dt);
   for (let p of g.particles) {
     p.life -= dt;
@@ -1695,11 +1718,7 @@ export function tick(g, dt, input = {}) {
     p.vy += 290 * dt;
   }
   g.particles = g.particles.filter((p) => p.life > 0);
-  for (let m of g.texts) {
-    m.y -= 30 * dt;
-    m.life -= dt;
-  }
-  g.texts = g.texts.filter((m) => m.life > 0);
+  g.texts=advanceTexts(g.texts,dt);
   const center = limit(g.h.x - W / 2, g.map.west, g.map.east - W);
   const follow = 1 - Math.exp(-dt * 7.2);
   g.cam += (center - g.cam) * follow;

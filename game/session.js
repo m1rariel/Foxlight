@@ -26,11 +26,13 @@ import { editPack, markRecipesRead, selectSlot } from './pack-controls.js';
 import { resetBook, searchBook } from './recipe-book.js';
 import { gearItems } from './gear.js';
 import { miningHold } from './mining-hold.js';
+import { combatOptions, combatRows } from './combat-options.js';
 
 // Advance the simulation in fixed steps. Input coordinates are in game pixels.
 export function session({ storage, sound, fullscreen, touch = false }) {
   const draw = renderer();
   const saveKey = 'foxlight.valley.v1';
+  const combatKey = 'foxlight.combat.v1';
   const worldKey = 'foxlight.world.v2', activeKey = 'foxlight.active';
   function load(key) {
     const raw = storage.getItem(key);
@@ -45,6 +47,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   const app = {
     mode: 'play',
     mute: false,
+    combatOptions: combatOptions(),
     hits: [],
     cam: 0,
     px: -1,
@@ -67,6 +70,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     app.mute = storage.getItem(saveKey + '.mute') === '1';
   } catch {
     app.persistence = false;
+  }
+  try {
+    app.combatOptions = combatOptions(JSON.parse(storage.getItem(combatKey) || 'null'));
+  } catch {
+    // A damaged preference must not disable saving the world.
   }
   if (!game) {
     game = createGame();
@@ -263,6 +271,22 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       save();
       return change('play');
     }
+    if (app.mode === 'help' && id === 'combat') return change('combat');
+    if (app.mode === 'combat') {
+      if (id === 'combat-back') return change('help');
+      const row = combatRows.find(([key]) => id === 'combat-' + key);
+      if (!row) return;
+      const [key, , values] = row;
+      const options = app.combatOptions;
+      options[key] = values[(values.indexOf(options[key]) + 1) % values.length];
+      try {
+        storage.setItem(combatKey, JSON.stringify(options));
+        app.combatSaveError = false;
+      } catch {
+        app.combatSaveError = true;
+      }
+      return;
+    }
     if (app.mode === 'worlds') return worldMenu(id);
     if (id === 'pack') {
       if (app.mode === 'play') {
@@ -420,6 +444,15 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     save();
   }
   function keyDown(k, characters = '') {
+    if (app.mode === 'help' && k === 'KeyC') {
+      ui('combat');
+      return true;
+    }
+    if (app.mode === 'combat') {
+      if (k === 'Escape' || k === 'Enter') ui('combat-back');
+      else if (/^Digit[1-8]$/.test(k)) ui('combat-' + combatRows[Number(k.at(-1)) - 1][0]);
+      return true;
+    }
     if(app.difficultyOpen){
       if(k==='Escape'||k==='Enter')ui('difficulty-close');
       else if(/^Digit[1-4]$/.test(k))ui('preset-'+(Number(k.at(-1))-1));
@@ -807,6 +840,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       return held.delete(id);
     },
     status: () => ({ mode: app.mode, species: game.used ? game.h.species : null,
+      combatOptions: { ...app.combatOptions },
       noclip: !!game.noclip, mute: app.mute,
       lit: game.lit, persistence: app.persistence }),
   };
