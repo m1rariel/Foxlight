@@ -1,3 +1,5 @@
+import { ancientItem } from './ancient-items.js';
+import { drawAncientIcon } from './ancient-weapon-art.js';
 import { seriesIcons, seriesPalettes } from './series-art.js';
 import { drawStarShard } from './rare-event-art.js';
 import { paintVillagers } from './village-art.js';
@@ -186,6 +188,7 @@ export function recipeSilhouette(b, x, y, item) {
 }
 
 export function craftIcon(b, x, y, item) {
+  if (ancientItem(item)) return drawAncientIcon(b,item,x,y);
   if (item === 'starShard') return drawStarShard(b,Math.round(x),Math.round(y));
   if (!Object.hasOwn(icons, item)) return;
   const map = icons[item];

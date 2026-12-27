@@ -1,5 +1,6 @@
 import { activeEffect, consumable, descriptionOfEffect } from './consumables.js';
 import { series } from './series.js';
+import { ancientItem } from './ancient-items.js';
 import { drawProperties } from './property-panel.js';
 import { isFang, fangDescription } from './fang.js';
 import { floor } from './art.js';
@@ -145,6 +146,7 @@ function rarityMark(b, stack, x, y, vertical = false) {
 }
 
 function description(stack) {
+  if(ancientItem(stack.item))return stackName(stack)+' · '+stackRarity(stack).name;
   if(series[stack.item])return stackName(stack)+' · '+series[stack.item].effect;
   if(stack.item==='bow')return 'Лук · прочность '+durability(stack)+'/100';
   const count = stack.count > 1 ? ` · ${stack.count} шт.` : '';
@@ -332,5 +334,6 @@ export function backpackWindow(b, g, app, button) {
   const message = app.packHint || effect || (selected ? `Выбрано  ·  ${description(selected)}` : target);
   if (message) text(b, message, x + 18, beltY - 22, cream);
   if (target && (selected || app.packHint)) text(b, target, x + 18, beltY - 12, mint);
+  else if (selected && ancientItem(selected.item)) text(b,ancientItem(selected.item).effect,x+18,beltY-12,mint);
   heldStack(b, g, app);
 }

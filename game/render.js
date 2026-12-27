@@ -63,6 +63,7 @@ import { drawMiniBoss, drawMiniHealth } from './mini-boss-art.js';
 import { drawMiniAttack } from './mini-boss.js';
 import { drawGreenPortal, drawStoneCave } from './portal-art.js';
 import { title as gateTitle } from './gates.js';
+import { drawAncient } from './ancient-art.js';
 import { drawArena, drawBossHealth } from './boss-arena.js';
 import { isArena } from './boss-fight.js';
 import { drawFortress } from './ice-fortress.js';
@@ -155,6 +156,7 @@ export function renderer() {
       const floor=Math.floor(height/2)+64;
       if(isArena(s.portal)){
         drawArena(b,g,s,false,options.flashes,center);
+        drawAncient(b,g,-center,s,floor);
         const hit=s.criticalHit;
         if(hit && g.t-hit.at<.32)drawImpact(b,{...hit,critical:true,t:g.t-hit.at,y:floor+hit.y},-center,options.particles);
         drawWolves(b,g,-center,floor);
@@ -259,6 +261,7 @@ export function renderer() {
       if (drop.treasure) craftIcon(b, x, y - (drop.coin === false ? 0 : 12), drop.treasure);
     }
     drawTrail(b,g,cam);
+    drawAncient(b,g,cam);
     drawTrials(b,g,cam);
     // Keep threat indicators, enemy silhouettes and the hero above sword light.
     for(const a of g.effects){

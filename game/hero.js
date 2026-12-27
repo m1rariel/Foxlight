@@ -1,5 +1,7 @@
 import { surface, round, abs, floor, cos, sin, TAU, max, min, mod, limit, lerp } from './art.js';
 import { characterFor } from './characters.js';
+import { activeAncient } from './ancient-items.js';
+import { drawAncientWeapon } from './ancient-weapon-art.js';
 import { drawBow } from './arrow-art.js';
 import { submerged, tintUnderwater } from './breath.js';
 
@@ -401,7 +403,9 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
     q.line(u - 4, shoulder, elbowX, elbowY, sleeve[1], 2);
     limb(q, elbowX, elbowY, handX, handY, 4, '81363b');
     q.line(elbowX, elbowY - 1, handX, handY - 1, 'de7335', 2);
-    if (held < 3) equipment(q, handX, handY, ang, held, 1, h.fangBlade);
+    const ancient=held===0 && activeAncient(h);
+    if (ancient) drawAncientWeapon(q,ancient,handX,handY,ang);
+    else if (held < 3) equipment(q, handX, handY, ang, held, 1, h.fangBlade);
     if(h.goldGlove)q.oval(handX,handY,2,2,'ffcd53');
     if (held === 6) drawBow(q, handX, handY, (h.charge || 0) / .7);
     if (h.charge) {

@@ -1,3 +1,5 @@
+import { ancientItem, isAncient } from './ancient-items.js';
+
 // The recipe number is stable across saves, languages and discovery order.
 const metals=['copper','bronze','iron','steel','deepAlloy'];
 const labels=['медь','бронза','железо','сталь','глубинный сплав'];
@@ -65,8 +67,17 @@ export function syncSeries(g) {
   for (const [slot,id] of Object.entries(g.gear)) {
     if (series[id] && !g.pack.cells.some(c=>c?.item===id && c.count>0)) delete g.gear[slot];
   }
-  const main=series[g.gear.mainHand],off=series[g.gear.offHand];
+  const ancient=ancientItem(g.gear.mainHand);
+  const specimen=ancient && g.pack.cells.find(c=>c?.item===ancient.item && isAncient(c) &&
+    (g.equippedAncientId===undefined || c.instanceId===g.equippedAncientId));
+  if(specimen)g.equippedAncientId=specimen.instanceId;
+  else {
+    if(ancient)delete g.gear.mainHand;
+    delete g.equippedAncientId;
+  }
+  const main=specimen?ancient:series[g.gear.mainHand],off=series[g.gear.offHand];
   const h=g.h;
+  if(g.ancient && h.seriesWeapon!==main)delete g.ancient.strokes;
   if(h.offHandTool!==g.gear.offHand || !main) delete h.offHandTool;
   if(main?.tool===0) h.seriesWeapon=main;
   else delete h.seriesWeapon;

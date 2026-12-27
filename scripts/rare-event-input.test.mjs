@@ -65,7 +65,7 @@ function beaconSave({clock=atHour(1,12),species='cat',coins=40,magic=90,
 function openEvents(p) {
   p.press('KeyE',10);
   assert.equal(p.status().mode,'beacon');
-  p.press('Digit1');
+  p.press('Digit2');
 }
 
 function summon(p,digit,id) {
