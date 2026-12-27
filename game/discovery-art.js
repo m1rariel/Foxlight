@@ -1,7 +1,7 @@
-import { drawRelic } from './relic-art.js';
 import { paintVillagers } from './village-art.js';
 import { packIcons } from './pack-icons.js';
 import { fixtureIcons } from './fixture-icons.js';
+import { drawRelic } from './relic-art.js';
 import { workshopColors, workshopIcons, workshopSites, metalColors } from './workshop-art.js';
 import { drawStation } from './station-art.js';
 

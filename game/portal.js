@@ -1,7 +1,7 @@
-import { collectRelic, restoreRelics } from './relics.js';
 import { tickFortress, fortressPrompt } from './ice-fortress.js';
 import { walkingRate } from './vitals.js';
 import { jumpVelocity } from './mimic-loot.js';
+import { collectRelic, restoreRelics } from './relics.js';
 import { tickTrailRoom, trailPrompt } from './trail-rooms.js';
 import { tickPlatformRoom, platformPrompt } from './platform-rooms.js';
 import { isArena, tickArena, arenaPrompt, restoreFight } from './boss-fight.js';
