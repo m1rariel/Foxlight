@@ -5,6 +5,7 @@ import { CELL } from './grid.js';
 import { chestName, nearbyChests } from './chests.js';
 import { workbenchInRange } from './craft.js';
 import { decorAt, furnishings } from './decor.js';
+import { houseParts } from './house.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
 import { createGame, STEP, tick, snapshot, toggleNoclip, furnishingInRange, useFurnishing } from './world.js';
@@ -294,9 +295,12 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       app.decorList = false;
     } else if (id === 'wallLayer' && !app.demo) {
       stopMining();
+      if (Object.hasOwn(houseParts,app.blockMaterial) || furnishings.includes(app.blockMaterial)) app.blockMaterial = 'dirt';
       app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
-    } else if ((id === 'block-dirt' || id === 'block-stone') && !app.demo) {
+    } else if (id.startsWith('block-') && !app.demo &&
+               (id==='block-dirt' || id==='block-stone' || Object.hasOwn(houseParts,id.slice(6)))) {
       app.blockMaterial = id.slice(6);
+      if (Object.hasOwn(houseParts,app.blockMaterial)) app.blockLayer = 'front';
       const current = quickItem(game, game.quickSlot);
       if (current !== 'pickaxe' && current !== app.blockMaterial)
         game.quickSlot = game.pack.quick.findIndex((_, i) => quickItem(game, i) === 'pickaxe');
@@ -308,6 +312,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (app.demo) demo();
     if ((key === 'jump' && !game.noclip) || key === 'dash') {
       fresh[key] = true;
+      if (id==='KeyW' || id==='ArrowUp') held.set(id,{key:'up'});
       return;
     }
     held.set(id, { key, aim });

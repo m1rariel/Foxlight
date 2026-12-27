@@ -172,3 +172,20 @@ test('Held mining preserves the bed, the adjacent teleporter and their supports'
   assert.deepEqual(removed.decor,[g.decor[1]]);
   assert.equal(stockCount(removed,'bed'),1);
 });
+
+
+test('teleporting onto a platform clears the previous drop through input',()=>{
+  const g=home();
+  addStock(g,'teleporter',2);
+  addStock(g,'platform',1);
+  assert.ok(put(g,'platform',288,176));
+  assert.ok(put(g,'teleporter',240));
+  assert.ok(put(g,'teleporter',288,160));
+  g.h.x=248;
+  g.drop=.22;
+  assert.ok(useFurnishing(g,g.decor[0],g.decor[1]));
+  assert.equal(g.drop,0);
+  tick(g,STEP);
+  assert.equal(g.h.y,176);
+  assert.equal(g.h.grounded,true);
+});
