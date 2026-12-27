@@ -12,8 +12,8 @@ assert.deepEqual(manifest.clips,clips);
 assert.deepEqual(manifest.anchor,anchor);
 assert.deepEqual([manifest.width,manifest.height,manifest.count],[width,height,count]);
 assert.ok(read('index.html').includes(read('atlas.json').toString().trim()));
-assert.equal(new Set(manifest.creatures.map(a=>a.file)).size,36);
-assert.equal(new Set(manifest.creatures.map(a=>a.name)).size,36);
+assert.equal(new Set(manifest.creatures.map(a=>a.file)).size,42);
+assert.equal(new Set(manifest.creatures.map(a=>a.name)).size,42);
 assert.deepEqual(manifest.creatures.map(a=>a.id),ids);
 let total=0;
 for(const [n,{file,id,tier}] of manifest.creatures.entries()) {
@@ -66,5 +66,5 @@ for(const [n,{file,id,tier}] of manifest.creatures.entries()) {
     assert.ok(poses.size>=5,id+' '+clip+' too few poses');
   }
 }
-assert.equal(total,2592);
+assert.equal(total,3024);
 console.log(total,'frames match source, bounds and timing OK');
