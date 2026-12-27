@@ -23,14 +23,15 @@ function interact(g,item) {
   wait(g,0.75);
 }
 
-test('All nine workshop sites can be targeted on each map size',()=>{
+test('Every workshop site can be targeted on each map size',()=>{
   for(const size of ['small','medium','large']) for(const seed of [0,1,42,999999]) {
     const g=world(seed,size);
-    assert.equal(new Set(g.workshopSites.map(s=>s.item)).size,9);
+    assert.deepEqual(g.workshopSites.map(s=>s.item).sort(),
+      ['altar','berry','crystal','farmer','fiber','forgeRuin','herbalist','mushroom','sample','sand']);
     for(const site of g.workshopSites) {
       stand(g,site);
       assert.equal(promptFor(g)?.entity,site);
-      const zone={crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
+      const zone={mushroom:'mushroom',crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
       assert.equal(g.map.biomeAt(site.x,site.y),zone[site.item]??'valley');
     }
   }

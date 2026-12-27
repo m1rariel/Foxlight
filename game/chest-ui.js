@@ -2,7 +2,7 @@ import { workshop } from './recipe-ui.js';
 import { floor } from './art.js';
 import { CHEST_SIZE, nearbyChests } from './chests.js';
 import { RECIPES } from './craft.js';
-import { inventoryView, itemSection, itemName, stockCount } from './inventory.js';
+import { inventoryView, itemSection, stackName, stockCount } from './inventory.js';
 import { text } from './type.js';
 
 const cream = 'fff1c8', amber = 'ffcb62', tan = 'd3aa90', mint = 'a4e6cc';
@@ -50,7 +50,7 @@ function stackGrid(b, app, button, paintCell, remainingStack, { cells, columns, 
     paintCell(b, cx, cy, cellWidth, cellHeight, stack, hover, active);
     if (hover) hovered = stack;
   }
-  if (hovered) text(b, `${itemName(hovered.item)} · ${hovered.count} шт.`, x, y + 154, cream);
+  if (hovered) text(b, `${stackName(hovered)} · ${hovered.count} шт.`, x, y + 154, cream);
 }
 
 export function chestWindow(b, g, app, panel, button, paintCell, remainingStack = stack => stack) {

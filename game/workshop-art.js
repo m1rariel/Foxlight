@@ -132,6 +132,22 @@ const bottleNeck = [
 ];
 export const workshopIcons = {
   ...workshopStations,
+  mushroom: [
+    '..............',
+    '.....####.....',
+    '....#eyyh#....',
+    '...#yfoofh#...',
+    '..#yfoooofh#..',
+    '.#yfoooooofh#.',
+    '.############.',
+    '..#eeepepe#...',
+    '...###pp##....',
+    '.....#ep#.....',
+    '.....#ep#.....',
+    '....#eepp#....',
+    '....######....',
+    '..............',
+  ],
   floor: [
     '..............',
     '..............',
@@ -476,6 +492,24 @@ export function paintVein(b, x, y, item, mirror) {
 }
 
 export const workshopSites = {
+  mushroom: [
+    '..................',
+    '......#####.......',
+    '.....#eyyyh#......',
+    '....#yfoooof#.....',
+    '...#yfooooofh#....',
+    '..#yfoooooofhh#...',
+    '..#############...',
+    '...#eepepepeh#....',
+    '....###ppp###.....',
+    '......#epp#..###..',
+    '......#epp#.#yfh#.',
+    '..###.#epp##yfoh#.',
+    '.#yfh##epp#######.',
+    '#yfofh#epp#.#ep#..',
+    '######eeppp##ep#..',
+    '..################',
+  ],
   fiber: workshopIcons.fiber,
   sand: workshopIcons.sand,
   crystal: workshopIcons.crystal,
