@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { biomeMobStats } from '../game/biome-creatures.js';
 import { mobStats, tickMob, mobPose } from '../game/mob-ai.js';
 import { createGrid } from '../game/grid.js';
 import { blocked } from '../game/terrain.js';
@@ -23,8 +24,9 @@ function run(g,m,seconds,step=1/120) {
 }
 
 test('29 approved species, heavy damage and cooldowns match the table',()=>{
-  assert.equal(Object.keys(mobStats).length,29);
-  for(const [id,s] of Object.entries(mobStats)) {
+  const original=Object.entries(mobStats).filter(([id])=>!Object.hasOwn(biomeMobStats,id));
+  assert.equal(original.length,29);
+  for(const [id,s] of original) {
     assert.equal(s.damage,id==='mimic'?1.75:s.hp>=5?2:1);
     assert.equal(s.cooldown,s.action==='spores' ? 1.8 : s.windup<=.4 ? .6 : s.windup>=.7 ? 1.5 : 1);
     assert.ok(s.windup>=.25 && s.windup<=1.6);

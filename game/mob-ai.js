@@ -1,3 +1,5 @@
+import { biomeMobStats } from './biome-creatures.js';
+import { biomeAction, isBiomeMob } from './mob-biomes.js';
 import { mimicStep, mimicContact } from './desert-mimic.js';
 import { hunterStep, hunterContact } from './frost-hunters.js';
 import { heavyStep, heavyContact } from './frost-heavy.js';
@@ -42,10 +44,10 @@ const rows = {
   ibex:[5,.8,'charge',5], owl:[3,.6,'dive',4,true], golem:[6,1.1,'slam',3,false,'sound'],
   leopard:[4,.6,'jump',4], bat:[2,.6,'sweep',4,true,'sound'], centipede:[4,.7,'stretch',3],
 };
-export const mobStats = Object.freeze(Object.fromEntries(Object.entries(rows).map(([id,r]) => [id,Object.freeze({
+export const mobStats = Object.freeze({...Object.fromEntries(Object.entries(rows).map(([id,r]) => [id,Object.freeze({
   hp:r[0], windup:r[1], action:r[2], reach:r[3]*CELL, fly:!!r[4], sense:r[5] || 'sight',
   heavy:r[0]>=5, damage:id==='mimic'?1.75:r[0]>=5?2:1, cooldown:id==='puffball' ? 1.8 : r[1]<=.4 ? .6 : r[1]>=.7 ? 1.5 : 1,
-})])));
+})])),...biomeMobStats});
 
 const stationary = ['claw','overhead','point','slam','stretch','tentacles','uppercut','spores'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -102,7 +104,8 @@ function launch(m,s) {
 function contact(g,m,s) {
   const a=m.ai,h=g.h,dx=(h.x-m.x)*a.dir;
   if(m.didHit || safe(g,m,h.x) || safe(g,m) || !mobLineOfSight(g,m.x,m.y-8,h.x,h.y-16)) return false;
-  const custom=actions[m.id]?.contact(g,m,s);
+  const action=isBiomeMob(m)?biomeAction:actions[m.id];
+  const custom=action?.contact(g,m,s);
   if(custom!==undefined) return custom;
   const verticalOverlap=h.y>=m.y-height && h.y-32<=m.y;
   if(s.action==='spores') return !a.pulsed && Math.hypot(h.x-m.x,h.y-16-(m.y-8))<=s.reach;
@@ -232,7 +235,8 @@ function advance(g,m,s,dt,night) {
   }
   if (!visible) m.progress=null;
   if(perception.returning && a.state!=='recover' && a.state!=='return') stage(m,'return');
-  const handled=actions[m.id]?.step(g,m,s,dt,perception,seen,ops);
+  const action=isBiomeMob(m)?biomeAction:actions[m.id];
+  const handled=action?.step(g,m,s,dt,perception,seen,ops);
   if(!handled) ordinaryStep(g,m,s,dt,perception,seen,retreat);
   completeMotion(g,m,s,dt);
   const hit=a.state==='attack' && contact(g,m,s);
@@ -364,6 +368,7 @@ export function mobPose(m,now) {
   if(!a) return {state:'idle',seconds:now};
   if (a.state==='warning') return {state:'tell',seconds:a.time/a.windup*12/(m.id==='mimic'?40:18)};
   if (a.state==='attack') {
+    if(isBiomeMob(m))return {state:'attack',seconds:.5*a.time/a.duration};
     // The frog sheet peaks at frame five. Drive it from physical flight, then
     // hold the landing pose while the acid spreads instead of replaying takeoff.
     if((m.id==='frog' && a.move==='leap') || m.id==='amanita' || a.mantisMove==='jump' || ['leap','flank'].includes(a.houndMove))

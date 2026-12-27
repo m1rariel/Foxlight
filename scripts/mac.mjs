@@ -30,7 +30,7 @@ copyFileSync('macos/Info.plist', app + '/Contents/Info.plist');
 for (const name of ['LICENSE','NOTICE.md']) copyFileSync('pixelfx/' + name, res + '/PixelFX-' + name);
 copyFileSync('game/assets/SOURCES.md', res + '/Superpowers-SOURCES.md');
 const creatureAtlas = JSON.parse(readFileSync('assets/foxlight/creatures/atlas.json', 'utf8'));
-if (creatureAtlas.creatures.length !== 30) throw new Error('Expected 30 creature sheets');
+if (creatureAtlas.creatures.length !== 36) throw new Error('Expected 36 creature sheets');
 mkdirSync(res + '/creatures', { recursive: true });
 const creatureIds = new Set();
 for (const { id, file } of creatureAtlas.creatures) {

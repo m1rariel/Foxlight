@@ -3,21 +3,18 @@ import {readFileSync} from 'node:fs';
 import {inflateSync,crc32} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {frame,clips,width,height,anchor,count} from './frame.mjs';
-import {profile} from './motion.mjs';
-import low from './low.mjs';
-import forest from './forest.mjs';
-import high from './high.mjs';
+import {profile,artists,ids} from './motion.mjs';
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url));
 const manifest=JSON.parse(read('atlas.json'));
 checkStride(manifest);
-const artists=[...low,...forest,...high];
 assert.deepEqual(manifest.clips,clips);
 assert.deepEqual(manifest.anchor,anchor);
 assert.deepEqual([manifest.width,manifest.height,manifest.count],[width,height,count]);
 assert.ok(read('index.html').includes(read('atlas.json').toString().trim()));
-assert.equal(new Set(manifest.creatures.map(a=>a.file)).size,30);
-assert.equal(new Set(manifest.creatures.map(a=>a.name)).size,30);
+assert.equal(new Set(manifest.creatures.map(a=>a.file)).size,36);
+assert.equal(new Set(manifest.creatures.map(a=>a.name)).size,36);
+assert.deepEqual(manifest.creatures.map(a=>a.id),ids);
 let total=0;
 for(const [n,{file,id,tier}] of manifest.creatures.entries()) {
   assert.equal(tier,1+Math.floor(n/6));
@@ -69,5 +66,5 @@ for(const [n,{file,id,tier}] of manifest.creatures.entries()) {
     assert.ok(poses.size>=5,id+' '+clip+' too few poses');
   }
 }
-assert.equal(total,2160);
+assert.equal(total,2592);
 console.log(total,'frames match source, bounds and timing OK');

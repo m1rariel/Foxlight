@@ -46,7 +46,8 @@
     "Болото",
     "Грибной лес",
     "Пустыня",
-    "Морозные вершины"
+    "Морозные вершины",
+    "Кристальные пещеры"
   ],
   "creatures": [
     {
@@ -372,6 +373,66 @@
       "tier": 5,
       "file": "sheets/centipede.png",
       "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "crystal-crab",
+      "name": "Кристальный краб",
+      "tier": 6,
+      "file": "sheets/crystal-crab.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "prism-moth",
+      "name": "Призменный мотылёк",
+      "tier": 6,
+      "file": "sheets/prism-moth.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "glass-spider",
+      "name": "Стеклянный паук",
+      "tier": 6,
+      "file": "sheets/glass-spider.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "floating-eye",
+      "name": "Парящий глаз",
+      "tier": 6,
+      "file": "sheets/floating-eye.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "living-geode",
+      "name": "Живой жеод",
+      "tier": 6,
+      "file": "sheets/living-geode.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "shadow-spirit",
+      "name": "Теневой дух",
+      "tier": 6,
+      "file": "sheets/shadow-spirit.png",
+      "motion": "fly",
       "overrides": {},
       "moveHeight": 0,
       "attackHeight": 0
