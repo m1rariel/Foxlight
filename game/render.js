@@ -1,3 +1,4 @@
+import { drawVillageSellers } from './village-trade-art.js';
 import { drawAfflictions } from './condition-art.js';
 import { swampBounds, swampHabitat } from './encounter-sites.js';
 import { solid } from './terrain.js';
@@ -103,6 +104,7 @@ export function renderer() {
     drawFlora(b,g,cam);
     drawMarsh(b,g,cam);
     paintDiscoveries(b, g, cam);
+    drawVillageSellers(b,g,cam);
     for (const f of g.finishes.values()) {
       if (f.x+16<=cam || f.x>=cam+b.w || f.y+16<=top || f.y>=top+b.h) continue;
       if (f.layer==='back' && materialAt(g.grid,f.x,f.y,'front',g.map.baseAt)) continue;

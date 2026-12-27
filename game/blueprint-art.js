@@ -5,8 +5,9 @@ import { drawDecor, drawFinish } from './decor-art.js';
 import { packItem } from './item-art.js';
 import { furnishings } from './decor.js';
 import { itemName } from './inventory.js';
+import { houseProjects } from './blueprint-catalog.js';
 import { text, width } from './type.js';
-import { blueprintCost, blueprintCursor, footprint, previewBlueprint, selection } from './blueprint.js';
+import { acquiredPlanIds, blueprintCost, blueprintCursor, footprint, previewBlueprint, selection } from './blueprint.js';
 
 const mint='a4e6cc', amber='ffcb62', cream='fff1c8', coral='ff807c';
 
@@ -71,10 +72,13 @@ function price(b,plan) {
 export function paintBlueprint(b,g,app) {
   const state=app.blueprint, cursor=blueprintCursor(app);
   const draft=state.stage==='draft', preview=state.stage==='preview';
+  const ids=acquiredPlanIds(g);
   let label, color=amber;
   if (preview) {
     const count=ghost(b,g,app,state.plan,state.anchor ?? cursor);
-    const source=state.purchased?'Купленный':'Мой';
+    const project=state.purchased && houseProjects.find(p=>p.id===state.id);
+    const source=project ? project.name : !state.purchased?'Мой':ids.length>1?'Проект '+(ids.indexOf(state.id)+1)+'/'+ids.length:
+      state.id===null?'Купленный':'Готовый';
     label=state.error || source+' · '+(count?'Помехи '+count:state.anchor?'Свободно':'Выберите место');
     color=count || state.error?coral:mint;
   } else if (draft) {
@@ -108,7 +112,8 @@ export function paintBlueprint(b,g,app) {
   if (draft) action('save',g.blueprint?'Заменить и примерить':'Сохранить и примерить');
   else if (!state.anchor) {
     if ((!preview || state.purchased) && g.blueprint) action('previous','Мой чертёж');
-    if (!state.purchased && g.purchasedBlueprint) action('purchased','Купленный');
+    if (!state.purchased && ids.length) action('purchased',ids[0]===null && ids.length===1?'Купленный':'Готовые');
+    if (state.purchased && ids.length>1) action('next','Следующий');
   }
   app.hits.push({id:'blueprint-toolbar',x:4,y:3,w:b.w-8,h:26});
 }

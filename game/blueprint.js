@@ -62,11 +62,32 @@ function clean(plan) {
 export function restoreBlueprint(g,save) {
   g.blueprint=clean(save?.blueprint);
   g.purchasedBlueprint=clean(save?.purchasedBlueprint);
+  g.acquiredBlueprints=new Map();
+  if (Array.isArray(save?.acquiredBlueprints)) {
+    for (const entry of save.acquiredBlueprints) {
+      if (Array.isArray(entry)) unlockBlueprint(g,entry[0],entry[1]);
+    }
+  }
+}
+
+export function unlockBlueprint(g,id,plan) {
+  if (typeof id!=='string' || !/^[a-z][a-z0-9-]{0,63}$/.test(id) || g.acquiredBlueprints.has(id)) return false;
+  const validated=clean(plan);
+  if (!validated) return false;
+  g.acquiredBlueprints.set(id,validated);
+  return true;
+}
+
+export function acquiredPlanIds(g) {
+  // null is the one unnamed purchased project supported by older saves.
+  return [...(g.purchasedBlueprint?[null]:[]),...g.acquiredBlueprints.keys()];
 }
 
 export function blueprintDelta(g) {
   const blueprint=clean(g.blueprint), purchasedBlueprint=clean(g.purchasedBlueprint);
-  return {...(blueprint && {blueprint}),...(purchasedBlueprint && {purchasedBlueprint})};
+  const acquiredBlueprints=[...g.acquiredBlueprints].map(([id,plan])=>[id,clean(plan)]).filter(([,plan])=>plan);
+  return {...(blueprint && {blueprint}),...(purchasedBlueprint && {purchasedBlueprint}),
+    ...(acquiredBlueprints.length && {acquiredBlueprints})};
 }
 
 export function selection(a,b) {
@@ -148,7 +169,7 @@ export function previewBlueprint(g,plan,cursor) {
 // Stage only touched chunks. place replaces cell deltas, leaving shared cells intact.
 function build(g,state) {
   const plan=clean(state.plan);
-  if (!plan || state.plan!==(state.purchased?g.purchasedBlueprint:g.blueprint)) return 'Проект изменился';
+  if (!plan || state.plan!==openBlueprint(g,state.purchased,state.id).plan) return 'Проект изменился';
   if (!Number.isSafeInteger(state.anchor.x) || !Number.isSafeInteger(state.anchor.y)) return 'Выберите место';
   const {left,top,conflicts}=previewBlueprint(g,plan,state.anchor);
   if (conflicts.size) return 'Есть помехи';
@@ -209,9 +230,9 @@ function build(g,state) {
   return null;
 }
 
-export function openBlueprint(g,purchased=!g.blueprint) {
-  const plan=purchased?g.purchasedBlueprint:g.blueprint;
-  return plan ? {stage:'preview',plan,purchased} : {stage:'select'};
+export function openBlueprint(g,purchased=!g.blueprint,id=acquiredPlanIds(g)[0]) {
+  const plan=purchased ? (id===null?g.purchasedBlueprint:g.acquiredBlueprints.get(id)) : g.blueprint;
+  return plan ? {stage:'preview',plan,purchased,id:purchased?id:null} : {stage:'select'};
 }
 
 export function clickBlueprint(g,app,x,y,secondary,hitId) {
@@ -222,12 +243,16 @@ export function clickBlueprint(g,app,x,y,secondary,hitId) {
     g.blueprint=state.plan;
     app.blueprint=openBlueprint(g);
   } else if (hitId==='blueprint-previous' && g.blueprint) app.blueprint=openBlueprint(g,false);
-  else if (hitId==='blueprint-purchased' && g.purchasedBlueprint) app.blueprint=openBlueprint(g,true);
-  else if (state.stage==='preview') {
+  else if (hitId==='blueprint-purchased') app.blueprint=openBlueprint(g,true);
+  else if (hitId==='blueprint-next' && state.purchased) {
+    const ids=acquiredPlanIds(g);
+    const next=ids[(ids.indexOf(state.id)+1)%ids.length];
+    app.blueprint=openBlueprint(g,true,next);
+  } else if (state.stage==='preview') {
     if (hitId==='blueprint-build' && state.anchor) {
       state.error=build(g,state);
       if (!state.error) return true;
-    } else if (hitId==='blueprint-move') app.blueprint=openBlueprint(g,state.purchased);
+    } else if (hitId==='blueprint-move') app.blueprint=openBlueprint(g,state.purchased,state.id);
     else if (!hitId) app.blueprint={...state,anchor:point(app,x,y),error:null};
   } else if (!hitId && state.stage==='select') {
     const cell=point(app,x,y);
