@@ -1,4 +1,5 @@
-import { visitVillage, villageTargets } from './village.js';
+import { abandonedWorkshop } from './abandoned-workshop.js';
+import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hop, takeoff, flight } from './slime-motion.js';
 import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
@@ -285,6 +286,8 @@ export function createGame(save, species, spec) {
     cache: ruin ? {x:ruin.x,y:g.map.ground(ruin.x)} : null,
   };
   g.workshopSites = workshopSites(g.map,g.mapSpec,g.used ? save?.workshopTimers : null);
+  g.recipeSites.abandoned = abandonedWorkshop(g);
+  g.modelLadder = !!(g.recipeSites.abandoned && g.used && save.modelLadder===true && !modelComplete(g));
   restoreDecor(g,g.used ? save : null);
   resetSelection(g);
   for (const m of g.slimes) settleSlime(g, m);
@@ -342,6 +345,7 @@ export function snapshot(g) {
     ...chestDelta(g),
     ...decorDelta(g),
     ...recipeDelta(g),
+    ...(g.modelLadder && {modelLadder:true}),
     ...workshopDelta(g),
     ...(g.stations.length && {stations:g.stations.map(s=>({...s}))}),
     ...(g.chestKits && {chestKits:g.chestKits}),
@@ -650,6 +654,8 @@ function interact(g, h, a) {
       break;
     case 'waypost':
     case 'dyeBush':
+    case 'modelLadder':
+    case 'abandoned':
     case 'dyer':
     case 'villager':
       if (abs(h.x-x)<=22 && abs(h.y-y)<=12 && !blocked(g,x,y,4,12)) tell(g,visitVillage(g,type),3);

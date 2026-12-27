@@ -14,11 +14,13 @@ export const workshopNames = {
   mushroom:'Гриб', fiber:'Волокно', berry:'Ягода', sand:'Песок', crystal:'Кристалл', coal:'Уголь', glass:'Стекло', vial:'Флакон',
   floor:'Пол', cloth:'Ткань', brick:'Кирпич', thread:'Нить', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
   bronze:'Бронза', steel:'Сталь', deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар',
+  window:'Окно', door:'Дверь', ladder:'Лестница', slope:'Скос', platform:'Платформа', roof:'Крыша',
   bed:'Кровать', teleporter:'Телепорт',
 };
 export const workshopCategories = {sign:'fixtures', paint:'building', mushroom:'produce', fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', brick:'building', thread:'building', healingPotion:'alchemy',
-  soup:'produce', lens:'building', bronze:'ores', steel:'ores', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures'};
+  soup:'produce', lens:'building', bronze:'ores', steel:'ores', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures',
+  window:'building', door:'building', ladder:'building', slope:'building', platform:'building', roof:'building'};
 for (const [id,label] of Object.entries(stationNames)) {
   workshopNames[id] = label[0].toUpperCase()+label.slice(1);
   workshopCategories[id] = 'fixtures';
@@ -32,6 +34,8 @@ for (const [id,label,ore] of metals) {
 const recipe = (id, station, item, count, costs) => ({
   id, station:stationNames[station], inputs:Object.entries(costs).map(([item,count])=>({item,count})), output:{item,count},
 });
+export const workshopPlans = ['R136','R137','R138','R139','R152','R171'];
+
 export const workshopRecipes = [
   recipe('R005','workbench','sawmill',1,{wood:6,iron:2}),
   recipe('R006','workbench','loom',1,{wood:4,fiber:4}),
@@ -56,6 +60,12 @@ export const workshopRecipes = [
   recipe('R129','kitchen','soup',1,{crop:2}),
   recipe('R140','sawmill','bed',1,{plank:5,cloth:3}),
   recipe('R134','sawmill','floor',4,{plank:2}),
+  recipe('R136','sawmill','window',1,{plank:2,glass:2}),
+  recipe('R137','sawmill','door',1,{plank:4,nail:2}),
+  recipe('R138','sawmill','ladder',3,{plank:3,nail:2}),
+  recipe('R139','sawmill','slope',2,{plank:2}),
+  recipe('R152','workbench','roof',4,{brick:2}),
+  recipe('R171','sawmill','platform',4,{plank:2,nail:1}),
   recipe('R154','workbench','sign',1,{plank:2,coal:1}),
   recipe('R160','enchanting','enchantBlank',1,{crystal:2,lens:1}),
   recipe('R163','enchanting','teleporter',1,{enchantBlank:1,crystal:2}),
