@@ -53,7 +53,7 @@ export function trailPrompt(s) {
 
 import { walkingRate } from './vitals.js';
 import { jumpVelocity } from './mimic-loot.js';
-export function tickTrailRoom(s,input,dt,h) {
+export function tickTrailRoom(s,input,dt,h,runRate=1) {
   if(!room(s)||!Number.isFinite(dt)||dt<=0) return;
   const dir=+!!input.right-+!!input.left;
   if(!Number.isFinite(s.x)) s.x=-176;
@@ -63,7 +63,7 @@ export function tickTrailRoom(s,input,dt,h) {
   if(input.jump && supported && !s.vy) s.vy=jumpVelocity(h,-300);
   const steps=Math.min(240,Math.ceil(dt*120)),step=dt/steps;
   for(let i=0;i<steps;i++) {
-    s.x=Math.max(-224,Math.min(224,s.x+dir*140*walkingRate(h,!s.vy)*step));
+    s.x=Math.max(-224,Math.min(224,s.x+dir*140*walkingRate(h,!s.vy)*(!s.vy?runRate:1)*step));
     const old=s.y;
     s.vy+=780*step;
     let next=old+s.vy*step;

@@ -1,5 +1,6 @@
 import { ancientItem } from './ancient-items.js';
 import { workshopNames } from './workshop.js';
+import { fishingItems } from './fishing-items.js';
 // Fixed cells are authoritative. A plan uses a private draft until every cost
 // and output fits, including space freed by the last unit of an ingredient.
 import { MAX_STACK, remainderStack, woodSpecies } from './backpack.js';
@@ -7,6 +8,7 @@ import { MAX_STACK, remainderStack, woodSpecies } from './backpack.js';
 export const materials = ['dirt','stone','wood','crop','spark','ore','rareOre','apple','workbench','chest',
   'plank','furnace','anvil','ironOre','iron','nail','fence','paving','campfire'];
 for (const item of Object.keys(workshopNames)) if (!materials.includes(item)) materials.push(item);
+materials.push(...Object.keys(fishingItems));
 export const canStore = item => materials.includes(item) || !!ancientItem(item);
 const valid = (item,n) => materials.includes(item) && Number.isSafeInteger(n) && n > 0;
 

@@ -4,7 +4,7 @@ import { bridgeFloor, formDawnBridge, recordAncientStrike, releaseAncientCharge,
 import { recordAncientSpell, swapAncientSpell } from './ancient-spell.js';
 import { rememberDefeat } from './boss-exit.js';
 import { enemyCoins, hungerHeal, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
-import { noteCombat } from './professions.js';
+import { noteCombat, practiceRate } from './professions.js';
 import { bossNames } from './gates.js';
 import { swing, swingDuration, startBite, swordDamage, chargeWeapon, canCancelSwing } from './sword.js';
 import { attackPower } from './abilities.js';
@@ -76,10 +76,14 @@ function move(s,input,dt,g){
   const m=s.boss,id=s.portal.biome,phase=m?.phase??1;
   const dir=Number(!!input.right)-Number(!!input.left),h=g.h;
   if(dir && !h.dash && !h.action)h.face=dir;
-  const desired=dir*(h.guarding?70:140)*movementRate(h)*walkingRate(h,s.grounded);
-  let speed=h.dash?h.face*64/dashTime*Math.min(1,h.dash/dt):desired;
   const ice=id==='frost'?frostPatch(m):null;
-  if(ice && s.grounded && s.x>=ice.left && s.x<=ice.right && !h.dash) {
+  const onIce=ice && s.grounded && s.x>=ice.left && s.x<=ice.right;
+  const inLava=id==='depths' && m && s.y>lavaY(m);
+  const running=s.grounded && !input.jump && !h.guarding && !h.action && !onIce && !inLava;
+  const desired=dir*(h.guarding?70:140)*movementRate(h)*walkingRate(h,s.grounded)*
+    (running?practiceRate(g.professions,'athletics'):1);
+  let speed=h.dash?h.face*64/dashTime*Math.min(1,h.dash/dt):desired;
+  if(onIce && !h.dash) {
     const previous=Number.isFinite(s.iceVx)?s.iceVx:0;
     const step=(dir?240:50)*dt;
     speed=previous+clamp(desired-previous,-step,step);

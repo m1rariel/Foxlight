@@ -48,6 +48,7 @@ import { applyCondition, copyConditions, movementRate, attackRate, incomingDamag
 import { forestDamage } from './valley-forest.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
 import { strikePoise, tickPoise, vulnerable, tickStun, stunHero } from './poise.js';
+import { fishingInput } from './fishing.js';
 import { mobStats, tickMob } from './mob-ai.js';
 import { beginGrab, tickGrab, jumpGrab, hitGrab, releaseGrab } from './mob-grab.js';
 import { coordinatePack, separatePack } from './mob-pack.js';
@@ -84,7 +85,7 @@ import { bowTool, selectedBow } from './bow.js';
 import { walkingRate, manaLimit, staminaLimit, shielded, dashTime, dashProtected, dashCost, healthLimit, tickSoup, heartHP, loadAbilityReserves, maxVitals, recoverMana, recoverStamina, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
-  createProfessions, miningRate,
+  createProfessions, miningRate, practiceRate,
   noteCombat,
   noteHarvest,
   noteMining,
@@ -1038,7 +1039,7 @@ function interact(g, h, a) {
       break;
     }
     case 'growing':
-      tell(g, 'Ещё ' + Math.ceil(growTime(g,n) - g.crops[n]) + ' с');
+      tell(g, 'Ещё ' + Math.ceil((growTime(g,n) - g.crops[n])/practiceRate(g.professions,'farming')) + ' с');
       break;
     case 'home':
     case 'fire': {
@@ -1165,6 +1166,7 @@ function begin(g, input) {
   if (active===1 || active===2) {
     h.action.seriesTool=activeTool(g);
     h.action.rate=workRate(h.action.seriesTool,target);
+    if(target?.type==='tree')h.action.rate*=practiceRate(g.professions,'woodcutting');
   }
   if (active===0 && h.fangTier===6 && h.maw>0 && !input.down) {
     h.action.fangMove='pull';
@@ -1314,7 +1316,9 @@ function tickPlayer(g, dt, input) {
   }
   const accel = !h.grounded ? 602 : !dir && (icyFloor(g) || lakeFloor(g,h,h.y)===h.y) ? 160 : 960;
   const waterRate = fluidAt(g,h.x,h.y-6)==='honey' ? .45 : submerged(g,h) ? .48 : swimming ? .62 : 1;
-  const speed = dir * (h.guarding || h.sneaking ? .5 : 1) * waterRate * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed*walkingRate(h,h.grounded));
+  const running = h.grounded && !h.guarding && !h.sneaking && !h.climbing && !h.dash &&
+    waterRate===1 && !fluidAt(g,h.x,h.y-1) && !icyFloor(g) && lakeFloor(g,h,h.y)!==h.y;
+  const speed = dir * (h.guarding || h.sneaking ? .5 : 1) * waterRate * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed*walkingRate(h,h.grounded)*(running?practiceRate(g.professions,'athletics'):1));
   if (h.dash > 0) h.vx = h.face * dashSpeed * min(1,h.dash/dt);
   else {
     h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
@@ -1744,6 +1748,7 @@ export function tick(g, dt, input = {}) {
   if(g.stop<=0)tickFang(g.h,dt);
   if(g.stop<=0 && g.h.barrier>0) g.h.barrier=g.h.barrier<=dt+1e-9?0:g.h.barrier-dt;
   if(g.expedition) {
+    g.fishing=null;
     const h=g.h;
     tickSoup(h,dt);
     recoverMana(h,dt);
@@ -1783,6 +1788,7 @@ export function tick(g, dt, input = {}) {
   g.win = max(0, g.win - dt);
   g.shake = max(0, g.shake - dt);
   if (g.respawn > 0) {
+    g.fishing=null;
     g.respawn -= dt;
     if (g.respawn <= 0) {
       clearEffects(g.h);
@@ -1813,7 +1819,7 @@ export function tick(g, dt, input = {}) {
     n.bump = max(0, n.bump - dt);
   }
   for (let i = 0; i < 3; i++) if (g.crops[i] >= 0) {
-    const next=g.crops[i]+dt, ripe=growTime(g,i);
+    const next=g.crops[i]+dt*practiceRate(g.professions,'farming'), ripe=growTime(g,i);
     g.crops[i]=next>=ripe-1e-9?ripe:next;
   }
   tickSoup(g.h, dt);
@@ -1825,9 +1831,12 @@ export function tick(g, dt, input = {}) {
   tickGrab(g,dt,drainHero);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
   if (g.respawn>0) return;
-  if (g.noclip) fly(g, dt, input);
+  if (g.noclip) {
+    g.fishing=null;
+    fly(g,dt,input);
+  }
   else {
-    tickPlayer(g, dt, input);
+    tickPlayer(g,dt,fishingInput(g,dt,input,message=>tell(g,message,2)));
     tickDecoys(g,dt);
     tickBreath(g,dt);
     const damage = shielded(g.h,contactFluid(g,dt) + tickConditions(g.h, dt));

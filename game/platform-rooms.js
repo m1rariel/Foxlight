@@ -1,6 +1,7 @@
 import { heroNumber } from './combat-numbers.js';
 import { airCapacity, tickBreath } from './breath.js';
 import { jumpVelocity } from './mimic-loot.js';
+import { practiceRate } from './professions.js';
 import { contactFluid } from './water.js';
 
 const rect=(x,y,w,h,cloud=false)=>({x,y,w,h,cloud});
@@ -21,6 +22,7 @@ const valid=s=>layouts[s?.portal?.room];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const overlap=(s,r)=>s.x+6>r.x && s.x-6<r.x+r.w && s.y>r.y && s.y-32<r.y+r.h;
 const wet=s=>s.portal?.room===130 && s.x>=-112 && s.x<144 && s.y-6>=-16 && s.y-6<64;
+const inLava=s=>s.portal?.room===137 && s.x>=-116 && s.x<120 && s.y-6>=24;
 
 export function platformWater(s) {
   const cells=new Map();
@@ -30,7 +32,7 @@ export function platformWater(s) {
 }
 function liquid(s) {
   const w=platformWater(s);
-  if(s.portal?.room===137 && s.x>=-116 && s.x<120 && s.y-6>=24) {
+  if(inLava(s)) {
     const x=Math.floor(s.x/16)*16,y=Math.floor((s.y-6)/16)*16;
     w.cells.set(x+','+y,[x,y,'lava']);
   }
@@ -106,7 +108,7 @@ export function tickPlatformRoom(s,input={},dt,g) {
       if(first&&jump&&s.grounded) {s.vy=jumpVelocity(g?.h,-270);s.grounded=false;}
       s.vy=Math.min(320,s.vy+650*step);
     }
-    s.vx=((input.right?1:0)-(input.left?1:0))*(water?85:130*walkingRate(g?.h,s.grounded));
+    s.vx=((input.right?1:0)-(input.left?1:0))*(water?85:130*walkingRate(g?.h,s.grounded)*(s.grounded && !inLava(s)?practiceRate(g?.professions,'athletics'):1));
     horizontal(s,layout.blocks,s.vx*step);
     vertical(s,layout.blocks,s.vy*step);
     fluids(s,g,step);

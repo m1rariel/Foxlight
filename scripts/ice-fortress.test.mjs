@@ -86,3 +86,31 @@ test('ice and stone draw separate floor surfaces across window sizes',()=>{
     assert.notEqual(b.data[offset],b.data[offset+150]);
   }
 });
+
+test('fortress keeps momentum from athletics and walking gear across reload',async()=>{
+  const {addStock}=await import('../game/inventory.js');
+  const {editPack}=await import('../game/pack-controls.js');
+  for(const geared of [false,true]){
+    const g=enter();
+    g.professions.athletics.xp=40;
+    if(geared){
+      for(const [item,slot] of [['gearR113','ring1'],['gearR118','amulet'],['ribbon','accessory1']]){
+        assert.ok(addStock(g,item,1));
+        const app={};
+        editPack(g,app,'cell:'+g.pack.cells.findIndex(c=>c?.item===item));
+        assert.ok(editPack(g,app,'wear:'+slot),item);
+      }
+    }
+    travel(g,'right',160);
+    travel(g,'left',120);
+    assert.ok(Math.abs(g.expedition.slide+(geared?177.1:154))<1e-8);
+    const restored=reload(g);
+    for(let i=0;i<160;i++){
+      assert.equal(restored.expedition.slide,g.expedition.slide);
+      tick(g,STEP);
+      tick(restored,STEP);
+      assert.equal(restored.expedition.x,g.expedition.x);
+    }
+    assert.equal(restored.expedition.slide,0);
+  }
+});

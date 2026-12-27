@@ -165,3 +165,15 @@ for(const item of ['gearR077','gearR078']) test(item+' held pointer after loadin
   assert.deepEqual(after.grid.chunks,before.grid.chunks);
   assert.equal(after.decor.length,0);
 });
+
+test('Woodcutting practice and deep alloy axe speed apply together after reload',()=>{
+  const before=fresh();
+  equip(before,'gearR076');
+  before.professions.woodcutting.xp=40;
+  const g=load(before);
+  const tree=g.nodes.find(n=>n.kind==='tree');
+  Object.assign(g.h,{x:tree.x,y:tree.y,grounded:true});
+  tick(g,STEP,{press:true,attack:true});
+  assert.equal(g.h.action.target.entity,tree);
+  assert.ok(Math.abs(g.h.action.t-STEP*1.25/.8)<1e-10);
+});

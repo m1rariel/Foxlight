@@ -5,6 +5,7 @@ import { syncBow, bowTool, selectedBow, durability, wearBow } from './bow.js';
 import { spend, syncRingBonuses } from './vitals.js';
 import { gearItems } from './gear.js';
 import { workshopNames } from './workshop.js';
+import { fishingItems, fishingRod, fishingTool } from './fishing-items.js';
 import { discoverMaterial } from './recipe-discovery.js';
 import { ITEMS } from './catalog.js';
 import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
@@ -15,10 +16,10 @@ const equipment = ['sword','pickaxe','axe','seeds'];
 const defaults = [...equipment,'apple'];
 const sections = ['materials','equipment'];
 const pendingApple = new WeakSet();
-const names = { ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
+const names = { ...fishingItems, ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
   plank:'Доска', furnace:'Печь', anvil:'Наковальня', ironOre:'Железная руда', iron:'Железо', nail:'Гвозди',
   fence:'Забор', paving:'Мощение', campfire:'Костёр', apple:'Яблоко', dirt:'Земля', ore:'Руда', rareOre:'Редкая руда', chest:'Сундук', workbench:'Верстак' };
-const tools = { bow:bowTool, fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, mintSeeds:3, apple:4, dirt:1, stone:1 };
+const tools = { [fishingRod]:fishingTool, bow:bowTool, fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, mintSeeds:3, apple:4, dirt:1, stone:1 };
 export const itemSection = id => equipment.includes(id) ? 'equipment' : canStore(id) ? 'materials' : null;
 export const packSection = id => Object.hasOwn(gearItems,id)?'equipment':itemSection(id);
 const fields = {dirt:'dirt',ore:'ore',rareOre:'rareOre',apple:'fruit',chest:'chestKits',workbench:'workbenchKits'};

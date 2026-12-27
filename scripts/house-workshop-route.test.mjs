@@ -33,6 +33,10 @@ test('v7 small/42: build and traverse a house with all six parts crafted from th
   use(g,'fire');
   travel(g,344);
   act(g,320,192,'doorBottom');
+  // Clear approaching enemies before placing the ladder without interruption.
+  run(g,300,{slash:true});
+  run(g,90);
+  travel(g,344);
   for(const y of [160,176,192]) act(g,352,y,'ladder');
   for(const x of [320,336,352]) act(g,x,144,'platform');
   travel(g,360);
