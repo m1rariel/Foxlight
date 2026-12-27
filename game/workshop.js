@@ -1,3 +1,4 @@
+import { series } from './series.js';
 export const workshopPlans = ['R136','R137','R138','R139','R152','R171'];
 import { mimicItems } from './gear.js';
 // Canonical names double as station requirements in the recipe book.
@@ -39,6 +40,10 @@ export const workshopCategories = {
   brick:'building', thread:'building',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
   soup:'produce', lens:'building', steel:'ores', deepAlloy:'ores', enchantBlank:'alchemy', catCharm:'alchemy'};
+for (const {item,name} of Object.values(series)) {
+  workshopNames[item]=name;
+  workshopCategories[item]='weapons';
+}
 for (const [id,item] of Object.entries(mimicItems)) {
   workshopNames[id]=item.name;
   workshopCategories[id]='weapons';
@@ -105,4 +110,5 @@ export const workshopRecipes = [
   recipe('R168','workbench','bow',1,{plank:4,fiber:2}),
   recipe('R169','workbench','arrow',10,{plank:1}),
   {...recipe('R170','workbench','poisonArrow',5,{arrow:5,poisonBucket:1}), returns:[{item:'bucket',count:1}]},
+  ...Object.values(series).map(({id,station,item,costs})=>recipe(id,station,item,1,costs)),
 ];
