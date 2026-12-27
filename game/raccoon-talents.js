@@ -61,6 +61,7 @@ function transfer(g,chest,matchOnly,preview=false) {
   let moved=0;
   for (const [i,stack] of pack.cells.entries()) {
     if (!stack || stack.favorite || quick.has(i) || !validChestStack(stack) ||
+        (stack.instanceId && stack.instanceId===g.equippedFangId) ||
         (stack.bowId && stack.bowId===g.equippedBowId)) continue;
     const targets=slots.filter(c=>compatible(c,stack));
     const empty=matchOnly ? -1 : slots.indexOf(null);
