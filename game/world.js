@@ -1,6 +1,7 @@
 import { activeWeapon } from './series.js';
 import { restoreFang, fangDelta, tickFang } from './fang.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
+import { tailorTarget, canVisitTailor, restoreScarf, scarfDelta } from './tailor.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hearingCells } from './desert-weather.js';
 import { combatNumber, heroNumber, advanceTexts } from './combat-numbers.js';
@@ -283,6 +284,7 @@ export function createGame(save, species, spec, rules) {
       g.rules=rulesFor(save.rules);
       g.gear = restoreGear(save.gear);
       restoreFang(g,save);
+      restoreScarf(g,save);
       if(Number.isSafeInteger(save.equippedBowId) && save.equippedBowId>0)g.equippedBowId=save.equippedBowId;
       if (Number.isInteger(save.workbenchKits) && sane(save.workbenchKits,0,maxResourceCount))
         g.workbenchKits = save.workbenchKits;
@@ -372,6 +374,7 @@ export function createGame(save, species, spec, rules) {
   const ruin = g.map.biomeAt && landmarks(g.map,g.mapSpec.seed).ruins[0];
   g.recipeSites = {
     dyer: {x:-250,y:ground(-250)},
+    tailor: {x:-216,y:ground(-216)},
     villager: {x:-184,y:ground(-184)},
     carpenter: {x:144,y:ground(144)},
     cache: ruin ? {x:ruin.x,y:g.map.ground(ruin.x)} : null,
@@ -452,6 +455,7 @@ export function snapshot(g) {
     ...(g.water && {water:Array.from(g.water.cells.values(), p=>[...p])}),
     combatSeed: g.combatSeed,
     ...fangDelta(g),
+    ...scarfDelta(g),
     x: h.hp > 0 ? (g.noclip?.x ?? h.x) : (spawn?.x ?? SPAWN),
     y: h.hp > 0 ? (g.noclip?.y ?? h.y) : (spawn?.y ?? ground(SPAWN)),
     grid: serializeGrid(g.grid),
@@ -568,6 +572,7 @@ export function promptFor(g, tool = -1) {
     else if(cache && g.knowsSpark && !g.grimoire) candidate('grimoire',cache.x,cache.y,24,null,3);
     villageTargets(g,candidate);
     villageTradeTargets(g,candidate);
+    tailorTarget(g,candidate);
     candidate('carpenter',carpenter.x,carpenter.y,19,null,3);
     candidate('home', 109, ground(109), 23, null, 4);
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
@@ -1002,6 +1007,9 @@ function interact(g, h, a) {
       return;
     case 'blueprint':
       if (learnRecipe(g,'R153')) tell(g,'Чертёж изучен · Мощение');
+      break;
+    case 'tailor':
+      if (canVisitTailor(g)) g.openTailor=true;
       break;
     case 'waypost':
     case 'dyeBush':
@@ -1642,6 +1650,7 @@ function resolveDefeat(g) {
     g.decoys.length=0;
     g.respawn = 1.25;
     h.vx = 0;
+    delete g.openTailor;
     tell(g, 'Возвращение домой', 1.25);
   }
 }

@@ -101,7 +101,7 @@ export function gearPanel(b,g,app,button,x,y) {
     text(b,'+'+(armor-armorLimit)+'%',x+155,y+10,amber,0.5);
   }
   drawHero(b,{species:hero.id,grounded:true,vx:0,stride:0,face:1,tool:tool?toolFor(tool):5,
-    fangBlade:g.h.fangBlade,springBoots:g.h.springBoots,goldGlove:g.h.goldGlove},x+87,y+80,0);
+    fangBlade:g.h.fangBlade,springBoots:g.h.springBoots,goldGlove:g.h.goldGlove,cosmeticScarf:g.h.cosmeticScarf},x+87,y+80,0);
   text(b,hero.name,x+89,y+89,cream,0.5);
   let hovered;
   const choice=gearItems[app.packSelection?.item];

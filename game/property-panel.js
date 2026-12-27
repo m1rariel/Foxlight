@@ -4,6 +4,8 @@ import { nearbyChests } from './chests.js';
 import { withdraw, insert } from './stock.js';
 import { syncInventory } from './inventory.js';
 import { text } from './type.js';
+import { editScarf } from './tailor.js';
+import { drawTailor } from './tailor-ui.js';
 
 const order=Object.keys(bonuses);
 export function dewBonus(blade,id) {
@@ -40,6 +42,17 @@ export function editProperties(g,app,id,secondary) {
   if (g.h.hp<=0 || g.respawn || g.noclip) return false;
   const selection=app.packSelection;
   const p=app.properties;
+  if (!p && id==='property:scarf' && g.scarfGift) {
+    app.properties={mode:'scarf'};
+    app.packSelection=null;
+    app.packHint='';
+    return false;
+  }
+  if (p?.mode==='scarf') {
+    if (id==='property:scarf-toggle') return editScarf(g,app,'toggle');
+    if (id.startsWith('property:scarf-claim:')) return editScarf(g,app,'claim',id.slice(21));
+    return false;
+  }
   const slot=p?.slot??selection?.slot, blade=g.pack.cells[slot];
   if (!isFang(blade) || !blade.properties.length) return false;
   if (!p) {
@@ -72,6 +85,7 @@ export function editProperties(g,app,id,secondary) {
 }
 
 export function drawProperties(b,g,app,button,panel) {
+  if (app.properties.mode==='scarf') return drawTailor(b,g,app,button,panel);
   const p=app.properties, blade=g.pack.cells[p.slot];
   const x=Math.floor((b.w-462)/2),y=Math.floor((b.h-254)/2);
   const amber='ffcb62',mint='a4e6cc',cream='fff1c8';
