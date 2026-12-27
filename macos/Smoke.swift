@@ -155,7 +155,7 @@ func selfTest() throws {
         let stations = saved["stations"] as? [[String:Any]]
         try check(stations?.count == 1 && stations?.first?["item"] as? String == "furnace" &&
                   saved["bag"] as? [Int] == [0,0,0,0] &&
-                  (saved["knownRecipes"] as? [String])?.sorted() == ["R003","R005","R006","R007","R029","R030"] &&
+                  (saved["knownRecipes"] as? [String])?.sorted() == ["R003","R005","R006","R007","R029","R030","R034"] &&
                   (saved["chests"] as? [[String:Any]])?.compactMap { ($0["slots"] as? [Any])?.first is NSNull }.filter { $0 }.count == 2, "Recipe migration and furnace")
     }
     // R001 and R002 share one stock of ten wood.
