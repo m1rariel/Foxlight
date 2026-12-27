@@ -1,3 +1,4 @@
+import { paintBlueprint } from './blueprint-art.js';
 import { drawConditions } from './condition-art.js';
 import { calendar } from './calendar.js';
 import { W, H, round, abs, floor, cos, sin, max, limit, mix, surface } from './art.js';
@@ -650,6 +651,7 @@ function decorPanel(b,g,app) {
 
 export function hud(b, g, cam, app) {
   app.hits = [];
+  if (app.mode==='blueprint') return paintBlueprint(b,g,app);
   if (app.mode === 'decor') return decorPanel(b,g,app);
   if (app.mode === 'worlds') {
     worldPicker(b, g, app);

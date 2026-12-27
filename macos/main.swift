@@ -11,7 +11,7 @@ final class GameView: NSView {
     static let keys: [UInt16: String] = [
         0:"KeyA", 2:"KeyD", 1:"KeyS", 13:"KeyW", 14:"KeyE", 38:"KeyJ", 7:"KeyX",
         45:"KeyN", 11:"KeyB", 48:"Tab", 8:"KeyC", 40:"KeyK", 15:"KeyR",
-        12:"KeyQ", 9:"KeyV", 46:"KeyM", 3:"KeyF", 35:"KeyP", 4:"KeyH", 44:"Slash",
+        12:"KeyQ", 9:"KeyV", 46:"KeyM", 3:"KeyF", 35:"KeyP", 4:"KeyH", 44:"Slash", 27:"Minus",
         123:"ArrowLeft", 124:"ArrowRight", 125:"ArrowDown", 126:"ArrowUp", 49:"Space",
         53:"Escape", 36:"Enter", 18:"Digit1", 19:"Digit2", 20:"Digit3", 21:"Digit4", 23:"Digit5",
         22:"Digit6", 26:"Digit7", 28:"Digit8", 25:"Digit9", 29:"Digit0", 51:"Backspace"
@@ -157,6 +157,9 @@ final class Application: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 item.representedObject = "Key" + key
                 item.target = self
             }
+            let blueprint = game.addItem(withTitle: "Чертёж   ·   −", action: #selector(action(_:)), keyEquivalent: "")
+            blueprint.representedObject = "Minus"
+            blueprint.target = self
             game.addItem(.separator())
             game.addItem(withTitle: "Закрыть окно", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
             let admin = NSMenu(title: "Админ")

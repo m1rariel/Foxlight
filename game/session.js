@@ -1,3 +1,4 @@
+import { openBlueprint, clickBlueprint } from './blueprint.js';
 import { miningHold } from './mining-hold.js';
 import { stationNames } from './workshop.js';
 import { moveChest } from './chest-placement.js';
@@ -378,7 +379,22 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     KeyE: 'use',
     KeyC: 'dash',
   };
+  function closeEditor() {
+    delete app.blueprint;
+    change('play');
+    save();
+  }
   function keyDown(k, characters = '') {
+    if (app.mode==='blueprint') {
+      if (k==='Escape' || k==='Minus') closeEditor();
+      return true;
+    }
+    if (app.mode==='play' && k==='Minus' && !app.demo && !app.movingChest && !app.stashMenu) {
+      if (game.respawn>0 || game.h.hp<=0) return true;
+      app.blueprint=openBlueprint(game);
+      change('blueprint');
+      return true;
+    }
     if (app.mode==='decor') {
       if (k==='Escape') ui('decor-cancel');
       else if (app.decor.item==='sign') {
@@ -577,6 +593,13 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     const hit = point(x, y);
     if (isTouch) app.touch = true;
     if (!pointerReady) return;
+    if (app.mode==='blueprint') {
+      if (x<0 || y<0 || x>=game.viewWidth || y>=game.viewHeight) return;
+      const before=game.blueprint;
+      if (clickBlueprint(game,app,x,y,secondary,hit?.id)) closeEditor();
+      else if (before!==game.blueprint) save();
+      return;
+    }
     if (app.movingChest) {
       if (secondary) app.movingChest = null;
       else if (x >= 0 && y >= 0 && moveChest(game,app.movingChest,x+app.cam,y-app.viewTop)) {
