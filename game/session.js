@@ -4,16 +4,17 @@ import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
 import { chestName, nearbyChests } from './chests.js';
 import { workbenchInRange } from './craft.js';
+import { decorAt, furnishings } from './decor.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
-import { createGame, STEP, tick, snapshot, toggleNoclip } from './world.js';
+import { createGame, STEP, tick, snapshot, toggleNoclip, furnishingInRange, useFurnishing } from './world.js';
 import { newDemo, stepDemo } from './demo.js';
 import { renderer } from './render.js';
 import { includes } from './ui.js';
 import { characters } from './characters.js';
 import { SIZES, GENERATOR_VERSION } from './generator.js';
 import { QUICK_SLOTS } from './backpack.js';
-import { quickItem, syncInventory } from './inventory.js';
+import { quickItem, stockCount, syncInventory } from './inventory.js';
 import { editPack, markRecipesRead, selectSlot } from './pack-controls.js';
 import { resetBook, searchBook } from './recipe-book.js';
 import { gearItems } from './gear.js';
@@ -173,6 +174,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     game = next;
     app.blockMaterial = 'dirt';
     app.blockLayer = 'front';
+    app.decorList = false;
     game.used = true;
     timer = 0;
     change('play');
@@ -210,6 +212,20 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   function ui(id, secondary = false, modifiers = {}) {
     if (id.startsWith('slot') || id.startsWith('block-')) stopMining();
     if (app.mode === 'worlds') return worldMenu(id);
+    if (app.mode === 'decor') {
+      if (id==='decor-cancel') return change('play');
+      if (id==='travel-prev' || id==='travel-next') {
+        app.travelPage += id==='travel-next' ? 1 : -1;
+        return;
+      }
+      if (id!=='decor-bed' && !/^travel:[0-9]+$/.test(id)) return;
+      if (!useFurnishing(game,app.decor,game.decor[Number(id.slice(7))])) {
+        app.decorHint = 'Нет свободной опоры';
+        return;
+      }
+      save();
+      return change('play');
+    }
     if (id === 'pack' && !app.demo) {
       if (app.mode === 'play') {
         syncInventory(game);
@@ -266,6 +282,16 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       switchWorld(createGame(undefined, characters[app.selectedCharacter].id, game.mapSpec), true);
     } else if (id.startsWith('character-')) {
       app.selectedCharacter = characters.findIndex(({ id: species }) => id === 'character-' + species);
+    } else if (id==='decor-list' && !app.demo) {
+      stopMining();
+      app.decorList = !app.decorList;
+    } else if (id.startsWith('decor:') && !app.demo) {
+      const item = id.slice(6);
+      if (!furnishings.includes(item) || !stockCount(game,item)) return;
+      stopMining();
+      app.blockMaterial = item;
+      app.blockLayer = 'front';
+      app.decorList = false;
     } else if (id === 'wallLayer' && !app.demo) {
       stopMining();
       app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
@@ -322,6 +348,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     KeyC: 'dash',
   };
   function keyDown(k, characters = '') {
+    if (app.mode === 'decor') {
+      if (k==='Escape') change('play');
+      return true;
+    }
     if (k === 'KeyN' && app.mode === 'play') {
       if (!app.demo && !app.movingChest) {
         clear();
@@ -453,6 +483,16 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (binds[k]) press(k, binds[k]);
   }
   function interactAt(x, y) {
+    const furnishing = decorAt(game,x,y);
+    if (furnishing) {
+      if (furnishingInRange(game,furnishing)) {
+        app.decor = furnishing;
+        app.decorHint = '';
+        app.travelPage = 0;
+        change('decor');
+      }
+      return true;
+    }
     const contains = o => x >= o.x - CELL/2 && x < o.x + CELL/2 && y >= o.y - CELL && y < o.y;
     const chest = game.chests.find(contains);
     const bench = game.workbenches.find(contains) ?? game.stations.find(contains);

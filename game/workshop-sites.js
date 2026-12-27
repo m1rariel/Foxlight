@@ -71,6 +71,7 @@ export function useWorkshopSite(g,site) {
     if (!g.professions.harvested.length) return 'Фермер · Собери урожай на грядке';
     return learnRecipe(g,'R129') ? 'Фермер · Изучен овощной суп' : 'Фермер · Рецепт уже изучен';
   }
+  if (item==='altar') learnRecipe(g,'R163');
   const id=research[item];
   return learnRecipe(g,id) ? 'Изучен рецепт · '+id : 'Уже изучено';
 }

@@ -11,7 +11,8 @@ import { characters } from './characters.js';
 import { names as biomeNames, landscapeAt } from './biomes.js';
 import { SIZES } from './generator.js';
 import { QUICK_SLOTS } from './backpack.js';
-import { itemName, quickItem } from './inventory.js';
+import { furnishings } from './decor.js';
+import { itemName, quickItem, stockCount } from './inventory.js';
 import { backpackWindow, isPlacementMaterial, packCell, packIcon, packItem } from './pack-ui.js';
 
 const sizeNames = { small: 'Маленький', medium: 'Средний', large: 'Большой' };
@@ -194,6 +195,17 @@ function blockMaterials(b, g, app) {
   const wall = app.blockLayer === 'back';
   panel(b, layer.x, layer.y, layer.w, layer.h, wall || includes(layer, app.px, app.py));
   text(b, wall ? 'Слой: фон' : 'Слой: блок', 183, 129, wall ? amber : cream, 0.5);
+  const furniture = furnishings.filter(item=>stockCount(g,item)>0);
+  if (furniture.length) {
+    const color=button(b,app,'decor-list',11,123,134,17);
+    const label=app.decorList ? 'К блокам' : furnishings.includes(selected) ? itemName(selected)+' >' : 'Оформление >';
+    text(b,label,78,128,color,.5);
+  }
+  if (app.decorList) for (const [i,item] of furniture.entries()) {
+    const x=11+i*76,y=160;
+    const color=button(b,app,'decor:'+item,x,y,74,18);
+    text(b,itemName(item)+' '+stockCount(g,item),x+37,y+6,color,.5);
+  }
   // Ore is a resource, not a selectable placement material.
   pill(b, 151, 91, 64, 30);
   text(b, 'Руда', 159, 97, cream);
@@ -543,8 +555,34 @@ function worldPicker(b, g, app) {
   text(b, 'Назад  ·  ESC', center, y0 + 254, cancel, 0.5);
 }
 
+function decorPanel(b,g,app) {
+  const d=app.decor,x=floor(b.w/2),y=floor(b.h/2);
+  b.shade(0,0,b.w,b.h,'150f25',.6);
+  panel(b,x-140,y-73,280,146);
+  text(b,itemName(d.item),x,y-60,amber,.5,2);
+  const action=(id,label,top)=>{
+    const color=button(b,app,id,x-84,y+top,168,19);
+    text(b,label,x,y+top+6,color,.5);
+  };
+  if (d.item==='bed') {
+    text(b,g.bed===d?'Здесь ты возродишься':'Возрождаться здесь?',x,y-18,cream,.5);
+    action('decor-bed','Назначить кровать',6);
+  } else if (d.item==='teleporter') {
+    const destinations=g.decor.filter(t=>t!==d && t.item==='teleporter');
+    const start=app.travelPage*3;
+    for (const [i,t] of destinations.slice(start,start+3).entries())
+      action('travel:'+g.decor.indexOf(t),'Перейти · '+t.x+' / '+t.y,-33+i*20);
+    if (!destinations.length) text(b,'Поставь второй телепорт',x,y-7,tan,.5);
+    if (start>0) text(b,'<',x-107,y-5,button(b,app,'travel-prev',x-120,y-12,26,20),.5);
+    if (start+3<destinations.length) text(b,'>',x+107,y-5,button(b,app,'travel-next',x+94,y-12,26,20),.5);
+  }
+  if (app.decorHint) text(b,app.decorHint,x,y+32,'ffac83',.5);
+  action('decor-cancel','Назад · Esc',45);
+}
+
 export function hud(b, g, cam, app) {
   app.hits = [];
+  if (app.mode === 'decor') return decorPanel(b,g,app);
   if (app.mode === 'worlds') {
     worldPicker(b, g, app);
     return;
