@@ -1,8 +1,11 @@
 import { learnRecipe } from './recipe-discovery.js';
 import { blocked } from './terrain.js';
 
+import { workshopPlans } from './workshop.js';
+export const modelComplete = g => workshopPlans.every(id=>g.knownRecipes.has(id));
+
 export function villageTargets(g, candidate) {
-  const {dyer,villager} = g.recipeSites;
+  const {dyer,villager,abandoned} = g.recipeSites;
   function offer(type,site,dx,label) {
     const x=site.x+dx, y=site.y;
     if (Math.abs(g.h.x-x)>16 || Math.abs(g.h.y-y)>12 || blocked(g,x,y,4,12)) return;
@@ -12,6 +15,10 @@ export function villageTargets(g, candidate) {
   if (!g.knownRecipes.has('R038')) offer('dyeBush',dyer,14,'Встряхнуть куст у полотна');
   offer('villager',villager,0,'Поговорить со стариком');
   if (!g.knownRecipes.has('R154')) offer('waypost',villager,-10,'Повернуть стрелку к дому');
+  if (!abandoned) return;
+  const done = modelComplete(g);
+  if (!done && !g.modelLadder) offer('modelLadder',abandoned,-14,'Поднять крошечную лесенку');
+  offer('abandoned',abandoned,10,done ? 'Прочитать записку' : g.modelLadder ? 'Приставить лесенку' : 'Осмотреть домик');
 }
 
 export function visitVillage(g,type) {
@@ -27,9 +34,18 @@ export function visitVillage(g,type) {
       return 'Стой! Не оттирай! Вот он, мой красный!';
     case 'villager':
       if (!g.knownRecipes.has('R154')) return 'Покрасил стрелки и забыл, какая ведёт домой…';
-      return 'Теперь и я дорогу домой найду!';
+      return g.recipeSites.abandoned ? 'За вторым костром на востоке — наша мастерская' : 'Теперь и я дорогу домой найду!';
     case 'waypost':
       reveal('villager',['R154']);
       return 'Теперь и я дорогу найду! Изучена табличка';
+    case 'modelLadder':
+      g.modelLadder = true;
+      return 'Такая крошечная… Как раз для домика на столе';
+    case 'abandoned':
+      if (modelComplete(g)) return '«Окна пониже. Малыши хотят видеть снег»';
+      if (!g.modelLadder) return '«Папа, ты забыл лестницу! Как я попаду наверх?»';
+      g.modelLadder = false;
+      reveal('abandoned',workshopPlans);
+      return 'Под крышей шесть чертежей! «Теперь как дома»';
   }
 }

@@ -81,7 +81,7 @@ test('Villagers require a berry and a harvest and never charge twice',()=>{
 
 test('Craft and install seven kits by a workbench, reload and use only their own recipes',()=>{
   const stationRecipes = {
-    sawmill:['R134','R140'], loom:['R031'], kitchen:['R129'], alchemy:['R124'],
+    sawmill:['R134','R136','R137','R138','R139','R140','R171'], loom:['R031'], kitchen:['R129'], alchemy:['R124'],
     jeweler:['R037'], enchanting:['R160','R163'], forge:['R021'],
   };
   for(const kit of RECIPES.filter(r=>r.id>='R005'&&r.id<='R011')) {
@@ -95,7 +95,9 @@ test('Craft and install seven kits by a workbench, reload and use only their own
     g=createGame(snapshot(g));
     assert.deepEqual(g.stations,[{item,x:248,y:208}]);
     const app={chestOpen:true,chestCraft:true,selectedStation: stationNames[item]};
-    const {entries}=recipePageEntries(g,app);
+    const {pages}=recipePageEntries(g,app);
+    const entries=Array.from({length:pages},(_,recipePage)=>
+      recipePageEntries(g,{...app,recipePage}).entries).flat();
     assert.deepEqual(entries.map(({recipe})=>recipe.id).sort(),stationRecipes[item]);
     addStock(g,'wood',6);
     for (const {recipe} of entries) {
@@ -103,6 +105,12 @@ test('Craft and install seven kits by a workbench, reload and use only their own
       for (const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));
       assert.equal(editPack(g,app,'make:R002'),false);
       assert.equal(stockCount(g,'wood'),6);
+      app.recipePage=0;
+      while (!recipePageEntries(g,app).entries.some(info=>info.recipe.id===recipe.id)) {
+        const page=app.recipePage;
+        editPack(g,app,'recipes:next');
+        assert.equal(app.recipePage,page+1);
+      }
       editPack(g,app,'recipe:'+recipe.id);
       assert.ok(editPack(g,app,'make:'+recipe.id),recipe.id);
       assert.equal(stockCount(g,recipe.output.item),recipe.output.count,item);

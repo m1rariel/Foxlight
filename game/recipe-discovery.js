@@ -1,4 +1,4 @@
-import { workshopRecipes, workshopNames } from './workshop.js';
+import { workshopRecipes, workshopNames, workshopPlans } from './workshop.js';
 const sources = {
   stone: ['R003'], iron: ['R004', 'R035'], wood: ['R030'],
 };
@@ -17,6 +17,7 @@ const hints = {
   R163: 'Изучи алтарь в пещерах',
   R157: 'Изучи огонь зажжённого маяка',
 };
+for (const id of workshopPlans) hints[id] = 'Чертёж · Домик в старой мастерской';
 for (const {id,inputs} of workshopRecipes) {
   if (hints[id]) continue;
   const item = inputs[0].item;
