@@ -27,6 +27,7 @@ import { quickItem, stockCount, syncInventory } from './inventory.js';
 import { editPack, markRecipesRead, selectSlot } from './pack-controls.js';
 import { resetBook, searchBook } from './recipe-book.js';
 import { gearItems } from './gear.js';
+import { activeTool, furnitureTarget } from './series-tools.js';
 import { miningHold } from './mining-hold.js';
 import { combatOptions, combatRows } from './combat-options.js';
 
@@ -119,9 +120,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   }
   function stopMining() {
     mining.stop();
+    delete fresh.shovel;
     app.miningTarget = null;
     if (game.h.action?.block && !game.h.action.block.place) game.h.action = null;
-    if (game.h.waiting?.block && !game.h.waiting.block.place) {
+    if (game.h.waiting?.shovel || (game.h.waiting?.block && !game.h.waiting.block.place)) {
       game.h.queue = 0;
       game.h.waiting = null;
     }
@@ -407,6 +409,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   function controls() {
     let input = fresh;
     fresh = {};
+    if (input.shovel && input.shovel===activeTool(game)) input.press=input.attack=true;
     if (casts.length) input.cast = casts.shift();
     if (blocks.length) input.block = blocks.shift();
     if (!input.block && !app.movingChest && !app.stashMenu && app.px >= 0 && app.py >= 0) {
@@ -746,6 +749,14 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         }
       }
     } else if (app.mode === 'play') {
+      const kind=activeTool(game)?.kind;
+      if (kind==='hammer' || kind==='shovel') {
+        const request={x:x+app.cam,y:y-app.viewTop};
+        if (secondary) interactAt(request.x,request.y,modifiers.shiftKey);
+        else if (kind==='shovel') fresh.shovel=game.h.seriesTool;
+        else if (furnitureTarget(blockTarget(game,request))) blocks.push(request);
+        return;
+      }
       const wall = game.h.tool === 1 && app.blockLayer === 'back';
       if (!wall && secondary && game.h.tool===1 && buckets.includes(app.blockMaterial) &&
           decorAt(game,x+app.cam,y-app.viewTop)?.item!=='pump') {

@@ -72,10 +72,12 @@ function handMedallion(b,g,app,button,id,x,y,choice) {
   else symbol(b,cx,y+9,'hand',rim);
   if (compatible) b.r(x+2,y+3,2,2,mint);
   text(b,main?'Основная':'Вторая',tx,y+1,compatible?mint:cream,0.5);
-  text(b,item==='fangBlade'?'Клинок':gear?.name ?? 'Пусто',tx,y+10,gear?amber:'c4a59e',0.5);
+  const seriesItem=gear?.id?.startsWith('R');
+  const name=seriesItem?gear.name.split(' · ')[0]:item==='fangBlade'?'Клинок':gear?.name ?? 'Пусто';
+  text(b,name,tx,y+10,gear?amber:'c4a59e',0.5);
   const bow=item==='bow' && equippedBow(g);
   if (gear) text(b,bow?durability(bow)+'/100':gear.effect,x+44,y+20,mint,0.5);
-  if (hover) return labels.get(id)+(gear?' · '+(item==='fangBlade'?gear.name+' · ':'')+gear.effect:' · Пусто');
+  if (hover) return labels.get(id)+(gear?' · '+(seriesItem || item==='fangBlade'?gear.name+' · ':'')+gear.effect:' · Пусто');
 }
 
 const meters = [

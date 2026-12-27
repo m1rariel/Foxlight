@@ -1,14 +1,25 @@
 import { max, min } from './art.js';
 import { gearItems, mimicItems } from './gear.js';
+import { series, syncSeries } from './series.js';
 
 export const heartHP = 20;
 export const maxVitals = Object.freeze({ hp: 5 * heartHP, mana: 5, stamina: 5 });
 
 export const soupDuration = 180;
-export const healthLimit = h => maxVitals.hp + (h.soupTime > 0 ? 10 : 0) + (h.heartRing ? 5 : 0) + (h.mimicHeart ? 20 : 0);
-export const walkingRate=(h,grounded)=>h?.ribbon && grounded?1.05:1;
-export const manaLimit = h => maxVitals.mana + (h.beaconLens ? 5 : 0);
-export const staminaLimit = h => maxVitals.stamina + (h.trailRing ? 5 : 0);
+const jewels = Object.values(series).filter(j => j.stat && j.stat !== 'defense');
+function jewelBonuses(gear) {
+  const totals = {hp:0, mana:0, stamina:0, walk:0};
+  // Count each recipe once, even if a save repeats it in several slots.
+  for (const {item,slots,stat,value} of jewels) {
+    if (slots.some(slot => gear?.[slot] === item)) totals[stat] += value;
+  }
+  return totals;
+}
+
+export const healthLimit = h => maxVitals.hp + (h.soupTime > 0 ? 10 : 0) + (h.heartRing ? 5 : 0) + (h.mimicHeart ? 20 : 0) + (h.jewels?.hp ?? 0);
+export const walkingRate=(h,grounded)=>grounded?(1+((h?.ribbon?5:0)+(h?.jewels?.walk??0))/100):1;
+export const manaLimit = h => maxVitals.mana + (h.beaconLens ? 5 : 0) + (h.jewels?.mana ?? 0);
+export const staminaLimit = h => maxVitals.stamina + (h.trailRing ? 5 : 0) + (h.jewels?.stamina ?? 0);
 export const vitalLimit = (h,key) => key==='hp'?healthLimit(h):key==='stamina'?staminaLimit(h):key==='mana'?manaLimit(h):maxVitals[key];
 
 const bonusItems=['heartRing','trailRing','ribbon','beaconLens',...Object.keys(mimicItems)];
@@ -16,6 +27,8 @@ const bonusItems=['heartRing','trailRing','ribbon','beaconLens',...Object.keys(m
 export function syncRingBonuses(g) {
   if(!g.h || !g.gear || !g.pack)return;
   const h=g.h;
+  syncSeries(g);
+  h.jewels=jewelBonuses(g.gear);
   for(const item of bonusItems){
     const slot=gearItems[item].slots.find(id=>g.gear[id]===item);
     if(slot && !g.pack.cells.some(c=>c?.item===item && c.count>0))delete g.gear[slot];
@@ -45,7 +58,8 @@ export function savedHealth(save) {
   if (!Number.isFinite(save?.hp) || save.hp < 1) return null;
   const hp = save.hpUnit === undefined ? save.hp * heartHP : save.hpUnit === 'hp' ? save.hp : NaN;
   const mimicHeart=save.hpUnit==='hp' && gearItems.mimicHeart.slots.some(slot=>save.gear?.[slot]==='mimicHeart');
-  return hp <= healthLimit({soupTime:savedSoup(save),mimicHeart,heartRing:save.hpUnit==='hp' &&
+  const jewels=save.hpUnit==='hp' ? jewelBonuses(save.gear) : undefined;
+  return hp <= healthLimit({jewels,soupTime:savedSoup(save),mimicHeart,heartRing:save.hpUnit==='hp' &&
     [save.gear?.ring1,save.gear?.ring2].includes('heartRing')}) ? hp : null;
 }
 export const dashCost = 1;

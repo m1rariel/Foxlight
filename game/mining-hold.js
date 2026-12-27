@@ -1,10 +1,11 @@
+import { preciseTool } from './series-tools.js';
 import { CELL } from './grid.js';
 import { blockTarget } from './terrain.js';
 
 // Cursor direction forms a 90-degree sector around the hero's centre.
 // Eligibility (including sight, reserves and furniture) stays in blockTarget.
 export function miningTargets(g, cursor) {
-  if (g.h.tool !== 1 || !Number.isFinite(cursor?.x) || !Number.isFinite(cursor?.y)) return [];
+  if (g.h.tool !== 1 || preciseTool(g) || !Number.isFinite(cursor?.x) || !Number.isFinite(cursor?.y)) return [];
   const sx = g.h.x, sy = g.h.y - CELL;
   const dx = cursor.x - sx, dy = cursor.y - sy;
   const length = Math.hypot(dx, dy);
@@ -35,7 +36,7 @@ export function miningHold() {
     stop,
     next(g, cursor, dt) {
       if (!active) return null;
-      if (g.h.tool !== 1 || g.quickSlot !== active.slot) { stop(); return null; }
+      if (g.h.tool !== 1 || preciseTool(g) || g.quickSlot !== active.slot) { stop(); return null; }
       active.delay -= dt;
       if (active.delay > 0 || g.h.action || g.h.queue > 0 || g.h.dash || g.h.hurt >= 0.16) return null;
       const dx = cursor.x - g.h.x, dy = cursor.y - (g.h.y - CELL);
