@@ -20,18 +20,31 @@ function targets(app) {
   }
 }
 
-test('four presets show mode, losses, death outcome and the current implementation notice',()=>{
+test('four presets show mode, losses, death outcome and the rescue rule',()=>{
   for(const rules of presets) {
     const lines=difficultySummary(rules);
     assert.equal(lines[0],labels[rules.mode]);
     assert.ok(lines[1].includes(rules.coins+'%'));
-    assert.ok(lines[1].includes(['Нет','Часть ресурсов','Всё'][rules.items]));
+    assert.ok(lines[1].includes(['Нет','25% материалов','Всё'][rules.items]));
     assert.ok(lines[2].includes(rules.permanent?'Навсегда':'Возрождение'));
-    assert.equal(lines[3],'Потери и окончательная смерть пока не действуют');
+    assert.equal(lines[3],'Огоньки Лиса и жизни Кота спасают от потерь');
     assert.ok(lines.every(line=>!line.includes(':')&&!line.includes('#156')));
     assert.equal(customRules(rules),false);
   }
   assert.equal(difficultySummary()[0],'Обычный');
+});
+
+test('all-item losses explain the fate of carried items, storage and keys for either outcome',()=>{
+  for (const {coins} of presets) for (const permanent of [false,true]) {
+    const rules={...presets[3],coins,permanent};
+    const lines=difficultySummary(rules);
+    assert.match(lines[1],/Всё переносимое/);
+    assert.equal(lines[2],permanent
+      ? 'Смерть · Навсегда · Хранилища и ключ теряются'
+      : 'Смерть · Возрождение · Хранилища и ключ сохраняются');
+    assert.ok(lines.every(line=>width(line)<=303));
+    assert.ok(width(lines[1]+' · '+lines[2].slice('Смерть · '.length))<=454);
+  }
 });
 
 test('manual changes retain their base mode and identify every changed rule',()=>{

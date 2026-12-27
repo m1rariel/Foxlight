@@ -1,8 +1,9 @@
-import { presets, labels } from './difficulty.js';
+import { presets, labels, deathMaterialPercent } from './difficulty.js';
 import { text } from './type.js';
 
 const cream='fff1c8', amber='ffcb62', tan='c99b73';
-const itemLabels=['Нет','Часть ресурсов','Всё'];
+const itemLabels=['Нет',deathMaterialPercent+'% материалов','Всё'];
+const rescue='Огоньки Лиса и жизни Кота спасают от потерь';
 export const ruleLabels={hp:'Здоровье врагов',damage:'Урон врагов',wear:'Износ',coins:'Потеря монет',items:'Потеря предметов',permanent:'Исход смерти',special:'Особая добыча'};
 const rulesFor=app=>app.rules??presets[1];
 export const customRules=rules=>Object.keys(ruleLabels).some(key=>rules[key]!==presets[rules.mode][key]);
@@ -12,19 +13,23 @@ export function ruleValue(rules,key) {
   if(key==='special')return rules.special?'Да':'Нет';
   return rules[key]+'%';
 }
+const storageLoss=rules=>'Хранилища и ключ '+(rules.permanent?'теряются':'сохраняются');
+const deathOutcome=rules=>ruleValue(rules,'permanent')+(rules.items===2?' · '+storageLoss(rules):'');
+
 export function difficultySummary(rules=presets[1]) {
+  const items=rules.items===2?'Всё переносимое':'Предметы '+itemLabels[rules.items];
   return [
     labels[rules.mode]+(customRules(rules)?' · Свои настройки':''),
-    'Монеты '+rules.coins+'% · Предметы '+itemLabels[rules.items],
-    'Смерть · '+ruleValue(rules,'permanent'),
-    'Потери и окончательная смерть пока не действуют',
+    'Монеты '+rules.coins+'% · '+items,
+    'Смерть · '+deathOutcome(rules),
+    rescue,
   ];
 }
 export function drawDifficultySummary(b,app,x,y,compact=false) {
-  const lines=difficultySummary(rulesFor(app));
+  const rules=rulesFor(app),lines=difficultySummary(rules);
   if(compact) {
     text(b,lines[0]+' · '+(app.replacing?'Прежнее сохранение будет удалено':'Героя после старта не сменить'),x,y,amber,.5);
-    text(b,lines[1]+' · '+ruleValue(rulesFor(app),'permanent'),x,y+10,cream,.5);
+    text(b,lines[1]+' · '+deathOutcome(rules),x,y+10,cream,.5);
     text(b,lines[3],x,y+20,tan,.5);
   } else for(const [i,line] of lines.entries())text(b,line,x,y+i*10,i?cream:amber);
 }
@@ -48,7 +53,8 @@ export function drawDifficulty(b,app,button,panel) {
     text(b,ruleValue(rules,key)+(changed?' · своё':''),left+108,top+15,changed?amber:color,.5);
   }
   text(b,'Особая добыча · Только настройка, предметы не добавлены',x+240,y+208,tan,.5);
-  text(b,'Потери и окончательная смерть пока не действуют',x+240,y+220,tan,.5);
+  text(b,rescue,x+240,y+218,tan,.5);
+  if(rules.items===2)text(b,'Всё переносимое · '+storageLoss(rules),x+240,y+228,tan,.5);
   const color=button(b,app,'difficulty-close',x+150,y+238,180,20);
   text(b,'Готово · ESC',x+240,y+245,color,.5);
 }

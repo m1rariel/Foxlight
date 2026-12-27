@@ -651,8 +651,10 @@ function decorPanel(b,g,app) {
   action('decor-cancel','Назад · Esc',45);
 }
 
+import { drawDeath } from './death-ui.js';
 export function hud(b, g, cam, app, signLabelY) {
   app.hits = [];
+  if (app.mode==='death') return drawDeath(b,app,panel,button);
   if (app.difficultyOpen && ['create','worlds'].includes(app.mode)) return drawDifficulty(b,app,button,panel);
   if (app.mode === 'grimoire') return drawGrimoire(b,g,app);
   if (app.mode==='blueprint') return paintBlueprint(b,g,app);

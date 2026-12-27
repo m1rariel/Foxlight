@@ -82,6 +82,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     app.mode = 'create';
     app.replacing = app.hasWorld;
   }
+  if (game.fallen) app.mode='death';
   const held = new Map();
   const casts = [];
   const blocks = [];
@@ -94,11 +95,15 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     carry = 0,
     pointerReady = false,
     started = false;
-  let track="music";
+  let track="music", persistedDefeat=0, deathRetry=0;
+  const pendingDefeat=()=> (game.defeatRevision??0)!==persistedDefeat;
   function save() {
-    if (app.mode === 'create' || app.mode === 'worlds' || !app.persistence || !game.used) return;
+    if (!game.used || !pendingDefeat() && (!app.persistence || app.mode==='create' || app.mode==='worlds')) return;
     try {
       storage.setItem(game.mapSpec ? worldKey : saveKey, JSON.stringify(snapshot(game)));
+      if (pendingDefeat()) app.persistence=true;
+      deathRetry=0;
+      persistedDefeat=game.defeatRevision??0;
       if (game.mapSpec) app.hasWorld = true;
       else app.hasValley = true;
     } catch {
@@ -140,6 +145,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     carry = 0;
   }
   function change(mode) {
+    if (game.fallen && mode==='play') mode='death';
     const previous = app.mode;
     if (previous==='village-trade') delete app.villageTrade;
     clear();
@@ -164,8 +170,17 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function switchWorld(next, create) {
+    if (pendingDefeat()) save();
+    if (pendingDefeat()) {
+      app.worldError='Не удалось записать последствия смерти';
+      return;
+    }
     if (!next) {
       app.worldError = 'Не удалось прочитать карту';
+      return;
+    }
+    if (next.fallen) {
+      app.worldError='Герой этого мира погиб навсегда';
       return;
     }
     const key = next.mapSpec ? worldKey : saveKey;
@@ -176,11 +191,12 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     } catch {
       app.persistence = false;
       app.worldError = 'Не удалось сохранить выбор';
-      if (app.mode === 'worlds') return;
+      if (game.fallen || app.mode === 'worlds') return;
     }
     if (next.mapSpec) app.hasWorld = true;
     else app.hasValley = true;
     game = next;
+    persistedDefeat=0;
     app.decorList=false;
     app.plumbingList=false;
     app.blockMaterial = 'dirt';
@@ -230,6 +246,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         app.hits=[];
         return;
       }
+    }
+    if (app.mode==='death') {
+      if (!['worlds','new'].includes(id)) return;
+      if (pendingDefeat()) save();
+      if (pendingDefeat()) return;
     }
     if (app.mode==='village-trade') {
       if (secondary) return;
@@ -342,7 +363,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       app.rules=rulesFor();
       app.replacing = app.hasWorld;
       change('create');
-    } else if (id === 'create-cancel' && game.used) change('help');
+    } else if (id === 'create-cancel' && game.used) change(game.fallen?'death':'help');
     else if (id === 'create-confirm') {
       if (app.hasWorld && !game.mapSpec) return ui('worlds');
       switchWorld(createGame(undefined, characters[app.selectedCharacter].id, {
@@ -448,6 +469,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     save();
   }
   function keyDown(k, characters = '') {
+    if (app.mode==='death') {
+      if (k==='Enter') ui('worlds');
+      return true;
+    }
+    if (app.mode==='play' && game.h.hp<=0) return true;
     if (app.mode === 'help' && k === 'KeyC') {
       ui('combat');
       return true;
@@ -691,7 +717,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     secondary = !!(secondary || modifiers.ctrlKey);
     const hit = point(x, y);
     if (isTouch) app.touch = true;
-    if (!pointerReady) return;
+    if (!pointerReady || app.mode==='play' && game.h.hp<=0) return;
     if(game.expedition && app.mode==='play') {
       if(secondary || game.expedition.boss) press(idKey,secondary?'use':'attack');
       return;
@@ -800,7 +826,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       const alreadyLearned = game.knowsSpark;
       carry += delta;
       timer += delta;
-      while (carry >= STEP) {
+      while (carry >= STEP && !game.fallen) {
         carry -= STEP;
         const previous = game.quickSlot;
         tick(game, STEP, controls());
@@ -820,10 +846,15 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           for (const [id, input] of held) if (input.key === 'attack') held.delete(id);
         }
       }
-      if (timer >= 2 || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
+      if (game.fallen) change('death');
+      else if ((pendingDefeat() && app.persistence) || timer >= 2 || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
         timer = 0;
         save();
       }
+    }
+    if (pendingDefeat() && (app.mode==='play' || app.mode==='death')) {
+      deathRetry+=delta;
+      if (deathRetry>=1) {deathRetry=0;save();}
     }
     if(!app.mute && started && app.mode==='play'){
       const fight=game.expedition?.boss;
