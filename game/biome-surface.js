@@ -90,7 +90,7 @@ function fungi(b,g,cam,x,variant) {
 export function drawPlantLights(b,g,cam) {
   const lights=plantSources(g,cam,b.w,-b.offsetY,b.h-b.offsetY);
   for(const light of lights) light[0]-=cam;
-  caveLights(b,lights,(x,y)=>materialAt(g.grid,x,y,'front',g.map.baseAt),cam);
+  caveLights(b,lights,(x,y)=>materialAt(g.grid,x,y,'front',g.map.baseAt),cam,g.grid);
 }
 
 function masonry(b, rng, x, y, w, h, jungle) {
