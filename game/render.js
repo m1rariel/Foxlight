@@ -21,6 +21,7 @@ import { drawJungleAir } from './jungle-air.js';
 import { drawArmor } from './jungle-armor.js';
 import { drawMarshAttack } from './jungle-marsh.js';
 import { drawShots } from './jungle-shots.js';
+import { drawVillageSellers } from './village-trade-art.js';
 import { drawAfflictions } from './condition-art.js';
 import { drawAir } from './valley-air.js';
 import { drawForest } from './valley-forest.js';
@@ -184,6 +185,7 @@ export function renderer() {
     drawFlora(b,g,cam);
     drawMarsh(b,g,cam);
     paintDiscoveries(b, g, cam);
+    drawVillageSellers(b,g,cam);
     for (const chest of g.chests) {
       const x = round(chest.x - cam), y = round(chest.y);
       if (x < -8 || x > width + 8 || y + b.offsetY < 0 || y + b.offsetY > height + 12) continue;

@@ -1,5 +1,7 @@
 import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
 import { drawGrimoire } from './grimoire.js';
+import { paintVillageTrade } from './village-trade-art.js';
+import { paintBlueprint } from './blueprint-art.js';
 import { calendar } from './calendar.js';
 import { drawConditions } from './condition-art.js';
 import { W, H, round, abs, floor, cos, sin, max, limit, mix, surface } from './art.js';
@@ -627,6 +629,8 @@ export function hud(b, g, cam, app) {
   app.hits = [];
   if (app.difficultyOpen && ['create','worlds'].includes(app.mode)) return drawDifficulty(b,app,button,panel);
   if (app.mode === 'grimoire') return drawGrimoire(b,g,app);
+  if (app.mode==='blueprint') return paintBlueprint(b,g,app);
+  if (app.mode==='village-trade') return paintVillageTrade(b,g,app,panel,button);
   if (app.mode === 'decor') return decorPanel(b,g,app);
   if (app.mode === 'worlds') {
     worldPicker(b, g, app);

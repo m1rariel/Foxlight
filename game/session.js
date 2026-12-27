@@ -1,6 +1,8 @@
 import { presets, rulesFor, changeRule } from './difficulty.js';
 import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
+import { openVillageTrade, villageTradeAction } from './village-trade.js';
+import { openBlueprint, clickBlueprint } from './blueprint.js';
 import { stationNames } from './workshop.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
@@ -129,6 +131,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   }
   function change(mode) {
     const previous = app.mode;
+    if (previous==='village-trade') delete app.villageTrade;
     clear();
     if (previous === 'pack' && mode !== 'pack') {
       app.packSelection = null;
@@ -217,6 +220,17 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         app.hits=[];
         return;
       }
+    }
+    if (app.mode==='village-trade') {
+      if (secondary) return;
+      if (id==='trade-close') return change('play');
+      const editor=villageTradeAction(game,app.villageTrade,id);
+      if (editor) {
+        app.blueprint=editor;
+        change('blueprint');
+        save();
+      }
+      return;
     }
     if (id.startsWith('slot') || id.startsWith('block-')) stopMining();
     if(app.mode==='grimoire') {
@@ -400,6 +414,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     KeyC: 'dash',
     ShiftLeft:'guard', ShiftRight:'guard',
   };
+  function closeEditor() {
+    delete app.blueprint;
+    change('play');
+    save();
+  }
   function keyDown(k, characters = '') {
     if(app.difficultyOpen){
       if(k==='Escape'||k==='Enter')ui('difficulty-close');
@@ -410,6 +429,21 @@ export function session({ storage, sound, fullscreen, touch = false }) {
        !['left','right','jump','use','down'].includes(binds[k]) &&
        !(game.expedition.boss && (['attack','slash','charge','dash','guard'].includes(binds[k]) || k==='KeyZ' || k==='KeyV' || k==='KeyR' && game.h.species!=='rabbit')) &&
        !['Escape','KeyP','KeyM','KeyH','Slash'].includes(k)) return true;
+    if (app.mode==='village-trade') {
+      if (k==='Escape') ui('trade-close');
+      if (k==='Enter' && app.villageTrade.quote) ui('trade-confirm:'+app.villageTrade.quote.id);
+      return true;
+    }
+    if (app.mode==='blueprint') {
+      if (k==='Escape' || k==='Minus') closeEditor();
+      return true;
+    }
+    if (app.mode==='play' && k==='Minus' && !app.movingChest && !app.stashMenu) {
+      if (game.respawn>0 || game.h.hp<=0) return true;
+      app.blueprint=openBlueprint(game);
+      change('blueprint');
+      return true;
+    }
     if(app.mode==='grimoire') {
       if(k==='Escape' || k==='KeyL') change('play');
       return true;
@@ -625,6 +659,13 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       if(secondary || game.expedition.boss) press(idKey,secondary?'use':'attack');
       return;
     }
+    if (app.mode==='blueprint') {
+      if (x<0 || y<0 || x>=game.viewWidth || y>=game.viewHeight) return;
+      const before=game.blueprint;
+      if (clickBlueprint(game,app,x,y,secondary,hit?.id)) closeEditor();
+      else if (before!==game.blueprint) save();
+      return;
+    }
     if (app.movingChest) {
       if (secondary) app.movingChest = null;
       else if (x >= 0 && y >= 0 && moveChest(game,app.movingChest,x+app.cam,y-app.viewTop)) {
@@ -718,6 +759,15 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         carry -= STEP;
         const previous = game.quickSlot;
         tick(game, STEP, controls());
+        if (game.openVillageTrade) {
+          const menu=openVillageTrade(game,game.openVillageTrade);
+          delete game.openVillageTrade;
+          if (menu) {
+            app.villageTrade=menu;
+            change('village-trade');
+            break;
+          }
+        }
         // A depleted shortcut can switch back to the sword. A held click
         // from the previous tool must not turn into a new attack.
         if (previous !== game.quickSlot) {
