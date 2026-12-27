@@ -12,12 +12,12 @@ const metals = [
 export const workshopNames = {
   sign:'Табличка', paint:'Краска',
   mushroom:'Гриб', fiber:'Волокно', berry:'Ягода', sand:'Песок', crystal:'Кристалл', coal:'Уголь', glass:'Стекло', vial:'Флакон',
-  floor:'Пол', cloth:'Ткань', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
+  floor:'Пол', cloth:'Ткань', brick:'Кирпич', thread:'Нить', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
   bronze:'Бронза', steel:'Сталь', deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар',
   bed:'Кровать', teleporter:'Телепорт',
 };
 export const workshopCategories = {sign:'fixtures', paint:'building', mushroom:'produce', fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
-  coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
+  coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', brick:'building', thread:'building', healingPotion:'alchemy',
   soup:'produce', lens:'building', bronze:'ores', steel:'ores', deepAlloy:'ores', enchantBlank:'alchemy', bed:'fixtures', teleporter:'fixtures'};
 for (const [id,label] of Object.entries(stationNames)) {
   workshopNames[id] = label[0].toUpperCase()+label.slice(1);
@@ -48,6 +48,8 @@ export const workshopRecipes = [
   recipe('R031','loom','cloth',1,{fiber:3}),
   recipe('R032','furnace','glass',2,{sand:2,wood:1}),
   recipe('R033','furnace','vial',2,{glass:1,wood:1}),
+  recipe('R034','furnace','brick',3,{stone:3,wood:1}),
+  recipe('R036','workbench','thread',3,{fiber:2}),
   recipe('R037','jeweler','lens',1,{glass:2,silver:1}),
   recipe('R038','workbench','paint',3,{berry:2,coal:1}),
   recipe('R124','alchemy','healingPotion',1,{vial:1,berry:2}),

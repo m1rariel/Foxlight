@@ -153,9 +153,9 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   assert.deepEqual(['wood','stone','ore','iron','ironOre','fence','paving','campfire'].map(k=>stockCount(g,k)),[0,minedStone-17,0,0,0,3,4,1]);
   assert.deepEqual(snapshot(g).knownRecipes.sort(),[
     'R003','R004','R005','R006','R007','R008','R009','R012',
-    'R014','R020','R029','R030','R035','R134','R140','R150','R153','R157',
+    'R014','R020','R029','R030','R034','R035','R134','R140','R150','R153','R157',
   ]);
-  assert.equal(new Set(snapshot(g).knownRecipes).size,18);
+  assert.equal(new Set(snapshot(g).knownRecipes).size,19);
 });
 
 test('First desert ruins offer a reachable interaction at their surface across biome versions',()=>{
