@@ -91,3 +91,40 @@ test('Quest shows gathering, movement and combat practice and level changes afte
     assert.ok(draw().some((pixel, i) => pixel !== halfway[i]), id);
   }
 });
+
+test('Swinging away from trees and moving stored wood grant no practice', async () => {
+  const {addStock,removeStock}=await import('../game/inventory.js');
+  const g=createGame();
+  g.h.tool=2;
+  advance(g,.6,{press:true,attack:true});
+  assert.equal(itemCount(g.bag,'wood'),0);
+  assert.ok(addStock(g,'wood',1));
+  assert.ok(removeStock(g,'wood',1));
+  assert.ok(addStock(g,'wood',1));
+  assert.equal(roundtrip(g).professions.woodcutting.xp,0);
+});
+
+test('Level five speeds up the next tree after reload, with no extra wood or stacking',()=>{
+  function fell(g,x) {
+    g.h.x=x;
+    g.h.tool=2;
+    const before=itemCount(g.bag,'wood');
+    let frames=0;
+    while(itemCount(g.bag,'wood')===before && frames<250){
+      tick(g,STEP,{press:frames===0,attack:true});
+      frames++;
+    }
+    assert.equal(itemCount(g.bag,'wood'),before+1);
+    return frames;
+  }
+  const g=createGame();
+  g.professions.woodcutting.xp=35;
+  const normal=fell(g,-67);
+  assert.equal(g.professions.woodcutting.xp,40);
+  const fast=fell(roundtrip(g),-167);
+  assert.ok(fast<normal*.85 && fast>normal*.75,[fast,normal]);
+  g.professions.woodcutting.xp=MAX_XP;
+  const capped=roundtrip(g);
+  assert.equal(fell(capped,-167),fast);
+  assert.equal(capped.professions.woodcutting.xp,MAX_XP);
+});

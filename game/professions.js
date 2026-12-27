@@ -28,7 +28,7 @@ export function batchLimit(profs, id) {
 
 export const PROFESSIONS = Object.freeze({
   mining: Object.freeze({ name: 'Горное дело', unlocks: Object.freeze([Object.freeze({level:5,oreRate:1.25})]) }),
-  woodcutting: Object.freeze({ name: 'Лесорубство', unlocks: Object.freeze([]) }),
+  woodcutting: Object.freeze({ name: 'Лесорубство', unlocks: Object.freeze([Object.freeze({level:5,rate:1.25})]) }),
   farming: Object.freeze({ name: 'Земледелие', unlocks: Object.freeze([]) }),
   fishing: Object.freeze({ name: 'Рыбалка', unlocks: Object.freeze([]) }),
   smithing: Object.freeze({ name: 'Кузнечное дело', unlocks: batchCrafting }),
@@ -56,6 +56,11 @@ const maxKeyLength = 64;
 
 const sane = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
 const fraction = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1;
+
+export function practiceRate(profs,id) {
+  const reward=PROFESSIONS[id].unlocks[0];
+  return reward?.rate && levelFor(profs?.[id]?.xp)>=reward.level ? reward.rate : 1;
+}
 
 export function miningRate(profs) {
   const reward=PROFESSIONS.mining.unlocks[0];
