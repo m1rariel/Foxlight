@@ -71,6 +71,7 @@ import { MAX_STACK, MAX_SLOTS } from './backpack.js';
 import { growthFor } from './seeds.js';
 import { spendArrow, onDisplay, quickItem, itemName, stockCount, stockRoom, canAddStock, addStock, removeStock, readableInventory, restoreInventory, inventoryDelta, resetSelection } from './inventory.js';
 import { extraTrees } from './trees.js';
+import * as catSkills from './cat-talents.js';
 import { remainingLives, attackPower, burrow, quake } from './abilities.js';
 import { generateMap } from './generator.js';
 import { createGrid, restore as restoreGrid, serialize as serializeGrid, CELL } from './grid.js';
@@ -766,6 +767,7 @@ function hurtMobs(g, h, swingHit) {
     const damage=swingHit.finish ? m.hp : foxStrike(g,m,hit,swordDamage);
     damageMob(g,m,y,h.face,damage,hit);
     if(ambush)h.sneaking=false;
+    if(m.hp<previousHP)catSkills.refund(h,swingHit);
     if(m.hp<previousHP){
       const healed=m.hp<=0 && hungerHeal(h);
       if(healed)heroNumber(g,healed,'heal');
@@ -809,6 +811,7 @@ function castSpark(g, { x: aimX, y: aimY, kind='spark' },charged=false) {
   const length = Math.hypot(dx, dy);
   const multiplier=charged || kind==='ice' ? 2 : kind==='spark' && g.trials.spark?.learned ? 1.25 : 1;
   g.sparks.push({x,y,...(kind!=='spark' && {kind}),protectedOrigin:mobProtected(g,x),
+    ...(h.ambush && h.shadow>0 && {fromShadow:true}),
     ...(charged && {charged:true}),power:attackPower(h)*multiplier,
     dx:length?dx/length:h.face,dy:length?dy/length:0,age:0});
   g.used = true;
@@ -877,6 +880,7 @@ function tickSparks(g, dt) {
           power=Math.floor(power);
         }
         damageMob(g,hit,hitY,sign(spark.dx)||1,power,null,spark.x+spark.dx*impact);
+        if(hit.hp<before)catSkills.refund(g.h,spark);
         if(hit.hp<before) {
           wolfHit(g,hit);
           if(spark.kind==='arrow' || spark.kind==='poisonArrow')noteCombat(g.professions);
@@ -924,6 +928,7 @@ function interact(g, h, a) {
   }
   if (a.tool === 0) {
     hurtMobs(g, h, a);
+    if(g.catCopies)catSkills.repeatSwing(g,a,combatTargets(g),inSwordReach,damageMob);
     return;
   }
   if (!target) {
@@ -1211,6 +1216,7 @@ function tickPlayer(g, dt, input) {
   const wall = h.wall && !h.grounded && horizontal(g,h,h.x+h.wall)!==h.x+h.wall ? h.wall : 0;
   if (copiedJump || (h.buffer > 0 && (h.coyote > 0 || wall || swimming) && h.hurt < 0.16)) {
     if (wall) {
+      catSkills.rebound(h,wall);
       h.vx=-wall*180;
       h.face=-wall;
     }
@@ -1286,10 +1292,10 @@ function tickPlayer(g, dt, input) {
     h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
     if (h.hurt > 0.14) h.vx = 0;
   }
-  let nx = limit(h.x + (h.vx + h.knock) * dt, g.map.west + 12, g.map.east - 12);
+  let nx = limit(h.x + (h.vx + h.knock) * dt + catSkills.extraTravel(h,dt), g.map.west + 12, g.map.east - 12);
   h.knock *= Math.exp(-dt * 9.5);
   const freeX = walkGround(g, h, nx);
-  h.wall=0;
+  h.wall=catSkills.holdWall(h,wall,dir,input,dt,jumped,freeX);
   if (freeX !== nx) {
     if (h.species==='cat' && !h.grounded && !h.dash && dir===sign(nx-h.x) && h.vy>=0 && !input.down)
       h.wall=dir;
@@ -1685,7 +1691,7 @@ function resolveDefeat(g) {
     tell(g, 'Возвращение домой', 1.25);
   }
 }
-const finales={wolf:wolfFinal,rabbit:rabbitFinal,fox:foxFinal,raccoon:raccoonFinal};
+const finales={wolf:wolfFinal,rabbit:rabbitFinal,fox:foxFinal,raccoon:raccoonFinal,cat:catSkills.ultimate};
 
 export function tick(g, dt, input = {}) {
   if (g.stop<=0 && g.ultimateCooldown>0) {
@@ -1695,6 +1701,7 @@ export function tick(g, dt, input = {}) {
   if(!g.expedition && g.stop<=0 && !(g.h.stun>0) && !g.h.action && !g.h.dash && input.press && input.use && (enterPortal(g) || summonMini(g))) return;
   if (g.stop<=0 && g.respawn<=0) tickStun(g.h,dt);
   if (g.h.stun>0 && !g.noclip) input={};
+  if (g.stop<=0 && g.h.species==='cat') catSkills.tickCat(g,dt);
   if (g.stop<=0 && g.h.shadowCooldown>0) {
     g.h.shadowCooldown-=dt;
     if(g.h.shadowCooldown<1e-8) g.h.shadowCooldown=0;
@@ -1705,7 +1712,7 @@ export function tick(g, dt, input = {}) {
   }
   if (!g.noclip && input.ability && g.h.species==='cat' && g.h.hp>0 && g.respawn<=0 &&
       !g.h.shadowCooldown && !g.h.shadow && !g.h.action && !g.h.dash && g.h.hurt<=0) {
-    g.h.shadow=4;
+    g.h.shadow=catSkills.shadowDuration(g.h);
     g.h.shadowCooldown=12;
     g.h.ambush=true;
     g.used=true;
@@ -1805,6 +1812,7 @@ export function tick(g, dt, input = {}) {
         g.ultimateCooldown=30;
         g.used=true;
       } else if (g.h.species==='rabbit') tell(g,'Сначала выполни Сейсмический удар');
+      else if (g.h.species==='cat' && g.h.choices[30]==='a') tell(g,'Нужна Теневая походка и свободный путь');
       else if (g.h.species==='raccoon') tell(g,g.h.choices[30]==='a'
         ? 'Нужна недавняя победа над слизнем' : 'Проверь личный сундук и стопки в рюкзаке');
     }

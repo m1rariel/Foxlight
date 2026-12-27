@@ -1,3 +1,4 @@
+import { refund as catRefund } from './cat-talents.js';
 import { award } from './progression.js';
 import { combatNumber, heroNumber } from './combat-numbers.js';
 import { enemyCoins, hungerHeal, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
@@ -104,6 +105,7 @@ function strike(g,s,m) {
   noteCombat(g.professions);
   const action=g.h.action;
   if(action.strong)s.shakeUntil=g.t+.115;
+  catRefund(g.h,g.h.action);
   if(action.critical)s.criticalHit={at:g.t,x:bossX,y:arenaFloor(id,bossX,m.phase)-24,dir:g.h.face};
   hitBoss(g,s,m,swordDamage(m,action.power,g.h),action.critical?'critical':'normal');
   if(!m.hp)heroNumber(g,hungerHeal(g.h),'heal');
@@ -153,6 +155,7 @@ function arrows(g,s,m,input,dt,charged){
         if(h.bowSeries===3)message(m,'Z Z V · Две стрелы и яд');
         const len=Math.hypot(dx,dy);
         (s.arrows??=[]).push({x:s.x,y:s.y-16,dx:len?dx/len:h.face,dy:len?dy/len:0,
+          ...(h.ambush && h.shadow>0 && {fromShadow:true}),
           remaining:charged?1.6:.8,kind,charged,power:attackPower(h)*(charged?2:1)});
       }
     }
@@ -165,6 +168,7 @@ function arrows(g,s,m,input,dt,charged){
     if(a.y>=arenaFloor(id,a.x,m.phase))return false;
     if(Math.abs(a.x-bossX)<=16 && a.y>=arenaFloor(id,bossX,m.phase)-48){
       noteCombat(g.professions);
+      catRefund(h,a);
       wolfHit(g);hitBoss(g,s,m,a.power);
       if(a.kind==='poisonArrow')m.poison=1;
       return false;
