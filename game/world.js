@@ -1505,7 +1505,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   }
   const taken=shielded(h,loss);
   h.hp=max(0,h.hp-taken);
-  if(taken)heroNumber(g,taken);
+  if(taken){g.heroHitAt=g.t;heroNumber(g,taken);}
   if (attack) {
     if (m) m.didHit=true;
     if (m?.id==='bat' && m.ai?.frostAirMove==='wave') applyCondition(h,'slow');
@@ -1528,7 +1528,6 @@ function applyHit(g,m,attack,dx,shotPower=1) {
     m.ai.time=0;
     tell(g,'Захват · Два прыжка или два удара',2);
   }
-  g.heroHitAt=g.t;
   if(heavySting || (attack && stats?.heavy))g.shake=.13;
   sound(g, 'hurt');
   chips(g, h.x, h.y - 19, ['ffae8b', 'ff6d67', 'fff9e0'], 8);

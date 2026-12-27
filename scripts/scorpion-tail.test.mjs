@@ -129,6 +129,7 @@ test('showing the health bar keeps every pixel of a winding scorpion tail visibl
       until(()=>m.warning && m.ai.time>=phase*m.ai.windup);
       const full=draw(g,app).data.slice();
       m.hp--;
+      m.damagedAt=g.t;
       const b=draw(g,app);
       const u=Math.round(m.x-app.cam), v=Math.round(m.y-hop(m))+app.viewTop;
       const tail=new Screen(b.w,b.h);

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, promptFor, STEP, dark } from '../game/world.js';
 import { materialAt } from '../game/grid.js';
+import { Screen } from '../game/art.js';
+import { drawDrop } from '../game/station-art.js';
 import { renderer } from '../game/render.js';
 import { houseTile } from '../game/house-art.js';
 import { run, walk, act } from './material-route.mjs';
@@ -63,7 +65,13 @@ test('v7 small/42: build and traverse a house with all six parts crafted from th
   for(const y of [160,176,192]) assert.equal(at(g,352,y),'ladder');
   for(const x of [320,336,352,368]) assert.equal(at(g,x,144),'platform');
   const app={mode:'play',px:-1,py:-1};
-  const b=renderer()(g,app);
+  // A defeated enemy can leave a coin resting on the window. Verify both
+  // the unobstructed facade and the actual composite after reload.
+  const b=renderer()({...g,coinDrops:[]},app);
+  const actual=renderer()(g,{...app});
+  const drops=new Screen(b.w,b.h);
+  for(const drop of g.coinDrops)
+    drawDrop(drops,drop,Math.round(drop.x-app.cam),Math.round(drop.y)-5+app.viewTop,g.t);
   const visible = [
     [304,96,'slopeRight'],[384,96,'slopeLeft'],[384,176,'window'],
     ...[320,336,352,368].map(x=>[x,96,'roof']),
@@ -73,7 +81,9 @@ test('v7 small/42: build and traverse a house with all six parts crafted from th
     const tile=houseTile(part);
     let same=0;
     for(let i=0;i<256;i++) {
-      const pixel=b.data[(y+app.viewTop+Math.floor(i/16))*b.w+x-app.cam+i%16];
+      const index=(y+app.viewTop+Math.floor(i/16))*b.w+x-app.cam+i%16;
+      const pixel=b.data[index];
+      assert.equal(actual.data[index],drops.data[index] || pixel,part+' composite '+i);
       if(tile.data[i] && pixel===tile.data[i]) same++;
     }
     // Allow a few ambient motes to cross an otherwise intact silhouette.
