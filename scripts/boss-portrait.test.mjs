@@ -42,7 +42,7 @@ for(const phase of [1,2]){
     }
   });
 
-  test('all seven bodies change shape independently of colour and ambient time, phase '+phase,()=>{
+  test('all eight bodies change shape independently of colour and ambient time, phase '+phase,()=>{
     for(const id of ids) {
       const frame=(left,extra={})=>body(id,Object.freeze({phase,time:period({phase})-left,change:1,...extra}));
       const idle=frame(1.8),wind=frame(.76),strike=frame(.58);

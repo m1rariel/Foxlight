@@ -19,7 +19,7 @@ import { restoreMiniSites, resumeNearby, nearbySign, summonMini, miniDelta, dama
 import { tickMiniBoss } from './mini-boss.js';
 import { noteForestWin } from './gates.js';
 import { restorePortal, portalDelta, nearbyPortal, portalPrompt, enterPortal, tickExpedition } from './portal.js';
-import { payForSpell, restoreSpells, spellDelta, useSpell, tickSpirit } from './combat-spells.js';
+import { payForIce, payForSpell, restoreSpells, spellDelta, useSpell, tickSpirit } from './combat-spells.js';
 import { updateGuard, defend } from './defense.js';
 import { swing, swordDamage, canCancelSwing, chargeWeapon } from './sword.js';
 import { heavyDamage } from './frost-heavy.js';
@@ -362,6 +362,10 @@ export function createGame(save, species, spec, rules) {
   }
   restoreRecipes(g, g.used ? save : null);
   restoreSpells(g,g.used ? save : null);
+  if (g.knowsBarrier && hero.hp>0 && sane(save.barrier,0,5) && save.barrier>0) {
+    hero.barrier=save.barrier;
+    hero.barrierRemainder=save.barrierRemainder===.5?.5:0;
+  }
   const ruin = g.map.biomeAt && landmarks(g.map,g.mapSpec.seed).ruins[0];
   g.recipeSites = {
     dyer: {x:-250,y:ground(-250)},
@@ -472,6 +476,8 @@ export function snapshot(g) {
     hp: h.hp || healthLimit({...h,soupTime:0}),
     hpUnit: 'hp',
     ...(h.hp > 0 && h.soupTime > 0 && {soupTime:h.soupTime}),
+    ...(h.hp>0 && h.barrier>0 && {barrier:h.barrier,
+      ...(h.barrierRemainder===.5 && {barrierRemainder:.5})}),
     ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
     mana: h.hp > 0 ? h.mana : manaLimit(h),
     manaRecovery: h.hp > 0 ? h.manaRecovery : 0,
@@ -740,12 +746,18 @@ function castSpark(g, { x: aimX, y: aimY, kind='spark' },charged=false) {
     if(error)return tell(g,error);
     if(h.bowSeries===3)tell(g,'Z Z V · Две стрелы и яд');
     if(!selectedBow(g).durability)tell(g,'Лук изношен · B у верстака');
-  } else if(kind==='wind' ? !g.knowsWind : kind==='ice' ? !g.knowsIce : kind!=='spark' || !g.knowsSpark) return;
+  } else if(kind==='ice') {
+    const result=payForIce(g);
+    if(result!=='cast') {
+      if(result) tell(g,result);
+      return;
+    }
+  } else if(kind==='wind' ? !g.knowsWind : kind!=='spark' || !g.knowsSpark) return;
   else if (!payForSpell(g, kind==='spark'?sparkCost:2)) {
     tell(g, 'Не хватает маны');
     return;
   }
-  if(kind==='spark'||kind==='ice'||kind==='wind')observeSpell(g,kind);
+  if(kind==='spark'||kind==='wind')observeSpell(g,kind);
   const x = h.x;
   const y = h.y - 16;
   const dx = aimX - x;

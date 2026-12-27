@@ -4,7 +4,9 @@ import { roots, spores, heart } from './boss-portrait-grove.js';
 import { king, guardian } from './boss-portrait-regalia.js';
 import { devourer, titan } from './boss-portrait-giants.js';
 
-const artists = {valley:roots,mushroom:spores,desert:king,frost:devourer,jungle:heart,depths:titan,sky:guardian};
+import { serpent } from './boss-mirror-art.js';
+
+const artists = {crystal:serpent,valley:roots,mushroom:spores,desert:king,frost:devourer,jungle:heart,depths:titan,sky:guardian};
 const {sin,PI,round} = Math;
 
 function ease(v) {

@@ -8,6 +8,7 @@ const realms = {
   frost: ['26384f','405773','7290a4','3c4c68','c5e2e8'],
   jungle: ['182f35','2b4f43','46784d','243c38','81a36b'],
   depths: ['241e2d','42313c','6b484a','332935','976451'],
+  crystal: ['20213a','303356','45446c','302c49','7b78ac'],
   sky: ['8cbbcf','b0d3d2','d7e4ce','586d8e','faf0bd'],
 };
 
@@ -38,6 +39,11 @@ export function drawRealm(b,biome,t,phase) {
       b.r(x-6,floorY-18,36,18,middle);
       b.r(x-6,floorY-20,36,3,edge);
       b.line(x+13,floorY-15,x+17,floorY-4,far,2);
+    } else if(biome==='crystal') {
+      const peak=floorY-h-20, facet=phase===2?'7869a6':middle;
+      b.poly(far,x-14,floorY,x+4,peak,x+32,peak+18,x+38,floorY);
+      b.poly(facet,x+4,peak,x+17,peak+30,x+20,floorY,x-3,floorY);
+      b.line(x+4,peak,x+17,peak+30,phase===2?'b2a2d5':edge);
     } else if(biome==='depths') {
       for(let j=0;j<6;j++) b.r(x-j*2,0,8+j*4,6+j*5,far);
       b.r(x,floorY-h/2,23,h/2,middle);
