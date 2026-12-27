@@ -78,7 +78,11 @@ test('Villagers require a berry and a harvest and never charge twice',()=>{
   assert.ok(g.knownRecipes.has('R129'));
 });
 
-test('Craft and install seven kits by a workbench, reload and use only their own recipe',()=>{
+test('Craft and install seven kits by a workbench, reload and use only their own recipes',()=>{
+  const stationRecipes = {
+    sawmill:['R134','R140'], loom:['R031'], kitchen:['R129'], alchemy:['R124'],
+    jeweler:['R037'], enchanting:['R160','R163'], forge:['R021'],
+  };
   for(const kit of RECIPES.filter(r=>r.id>='R005'&&r.id<='R011')) {
     const item=kit.output.item;
     let g=createGame({...snapshot(world()),x:264,y:208,workbenches:[{x:280,y:208}],knownRecipes:[kit.id]});
@@ -91,15 +95,16 @@ test('Craft and install seven kits by a workbench, reload and use only their own
     assert.deepEqual(g.stations,[{item,x:248,y:208}]);
     const app={chestOpen:true,chestCraft:true,selectedStation: stationNames[item]};
     const {entries}=recipePageEntries(g,app);
-    assert.equal(entries.length,1);
-    const {recipe}=entries[0];
-    g.knownRecipes.add(recipe.id);
-    for(const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));
+    assert.deepEqual(entries.map(({recipe})=>recipe.id).sort(),stationRecipes[item]);
     addStock(g,'wood',6);
-    assert.equal(editPack(g,app,'make:R002'),false);
-    assert.equal(stockCount(g,'wood'),6);
-    editPack(g,app,'recipe:'+recipe.id);
-    assert.ok(editPack(g,app,'make:'+recipe.id));
-    assert.equal(stockCount(g,recipe.output.item),recipe.output.count,item);
+    for (const {recipe} of entries) {
+      g.knownRecipes.add(recipe.id);
+      for (const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));
+      assert.equal(editPack(g,app,'make:R002'),false);
+      assert.equal(stockCount(g,'wood'),6);
+      editPack(g,app,'recipe:'+recipe.id);
+      assert.ok(editPack(g,app,'make:'+recipe.id),recipe.id);
+      assert.equal(stockCount(g,recipe.output.item),recipe.output.count,item);
+    }
   }
 });

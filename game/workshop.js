@@ -48,8 +48,8 @@ export const workshopRecipes = [
   recipe('R037','jeweler','lens',1,{glass:2,silver:1}),
   recipe('R124','alchemy','healingPotion',1,{vial:1,berry:2}),
   recipe('R129','kitchen','soup',1,{crop:2}),
-  recipe('R134','sawmill','floor',4,{plank:2}),
   recipe('R140','sawmill','bed',1,{plank:5,cloth:3}),
+  recipe('R134','sawmill','floor',4,{plank:2}),
   recipe('R160','enchanting','enchantBlank',1,{crystal:2,lens:1}),
   recipe('R163','enchanting','teleporter',1,{enchantBlank:1,crystal:2}),
 ];

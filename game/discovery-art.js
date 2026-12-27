@@ -1,6 +1,6 @@
+import { workshopColors, workshopIcons, workshopSites, workshopStations, metalColors } from './workshop-art.js';
 import { decorIcon } from './decor-art.js';
 import { furnishings } from './decor.js';
-import { workshopColors, workshopIcons, workshopSites, workshopStations, metalColors } from './workshop-art.js';
 
 // Original static pixel maps. Coordinates in craftIcon describe the icon centre;
 // world sprites use the same maps with their last row immediately above the feet.

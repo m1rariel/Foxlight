@@ -59,8 +59,8 @@ export function renderer() {
     land(b, t, cam, !!g.mapSpec);
     paintObjects(b, g, cam);
     drawTerrain(b, g, cam);
-    drawDecor(b, g, cam);
     paintDiscoveries(b, g, cam);
+    drawDecor(b, g, cam);
     for (const bench of g.workbenches) {
       const x = round(bench.x - cam), y = round(bench.y);
       if (x < -8 || x > width + 8 || y + b.offsetY < 0 || y + b.offsetY > height + 16) continue;
