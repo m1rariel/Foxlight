@@ -1,3 +1,4 @@
+import { drawProperties } from './property-panel.js';
 import { isFang, fangDescription } from './fang.js';
 import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
@@ -209,6 +210,10 @@ function storagePanel(b, x, y, w, h) {
 }
 
 export function backpackWindow(b, g, app, button) {
+  if (app.properties) {
+    drawProperties(b,g,app,button,storagePanel);
+    return;
+  }
   if (app.stashMenu) {
     stashWindow(b, app, storagePanel, button);
     return;
@@ -284,6 +289,14 @@ export function backpackWindow(b, g, app, button) {
     if(compare) line(reference,isFang(selected)?'Выбрано':'Надето',y+13);
     else text(b,'Зубастый клинок · +25% урона по раненым',x+22,y+18,cream);
     line(blade,g.equippedFangId===blade.instanceId?'Надето':'Клинок',beltY-22);
+    heldStack(b,g,app);
+    return;
+  }
+  if (isFang(selected) && selected.properties.length) {
+    const ink=button(b,app,'property:open',x+350,beltY-25,111,22);
+    text(b,'Свойства',x+405,beltY-18,ink,.5);
+    text(b,'Клинок · '+fangDescription(selected)[0],x+18,beltY-22,cream);
+    text(b,'Обработка звёздной росой',x+18,beltY-12,mint);
     heldStack(b,g,app);
     return;
   }

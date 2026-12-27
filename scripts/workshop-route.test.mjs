@@ -104,6 +104,9 @@ test('Craft and install seven kits by a workbench, reload and use only their own
       assert.deepEqual(entries.map(e=>e.recipe.id),['R160','R163']);
     } else if(item==='jeweler'){
       assert.deepEqual(entries.map(e=>e.recipe.id).sort(),['R037','R109','R111','R120','R123']);
+    } else if (item==='forge' || item==='alchemy') {
+      assert.deepEqual(entries.map(e=>e.recipe.id),item==='forge'?['R021','R172']:['R124','R173']);
+      assert.equal(entries[1].known,false);
     } else assert.equal(entries.length,1);
     const {recipe}=entries[0];
     g.knownRecipes.add(recipe.id);

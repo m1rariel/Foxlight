@@ -2,7 +2,7 @@ import { random } from './art.js';
 import { RARITIES } from './rarity.js';
 import { hash } from './strata.js';
 
-const bonuses={hp:'+5 HP',stamina:'+5 вын.',attack:'+5% скорость атак',walk:'+5% ходьба'};
+export const bonuses={hp:'+5 HP',stamina:'+5 вын.',attack:'+5% скорость атак',walk:'+5% ходьба'};
 const powers={
   4:'Голод · убийство лечит 5 HP раз в 3 с',
   5:'Оскал · клавиша запятой · двойная дальность раз в 12 с',

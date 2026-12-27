@@ -105,4 +105,8 @@ export const workshopRecipes = [
   recipe('R168','workbench','bow',1,{plank:4,fiber:2}),
   recipe('R169','workbench','arrow',10,{plank:1}),
   {...recipe('R170','workbench','poisonArrow',5,{arrow:5,poisonBucket:1}), returns:[{item:'bucket',count:1}]},
+  {...recipe('R172','forge','steel',2,{iron:2,lavaBucket:1}),
+    title:'Огненная закалка',returns:[{item:'bucket',count:1}]},
+  {...recipe('R173','alchemy','healingPotion',1,{vial:1,mint:1,poisonBucket:1}),
+    title:'Лечебная вытяжка',returns:[{item:'bucket',count:1}]},
 ];
