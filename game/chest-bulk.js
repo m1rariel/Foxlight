@@ -1,6 +1,6 @@
 import { MAX_STACK, copyStack, woodSpecies } from './backpack.js';
 import { CHEST_SIZE, validChestStack } from './chests.js';
-import { itemName, materials, syncInventory } from './inventory.js';
+import { itemName, canStore, syncInventory } from './inventory.js';
 
 const collator = new Intl.Collator('ru', { sensitivity: 'variant', numeric: false });
 
@@ -8,7 +8,7 @@ function transfer(source, target, sourceProtected, targetProtected, existingOnly
   let moved = 0;
   for (let slot = 0; slot < source.length; slot++) {
     const stack = source[slot];
-    if (!stack || sourceProtected(slot) || !materials.includes(stack.item)) continue;
+    if (!stack || sourceProtected(slot) || !canStore(stack.item)) continue;
     for (const empty of existingOnly ? [false] : [false, true]) {
       for (let i = 0; i < target.length && stack.count > 0; i++) {
         const cell = target[i];

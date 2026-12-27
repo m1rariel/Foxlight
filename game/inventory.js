@@ -1,3 +1,4 @@
+import { isRelic, relicNames } from './relics.js';
 import { isFang } from './fang.js';
 import { syncBow, bowTool, selectedBow, durability, wearBow } from './bow.js';
 import { spend, syncRingBonuses } from './vitals.js';
@@ -6,18 +7,18 @@ import { workshopNames } from './workshop.js';
 import { discoverMaterial } from './recipe-discovery.js';
 import { ITEMS } from './catalog.js';
 import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
-import { materials, stockCount, insert, withdraw } from './stock.js';
-export { materials, stockCount, stockRoom, canAddStock } from './stock.js';
+import { materials, canStore, stockCount, insert, withdraw } from './stock.js';
+export { materials, canStore, stockCount, stockRoom, canAddStock } from './stock.js';
 
 const equipment = ['sword','pickaxe','axe','seeds'];
 const defaults = [...equipment,'apple'];
 const sections = ['materials','equipment'];
 const pendingApple = new WeakSet();
-const names = { ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
+const names = { ...relicNames, ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
   plank:'Доска', furnace:'Печь', anvil:'Наковальня', ironOre:'Железная руда', iron:'Железо', nail:'Гвозди',
   fence:'Забор', paving:'Мощение', campfire:'Костёр', apple:'Яблоко', dirt:'Земля', ore:'Руда', rareOre:'Редкая руда', chest:'Сундук', workbench:'Верстак' };
 const tools = { bow:bowTool, fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, mintSeeds:3, apple:4, dirt:1, stone:1 };
-export const itemSection = id => equipment.includes(id) ? 'equipment' : materials.includes(id) ? 'materials' : null;
+export const itemSection = id => equipment.includes(id) ? 'equipment' : canStore(id) ? 'materials' : null;
 export const packSection = id => Object.hasOwn(gearItems,id)?'equipment':itemSection(id);
 const fields = {dirt:'dirt',ore:'ore',rareOre:'rareOre',apple:'fruit',chest:'chestKits',workbench:'workbenchKits'};
 const starter = item => ({item,count:1,instanceId:'starter:'+item});
@@ -77,6 +78,7 @@ export function readableInventory(save) {
     const type=itemSection(cell?.item);
     if (!type || (section && type!==section) || !Number.isInteger(cell.count) || cell.count<1 || cell.count>MAX_STACK) return false;
     if (type==='materials') {
+      if (Object.hasOwn(relicNames,cell.item) && !isRelic(cell)) return false;
       if (cell.instanceId===undefined) return true;
       if (cell.item==='fangBlade' ? !isFang(cell) :
           !Number.isInteger(cell.rarity) || cell.rarity<0 || cell.rarity>6) return false;

@@ -1,3 +1,4 @@
+import { isRelic, relicDescription } from './relics.js';
 import { isFang, fangDescription } from './fang.js';
 import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
@@ -161,7 +162,7 @@ function packGrid(b, pack, app, button, filter, x, y) {
     const active = app.packSelection?.chestId === undefined && app.packSelection?.slot === slot;
     const stack = remainingStack(source, active ? app.packSelection : null);
     packCell(b, cx, cy, cellWidth, cellHeight, { active, hover, filled: !!stack, translucent: true });
-    if (hover) hovered = isFang(stack) ? stack : stack ? description(stack) : 'Пустая ячейка';
+    if (hover) hovered = isFang(stack) || isRelic(stack) ? stack : stack ? description(stack) : 'Пустая ячейка';
     if (!stack) continue;
     packItem(b, cx + 11, cy + (stack.count > 1 ? 8 : 11), stack.item);
     if (stack.count > 1) text(b, stack.count, cx + 23, cy + 13, cream, 1);
@@ -262,11 +263,18 @@ export function backpackWindow(b, g, app, button) {
       rarityMark(b, stack, sx + 3, beltY + 20);
     }
     if (hover) {
-      hoverQuick = isFang(stack) ? stack : stack ? description(stack) : 'Свободный слот';
+      hoverQuick = isFang(stack) || isRelic(stack) ? stack : stack ? description(stack) : 'Свободный слот';
     }
   }
 
   const target = hoverStash || hoverQuick || hoverCell || hoverGear;
+  const relic=isRelic(target)?target:!target && isRelic(selected)?selected:null;
+  if (relic) {
+    text(b,'Реликвия · '+description(relic),x+18,beltY-22,cream);
+    text(b,relicDescription(relic),x+18,beltY-12,mint);
+    heldStack(b,g,app);
+    return;
+  }
   const blade=isFang(target)?target:hoverGear?.includes('Зубастый клинок')?g.h.fang:null;
   if (blade) {
     // While inspecting, use the header for the reference blade. Moving back to

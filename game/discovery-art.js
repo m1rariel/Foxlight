@@ -1,3 +1,4 @@
+import { drawRelic } from './relic-art.js';
 import { paintVillagers } from './village-art.js';
 import { packIcons } from './pack-icons.js';
 import { fixtureIcons } from './fixture-icons.js';
@@ -182,7 +183,7 @@ export function recipeSilhouette(b, x, y, item) {
 }
 
 export function craftIcon(b, x, y, item) {
-  if (!Object.hasOwn(icons, item)) return;
+  if (!Object.hasOwn(icons, item)) return drawRelic(b,x,y,item);
   const map = icons[item];
   const palette = palettes[item] ?? colors;
   b.stamp(Math.floor(x - map[0].length / 2), Math.floor(y - map.length / 2), map, palette);
