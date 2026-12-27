@@ -1,9 +1,9 @@
-import { isRelic, relicDescription } from './relics.js';
 import { isFang, fangDescription } from './fang.js';
 import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
 import { MAX_SLOTS } from './backpack.js';
+import { isRelic, relicDescription } from './relics.js';
 import { inventoryView, stackName, packSection } from './inventory.js';
 import { RARITIES, rarityFor } from './rarity.js';
 import { text } from './type.js';
