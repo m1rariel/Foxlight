@@ -3,6 +3,7 @@ import { isStationKit } from './workshop.js';
 import { workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
 import { decorDelta, restoreDecor } from './decor.js';
 import { flow, loadWater, wet } from './water.js';
+import { cloudFloor } from './flora.js';
 import { chestDelta, restoreChests } from './chests.js';
 import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
@@ -835,6 +836,7 @@ function tickPlayer(g, dt, input) {
   let old = h.y;
   const nextY = old + h.vy * dt;
   let bottom = vertical(g, h, nextY);
+  if (g.drop <= 0 && h.vy >= 0 && old < 0) bottom = min(bottom,cloudFloor(g,h,nextY));
   h.y = nextY;
   if (h.vy < 0 && nextY <= bottom) {
     h.y = bottom;
