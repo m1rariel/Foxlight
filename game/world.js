@@ -1,3 +1,4 @@
+import { typedDamage } from './damage-types.js';
 import { activeWeapon } from './series.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
@@ -619,7 +620,7 @@ function gain(g, id, x, y, species) {
   if (ready(g) && !g.lit) tell(g, g.h.x < BEACON ? 'К маяку  >' : '<  К маяку', 3);
   return true;
 }
-function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x, periodic=false) {
+function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x, type) {
   m.hitAt = g.t;
   if(m===g.miniBoss) {
     damageMini(g,m,power);
@@ -636,7 +637,7 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x, periodic=false)
     return;
   }
   const raw=power;
-  power=eliteIncoming(m,power);
+  power=eliteIncoming(m,typedDamage(m,power,type));
   switch(m.id) {
     case 'centipede': power=hunterDamage(m,power,impactX);break;
     case 'golem': power=heavyDamage(m,power);break;
@@ -660,7 +661,7 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x, periodic=false)
   fx(g, 'hit', m.x, y + 6, dir);
   sound(g, 'hit');
   if(power>0)m.damagedAt=g.t;
-  const kind=periodic?'periodic':!power || armored?'armor':swingHit?.critical?'critical':'normal';
+  const kind=type==='poison'?'periodic':!power || armored?'armor':swingHit?.critical?'critical':'normal';
   combatNumber(g,m.x,y-mobBarOffset(m)-16,power,kind);
   if (m.hp <= 0) {
     m.respawn = 24;
@@ -723,7 +724,8 @@ function hurtMobs(g, h, swingHit) {
     g.stop = 0.061;
     const previousHP=m.hp;
     const damage=swingHit.finish ? m.hp : swordDamage(m,hit.power,h);
-    damageMob(g,m,y,h.face,damage,hit);
+    const type=swingHit.finish?undefined:swingHit.damageType;
+    damageMob(g,m,y,h.face,damage,hit,h.x,type);
     if(ambush)h.sneaking=false;
     if(m.hp<previousHP){
       wolfHit(g);
@@ -827,7 +829,8 @@ function tickSparks(g, dt) {
           g.fireRemainder=power-Math.floor(power);
           power=Math.floor(power);
         }
-        damageMob(g,hit,hitY,sign(spark.dx)||1,power,null,spark.x+spark.dx*impact);
+        const type=spark.kind==='ice'?'cold':!spark.kind?'fire':undefined;
+        damageMob(g,hit,hitY,sign(spark.dx)||1,power,null,spark.x+spark.dx*impact,type);
         if(hit.hp<before) {
           wolfHit(g);
           if(spark.kind==='arrow' || spark.kind==='poisonArrow')noteCombat(g.professions);
@@ -1382,7 +1385,7 @@ function tickMobs(g, elapsed, night) {
       m.arrowPoison=Math.max(0,m.arrowPoison-elapsed);
       if(m.arrowPoison<1e-8) {
         m.arrowPoison=0;
-        damageMob(g,m,m.y-hop(m),1,1,null,m.x,true);
+        damageMob(g,m,m.y-hop(m),1,1,null,m.x,'poison');
         if(m.hp<=0) continue;
       }
     }

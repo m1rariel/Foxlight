@@ -90,7 +90,12 @@ test('Sword series prompts a shell, then a punishable opening. A single swing is
   assert.equal(m.hp,4);
   assert.equal(m.shellRemainder,15);
   for(let i=0;i<90 && m.hp===4;i++)tick(g,STEP,{slash:true});
-  assert.equal(m.hp,2); // The third swing hits during the opening.
+  // Opening removes directional armor. Slash resistance still applies:
+  // 1 + 1 + 2 source damage becomes 1 + 1 + 1 before shell protection.
+  assert.equal(m.hp,3);
+  assert.equal(m.damageRemainders.slash,0);
+  assert.equal(m.shellRemainder,15);
+  assert.equal(m.armorRemainder,-30);
   assert.equal(m.ai.state,'opening');
   assert.equal(h.hp,100);
   const shell={ai:{state:'shell'}};
