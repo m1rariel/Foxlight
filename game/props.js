@@ -34,7 +34,7 @@ export function sprout(b, x, y, s = 1) {
     b.p(x + z * n, v - 2, 'f6ec69');
   }
 }
-function garden(b, x, y, age, t) {
+function garden(b, x, y, age, t, mint) {
   b.r(x - 11, y - 1, 22, 6, outline);
   b.r(x - 10, y - 2, 21, 5, '8a4333');
   b.r(x - 10, y - 2, 20, 1, 'e08844');
@@ -44,6 +44,18 @@ function garden(b, x, y, age, t) {
     b.p(x - 7 + i * 5, y - 2, 'ffd779');
   }
   if (age < 0) return;
+  if(mint){
+    const pairs=1+floor(age/4);
+    b.r(x-1,y-4*pairs-2,2,4*pairs,'357557');
+    for(let i=0;i<pairs;i++)for(const side of [-1,1]){
+      const u=x+side*(4-i*.5),v=y-4-4*i;
+      b.oval(u,v,4,2,outline);
+      b.oval(u,v-1,3,2,side<0?'50b98a':'79db9b');
+      b.line(x,v+1,u+side,v-2,'bee8ab');
+    }
+    if(age>=12)b.star(x+6,y-21,round(1.7+sin(t*5)),'fffacd');
+    return;
+  }
   if (age < 3) {
     b.r(x, y - 6, 1, 5, '83832d');
     b.r(x - 3, y - 6, 3, 2, 'a4c631');
@@ -186,7 +198,7 @@ export function paintObjects(b, g, cam) {
       b.r(x - 9, y - 30, n.hp * (n.kind === 'tree' ? 6 : 9), 2, 'ffe17b');
     }
   }
-  for (let i = 0; i < 3; i++) garden(b, beds[i] - cam, ground(beds[i]), g.crops[i], g.t);
+  for (let i = 0; i < 3; i++) garden(b, beds[i] - cam, ground(beds[i]), g.crops[i], g.t, g.cropKinds?.[i]==='mint');
 }
 
 const runes = [

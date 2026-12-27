@@ -82,20 +82,38 @@ test('Real sword kills award coins by weight, only slimes supply the Spark, no r
     const m=creature(id,576,208,'valley');
     g.slimes=[m];
     m.hp=1;
-    Object.assign(g.h,{x:540,y:208,face:1});
+    // Close in on fleeing birds and wait for the hermit's shell to open.
+    const start={magpie:554,vulture:554,dragonfly:526};
+    Object.assign(g.h,{x:start[id]??540,y:208,face:1});
+    if(id==='crab' || id==='scarab') {
+      advance(g,70);
+      assert.equal(m.ai.state,'opening');
+    }
     tick(g,STEP,{press:true,attack:true});
     advance(g,60);
+    if(id==='golem') {
+      assert.equal(m.shellRemainder,50);
+      tick(g,STEP,{press:true,attack:true});
+      advance(g,60);
+    }
     assert.equal(m.hp,0,id);
-    const count=mobStats[id]?.heavy?2:1;
+    const count=id==='mimic'?1:mobStats[id]?.heavy?2:1;
     assert.equal(g.coinDrops.length,count,id);
     assert.equal(g.bag[3],id==='slime'?1:0,id);
     const loaded=createGame(snapshot(g));
     assert.equal(loaded.slimes.length,0);
     assert.equal(loaded.encounters.avoid.length,1);
+    const coins=id==='mimic'?g.coinDrops[0].amount:count;
+    if(id==='mimic'){
+      assert.ok(coins>=15 && coins<=30);
+      assert.equal(loaded.coinDrops[0].amount,coins);
+      assert.ok(g.coinDrops[0].treasure);
+      assert.equal(loaded.coinDrops[0].treasure,g.coinDrops[0].treasure);
+    }
     for(let i=0;i<45;i++) tick(loaded,STEP,{right:true});
-    assert.equal(loaded.coins,count,id);
+    assert.equal(loaded.coins,coins,id);
     assert.equal(loaded.coinDrops.length,0);
-    assert.equal(createGame(snapshot(loaded)).coins,count);
+    assert.equal(createGame(snapshot(loaded)).coins,coins);
   }
 });
 
@@ -258,7 +276,7 @@ test('All 29 new species warn before first real damage and respect their damage 
     Object.assign(g.h,{x:500+(gap[id]??28),y:208,face:1});
     let warning=0;
     for(let i=0;i<650 && g.h.hp===100;i++) {
-      tick(g,STEP,{right:(id==='frog'||id==='leopard') && i<5});
+      tick(g,STEP,{right:(id==='frog'||id==='leopard') && i>=1 && i<6});
       if(m.warning)warning+=STEP;
     }
     assert.ok(warning+STEP>=stats.windup,id);

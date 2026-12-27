@@ -48,6 +48,7 @@ test('Cat holds a wall and reaches a ledge higher than a normal jump',()=>{
 
 test('Shadow hides for four seconds, does not refresh, and only the opening swing triples',()=>{
   const g=createGame(undefined,'cat');
+  g.h.x=320;
   const first=enemy(g,24);
   tick(g,STEP,{ability:true,slash:true});
   run(g,65);
@@ -56,7 +57,8 @@ test('Shadow hides for four seconds, does not refresh, and only the opening swin
   tick(g,STEP,{ability:true,slash:true});
   run(g,60);
   assert.equal(next.hp,2);
-  assert.ok(Math.abs(g.h.shadow + g.t - 4 - STEP) < 1e-8);
+  assert.equal(g.h.shadow,0);
+  assert.ok(Math.abs(g.h.shadowCooldown + g.t - 12 - STEP) < 1e-8);
   const timed=createGame(undefined,'cat');
   tick(timed,STEP,{ability:true});
   run(timed,479);
@@ -71,6 +73,7 @@ test('Shadow hides for four seconds, does not refresh, and only the opening swin
 test('Missed attacks consume the ambush, a refused spell does not',()=>{
   for (const miss of [true,false]) {
     const g=createGame(undefined,'cat');
+    g.h.x=320;
     tick(g,STEP,{ability:true});
     tick(g,STEP,miss?{slash:true}:{cast:{x:330,y:190}});
     run(g,60);

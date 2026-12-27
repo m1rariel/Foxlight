@@ -19,7 +19,7 @@ test('All 30 living bodies deal half their primary hit, including from behind',(
   for(const id of ['slime',...Object.keys(mobStats)]) {
     const {g,h,m}=scene(id);
     tick(g,STEP);
-    assert.equal(h.hp,mobStats[id]?.heavy?80:90,id);
+    assert.equal(h.hp,id==='mimic'?82:mobStats[id]?.heavy?80:90,id);
     assert.ok(h.knock>0 && h.vy<0 && !m.didHit,id);
     assert.equal(h.hurt,0,id);
     tick(g,STEP,{jump:true});

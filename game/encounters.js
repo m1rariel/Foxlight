@@ -1,10 +1,13 @@
+import { availableRuin, mimicDay, ruinAt } from './desert-mimic.js';
 import { CELL } from './grid.js';
+import { applyElite, rollElite } from './elite.js';
 import { blocked, vertical } from './terrain.js';
 import { hop } from './slime-motion.js';
 import { viewport } from './viewport.js';
 import { rates, rollEncounter, spawnChance } from './encounter-rates.js';
 import { encounterSites } from './encounter-sites.js';
 import { mobStats } from './mob-ai.js';
+import { enemyHealth } from './difficulty.js';
 
 const tutorialX=576;
 const near=(a,b,n)=>Math.hypot(a.x-b.x,a.y-b.y)<=n*CELL;
@@ -12,19 +15,20 @@ const valid=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
 const offscreen=(p,v)=>p.x<v.x-48||p.x>v.x+v.width+48||p.y<v.y-48||p.y>v.y+v.height+48;
 export const health=id=>id && id!=='slime' ? mobStats[id].hp : 3;
 
-export function creature(id,x,y,zone) {
-  return {id,x,y,home:x,homeY:y,zone,hp:health(id),dir:-1,phase:0,vy:0,
+export function creature(id,x,y,zone,g) {
+  const maxHp=enemyHealth(g,health(id));
+  return {id,x,y,home:x,homeY:y,zone,hp:maxHp,maxHp,dir:-1,phase:0,vy:0,
     grounded:!mobStats[id]?.fly,respawn:0,hurt:0,freeze:0,knock:0,heard:null,away:0};
 }
 
 export function startEncounters(g,save) {
-  if (g.mapSpec?.generatorVersion!==7 || (save && save.encounters?.version!==1)) return;
+  if (!(g.mapSpec?.generatorVersion>=7) || (save && save.encounters?.version!==1)) return;
   const data=save?.encounters;
-  const state=g.encounters={version:1,remaining:1/60,cursor:0,rng:g.mapSpec.seed,avoid:[],last:null,
+  const state=g.encounters={version:1,remaining:1/60,cursor:0,rng:g.mapSpec.seed,avoid:[],ruinUntil:{},last:null,
     initial:!data?1:valid(data.initial,0,1)?data.initial:0};
   g.slimes=[];
   if (!data) {
-    g.slimes.push({...creature('slime',tutorialX,g.map.ground(tutorialX),'valley'),tutorial:true});
+    g.slimes.push({...creature('slime',tutorialX,g.map.ground(tutorialX),'valley',g),tutorial:true,elite:false});
     return;
   }
   if (Number.isSafeInteger(data.cursor) && data.cursor>=0) state.cursor=data.cursor;
@@ -34,18 +38,38 @@ export function startEncounters(g,save) {
   if (Array.isArray(data.avoid)) for (const p of data.avoid) {
     if (p && inside(p.x,p.y) && valid(p.time,0,45)) state.avoid.push({x:p.x,y:p.y,time:p.time});
   }
+  for(const [key,until] of Object.entries(data.ruinUntil??{})) {
+    if(Number.isSafeInteger(Number(key)) && valid(until,g.clock,g.clock+mimicDay)) state.ruinUntil[key]=until;
+  }
   if (!Array.isArray(data.live)) return;
   for (const a of data.live) {
     if (!a || !Object.hasOwn(rates,a.zone) || !Object.hasOwn(rates[a.zone].weights,a.id) ||
         (a.id!=='slime' && !Object.hasOwn(mobStats,a.id)) ||
         !inside(a.x,a.y) || !inside(a.home,a.homeY) ||
         g.map.biomeAt(a.home,a.homeY-1)!==a.zone || !Number.isInteger(a.hp) ||
-        !valid(a.hp,1,health(a.id)) || blocked(g,a.x,a.y,12,17)) continue;
-    const m=creature(a.id,a.x,a.y,a.zone);
+        blocked(g,a.x,a.y,12,17)) continue;
+    const m=creature(a.id,a.x,a.y,a.zone,g);
+    m.tutorial=a.tutorial===true && a.id==='slime' && a.home===tutorialX;
+    // Older mimics had only a flag. Keep their original HP and a stable modifier.
+    applyElite(m,a.modifiers??(a.id==='mimic' && a.elite===true?['raging']:[]));
+    if(!valid(a.hp,1,m.maxHp))continue;
+    if(m.modifiers?.includes('armored') && Number.isInteger(a.eliteRemainder) && valid(a.eliteRemainder,1,99))
+      m.eliteRemainder=a.eliteRemainder;
+    if(a.id==='mimic') {
+      m.ruin=availableRuin(g,a.home);
+      if(m.ruin===undefined) continue;
+      m.awake=a.awake===true || a.hp<m.maxHp;
+      m.elite=!!m.elite;
+    }
+    if(['crab','hedgehog','stump','scarab','snail','golem','centipede','mimic'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
+      m.shellRemainder=a.shellRemainder;
+    if(Number.isInteger(a.swordRemainder) && valid(a.swordRemainder,-500,499)) m.swordRemainder=a.swordRemainder;
+    if(a.id==='crab' && Number.isInteger(a.armorRemainder) && valid(a.armorRemainder,-50,49))
+      m.armorRemainder=a.armorRemainder;
     Object.assign(m,{home:a.home,homeY:a.homeY,hp:a.hp,dir:a.dir===0?0:a.dir===1?1:-1,
-      tutorial:a.tutorial===true && a.id==='slime' && a.home===tutorialX,
       away:valid(a.away,0,30)?a.away:0,grounded:vertical(g,m,m.y,12,17)===m.y});
-    if(!m.tutorial)m.patrolDir=a.patrolDir===1 || a.patrolDir===-1?a.patrolDir:(m.x>g.h.x?-1:1);
+    if(m.tutorial) m.elite=false;
+    else m.patrolDir=a.patrolDir===1 || a.patrolDir===-1?a.patrolDir:(m.x>g.h.x?-1:1);
     g.slimes.push(m);
   }
 }
@@ -55,13 +79,24 @@ export function saveEncounters(g) {
   const {version,remaining,cursor,rng,avoid,initial}=g.encounters;
   const live=g.slimes.filter(m=>m.respawn<=0).map(m=>({
     id:m.id,zone:m.zone,x:m.x,y:m.y-hop(m),home:m.home,homeY:m.homeY,hp:m.hp,
+    ...(m.id==='mimic'?{awake:!!m.awake,elite:!!m.elite}:{}),
+    ...(m.modifiers?.length?{modifiers:[...m.modifiers]}:{}),
+    ...(m.eliteRemainder?{eliteRemainder:m.eliteRemainder}:{}),
+    ...(m.swordRemainder ? {swordRemainder:m.swordRemainder} : {}),
+    ...(m.armorRemainder ? {armorRemainder:m.armorRemainder} : {}),
+    ...(m.shellRemainder ? {shellRemainder:m.shellRemainder} : {}),
     dir:m.dir,patrolDir:m.patrolDir,away:m.away,tutorial:!!m.tutorial,
   }));
-  return {version,remaining,cursor,rng,initial,avoid:avoid.map(p=>({...p})),live};
+  const ruinUntil=Object.fromEntries(Object.entries(g.encounters.ruinUntil??{}).filter(([,until])=>until>g.clock));
+  return {version,remaining,cursor,rng,initial,...(Object.keys(ruinUntil).length?{ruinUntil}:{}),avoid:avoid.map(p=>({...p})),live};
 }
 
 export function recordDefeat(g,m,y) {
   if (!g.encounters) return;
+  if(m.id==='mimic') {
+    const ruin=m.ruin??ruinAt(g,m.home);
+    if(ruin!==undefined) g.encounters.ruinUntil[ruin]=g.clock+mimicDay;
+  }
   g.encounters.avoid.push({x:m.x,y,time:45});
   // Each kill already grants the Spark or leaves it on the ground.
   if (m.id==='slime') for (const other of g.slimes) other.tutorial=false;
@@ -111,7 +146,10 @@ function attempt(g,view,initial) {
     if(s.avoid.some(p=>near(site,p,8))) {reason='cooldown';continue;}
     if(live.some(m=>near(site,m,8) || near(site,{x:m.home,y:m.homeY},8))) {reason='spacing';continue;}
     if(site.narrow && live.some(m=>near(m,h,64))) {reason='passage';continue;}
-    eligible.push(site);
+    if(site.ids.includes('mimic') && availableRuin(g,site.x)===undefined) {
+      const ids=site.ids.filter(id=>id!=='mimic');
+      if(ids.length) eligible.push({...site,ids});
+    } else eligible.push(site);
   }
   if(!eligible.length)return {reason};
   const quiet=!dir && !live.some(m=>!offscreen(m,view));
@@ -126,7 +164,11 @@ function attempt(g,view,initial) {
   const choices=band.filter(p=>p.ids.includes(id));
   const close=choices.filter(p=>gap(p)<=gap(choices[0])+4*CELL);
   const {x,y}=close[Math.floor(random(s)*close.length)];
-  g.slimes.push({...creature(id,x,y,zone),patrolDir:x<h.x?1:-1});
+  const spawned={...creature(id,x,y,zone,g),patrolDir:x<h.x?1:-1};
+  const mimicRoll=id==='mimic'?random(s):undefined;
+  if(id==='mimic') Object.assign(spawned,{ruin:ruinAt(g,x),elite:false,awake:false});
+  applyElite(spawned,rollElite(spawned,s.rng,mimicRoll));
+  g.slimes.push(spawned);
   return {reason:'spawn',zone,id,x,y};
 }
 

@@ -2,9 +2,10 @@ import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
 import { MAX_SLOTS } from './backpack.js';
-import { inventoryView, stackName, itemSection } from './inventory.js';
+import { inventoryView, stackName, packSection } from './inventory.js';
 import { RARITIES, rarityFor } from './rarity.js';
 import { text } from './type.js';
+import { durability } from './bow.js';
 import { gearPanel } from './gear-ui.js';
 import { chestWindow, stashWindow } from './chest-ui.js';
 
@@ -137,6 +138,7 @@ function rarityMark(b, stack, x, y) {
 }
 
 function description(stack) {
+  if(stack.item==='bow')return 'Лук · прочность '+durability(stack)+'/100';
   const count = stack.count > 1 ? ` · ${stack.count} шт.` : '';
   return `${stackName(stack)}${count} · ${stackRarity(stack).name}`;
 }
@@ -146,7 +148,7 @@ function packGrid(b, pack, app, button, filter, x, y) {
   for (const [slot, source] of pack.cells.entries()) {
     const cx = x + (slot % columns) * columnPitch;
     const cy = y + floor(slot / columns) * rowPitch;
-    if (source && filter !== 'all' && itemSection(source.item) !== filter) {
+    if (source && filter !== 'all' && packSection(source.item) !== filter) {
       b.shade(cx, cy, cellWidth, cellHeight, '181222', 0.68);
       b.r(cx + 1, cy + cellHeight - 1, cellWidth - 2, 1, '4c3548');
       continue;
@@ -259,7 +261,20 @@ export function backpackWindow(b, g, app, button) {
   }
 
   const target = hoverStash || hoverQuick || hoverCell || hoverGear;
-  const message = app.packHint || (selected ? `Выбрано  ·  ${description(selected)}` : target);
+  const meal = selected?.item === 'soup', potion = selected?.item === 'healingPotion';
+  const charm = selected?.item === 'catCharm';
+  const repair=selected?.item==='bow' && durability(selected)<100;
+  if(repair){
+    const ink=button(b,app,'repairBow',x+365,beltY-25,96,22);
+    text(b,'Починить',x+413,beltY-18,ink,.5);
+  }
+  if (meal || potion || charm) {
+    const ink = button(b, app, 'consume', x + 365, beltY - 25, 96, 22);
+    text(b, charm ? 'Применить' : meal ? 'Съесть' : 'Выпить', x + 413, beltY - 18, ink, 0.5);
+  }
+  const effect = repair ? 'Лук '+durability(selected)+'/100 · Верстак · 1 доска и 1 волокно' : meal ? 'Суп · +10 к максимуму здоровья на 180 с' : potion ? 'Зелье · +20 здоровья'
+    : charm ? 'Кошачий оберег · +1 жизнь Коту, до 9' : '';
+  const message = app.packHint || effect || (selected ? `Выбрано  ·  ${description(selected)}` : target);
   if (message) text(b, message, x + 18, beltY - 22, cream);
   if (target && (selected || app.packHint)) text(b, target, x + 18, beltY - 12, mint);
   heldStack(b, g, app);

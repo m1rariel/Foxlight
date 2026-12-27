@@ -102,7 +102,7 @@ test('An aggressive committed charge can fall while a careful ibex brakes at the
 
 test('On frozen stone a heavy charge takes longer to stop, bounded by walls',()=>{
   const distance=(zone,wall)=>{
-    const {m,run}=scene('ibex',(x,y)=>y>=208||wall&&x>=576,480,208,512,208,zone);
+    const {m,run}=scene('ibex',(x,y)=>y>=208||wall&&x>=576,480,208,544,208,zone);
     run(1.8);
     return m.x;
   };

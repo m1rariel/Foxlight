@@ -3,9 +3,9 @@ import { CELL, CHUNK_CELLS, materialAt } from './grid.js';
 import { drawBiomes } from './biome-surface.js';
 import { paintStrata, finishStrata } from './cave-art.js';
 import { WEST, EAST, shrub } from './valley.js';
-import { houseTile } from './house-art.js';
 import { paintVein } from './workshop-art.js';
 import { materialTile } from './material-art.js';
+import { houseTile } from './house-art.js';
 
 // Small immutable tiles keep painting proportional to the viewport, including
 // when the saved delta contains changes in distant parts of the valley.
@@ -259,7 +259,7 @@ function drawBiomeTerrain(b, g, cam) {
       }
     }
   }
-  finishStrata(b, lights, posts);
+  finishStrata(b, lights, posts, at, cam);
 }
 
 export function drawTarget(b, cam, target) {

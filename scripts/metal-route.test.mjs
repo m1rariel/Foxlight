@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createGame, STEP, snapshot, promptFor } from '../game/world.js';
 import { selectSlot } from '../game/pack-controls.js';
 import { stockCount } from '../game/inventory.js';
-import { maxVitals } from '../game/vitals.js';
 import { materialAt } from '../game/grid.js';
 import { run, walk, act, craft } from './material-route.mjs';
 
@@ -63,7 +62,7 @@ test('v7 small/42: walk from spawn, harvest fuel, mine iron, return, smelt and m
   assert.equal(stockCount(g,'iron'),1);assert.ok(g.stations.some(s=>s.item==='anvil'));
   craft(g,'R035');g=reload(g);
   assert.equal(stockCount(g,'iron'),0);assert.equal(stockCount(g,'nail'),8);
-  assert.equal(g.h.hp,maxVitals.hp);assert.equal(g.mapSpec.generatorVersion,7);
+  assert.equal(g.h.hp,100);assert.equal(g.mapSpec.generatorVersion,7);
   t.diagnostic(JSON.stringify({seed:42,size:'small',generatorVersion:7,depth,ironOre:ores,
     lastOre,bench:g.workbenches[0],stations:g.stations,nails:8}));
 });

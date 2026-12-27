@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { newDemo, stepDemo } from '../game/demo.js';
+import { newBeaconRoute, stepBeaconRoute } from './beacon-route.mjs';
 import { renderer } from '../game/render.js';
 import { sample } from '../game/audio.js';
 import { STEP } from '../game/world.js';
@@ -16,9 +16,9 @@ const audio = new Float32Array(rate * 40);
 const movie = 'outputs/Foxlight-Gameplay.mp4';
 mkdirSync('outputs', { recursive: true });
 try {
-  const d = newDemo();
+  const d = newBeaconRoute();
   while (!d.done) {
-    stepDemo(d);
+    stepBeaconRoute(d);
     for (const id of d.world.sounds) {
       const samples = sample(id),
         offset = Math.floor(rate * d.frames * STEP);
@@ -35,9 +35,9 @@ try {
   }
   const path = join(tmp, 'score.f32');
   writeFileSync(path, new Uint8Array(track.buffer, 0, track.byteLength));
-  const run = newDemo(),
+  const run = newBeaconRoute(),
     r = renderer(),
-    app = { mode: 'play', demo: run, px: -1, py: -1 };
+    app = { mode: 'play', px: -1, py: -1 };
   const out = spawn(
     process.env.FFMPEG || 'ffmpeg',
     [
@@ -92,8 +92,7 @@ try {
   const exit = once(out, 'close');
   out.stdin.on('error', () => {});
   for (let i = 0; i < frames; i++) {
-    while (run.frames < Math.round(i / fps / STEP) && !run.done) stepDemo(run);
-    app.demoTitle = run.title;
+    while (run.frames < Math.round(i / fps / STEP) && !run.done) stepBeaconRoute(run);
     run.world.sounds.length = 0;
     const frame = r(run.world, app);
     if (!out.stdin.write(Buffer.from(frame.bytes))) await once(out.stdin, 'drain');

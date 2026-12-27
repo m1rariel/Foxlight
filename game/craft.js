@@ -1,10 +1,11 @@
-import { woodSpecies } from './backpack.js';
+import { durability } from './bow.js';
 import { stationNames, workshopRecipes } from './workshop.js';
 import { nearbyChests } from './chests.js';
 import { insert, materials, stockCount, withdraw } from './stock.js';
 import { syncInventory } from './inventory.js';
 import { CELL } from './grid.js';
 import { ITEMS } from './catalog.js';
+import { batchLimit, noteAlchemy, noteCooking, noteSmithing } from './professions.js';
 
 export const STATIONS = Object.freeze(Object.values(stationNames));
 
@@ -54,7 +55,10 @@ function validRecipe(recipe, product) {
     recipe.output !== null &&
     typeof recipe.output === 'object' &&
     (product ? recipe.output.item === product : slotOf(recipe.output.item) !== undefined) &&
-    validAmount(recipe.output.count)
+    validAmount(recipe.output.count) &&
+    (recipe.returns === undefined || (Array.isArray(recipe.returns) && recipe.returns.every(part =>
+      part !== null && typeof part === 'object' &&
+      (product ? materials.includes(part.item) : slotOf(part.item) !== undefined) && validAmount(part.count))))
   );
 }
 
@@ -81,10 +85,12 @@ function craftPlan(sources, recipe, product) {
     if (left !== 0) return null;
   }
   if (product) return {unique, drafts, slots};
-  const outSlot = slotOf(recipe.output.item);
-  const result = amountAt(drafts[0], outSlot) + recipe.output.count;
-  if (!Number.isSafeInteger(result) || result > MAX_AMOUNT) return null;
-  drafts[0][outSlot] = result;
+  for (const output of [recipe.output, ...(recipe.returns ?? [])]) {
+    const outSlot = slotOf(output.item);
+    const result = amountAt(drafts[0], outSlot) + output.count;
+    if (!Number.isSafeInteger(result) || result > MAX_AMOUNT) return null;
+    drafts[0][outSlot] = result;
+  }
   return { unique, drafts, slots };
 }
 
@@ -107,18 +113,31 @@ export function applyCraft(sources, recipe) {
 
 // Plan every ingredient and the entire output on copies. A repeated chest or
 // slots reference represents one stock, including while collecting costs.
-function fixturePlan(g, product) {
-  const recipe = RECIPES.find(r => r.output.item === product);
-  if (!recipe || !validRecipe(recipe, product)) return null;
+const practice = new Map([
+  ...RECIPES.filter(r=>r.station===stationNames.anvil).map(r=>[r.id,['smithing',noteSmithing]]),
+  ['R124', ['alchemy', noteAlchemy]],
+  ['R129', ['cooking', noteCooking]],
+]);
+
+const bowRepair={id:'repairBow',station:'верстак',inputs:[{item:'plank',count:1},{item:'fiber',count:1}],output:{item:'bow',count:1}};
+function fixturePlan(g, product, batches = 1, repair=false) {
+  const base = repair ? bowRepair : RECIPES.find(r => r.output.item === product);
+  if (!base || !validRecipe(base, product)) return null;
+  const skill = practice.get(base.id);
+  const maxBatch = skill ? batchLimit(g.professions,skill[0]) : 1;
+  if (!Number.isInteger(batches) || batches < 1 || batches > maxBatch) return null;
+  const scale = part => ({...part, count:part.count*batches});
+  const recipe = batches === 1 ? base : {...base, inputs:base.inputs.map(scale), output:scale(base.output),
+    ...(base.returns && {returns:base.returns.map(scale)})};
   // Explicit crafting may spend favorites and quick-linked stacks. Withdraw
   // clears exhausted links on the draft before a kit reuses the same cell.
   const pack = {...g.pack, cells:g.pack.cells.slice()};
   const sources = [...new Set(nearbyChests(g).map(chest => chest.slots))]
     .filter(cells => cells !== g.pack.cells)
     .map(cells => ({cells, draft:cells.slice()}));
-  // R030 consumes one log, from the backpack first and then nearby chests.
-  const species = recipe.id==='R030' ? woodSpecies(pack.cells.find(c=>c?.item==='wood') ??
-    sources.flatMap(s=>s.cells).find(c=>c?.item==='wood')) : undefined;
+  // R030 consumes one log, pack first, in the same order as withdraw below.
+  const species = recipe.id==='R030' ? (pack.cells.find(c=>c?.item==='wood') ??
+    sources.flatMap(s=>s.cells).find(c=>c?.item==='wood'))?.species : undefined;
   const changes = [];
   const costs = recipe.inputs.map(({item,count}) => {
     const carried = stockCount(g,item);
@@ -142,17 +161,18 @@ function fixturePlan(g, product) {
   const have = costs.reduce((sum,cost) => sum + cost.have, 0);
   const missing = costs.reduce((sum,cost) => sum + cost.missing, 0);
   const nearby = costs.reduce((sum,cost) => sum + cost.nearby, 0);
-  const known = recipeKnown(g,recipe.id);
+  const known = repair || recipeKnown(g,recipe.id);
   const stationReady = !recipe.station || (recipe.station === 'верстак' ? nearWorkbench(g) :
     (g.stations ?? []).some(station => stationNames[station.item] === recipe.station && workbenchInRange(g,station)));
-  const space = !missing && insert(pack, product, recipe.output.count, species) === recipe.output.count;
-  const info = {recipe, have, nearby, missing, stationReady, space, known, costs,
+  const space = !missing && (repair || [recipe.output, ...(recipe.returns ?? [])]
+    .every(({item,count}) => insert(pack,item,count,species) === count));
+  const info = {recipe, batches, maxBatch, have, nearby, missing, stationReady, space, known, costs,
     ready:known && stationReady && space, kits:stockCount(g,product)};
   return {info,pack,changes};
 }
 
-export function fixtureInfo(g, product) {
-  return fixturePlan(g,product)?.info;
+export function fixtureInfo(g, product, batches = 1) {
+  return fixturePlan(g,product,batches)?.info;
 }
 
 export function recipeVisible(info, filter = 'all') {
@@ -163,12 +183,28 @@ export function recipeVisible(info, filter = 'all') {
   return filter === 'all';
 }
 
-export function makeFixture(g, product) {
-  const plan = fixturePlan(g, product);
-  if (!plan?.info.ready) return false;
+export function repairBow(g,slot) {
+  const bow=g.pack.cells[slot];
+  if(bow?.item!=='bow' || durability(bow)>=100)return false;
+  const plan=fixturePlan(g,'bow',1,true);
+  if(!plan?.info.ready)return false;
+  plan.pack.cells[slot]={...bow,durability:100};
+  delete plan.pack.cells[slot].wearQuarter;
+  commitPlan(g,plan);
+  return true;
+}
+
+function commitPlan(g,plan){
   for (const {cells,slot,next} of plan.changes) cells[slot] = next;
   g.pack = plan.pack;
   syncInventory(g);
+}
+export function makeFixture(g, product, batches = 1) {
+  const plan = fixturePlan(g, product, batches);
+  if (!plan?.info.ready) return false;
+  commitPlan(g,plan);
+  const skill = practice.get(plan.info.recipe.id);
+  if (skill) for (let i=0; i<batches; i++) skill[1](g.professions);
   return true;
 }
 

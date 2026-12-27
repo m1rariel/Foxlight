@@ -12,6 +12,7 @@ export const NIGHT_CHASE_MULTIPLIER = 1.25; // Provisional, aggressive profiles 
 const defaults={boar:'aggressive',magpie:'predator',hound:'predator',leopard:'predator',
     stump:'ambush',leech:'ambush',mantis:'ambush',mimic:'ambush'};
 export function mobProfile(m) {
+  if(m.id==='mimic') return {id:'ambush',detection:m.awake?65:3,chase:65,search:8};
   if(!m.id || m.id==='slime') return {id:'slime',detection:94/CELL,chase:22,search:5};
   return behaviorProfiles[m.elite?'elite':m.behaviorProfile] ||
     (defaults[m.id]==='ambush'?{id:'ambush',detection:3,chase:22,search:5}:behaviorProfiles[defaults[m.id]||'ordinary']);
@@ -24,14 +25,25 @@ export function mobLineOfSight(g,x,y,tx,ty) {
   for(let i=1;i<=n;i++) if(solid(g,x+(tx-x)*i/n,y+(ty-y)*i/n)) return false;
   return true;
 }
+// Match the facing used to paint creatures: zero movement still faces right.
+// This is target-local readiness; the caller still checks weapon reach/cover.
+export function ambushReady(m,h) {
+  const p=m?.perception;
+  return !!h?.sneaking && h.hp>0 && m?.hp>0 && !(m.respawn>0) &&
+    !p?.engaged && !p?.searching && !p?.returning && !m.warning && !m.attacking && !(m.hurt>0) &&
+    (h.x-m.x)*(m.dir<0?-1:1)<0;
+}
+const reactionRate=[.8,1,1.15,1.25];
 export function perceptionSettings(g,m,night=false,options={}) {
   const p=mobProfile(m);
   const nocturnal=!!night && (options.feetY??m.y)<=g.map.ground(m.x)+CELL &&
     g.h.y<=g.map.ground(g.h.x)+CELL;
   const aggressive=['aggressive','predator','elite'].includes(p.id);
-  return {...p,detection:p.detection*CELL*(nocturnal?1.25:1),
-    chase:p.chase*CELL*(nocturnal&&aggressive?NIGHT_CHASE_MULTIPLIER:1),
-    reaction:nocturnal?.85:1};
+  const dimSight=m.id==='jelly' && m.plantLit===true ? .65 : 1;
+  const shadowPursuit=m.id==='amanita' && m.plantLit===false ? 1.25 : 1;
+  return {...p,search:p.search*shadowPursuit,detection:p.detection*CELL*(nocturnal?1.25:1)*dimSight,
+    chase:p.chase*CELL*(nocturnal&&aggressive?NIGHT_CHASE_MULTIPLIER:1)*shadowPursuit,
+    reaction:(nocturnal?.85:1)/reactionRate[g.rules?.mode??1]};
 }
 export function updateMobPerception(g,m,dt,night=false,options={}) {
   const s=perceptionSettings(g,m,night,options),h=g.h,mobY=options.feetY??m.y;
@@ -52,7 +64,8 @@ export function updateMobPerception(g,m,dt,night=false,options={}) {
   if(away && !p.returning) {p.engaged=false;p.returning=true;p.lost=0;}
   const mayNotice=s.id!=='peaceful' || p.provoked;
   const range=s.detection;
-  const visible=eligible && !(h.shadow>0) && !p.returning && mayNotice &&
+  const concealed=!injured && ambushReady(m,h);
+  const visible=eligible && !(h.shadow>0) && !concealed && !p.returning && mayNotice &&
     Math.hypot(h.x-m.x,h.y-16-(mobY-8.5))<=range &&
     (options.lineOfSight?.(g,m)??mobLineOfSight(g,m.x,mobY-8.5,h.x,h.y-16));
   const heard=eligible && m.heard && g.t<m.heard.until && Number.isFinite(m.heard.x)?m.heard:null;
@@ -71,7 +84,7 @@ export function updateMobPerception(g,m,dt,night=false,options={}) {
   }
   p.visible=visible;p.searching=p.engaged&&!visible;
   return {visible,engaged:p.engaged,searching:p.searching,returning:p.returning,
-    targetX:p.lastX,targetY:p.lastY,reaction:s.reaction};
+    targetX:p.lastX,targetY:p.lastY,reaction:s.reaction,adaptation:reactionRate[g.rules?.mode??1]};
 }
 export function healMobOutOfCombat(m,dt,maxHp) {
   const p=m.perception;

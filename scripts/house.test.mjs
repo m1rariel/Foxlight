@@ -52,8 +52,6 @@ for (const spec of [undefined,{seed:42,size:'small',generatorVersion:7}]) {
     assert.equal(at(g,288,176),'openDoorTop');
     assert.equal(at(g,288,192),'openDoorBottom');
     assert.equal(horizontal(g,g.h,320),320);
-    // Isolate the doorway check from enemy knockback. The route test keeps combat enabled.
-    g.slimes=[];
     g.h.x=296;
     use(g);
     assert.equal(at(g,288,192),'openDoorBottom');

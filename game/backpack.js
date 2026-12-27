@@ -6,6 +6,8 @@ export const MAX_STACK = 999;
 
 const validStack = (stack) => stack && typeof stack.item === 'string' && stack.item.length > 0 &&
   (stack.instanceId === undefined || (typeof stack.instanceId === 'string' && stack.instanceId.length > 0 && stack.instanceId.length <= 96 && stack.count === 1)) &&
+  (stack.item !== 'bow' || ((stack.durability === undefined || Number.isInteger(stack.durability) && stack.durability >= 0 && stack.durability <= 100) &&
+    (stack.bowId === undefined || Number.isSafeInteger(stack.bowId) && stack.bowId > 0))) &&
   Number.isInteger(stack.count) && stack.count > 0 && stack.count <= MAX_STACK;
 const validIndex = (index, length) => Number.isInteger(index) && index >= 0 && index < length;
 const validCell = (pack, slot) => Array.isArray(pack?.cells) && validIndex(slot, pack.cells.length);
@@ -18,7 +20,13 @@ export function woodSpecies(stack) {
 }
 export function copyStack(stack) {
   const cell = {item:stack.item, count:stack.count};
-  if (woodSpecies(stack)) cell.species = stack.species;
+  if (woodSpecies(stack)) cell.species=stack.species;
+  if (stack.item === 'bow') {
+    if (Number.isInteger(stack.durability) && stack.durability >= 0 && stack.durability <= 100) cell.durability = stack.durability;
+    if(cell.durability>0 && Number.isInteger(stack.wearQuarter) && stack.wearQuarter>=1 && stack.wearQuarter<=3)
+      cell.wearQuarter=stack.wearQuarter;
+    if (Number.isSafeInteger(stack.bowId) && stack.bowId > 0) cell.bowId = stack.bowId;
+  }
   if (stack.favorite === true) cell.favorite = true;
   if (stack.instanceId) {
     cell.instanceId = stack.instanceId;
@@ -29,7 +37,17 @@ export function copyStack(stack) {
   }
   return cell;
 }
-const compatible = (a, b) => woodSpecies(a) === woodSpecies(b) && !a.instanceId && !b.instanceId && (a.favorite === true) === (b.favorite === true);
+// A legacy bow stack represents one worn bow followed by untouched bows.
+export function remainderStack(stack, count) {
+  const cell = {...copyStack(stack), count};
+  if (stack.item === 'bow' && count < stack.count) {
+    delete cell.durability;
+    delete cell.wearQuarter;
+    delete cell.bowId;
+  }
+  return cell;
+}
+const compatible = (a, b) => woodSpecies(a) === woodSpecies(b) && a.item !== 'bow' && b.item !== 'bow' && !a.instanceId && !b.instanceId && (a.favorite === true) === (b.favorite === true);
 
 export function createBackpack() {
   return {
@@ -77,7 +95,7 @@ export function move(pack, from, to) {
   const amount = Math.min(stack.count, MAX_STACK - (target?.count ?? 0));
   if (amount === 0) return pack;
   const cells = [...pack.cells];
-  cells[from.slot] = amount === stack.count ? null : { ...copyStack(stack), count: stack.count - amount };
+  cells[from.slot] = amount === stack.count ? null : remainderStack(stack, stack.count - amount);
   cells[to.slot] = { ...copyStack(stack), count: (target?.count ?? 0) + amount };
   const quick = pack.quick.map(ref => amount === stack.count && ref?.slot === from.slot ? { slot: to.slot } : ref);
   return { ...pack, cells, quick };
@@ -98,7 +116,7 @@ export function useQuick(pack, index) {
   if (!validStack(stack)) return pack;
   if (stack.count === 1) return put(pack, ref.slot, null);
   const cells = [...pack.cells];
-  cells[ref.slot] = { ...copyStack(stack), count: stack.count - 1 };
+  cells[ref.slot] = remainderStack(stack, stack.count - 1);
   return { ...pack, cells };
 }
 

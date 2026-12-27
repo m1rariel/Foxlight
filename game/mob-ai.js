@@ -1,28 +1,50 @@
+import { mimicStep, mimicContact } from './desert-mimic.js';
+import { hunterStep, hunterContact } from './frost-hunters.js';
+import { heavyStep, heavyContact } from './frost-heavy.js';
+import { frostAirStep, frostAirContact } from './frost-air.js';
+import { canopyStep, canopyContact } from './fungal-canopy.js';
+import { houndStep, houndContact } from './desert-hound.js';
+import { venomStep, venomContact } from './desert-venom.js';
+import { ruinsStep, ruinsContact } from './desert-ruins.js';
+import { sporeRate } from './spores.js';
+import { capStep, capContact } from './fungal-caps.js';
+import { mantisStep, mantisContact } from './fungal-mantis.js';
+import { moleStep, moleContact } from './fungal-mole.js';
+import { jungleAirStep, jungleAirContact } from './jungle-air.js';
+import { armorStep, armorContact } from './jungle-armor.js';
+import { marshStep, marshContact } from './jungle-marsh.js';
+import { shoot } from './jungle-shots.js';
 import { mobWidth as width, mobHeight as height, mobGravity as gravity,
   ceilingGrip, climb, checkProgress, dropAhead, iceUnderfoot, jumpVelocity, waypoint } from './mob-navigation.js';
-import { vulnerable } from './poise.js';
+import { airStep, airContact } from './valley-air.js';
+import { forestStep, forestContact } from './valley-forest.js';
+import { thornStep, thornContact } from './valley-thorn.js';
+import { vulnerable, wallStun } from './poise.js';
+import { observeHero } from './mob-observation.js';
+import { aim, defensiveMove, pursuitPace, rushPace, runSpeed, strideLength } from './mob-tactics.js';
 import { CELL } from './grid.js';
+import { eliteSpeed, eliteTempo, eliteDodge } from './elite.js';
 import { blocked, horizontal, vertical, solid } from './terrain.js';
 import { BEACON } from './valley.js';
 import { updateMobPerception, healMobOutOfCombat, mobProtected, mobLineOfSight } from './mob-perception.js';
 
 // #206: approved first-version actions; light reactions belong to #85.
 const rows = {
-  hedgehog:[3,.7,'roll',3], wasp:[2,.6,'sting',3,true], boar:[5,1,'charge',5,false,'sound'],
+  hedgehog:[3,.7,'roll',3], wasp:[2,.4,'sting',3,true], boar:[5,1,'charge',5,false,'sound'],
   magpie:[2,.7,'sweep',4,true], stump:[4,.9,'claw',2,false,'ambush'],
   frog:[3,.7,'jump',4], leech:[2,.6,'lunge',2,false,'ambush'], heron:[3,.8,'drop',3,true],
   crab:[5,.9,'claw',2], dragonfly:[2,.6,'line',4,true], doll:[4,.9,'overhead',2,false,'sound'],
   amanita:[3,.6,'hop',1], snail:[5,.9,'shell',1], jelly:[3,.8,'tentacles',3,true],
   mantis:[4,.6,'sickles',3,false,'ambush'], mole:[3,.7,'uppercut',1,false,'sound'],
   puffball:[3,1,'spores',2],
-  mimic:[5,.8,'lunge',2,false,'ambush'], scorpion:[4,.7,'point',2], cobra:[3,.6,'stretch',3],
+  mimic:[15,.3,'lunge',2,false,'ambush'], scorpion:[4,.7,'point',2], cobra:[3,.6,'stretch',3],
   vulture:[3,.8,'dive',4,true], scarab:[5,.9,'ball',4], hound:[4,.6,'jump',3,false,'sound'],
   ibex:[5,.8,'charge',5], owl:[3,.6,'dive',4,true], golem:[6,1.1,'slam',3,false,'sound'],
   leopard:[4,.6,'jump',4], bat:[2,.6,'sweep',4,true,'sound'], centipede:[4,.7,'stretch',3],
 };
 export const mobStats = Object.freeze(Object.fromEntries(Object.entries(rows).map(([id,r]) => [id,Object.freeze({
   hp:r[0], windup:r[1], action:r[2], reach:r[3]*CELL, fly:!!r[4], sense:r[5] || 'sight',
-  heavy:r[0]>=5, damage:r[0]>=5?2:1, cooldown:r[0]>=5?1.5:1,
+  heavy:r[0]>=5, damage:id==='mimic'?1.75:r[0]>=5?2:1, cooldown:id==='puffball' ? 1.8 : r[1]<=.4 ? .6 : r[1]>=.7 ? 1.5 : 1,
 })])));
 
 const stationary = ['claw','overhead','point','slam','stretch','tentacles','uppercut','spores'];
@@ -59,15 +81,16 @@ function move(g,m,dx,dy,step=false,ledge=false) {
   return Math.abs(m.x-oldX)<Math.abs(dx)-.01;
 }
 function finish(m) { stage(m,'recover'); }
-function launch(g,m,s) {
-  const a=m.ai,h=g.h;
-  a.dir=Math.sign(h.x-m.x)||m.dir||1; m.dir=a.dir;
-  a.startX=m.x; a.startY=m.y; a.targetX=h.x; a.targetY=h.y-8;
-  const distance=Math.hypot(h.x-m.x,h.y-8-m.y)||1;
-  a.vx=a.dir*180; a.vy=0; a.duration=s.reach/180;
-  if(['sting','line','dive'].includes(s.action)) {
-    a.vx=(h.x-m.x)/distance*180; a.vy=(h.y-8-m.y)/distance*180;
-    a.duration=s.reach/180;
+function launch(m,s) {
+  const a=m.ai;
+  a.startX=m.x; a.startY=m.y;
+  const dx=a.targetX-m.x,dy=a.targetY-m.y;
+  const distance=Math.hypot(dx,dy)||1;
+  const pace=rushPace(m,s);
+  const speed=pace?pace.speed*runSpeed:180;
+  a.vx=a.dir*speed; a.vy=0; a.duration=s.reach/speed;
+  if(['sting','line','dive'].includes(s.action) || m.id==='magpie') {
+    a.vx=dx/distance*speed; a.vy=dy/distance*speed;
   }
   if(s.action==='drop') { a.vx=0; a.vy=200; a.duration=s.reach/200; }
   if(s.action==='overhead') a.vx=a.dir*CELL/.14;
@@ -79,6 +102,8 @@ function launch(g,m,s) {
 function contact(g,m,s) {
   const a=m.ai,h=g.h,dx=(h.x-m.x)*a.dir;
   if(m.didHit || safe(g,m,h.x) || safe(g,m) || !mobLineOfSight(g,m.x,m.y-8,h.x,h.y-16)) return false;
+  const custom=actions[m.id]?.contact(g,m,s);
+  if(custom!==undefined) return custom;
   const verticalOverlap=h.y>=m.y-height && h.y-32<=m.y;
   if(s.action==='spores') return !a.pulsed && Math.hypot(h.x-m.x,h.y-16-(m.y-8))<=s.reach;
   if(s.action==='tentacles') return Math.abs(h.x-m.x)<=14 && h.y>=m.y && h.y-32<=m.y+s.reach;
@@ -92,7 +117,9 @@ function contact(g,m,s) {
 }
 function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
   const a=m.ai;
-  const speed=s.heavy?24:42;
+  const pace=perception.visible?pursuitPace(m,s,m.observation):null;
+  const speed=(pace?runSpeed*pace.speed:s.heavy?24:42)*sporeRate(m)*eliteSpeed(m);
+  a.moveRate=pace && pace.rate*sporeRate(m)*eliteSpeed(m);
   const pursuing=perception.engaged || perception.returning;
   const detour=pursuing && !retreat && (s.fly?
     (a.route?.length || !mobLineOfSight(g,m.x,m.y-8,tx,ty-8) || a.obstructed):
@@ -119,7 +146,11 @@ function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
       a.walkVx=0;
       if (patrolling) m.patrolDir*=-1;
     } else {
-      const dy=s.fly?clamp(goalY-m.y,-speed*dt,speed*dt):0;
+      let dy=s.fly?clamp(goalY-m.y,-speed*dt,speed*dt):0;
+      if (s.fly && pace && dx && dy) {
+        const scale=Math.max(1,Math.hypot(dx,dy)/(speed*dt));
+        dx/=scale; dy/=scale;
+      }
       const stopped=move(g,m,dx,dy,!s.fly && supported,patrolling&&!s.fly&&!a.gripping);
       if (stopped) a.walkVx=0;
       a.obstructed=stopped || (s.fly && Math.abs(goalY-m.y)>1 && !a.moving);
@@ -133,14 +164,36 @@ function travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat) {
   if (pursuing && !a.jump) checkProgress(m,dt,tx,ty);
 }
 
+const ops={shoot,move,stage,finish,launch,travel,wallStun};
+const air={step:airStep,contact:airContact};
+const forest={step:forestStep,contact:forestContact};
+const marsh={step:marshStep,contact:marshContact};
+const jungleAir={step:jungleAirStep,contact:jungleAirContact};
+const armor={step:armorStep,contact:armorContact};
+const caps={step:capStep,contact:capContact};
+const venom={step:venomStep,contact:venomContact};
+const ruins={step:ruinsStep,contact:ruinsContact};
+const canopy={step:canopyStep,contact:canopyContact};
+const frostHeavy={step:heavyStep,contact:heavyContact};
+const frostAir={step:frostAirStep,contact:frostAirContact};
+const hunters={step:hunterStep,contact:hunterContact};
+const actions={mimic:{step:mimicStep,contact:mimicContact},leopard:hunters,centipede:hunters,ibex:frostHeavy,golem:frostHeavy,owl:frostAir,bat:frostAir,snail:canopy,jelly:canopy,hound:{step:houndStep,contact:houndContact},scorpion:venom,cobra:venom,vulture:ruins,scarab:ruins,
+  amanita:caps,puffball:caps,mantis:{step:mantisStep,contact:mantisContact},
+  mole:{step:moleStep,contact:moleContact},heron:jungleAir,dragonfly:jungleAir,crab:armor,doll:armor,
+  frog:marsh,leech:marsh,wasp:air,magpie:air,boar:forest,stump:forest,hedgehog:{step:thornStep,contact:thornContact}};
+
 function advance(g,m,s,dt,night) {
   const a=m.ai,h=g.h;
-  a.time+=dt; a.moving=false;
+  a.time+=dt; a.moving=false; a.moveRate=0;
   m.hurt=Math.max(0,(m.hurt||0)-dt);
   const frozen=m.freeze>0; m.freeze=Math.max(0,(m.freeze||0)-dt);
+  if (frozen || m.stun>0) {
+    if(m.observation) observeHero(m,h,{engaged:true,visible:false},dt);
+  }
   if(frozen) { a.time-=dt; m.attacking=m.warning=false; return false; }
   if (m.stun>0) {
     m.warning=m.attacking=false;
+    if(m.knock) {move(g,m,m.knock*dt,0);m.knock*=Math.exp(-dt*8.6);}
     if (!s.fly) {
       const dy=(m.vy||0)*dt+gravity*dt*dt/2;
       m.vy=(m.vy||0)+gravity*dt;
@@ -149,23 +202,65 @@ function advance(g,m,s,dt,night) {
     return false;
   }
   if(m.hurt>0 && vulnerable(m,s) && ['attack','warning'].includes(a.state)) finish(m);
+  // Accelerate preparation and recovery without shortening ballistic flight.
+  if(a.state==='warning' || a.state==='recover')a.time+=dt*(eliteTempo(m)-1);
   m.attacking=a.state==='attack'; m.warning=a.state==='warning';
-  const perception=updateMobPerception(g,m,dt,night,{fly:s.fly});
+  const noise=m.packSense?.moleNoise??m.heard;
+  if(m.id==='mole' && noise?.until>g.t) a.moleNoise=noise;
+  const perception=m.packSense ?? updateMobPerception(g,m,dt,night,{fly:s.fly});
+  m.packSense=null;
   const visible=perception.visible;
+  const seen=observeHero(m,h,perception,dt);
+  if(visible && a.state==='idle' && !a.jump && !a.buried && !a.hiddenSand &&
+      (m.id!=='mimic' || m.awake) && eliteDodge(m,h,g.t)) {
+    const away=Math.sign(m.x-h.x)||-m.dir;
+    move(g,m,away*runSpeed*1.25*dt,0,false,!s.fly);
+    a.moveRate=1.25;
+    completeMotion(g,m,s,dt);
+    return false;
+  }
+  const retreat=visible && ['magpie','vulture'].includes(m.id) && m.hp<=1;
+  a.defenseDelay=Math.max(0,(a.defenseDelay||0)-dt);
+  if(!perception.engaged) a.defenseDelay=0;
+  if(retreat && a.state==='warning') stage(m,'idle');
+  const defense=visible && !a.defenseDelay && !a.jump &&
+    (a.state==='idle' || a.state==='warning') && defensiveMove(m,seen,s);
+  if(defense) {
+    stage(m,defense);
+    a.defenseDelay=2.4;
+    a.away=Math.sign(m.x-h.x)||-m.dir;
+  }
   if (!visible) m.progress=null;
   if(perception.returning && a.state!=='recover' && a.state!=='return') stage(m,'return');
+  const handled=actions[m.id]?.step(g,m,s,dt,perception,seen,ops);
+  if(!handled) ordinaryStep(g,m,s,dt,perception,seen,retreat);
+  completeMotion(g,m,s,dt);
+  const hit=a.state==='attack' && contact(g,m,s);
+  if(a.state==='attack' && s.action==='spores') a.pulsed=true;
+  healMobOutOfCombat(m,dt,m.maxHp??s.hp);
+  return hit;
+}
+
+function ordinaryStep(g,m,s,dt,perception,seen,retreat) {
+  const a=m.ai,h=g.h,visible=perception.visible;
   a.gripping=ceilingGrip(g,m);
   if (a.gripping) m.vy=0;
   if (a.jump) {
     if (m.hurt>0 || move(g,m,a.jump*dt,0)) a.jump=0;
+  } else if(a.state==='shell' || a.state==='evade') {
+    const shell=a.state==='shell';
+    if(!shell) move(g,m,a.away*runSpeed*dt,0,false,true);
+    if(!perception.engaged || a.time>=(shell ? .55 : .16)) stage(m,'opening');
+  } else if(a.state==='opening') {
+    if(a.time>=.65) stage(m,'idle');
   } else if(a.state==='warning') {
     if(!visible) finish(m);
-    else if(a.time>=s.windup*perception.reaction) launch(g,m,s);
+    else if(a.time>=a.windup) launch(m,s);
   } else if(a.state==='attack') {
     let wall=false;
     const activeStep=Math.min(dt,Math.max(0,a.duration-(a.time-dt)));
     if(!stationary.includes(s.action))
-      wall=move(g,m,a.vx*activeStep,s.fly?a.vy*activeStep:0,false,
+      wall=move(g,m,a.vx*activeStep*sporeRate(m),s.fly?a.vy*activeStep*sporeRate(m):0,false,
         !s.fly && m.id!=='boar' && !['jump','hop'].includes(s.action));
     if(s.action==='overhead' && a.time<=.14) move(g,m,a.vx*dt,0,true);
     if(a.time>=a.duration || wall) {
@@ -183,7 +278,8 @@ function advance(g,m,s,dt,night) {
         if(['heron','jelly'].includes(m.id)) ty=h.y-3*CELL;
         if(['magpie','bat'].includes(m.id)) ty=h.y-8;
         if(m.id==='owl') tx=h.x-(h.face||1)*2*CELL;
-        if(m.id==='magpie' && m.hp<=1) { tx=m.x-Math.sign(h.x-m.x)*3*CELL; ty=m.y-CELL; }
+        if(m.id==='heron') tx=aim(m,h,seen).targetX;
+        if(retreat) { tx=m.x+(Math.sign(m.x-h.x)||-m.dir)*3*CELL; ty=m.y-CELL; }
         if(m.id==='dragonfly') ty=h.y-2*CELL;
       } else if(a.state!=='return' && perception.engaged) {tx=perception.targetX;ty=perception.targetY;}
       if(!perception.engaged && !perception.returning && a.state==='return') stage(m,'idle');
@@ -196,9 +292,9 @@ function advance(g,m,s,dt,night) {
         tx=m.home+m.patrolDir*9*CELL;
       }
 
-      const retreat=m.id==='magpie' && m.hp<=1;
+      const longCharge=s.action==='charge' && seen.still;
       // The uppercut reaches the hero's near edge before the bodies overlap.
-      const range=s.action==='uppercut'?s.reach+6:stationary.includes(s.action)?s.reach:3*CELL;
+      const range=longCharge?s.reach:s.action==='uppercut'?s.reach+6:stationary.includes(s.action)?s.reach:3*CELL;
       const lined=(m.id!=='heron'||(Math.abs(h.x-m.x)<14 && m.y<h.y-24)) &&
         (m.id!=='jelly'||(Math.abs(h.x-m.x)<=14 && Math.abs(m.y-ty)<6)) &&
         (m.id!=='owl'||((m.x-h.x)*(h.face||1)<-CELL)) &&
@@ -206,22 +302,35 @@ function advance(g,m,s,dt,night) {
       const supported=s.fly || vertical(g,m,m.y,width,height)===m.y;
       const heightOK=s.fly || (h.y-m.y<=CELL && m.y-h.y<=
         (['jump','hop','uppercut'].includes(s.action)?2*CELL:CELL));
-      const ready=visible && heightOK && (supported || a.gripping) && !retreat && a.state!=='return' && Math.abs(h.x-m.x)<=range && lined;
+      const holding=visible && m.pack && !m.pack.canAttack;
+      if(holding && !retreat) {
+        tx=m.pack.x;
+        ty=m.pack.y;
+      }
+      const ready=visible && !holding && heightOK && (supported || a.gripping) && !retreat && a.state!=='return' && Math.abs(h.x-m.x)<=range && lined;
       if(ready) {
         m.progress=null; a.route=null; a.replan=0;
         if (a.walkVx) { a.slide=a.walkVx; a.walkVx=0; }
-        stage(m,'warning'); m.dir=Math.sign(h.x-m.x)||m.dir||1;
+        stage(m,'warning');
+        Object.assign(a,aim(m,h,seen));
+        m.dir=a.dir;
+        a.startY=m.y;
+        a.windup=s.windup*perception.reaction;
       }
       else if(s.sense!=='ambush' || a.state==='return' || perception.searching || withdrawing) {
         travel(g,m,s,dt,tx,ty,perception,patrolling,supported,retreat);
       }
     }
     if(a.state==='recover' && s.fly) {
-      const ty=(s.action==='sting'?a.startY-CELL:m.homeY)??m.y;
+      const ty=s.action==='sting' && Number.isFinite(a.startY) ? a.startY-CELL : m.homeY??m.y;
       move(g,m,clamp(m.home-m.x,-42,42)*dt,clamp(ty-m.y,-60,60)*dt);
     }
     if(a.state==='recover' && m.id==='leech') move(g,m,clamp(m.home-m.x,-70,70)*dt,0,true);
   }
+}
+
+function completeMotion(g,m,s,dt) {
+  const a=m.ai;
   if (a.slide) {
     if (!m.grounded || !iceUnderfoot(g,m) || move(g,m,a.slide*dt,0,false,true)) a.slide=0;
     else a.slide=Math.sign(a.slide)*Math.max(0,Math.abs(a.slide)-320*dt);
@@ -234,10 +343,8 @@ function advance(g,m,s,dt,night) {
     if(m.grounded) a.jump=0;
   }
   if(m.knock) { move(g,m,m.knock*dt,0); m.knock*=Math.exp(-dt*8.6); }
-  const hit=a.state==='attack' && contact(g,m,s);
-  if(a.state==='attack' && s.action==='spores') a.pulsed=true;
-  healMobOutOfCombat(m,dt,m.maxHp??s.hp);
-  return hit;
+  if(a.moving && a.moveRate) a.stride=(a.stride||0)+dt*a.moveRate*runSpeed/strideLength;
+
 }
 
 // Substeps preserve collision and contact for frame stalls without skipping tells.
@@ -255,5 +362,20 @@ export function tickMob(g,m,dt,night=false) {
 export function mobPose(m,now) {
   const a=m.ai;
   if(!a) return {state:'idle',seconds:now};
-  return {state:a.state==='warning'?'tell':a.state==='attack'?'attack':a.moving?'move':'idle',seconds:a.time};
+  if (a.state==='warning') return {state:'tell',seconds:a.time/a.windup*12/(m.id==='mimic'?40:18)};
+  if (a.state==='attack') {
+    // The frog sheet peaks at frame five. Drive it from physical flight, then
+    // hold the landing pose while the acid spreads instead of replaying takeoff.
+    if((m.id==='frog' && a.move==='leap') || m.id==='amanita' || a.mantisMove==='jump' || ['leap','flank'].includes(a.houndMove))
+      return {state:'attack',seconds:Math.min(10,1+8*a.time/a.duration)/24};
+    if(m.id==='frog' && a.move==='splash') return {state:'attack',seconds:(9+2*a.time/.2)/24};
+    if(a.mimicMove) return {state:'attack',seconds:.3*Math.min(1,a.time/a.duration)};
+    if(a.hunterMove || a.heavyMove || a.frostAirMove || a.canopyMove || a.houndMove || a.venomMove || a.ruinsMove || a.mantisMove || a.moleMove || m.id==='puffball' || a.jungleMove || m.id==='leech' || m.id==='crab' || m.id==='doll' || m.id==='frog')
+      return {state:'attack',seconds:.5*a.time/a.duration};
+    const pace=rushPace(m,mobStats[m.id]);
+    const rate=pace?pace.rate*runSpeed/strideLength*12/(m.id==='mimic'?40:24):1;
+    return {state:'attack',seconds:a.time*rate};
+  }
+  if(a.moving && a.moveRate) return {state:'move',seconds:a.stride*12/(m.id==='mimic'?30:15)};
+  return {state:a.moving?'move':'idle',seconds:a.time};
 }

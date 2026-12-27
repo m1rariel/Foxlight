@@ -9,9 +9,11 @@ final class GameView: NSView {
     private var tracking: NSTrackingArea?
     private var scroll = 0.0
     static let keys: [UInt16: String] = [
-        0:"KeyA", 2:"KeyD", 1:"KeyS", 13:"KeyW", 14:"KeyE", 38:"KeyJ", 7:"KeyX",
+        33:"BracketLeft", 30:"BracketRight",
+        6:"KeyZ", 9:"KeyV", 34:"KeyI", 37:"KeyL", 16:"KeyY", 17:"KeyT", 32:"KeyU", 31:"KeyO",
+        0:"KeyA", 2:"KeyD", 1:"KeyS", 13:"KeyW", 14:"KeyE", 38:"KeyJ", 7:"KeyX", 5:"KeyG",
         45:"KeyN", 11:"KeyB", 48:"Tab", 8:"KeyC", 40:"KeyK", 15:"KeyR",
-        12:"KeyQ", 9:"KeyV", 46:"KeyM", 3:"KeyF", 35:"KeyP", 4:"KeyH", 44:"Slash",
+        12:"KeyQ", 46:"KeyM", 3:"KeyF", 35:"KeyP", 4:"KeyH", 44:"Slash",
         123:"ArrowLeft", 124:"ArrowRight", 125:"ArrowDown", 126:"ArrowUp", 49:"Space",
         53:"Escape", 36:"Enter", 18:"Digit1", 19:"Digit2", 20:"Digit3", 21:"Digit4", 23:"Digit5",
         22:"Digit6", 26:"Digit7", 28:"Digit8", 25:"Digit9", 29:"Digit0", 51:"Backspace"
@@ -58,10 +60,23 @@ final class GameView: NSView {
             DispatchQueue.main.async { [weak self] in self?.onFrameError(error) }
         }
     }
+    override func flagsChanged(with e: NSEvent) {
+        if e.keyCode == 58 || e.keyCode == 61 {
+            engine.send(e.modifierFlags.contains(.option) ? "keyDown" : "release", "AltLeft")
+            return
+        }
+        guard e.keyCode == 56 || e.keyCode == 60 else { return }
+        // AppKit reports the combined state of both Shift keys.
+        engine.send(e.modifierFlags.contains(.shift) ? "keyDown" : "release", "ShiftLeft")
+    }
+    static func needsAim(_ key: String, modifiers: NSEvent.ModifierFlags) -> Bool {
+        if key == "KeyK" && modifiers.contains(.shift) { return false }
+        return ["KeyK","KeyI","KeyZ","KeyV","KeyT","BracketLeft","BracketRight"].contains(key)
+    }
     override func keyDown(with e: NSEvent) {
-        guard !e.isARepeat, e.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return }
+        guard !e.isARepeat, e.modifierFlags.intersection([.command, .control]).isEmpty else { return }
         let key = Self.keys[e.keyCode] ?? "Text"
-        if key == "KeyK", engine.send("status").forProperty("mode").toString() == "play" {
+        if Self.needsAim(key, modifiers: e.modifierFlags), engine.send("status").forProperty("mode").toString() == "play" {
             guard let viewport = viewportForInput(), let window else { return }
             let local = convert(window.mouseLocationOutsideOfEventStream, from: nil)
             guard bounds.contains(local) else { return }
@@ -151,12 +166,14 @@ final class Application: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             main.addItem(withTitle: "Завершить игру", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
             let game = NSMenu(title: "Игра")
             menu.addItem(withTitle: "Игра", action: nil, keyEquivalent: "").submenu = game
-            for (name, key) in [("Управление", "H"), ("Задание", "Q"), ("Рюкзак", "B"), ("Демонстрация", "V"),
-                                ("Звук", "M"), ("Полный экран", "F")] {
+            for (name, key) in [("Управление", "H"), ("Задание", "Q"), ("Рюкзак", "B"),
+                                ("Звук", "M")] {
                 let item = game.addItem(withTitle: name + "   ·   " + key, action: #selector(action(_:)), keyEquivalent: "")
                 item.representedObject = "Key" + key
                 item.target = self
             }
+            let fullscreen = game.addItem(withTitle: "Полный экран", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+            fullscreen.keyEquivalentModifierMask = [.command, .control]
             game.addItem(.separator())
             game.addItem(withTitle: "Закрыть окно", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
             let admin = NSMenu(title: "Админ")
@@ -178,7 +195,7 @@ final class Application: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard item.representedObject as? String == "KeyN" else { return true }
         let status = view.engine.send("status")
         item.state = status.forProperty("noclip").toBool() ? .on : .off
-        return status.forProperty("mode").toString() == "play" && !status.forProperty("demo").toBool()
+        return status.forProperty("mode").toString() == "play"
     }
     @objc func action(_ sender: NSMenuItem) {
         if let key = sender.representedObject as? String { view.engine.send("keyDown", key) }

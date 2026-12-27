@@ -11,16 +11,18 @@ const actors = new Map(atlas.creatures.map(actor => [actor.id, {
 }]));
 const sheets = new Map();
 const tile = new Screen(width, height);
+const faded = new Screen(width,height);
 const sheetWidth = width * count;
 
 // The native host decodes each bundled PNG once, on first use. Headless
 // simulations without ImageIO use the original artists that produced the PNGs.
-function sprite(id, state, row, index) {
-  if (!globalThis.nativeCreatureSheet) {
-    const key = id + '/' + state + '/' + index;
+function sprite(id, state, row, index, bodyOnly) {
+  // The bundled sheet has a fixed tail. Composite the extended one separately.
+  if (bodyOnly || !globalThis.nativeCreatureSheet) {
+    const key = id + '/' + state + '/' + index + (bodyOnly ? '/body' : '');
     if (!sheets.has(key)) {
       if (sheets.size >= 144) sheets.delete(sheets.keys().next().value);
-      sheets.set(key, frame(artists[ids.indexOf(id)], state, index));
+      sheets.set(key, frame(artists[ids.indexOf(id)], state, index, bodyOnly));
     }
     return sheets.get(key);
   }
@@ -49,13 +51,21 @@ export function moveOffset(id, seconds, dir=1) {
 
 // x,y is the current world anchor relative to the camera. When physics already
 // moved the feet, cancel only the rise painted into the selected frame.
-export function drawCreature(b, id, state, seconds, x, y, dir=1, physical=false) {
+export function drawCreature(b, id, state, seconds, x, y, dir=1, physical=false, bodyOnly=false, opacity=1) {
   const actor = actors.get(id);
   const clip = actor.clips[state];
   const elapsed = elapsedFrames(seconds, clip.fps);
   const index = clip.loop ? elapsed % count : Math.min(count-1, elapsed);
   const rise = state === 'move' ? actor.moveHeight : state === 'attack' ? actor.attackHeight : 0;
   const correction = physical && rise ? Math.round(rise * Math.max(0, 1-((index-5)/4)**2)) : 0;
-  b.blit(sprite(id, state, clip.row, index), Math.round(x)-anchor[0], Math.round(y)-anchor[1]+correction, dir<0);
+  let image=sprite(id,state,clip.row,index,bodyOnly);
+  if(opacity<1) {
+    for(let i=0;i<image.data.length;i++) {
+      const c=image.data[i];
+      faded.data[i]=(c&0xffffff)|(Math.round((c>>>24)*opacity)<<24);
+    }
+    image=faded;
+  }
+  b.blit(image, Math.round(x)-anchor[0], Math.round(y)-anchor[1]+correction, dir<0);
   return {index, contact:index === clip.contact};
 }

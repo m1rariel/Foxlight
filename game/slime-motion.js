@@ -27,3 +27,31 @@ export function slimePose(m, now) {
   }
   return {state:'idle', seconds:m.phase};
 }
+
+// Lock velocity on takeoff. A nearby target invites a vertical jump,
+// while a running target leads the landing by up to one cell.
+export function planHop(dx,vx) {
+  if(Math.abs(dx)<=18) return 0;
+  const lead=Math.max(-16,Math.min(16,(vx||0)*.18));
+  return Math.max(-112,Math.min(112,(dx+lead)/flight));
+}
+
+export function drawHop(b,m,x,y) {
+  if(m.warning && m.phase>=.48) {
+    const t=(m.phase-.48)/.42;
+    const dir=Math.sign(m.hopVx);
+    const u=x+Math.round(dir*(12+6*t)),v=y-15-Math.round(5*t)-(dir?0:9);
+    for(const side of [-1,1]) b.line(u,v,u+(dir?(side>0?-6:0):4*side),v+(dir?(side>0?0:6):4),'ffef8b',2);
+    b.star(u,v,2,'ffffdd');
+  }
+  if(m.splat>0) {
+    const t=1-m.splat/.22;
+    for(const d of [-1,1]){
+      const u=x+d*Math.round(12+t*12);
+      const v=y-Math.round(1+6*4*t*(1-t));
+      b.oval(u,v,2,2,'83bd39');
+      b.r(u-1,v-1,2,1,'efff8e');
+      b.line(x+d*9,y-2,u,y-2,'c4e553');
+    }
+  }
+}

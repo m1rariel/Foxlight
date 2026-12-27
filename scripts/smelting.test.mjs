@@ -47,7 +47,7 @@ for(const [id,item,count,costs] of recipes)test(id+' exact recipe, refusals, one
   assert.equal(recipe[0].station,research?'древняя кузница':'печь');
   assert.deepEqual(recipe[0].inputs,Object.entries(costs).map(([item,count])=>({item,count})));
   assert.deepEqual(recipe[0].output,{item,count});
-  let g=research?createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:7}):createGame();
+  let g=research?createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:9}):createGame();
   Object.assign(g.h,{x:264,y:208});
   assert.ok(!g.knownRecipes.has(id));
   for(const [ingredient,n] of Object.entries(costs))assert.equal(addStock(g,ingredient,n),n);

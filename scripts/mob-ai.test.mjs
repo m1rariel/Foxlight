@@ -24,10 +24,10 @@ function run(g,m,seconds,step=1/120) {
 
 test('29 approved species, heavy damage and cooldowns match the table',()=>{
   assert.equal(Object.keys(mobStats).length,29);
-  for(const s of Object.values(mobStats)) {
-    assert.equal(s.damage,s.hp>=5?2:1);
-    assert.equal(s.cooldown,s.hp>=5?1.5:1);
-    assert.ok(s.windup>=.6);
+  for(const [id,s] of Object.entries(mobStats)) {
+    assert.equal(s.damage,id==='mimic'?1.75:s.hp>=5?2:1);
+    assert.equal(s.cooldown,s.action==='spores' ? 1.8 : s.windup<=.4 ? .6 : s.windup>=.7 ? 1.5 : 1);
+    assert.ok(s.windup>=.25 && s.windup<=1.6);
   }
   assert.equal(mobStats.amanita.hp,3);
 });
@@ -164,7 +164,7 @@ test('mole follows sound on the surface and strikes upward only near its snout',
   g.h.x=x+12;g.h.y=196;assert.equal(run(g,m,.05).hits,1);
   assert.equal(m.x,x);assert.equal(m.y,208);
 });
-test('puffball emits one radial pulse per attack, with no lasting damage cloud',()=>{
+test('puffball radial pulse hits only once, independent of the lingering spore effect',()=>{
   for(const offset of [-28,28]) {
     const {g,m}=setup('puffball');g.h.x=m.x+offset;
     assert.equal(untilAttack(g,m),true);m.didHit=true;

@@ -13,7 +13,13 @@ function win(g=createGame({...snapshot(createGame()),x:315,bag:[999,999,999,999]
 }
 
 function approach(g) {
-  for (let i=0;i<55;i++) tick(g,STEP,{right:true});
+  // A continuing combo slows movement. Assert pickup at the actual radius.
+  const x=g.coinDrops[0].x;
+  for (let i=0;i<65 && Math.abs(g.h.x-x)>18;i++) {
+    assert.equal(g.coins,0);
+    tick(g,STEP,{right:true});
+  }
+  assert.ok(Math.abs(g.h.x-x)<=18);
   assert.equal(g.coins,1);
 }
 

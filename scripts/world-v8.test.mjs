@@ -7,6 +7,7 @@ for(const size of ['small','medium','large']) test(size+' v8 deposits and pools 
   for(const seed of [0,1,42,999999]){
     const world=generatorVersion=>createGame(undefined,'fox',{size,seed,generatorVersion});
     const g=world(8),old=world(7);
+    assert.ok(g.encounters);
     const found=new Set();
     for(let x=g.map.west;x<g.map.east;x+=16){
       const y=g.map.ground(x);
@@ -30,13 +31,14 @@ for(const size of ['small','medium','large']) test(size+' v8 deposits and pools 
     }
     assert.ok(gravel);
     const liquids=new Set();
-    for(const [x,y,type] of g.water.cells.values()){
+    for(const [key,[x,y,type]] of g.water.cells){
       if(!type) continue;
       assert.equal(g.map.biomeAt(x,y),biomes[type]);
       liquids.add(type);
+      g.water.cells.delete(key);
     }
     assert.deepEqual(liquids,new Set(Object.keys(biomes)));
-    assert.deepEqual([...g.water.cells].filter(([,point])=>point.length===2),[...old.water.cells]);
+    assert.deepEqual(g.water.cells,old.water.cells);
     for(const map of [g,old]){
       map.used=true;
       const loaded=createGame(JSON.parse(JSON.stringify(snapshot(map))));

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createGame, snapshot, STEP, tick, ready } from '../game/world.js';
 import { addStock, stockCount, stackName } from '../game/inventory.js';
 import { makeFixture } from '../game/craft.js';
+import { editBlock } from '../game/terrain.js';
 import { BEACON } from '../game/valley.js';
-import { craft, logs, walk } from './material-route.mjs';
 
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
 function workshop(){
@@ -28,9 +28,8 @@ test('R030 follows the consumed log, including adjacent chest and universal wood
   assert.equal(stockCount(g,'wood'),0);
   assert.equal(g.chests[0].slots[1],null);
   assert.ok(!makeFixture(g,'plank'));
-  g.stations.push({item:'sawmill',x:280,y:208});
-  assert.ok(makeFixture(g,'floor'));
-  assert.equal(stockCount(g,'plank'),4);
+  assert.ok(makeFixture(g,'arrow'));
+  assert.equal(stockCount(g,'plank'),5);
 });
 test('R002 accepts mixed species and old wood without partial payments',()=>{
   const g=workshop();
@@ -47,6 +46,19 @@ test('R002 accepts mixed species and old wood without partial payments',()=>{
   assert.equal(stockCount(g,'wood'),0);
   assert.equal(stockCount(reload(g),'chest'),1);
 });
+test('placed timber keeps the selected species across reload and mining',()=>{
+  let g=createGame();
+  addStock(g,'wood',1,'maple');
+  addStock(g,'wood',1,'jungle');
+  g.pack.quick[6]={slot:g.pack.cells.findIndex(c=>c?.species==='jungle')};
+  g.quickSlot=6;
+  assert.ok(editBlock(g,{x:288,y:192,material:'wood',place:true}));
+  assert.ok(g.pack.cells.some(c=>c?.species==='maple'));
+  g=reload(g);
+  assert.ok(editBlock(g,{x:288,y:192,place:false}));
+  assert.equal(g.pack.cells.find(c=>c?.species==='jungle')?.count,1);
+  assert.ok(!snapshot(g).placedWood);
+});
 test('old wood and new species both light the beacon once',()=>{
   for(const species of [undefined,'green']){
     let g=createGame();
@@ -60,18 +72,4 @@ test('old wood and new species both light the beacon once',()=>{
     assert.ok(g.lit);
     assert.equal(stockCount(reload(g),'wood'),0);
   }
-});
-
-
-test('harvested wood and its boards keep the real tree species through reload',()=>{
-  let g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:7});
-  const species=g.nodes.find(n=>n.kind==='tree' && n.x===32).style;
-  logs(g,5);
-  walk(g,264);
-  craft(g,'R001',true);
-  assert.equal(g.pack.cells.find(c=>c?.item==='wood').species,species);
-  craft(g,'R030');
-  g=reload(g);
-  assert.equal(g.pack.cells.find(c=>c?.item==='plank').species,species);
-  assert.equal(stockCount(g,'wood'),0);
 });

@@ -1,7 +1,10 @@
 import { locateRecipe, markRecipesRead, navigateBook, recipePageEntries, resetBook } from './recipe-book.js';
 export { markRecipesRead, recipePageEntries } from './recipe-book.js';
 import { isStationKit } from './workshop.js';
-import { makeFixture, RECIPES } from './craft.js';
+import { healthLimit, soupDuration, syncRingBonuses } from './vitals.js';
+import { removeStock } from './inventory.js';
+import { identifyBow, syncBow, durability } from './bow.js';
+import { makeFixture, RECIPES, repairBow, nearWorkbench } from './craft.js';
 import { placeChest, placeWorkbench, placeStation } from './chest-placement.js';
 import { chestBulk } from './chest-bulk.js';
 import { chestName, nearbyChests } from './chests.js';
@@ -9,7 +12,7 @@ import { cursorClick } from './stack-cursor.js';
 import { stash } from './chest-transfer.js';
 import { changeGear, gearItems } from './gear.js';
 import { expand, sortBackpack } from './backpack.js';
-import { activateTool, itemSection, itemName, bindQuick, quickItem, resetSelection, toolFor } from './inventory.js';
+import { activateTool, packSection, itemName, bindQuick, quickItem, resetSelection, toolFor } from './inventory.js';
 
 // Quick slots select existing actions. Costs and timing stay in the simulation.
 export function selectSlot(g, app, index) {
@@ -36,16 +39,21 @@ function editGear(g, app, id, secondary) {
   const held = app.packSelection;
   const item = held?.item ?? null;
   if (held && (held.chestId !== undefined || !Object.hasOwn(gearItems, item) ||
-      g.pack.cells[held.slot]?.item !== item)) {
+      !Number.isInteger(held.slot) || held.slot < 0 || !Object.hasOwn(g.pack.cells, held.slot) ||
+      g.pack.cells[held.slot]?.item !== item || !(g.pack.cells[held.slot].count >= 1))) {
     app.packHint = 'Не подходит для этого слота';
     return false;
   }
   const next = changeGear(g.gear, slot, item);
-  if (next === g.gear) {
+  const bow=item==='bow'?g.pack.cells[held.slot]:null;
+  if (next === g.gear && !(bow && old==='bow' && bow.bowId!==g.equippedBowId)) {
     app.packHint = item ? (item === old ? 'Уже надето' : 'Не подходит для этого слота') : 'Слот пуст';
     return false;
   }
   g.gear = next;
+  if(bow)g.equippedBowId=identifyBow(g,bow);
+  syncBow(g);
+  syncRingBonuses(g);
   if (hand && item) activateTool(g, item);
   else if (hand && g.h.tool === toolFor(old)) resetSelection(g);
   app.packSelection = null;
@@ -68,6 +76,15 @@ function editChest(g, app, id, secondary, modifiers) {
       return false;
     }
     app.recipeTyping = false;
+    if (/^batch:[1-5]$/.test(id)) {
+      const {current,entries} = recipePageEntries(g,app);
+      const count = Number(id.slice(6));
+      if (current?.known && entries.includes(current) && count <= current.maxBatch) {
+        app.batch = {id:current.recipe.id, count};
+        app.packHint = '';
+      }
+      return false;
+    }
     if (/^craftCell:[0-9]+$/.test(id)) {
       return !!app.recipeBag && cursorClick(g,app,null,false,Number(id.slice(10)),secondary,modifiers);
     }
@@ -85,13 +102,13 @@ function editChest(g, app, id, secondary, modifiers) {
       return false;
     }
     if (id.startsWith('make')) {
-      const made = info.ready && makeFixture(g,product);
+      const made = info.ready && makeFixture(g,product,info.batches);
       if (made) locateRecipe(g,app,info.recipe.id);
       if (made && app.recipeFilter === 'ready') {
         for (const entry of viewed) if (entry.known) g.newRecipes?.delete(entry.recipe.id);
       }
       const shortage = info.costs.find(cost => cost.missing);
-      app.packHint = made ? (product === 'workbench' ? 'Верстак готов' : product === 'chest' ? 'Сундук готов' : itemName(product) + ' · готово')
+      app.packHint = made ? (product === 'workbench' ? 'Верстак готов' : product === 'chest' ? 'Сундук готов' : itemName(product) + ' · готово' + (info.batches>1 ? ' '+info.recipe.output.count : ''))
         : !info.stationReady ? 'Нужна станция · ' + info.recipe.station
         : shortage ? 'Не хватает · ' + itemName(shortage.item) + ' ' + shortage.missing : 'Нет места в рюкзаке';
       return made;
@@ -218,6 +235,41 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
     app.packHint = message;
     return true;
   };
+  if(id==='repairBow'){
+    if(secondary || from?.item!=='bow' || from.chestId!==undefined || g.h.hp<=0 || g.respawn)return false;
+    const bow=g.pack.cells[from.slot];
+    if(bow?.item!=='bow' || durability(bow)===100)return false;
+    if(!nearWorkbench(g)){app.packHint='Подойди к верстаку';return false;}
+    if(!repairBow(g,from.slot)){app.packHint='Нужно по 1 доске и волокну';return false;}
+    return done('Лук отремонтирован · 100/100');
+  }
+  if (id === 'consume') {
+    if (secondary || !from || from.chestId !== undefined || g.h.hp <= 0 || g.respawn ||
+        g.pack.cells[from.slot]?.item !== from.item) return false;
+    if (from.item === 'catCharm') {
+      if (g.h.species !== 'cat' || g.lives >= 9) {
+        app.packHint = g.h.species !== 'cat' ? 'Оберег предназначен Коту' : 'Запас жизней полный';
+        return false;
+      }
+      if (!removeStock(g, from.item, 1, from.slot)) return false;
+      g.lives++;
+      return done('Кошачий оберег · +1 жизнь · ' + g.lives + '/9');
+    }
+    const soup = from.item === 'soup';
+    if (!soup && from.item !== 'healingPotion') return false;
+    if (soup ? g.h.soupTime > 0 : g.h.hp >= healthLimit(g.h)) {
+      app.packHint = soup ? 'Бонус супа уже действует' : 'Здоровье полное';
+      return false;
+    }
+    if (!removeStock(g, from.item, 1, from.slot)) return false;
+    if (soup) {
+      g.h.soupTime = soupDuration;
+      return done('Суп · +10 к максимуму здоровья на 180 с');
+    }
+    const gain = Math.min(20, healthLimit(g.h) - g.h.hp);
+    g.h.hp += gain;
+    return done('Зелье · +' + Math.round(gain * 10) / 10 + ' здоровья');
+  }
   if (id === 'sort') {
     g.pack = sortBackpack(g.pack, itemName);
     return done('Избранное в начале рюкзака');
@@ -245,6 +297,6 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
   const slot = Number(id.slice(5));
   if (slot>=g.pack.cells.length) return false;
   const stack = g.pack.cells[slot];
-  if (stack && app.packFilter && app.packFilter !== 'all' && itemSection(stack.item)!==app.packFilter) return false;
+  if (stack && app.packFilter && app.packFilter !== 'all' && packSection(stack.item)!==app.packFilter) return false;
   return cursorClick(g,app,null,false,slot,secondary,modifiers);
 }

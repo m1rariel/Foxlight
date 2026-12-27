@@ -312,7 +312,7 @@ export function recipeSilhouette(b, x, y, item) {
 }
 
 export function craftIcon(b, x, y, item) {
-  if (item !== 'sign' && furnishings.includes(item)) return decorIcon(b,x,y,item);
+  if (item !== 'sign' && item !== 'torch' && furnishings.includes(item)) return decorIcon(b,x,y,item);
   const map = icons[item];
   if (!map) return;
   const palette = palettes[item] ?? colors;

@@ -7,6 +7,7 @@
 // - growth: время роста в секундах
 
 export const SEED_KINDS = Object.freeze({
+  mint: {id:'mint',seed:'mintSeeds',plant:'mint',produce:'mint',growth:12},
   // Подтвержденный вид: существующий урожай долины
   // produce = предмет каталога 'crop', имя «Урожай»
   // growth = константа из game/world.js (export const growth = 9)

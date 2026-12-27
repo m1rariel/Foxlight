@@ -71,7 +71,7 @@ test('Old saves without professions load with fresh progress', () => {
   assert.equal(levelFor(g.professions.woodcutting.xp), 1);
 });
 
-test('Quest shows practice and level changes for all three active professions after loading', async () => {
+test('Quest shows gathering, movement and combat practice and level changes after loading', async () => {
   const { surface } = await import('../game/art.js');
   const { hud } = await import('../game/ui.js');
   const g = createGame();
@@ -80,7 +80,7 @@ test('Quest shows practice and level changes for all three active professions af
     hud(screen, roundtrip(g), 0, { mode: 'quest' });
     return screen.data;
   }
-  for (const id of ['woodcutting', 'farming', 'athletics']) {
+  for (const id of ['woodcutting', 'farming', 'athletics', 'combat']) {
     const zero = draw();
     g.professions[id].xp = 5;
     const halfway = draw();

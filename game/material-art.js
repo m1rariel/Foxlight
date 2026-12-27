@@ -2,7 +2,8 @@ import { surface } from './art.js';
 import { CELL } from './grid.js';
 
 const cache = new Map();
-const materials = new Set(['sand', 'gravel', 'ice', 'snow', 'wood']);
+const materials = new Set(['sand', 'gravel', 'ice', 'snow', 'wood',
+  'obsidian', 'amberBlock', 'astralGlass', 'healingResin']);
 
 function paint(b, id) {
   if (id === 'sand') {
@@ -77,6 +78,64 @@ function paint(b, id) {
     b.r(7, 9, 4, 1, 'cc945e');
     b.r(8, 9, 2, 2, '49363a');
     b.r(0, 15, 16, 1, '49363a');
+  } else if (id === 'obsidian') {
+    b.r(0, 0, 16, 16, '292738');
+    // Glassy fractures form large angular plates, rather than stone pebbles.
+    b.poly('484155', 1, 1, 12, 1, 7, 6, 1, 11);
+    b.poly('1b2130', 9, 5, 15, 2, 15, 13, 10, 11);
+    b.poly('3b334c', 1, 13, 7, 7, 11, 13, 15, 15, 1, 15);
+    b.line(2, 2, 9, 2, '8d8198');
+    b.line(2, 3, 2, 7, '655b79');
+    b.line(8, 6, 12, 12, '655b79');
+    b.line(3, 13, 6, 10, '655b79');
+    b.r(0, 0, 16, 1, '655b79');
+    b.r(0, 15, 16, 1, '181e2b');
+  } else if (id === 'amberBlock') {
+    b.r(0, 0, 16, 16, 'bd7435');
+    b.poly('e2a34c', 1, 1, 14, 1, 12, 5, 8, 6, 3, 13, 1, 13);
+    b.poly('905039', 14, 3, 15, 3, 15, 14, 3, 14, 10, 11);
+    // Trapped bubbles and a dark inclusion read as solid amber.
+    b.r(3, 4, 4, 4, '905039');
+    b.r(4, 3, 2, 4, 'f4ca77');
+    b.p(4, 4, 'fff0ba');
+    b.r(9, 9, 3, 4, '743f37');
+    b.r(8, 10, 5, 2, '743f37');
+    b.p(10, 9, 'e2a34c');
+    b.r(1, 1, 5, 1, 'fff0ba');
+    b.r(0, 0, 16, 1, 'f4ca77');
+    b.r(0, 15, 16, 1, '743f37');
+  } else if (id === 'astralGlass') {
+    b.r(0, 0, 16, 16, '51577e');
+    b.poly('7786ab', 1, 1, 14, 1, 1, 14);
+    b.poly('413b66', 14, 3, 14, 14, 3, 14);
+    b.line(2, 10, 10, 2, 'abd6db');
+    b.line(5, 13, 13, 5, '7786ab');
+    // Two fixed star inclusions distinguish the glass from blue ice.
+    for(const [x,y] of [[5,5],[11,11]]) {
+      b.r(x-1, y, 3, 1, 'edf6e4');
+      b.r(x, y-1, 1, 3, 'edf6e4');
+      b.p(x+1, y+1, 'abd6db');
+    }
+    b.r(0, 0, 16, 1, 'abd6db');
+    b.r(0, 1, 1, 14, '7786ab');
+    b.r(15, 1, 1, 14, '413b66');
+    b.r(0, 15, 16, 1, '302e52');
+  } else if (id === 'healingResin') {
+    b.r(0, 0, 16, 16, '668c68');
+    b.r(1, 1, 14, 3, '94b888');
+    b.r(1, 4, 3, 8, '94b888');
+    b.r(12, 7, 3, 7, '3f6255');
+    b.r(3, 13, 11, 2, '3f6255');
+    // Rounded gold sap inclusions inside a smooth green resin matrix.
+    for(const [x,y] of [[5,6],[10,10]]) {
+      b.r(x-1, y, 4, 3, '45694f');
+      b.r(x, y-1, 2, 4, 'd6ba6d');
+      b.r(x-1, y, 4, 2, 'd6ba6d');
+      b.r(x, y-1, 2, 1, 'f4df9a');
+    }
+    b.r(3, 2, 4, 1, 'd8e3b1');
+    b.r(0, 0, 16, 1, 'b4cd9c');
+    b.r(0, 15, 16, 1, '345148');
   }
 }
 

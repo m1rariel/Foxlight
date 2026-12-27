@@ -50,13 +50,13 @@ for (const spec of [undefined,{seed:147,size:'small',generatorVersion:7}]) {
   });
 }
 
-test('N in play, continuous W, arrows, pause, backpack and demo',()=>{
+test('N in play, continuous W, arrows, pause, backpack',()=>{
   const files=new Map();
   const p=session({storage:{probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)},sound:{enable(){},play(){}}});
   let now=1;
   const frame=()=>p.frame(now+=60);
   const tap=k=>{p.keyDown(k);p.release(k);frame();};
-  const read=()=>{p.save();return JSON.parse(files.get('foxlight.valley.v1'));};
+  const read=()=>{p.save();return JSON.parse(files.get('foxlight.world.v2'));};
   frame();
   tap('KeyN');
   assert.equal(p.status().noclip,false);
@@ -75,11 +75,10 @@ test('N in play, continuous W, arrows, pause, backpack and demo',()=>{
   assert.ok(read().x>up.x+28);
   tap('KeyN');
   assert.equal(p.status().noclip,false);
-  for(const key of ['Escape','KeyB','KeyV']) {
+  for(const key of ['Escape','KeyB']) {
     tap(key);
     tap('KeyN');
     assert.equal(p.status().noclip,false);
-    if(key==='KeyV') assert.ok(p.status().demo);
     tap('Escape');
     assert.equal(p.status().mode,'play');
   }

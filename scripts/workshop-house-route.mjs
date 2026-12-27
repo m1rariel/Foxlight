@@ -31,7 +31,7 @@ function gather(g) {
   const sand = g.workshopSites.find(s=>s.item==='sand');
   travel(g,sand.x);
   for(let i=0;i<2;i++) {
-    if(i) run(g,53/STEP,{slash:true});
+    if(i) { travel(g,190); run(g,53/STEP); travel(g,sand.x); }
     run(g,100);
     assert.equal(promptFor(g)?.entity,sand);
     use(g,'workshop');
@@ -64,7 +64,7 @@ function mine(g) {
 }
 
 export function buildWorkshopSupplies() {
-  let g=createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:7});
+  let g=createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:7},{mode:0});
   const x=g.recipeSites.abandoned.x;
   travel(g,x+10);
   use(g,'abandoned');
