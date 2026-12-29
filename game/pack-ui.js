@@ -103,7 +103,7 @@ function transferCell(b, x, y, w, h, stack, hover, active = false) {
   if (stack.favorite) favoriteMark(b, x + 2, y + 3);
 }
 
-function filterButtons(b, app, button, filter, x, y) {
+function filterButtons(b, g, app, button, filter, x, y) {
   let left = x + 14;
   for (const [id, label, width] of filters) {
     const color = button(b, app, `filter:${id}`, left, y, width, 16, 'thin');
@@ -128,7 +128,10 @@ function filterButtons(b, app, button, filter, x, y) {
   ], { '#': '271a2e', b: 'a45634', h: stash, G: 'ffecab' });
   const chests = button(b, app, 'chests', x + 306, y, 66, 16, 'thin');
   text(b, 'Сундуки >', x + 339, y + 4, chests, 0.5);
-  text(b, 'Экипировка', x + 420, y + 4, amber, 0.5);
+  if (g.scarfGift) {
+    const ink=button(b,app,'property:scarf',x+376,y,86,16,'thin');
+    text(b,'Косметика',x+419,y+4,ink,.5);
+  } else text(b, 'Экипировка', x + 420, y + 4, amber, 0.5);
   return stash === amber ? 'Быстрая раскладка' : null;
 }
 
@@ -255,7 +258,7 @@ export function backpackWindow(b, g, app, button) {
   text(b, 'Закрыть', x + 431, y + 20, close, 0.5);
 
   const filter = app.packFilter ?? 'all';
-  const hoverStash = filterButtons(b, app, button, filter, x, y + 42);
+  const hoverStash = filterButtons(b, g, app, button, filter, x, y + 42);
   const hoverCell = packGrid(b, pack, app, button, filter, x + 14, y + 61);
   const hoverGear = gearPanel(b, g, app, button, x + 286, y + 61);
   const selected = app.packSelection?.chestId === undefined ? pack.cells[app.packSelection?.slot] : null;

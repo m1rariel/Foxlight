@@ -1,3 +1,4 @@
+import { paintTailor } from './tailor-art.js';
 import { floor, round, sin } from './art.js';
 import { workshopSites } from './workshop-art.js';
 
@@ -193,6 +194,7 @@ export function paintVillagers(b,g,cam,colors) {
   }
   draw(elder,'villager',5,1);
   draw(g.recipeSites?.dyer,'dyer',7,2);
+  paintTailor(b,g,cam);
 }
 
 function post(b,x,y,height) {

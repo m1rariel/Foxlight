@@ -1,3 +1,4 @@
+import { scarfPalette } from './tailor.js';
 import { surface, round, abs, floor, cos, sin, TAU, max, min, mod, limit, lerp } from './art.js';
 import { characterFor } from './characters.js';
 import { activeAncient } from './ancient-items.js';
@@ -289,7 +290,9 @@ function drawTail(b, id, u, v, tail, ax, ay) {
 const sprite = surface(121, 109);
 export function drawHero(b, h, x, y, t, world, flashes=true) {
   const id = characterFor(h.species).id;
-  const { height, width, coat, sleeve, scarf } = outfits[id];
+  const { height, width, coat, sleeve, scarf:defaultScarf } = outfits[id];
+  const cosmeticScarf=scarfPalette(h.cosmeticScarf);
+  const scarf=cosmeticScarf ?? defaultScarf;
   const q = sprite;
   q.data.fill(0);
   const a = h.charge ? {tool:h.tool===6?6:0,t:.11,strong:true} : h.action,
@@ -438,8 +441,8 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
   q.r(u - 9 - width, collar, 17 + 2 * width, 5, dark);
   q.r(u - 8 - width, collar + 1, 16 + 2 * width, 3, scarf[0]);
   q.r(u - 7 - width, collar, 10, 2, scarf[1]);
-  q.r(u + 4, collar + 2, 4 + width, 2, id === 'fox' ? 'fe8345' : scarf[1]);
-  q.r(u - 9 - width, collar + 1, 4, 4, id === 'fox' ? 'b0263a' : scarf[2]);
+  q.r(u + 4, collar + 2, 4 + width, 2, id === 'fox' && !cosmeticScarf ? 'fe8345' : scarf[1]);
+  q.r(u - 9 - width, collar + 1, 4, 4, id === 'fox' && !cosmeticScarf ? 'b0263a' : scarf[2]);
   q.r(u - 8 - width, collar, 3, 2, 'ffe363');
   if (hx >= 0) arm();
   if (world) tintUnderwater(q,world,h,X,Y);

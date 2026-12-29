@@ -897,6 +897,12 @@ export function session({ storage, sound, fullscreen, touch = false }) {
             break;
           }
         }
+        if (game.openTailor) {
+          delete game.openTailor;
+          ui('pack');
+          app.properties={mode:'scarf'};
+          break;
+        }
         if (game.openBeaconMenu) {
           delete game.openBeaconMenu;
           if (promptFor(game)?.type==='beaconMenu') {
