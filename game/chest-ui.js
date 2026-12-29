@@ -1,6 +1,6 @@
 import { workshop } from './recipe-ui.js';
 import { floor } from './art.js';
-import { CHEST_SIZE, nearbyChests } from './chests.js';
+import { CHEST_SIZE, nearbyChests, personalChest } from './chests.js';
 import { RECIPES } from './craft.js';
 import { inventoryView, itemSection, stackName, stockCount } from './inventory.js';
 import { text } from './type.js';
@@ -56,7 +56,7 @@ function stackGrid(b, app, button, paintCell, remainingStack, { cells, columns, 
 export function chestWindow(b, g, app, panel, button, paintCell, remainingStack = stack => stack) {
   const w = 496, h = 272;
   const x = floor((b.w - w) / 2), y = floor((b.h - h) / 2);
-  const chests = nearbyChests(g);
+  const chests = app.remoteChest ? [personalChest(g)].filter(c => c && c.id === app.chestId) : nearbyChests(g);
   const selected = chests.find(chest => chest.id === app.chestId) ?? chests[0];
   const crafting = app.chestCraft;
   panel(b, x, y, w, h);
@@ -74,10 +74,14 @@ export function chestWindow(b, g, app, panel, button, paintCell, remainingStack 
   }
 
   const actionHint = selected && !crafting && app.packHint;
-  text(b, actionHint ? Array.from(app.packHint).slice(0, 29).join('') : crafting ? 'Мастерская' : 'Сундуки', x + 12, y + 15, actionHint ? cream : amber, 0, actionHint ? 1 : 2);
+  text(b, actionHint ? Array.from(app.packHint).slice(0, 29).join('') : crafting ? 'Мастерская' : app.remoteChest ? 'Карманное измерение' : 'Сундуки', x + 12, y + 15, actionHint ? cream : amber, 0, actionHint ? 1 : 2);
   const available = stockCount(g, 'chest') || stockCount(g, 'workbench') ||
     RECIPES.some(r => ['chest', 'workbench'].includes(r.output.item));
-  if (!crafting && available) {
+  if (!app.remoteChest && !crafting && selected && !actionHint && g.h.species === 'raccoon') {
+    const color = selected.personal ? mint : button(b,app,'assignChest',x+102,y+10,82,23,'thin');
+    text(b,selected.personal ? 'Личный · R' : 'Назначить R',x+143,y+18,color,0.5);
+  }
+  if (!app.remoteChest && !crafting && available) {
     const craft = button(b, app, 'chestCraft', x + 188, y + 10, 114, 23);
     text(b, 'Изготовление', x + 245, y + 18, craft, 0.5);
   }
@@ -89,26 +93,30 @@ export function chestWindow(b, g, app, panel, button, paintCell, remainingStack 
 
   if (crafting) return workshop(b, g, app, button, paintCell, remainingStack, x, y);
   if (selected) {
-    const stash = button(b, app, 'stash', x + 105, y + 39, 138, 18);
-    const mode = stashModes.find(([id]) => id === (app.stashMode ?? 'all')) ?? stashModes[0];
-    text(b, stashActions[mode[0]], x + 174, y + 44, stash, 0.5);
-    const menu = button(b, app, 'stashMenu', x + 246, y + 39, 21, 18, 'thin');
-    b.poly(menu, x + 252, y + 46, x + 261, y + 46, x + 256, y + 51);
-    if (chests.length > 3) {
-      const current = chests.indexOf(selected);
-      for (const step of [-1, 1]) {
-        const target = chests[(current + step + chests.length) % chests.length];
-        const tx = x + (step < 0 ? 270 : 448);
-        const color = button(b, app, 'chest:' + target.id, tx, y + 39, 36, 18, 'thin');
-        text(b, step < 0 ? '<' : '>', tx + 18, y + 44, color, 0.5);
+    if (app.remoteChest) {
+      text(b, 'Личный сундук ' + selected.id, x + 263, y + 44, amber);
+    } else {
+      const stash = button(b, app, 'stash', x + 105, y + 39, 138, 18);
+      const mode = stashModes.find(([id]) => id === (app.stashMode ?? 'all')) ?? stashModes[0];
+      text(b, stashActions[mode[0]], x + 174, y + 44, stash, 0.5);
+      const menu = button(b, app, 'stashMenu', x + 246, y + 39, 21, 18, 'thin');
+      b.poly(menu, x + 252, y + 46, x + 261, y + 46, x + 256, y + 51);
+      if (chests.length > 3) {
+        const current = chests.indexOf(selected);
+        for (const step of [-1, 1]) {
+          const target = chests[(current + step + chests.length) % chests.length];
+          const tx = x + (step < 0 ? 270 : 448);
+          const color = button(b, app, 'chest:' + target.id, tx, y + 39, 36, 18, 'thin');
+          text(b, step < 0 ? '<' : '>', tx + 18, y + 44, color, 0.5);
+        }
+        text(b, 'Сундук ' + selected.id, x + 377, y + 44, amber, 0.5);
+      } else for (const [index, chest] of chests.entries()) {
+        const tx = x + 270 + index * 74;
+        const tab = button(b, app, `chest:${chest.id}`, tx, y + 39, 66, 18, 'thin');
+        const active = selected === chest;
+        if (active) b.r(tx + 2, y + 42, 2, 12, amber);
+        text(b, `Сундук ${chest.id}`, tx + 33, y + 44, active ? amber : tab, 0.5);
       }
-      text(b, 'Сундук ' + selected.id, x + 377, y + 44, amber, 0.5);
-    } else for (const [index, chest] of chests.entries()) {
-      const tx = x + 270 + index * 74;
-      const tab = button(b, app, `chest:${chest.id}`, tx, y + 39, 66, 18, 'thin');
-      const active = selected === chest;
-      if (active) b.r(tx + 2, y + 42, 2, 12, amber);
-      text(b, `Сундук ${chest.id}`, tx + 33, y + 44, active ? amber : tab, 0.5);
     }
 
     const {cells} = inventoryView(g);
@@ -146,6 +154,7 @@ export function chestWindow(b, g, app, panel, button, paintCell, remainingStack 
     ];
     let bx = x + 12;
     for (const [id, label, bw] of actions) {
+      if (app.remoteChest && (id === 'renameChest' || id === 'moveChest')) continue;
       const enabled = id !== 'moveChest' || !selected.slots.some(Boolean);
       const color = enabled ? button(b, app, id, bx, y + 246, bw, 20, 'thin') : tan;
       if (!enabled) b.r(bx, y + 246, bw, 20, '221a2c');
