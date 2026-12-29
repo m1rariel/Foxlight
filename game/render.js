@@ -74,6 +74,7 @@ import { drawSpikes } from './elements.js';
 import { drawSpirit } from './combat-spells.js';
 import { mobBarOffset, showMobBar, impactCanvas, drawImpact, drawDamageEdges } from './combat-feedback.js';
 import { drawGuard, drawParry } from './defense.js';
+import { drawCatTalents } from './cat-talents.js';
 import { drawHero } from './hero.js';
 import { drawSparkLights } from './common-talents.js';
 import { effect, drawProjectile, drawStun } from './effects.js';
@@ -378,6 +379,7 @@ export function renderer() {
       y = round(h.y);
     const shadow = h.grounded ? y : vertical(g, h, h.y + 80);
     if (Number.isFinite(shadow)) b.oval(x, shadow, h.grounded ? 13 : 8, 2, '392635');
+    if(h.species==='cat')drawCatTalents(b,g,cam,drawHero,effect,options);
     if(options.trails)drawDashTrail(b,h,x,y);
     if (h.shadow>0) {
       for (let i=0;i<5;i++) {

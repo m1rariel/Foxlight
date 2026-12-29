@@ -18,10 +18,8 @@ export function buyTalent(g,id) {
   return true;
 }
 
-const availableHeroes = new Set(['wolf', 'rabbit', 'fox', 'raccoon']);
-
 export function choose(g,rank,side) {
-  if (!availableHeroes.has(g.h.species) || !ranks.includes(rank) || level(g)<rank || g.h.choices[rank] ||
+  if (!ranks.includes(rank) || level(g)<rank || g.h.choices[rank] ||
       (side!=='a' && side!=='b')) return false;
   g.h.choices[rank]=side;
   return true;
