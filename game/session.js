@@ -512,7 +512,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (app.mode==='play' && k==='Equal' && !app.movingChest && !app.stashMenu) {
       if (game.respawn>0 || game.h.hp<=0) return true;
       if (!canWire(game)) {
-        tell(game,'Установи насос, бак, сундук или дверь',3);
+        tell(game,'Установи механизм, сундук или дверь',3);
         return true;
       }
       app.circuit=openCircuit(game);

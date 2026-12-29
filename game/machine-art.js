@@ -45,6 +45,17 @@ const sprites = {
     '.LL....AA.',
     'g..g..w..w',
   ],
+  furnace: [
+    '......SS..',
+    '.IIIIISSS.',
+    'SSSGGGGSSS',
+    'SGG..r.GGS',
+    'SG..rr..GS',
+    'SG.rorr.GS',
+    'SG.royr.GS',
+    'SSGGrrGGSS',
+    'GGSSSSSSGG',
+  ],
 };
 
 const idle = {
