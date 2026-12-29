@@ -86,6 +86,10 @@ export function materialAt(grid, x, y, layer, baseAt) {
   return null;
 }
 
+export function hasPlacedWall(grid, x, y) {
+  return !!readCell(grid, cellOf(x), cellOf(y))?.back;
+}
+
 export function hasFrontEdit(grid, x, y) {
   return readCell(grid, cellOf(x), cellOf(y))?.front !== undefined;
 }

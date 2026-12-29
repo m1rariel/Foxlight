@@ -3,6 +3,7 @@ import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { arenaTracks } from '../game/boss-score.js';
 import { sample } from '../game/audio.js';
 import { surface, mix } from '../game/art.js';
 import { drawHero } from '../game/hero.js';
@@ -29,7 +30,7 @@ copyFileSync('macos/Info.plist', app + '/Contents/Info.plist');
 for (const name of ['LICENSE','NOTICE.md']) copyFileSync('pixelfx/' + name, res + '/PixelFX-' + name);
 copyFileSync('game/assets/SOURCES.md', res + '/Superpowers-SOURCES.md');
 const creatureAtlas = JSON.parse(readFileSync('assets/foxlight/creatures/atlas.json', 'utf8'));
-if (creatureAtlas.creatures.length !== 30) throw new Error('Expected 30 creature sheets');
+if (creatureAtlas.creatures.length !== 48) throw new Error('Expected 48 creature sheets');
 mkdirSync(res + '/creatures', { recursive: true });
 const creatureIds = new Set();
 for (const { id, file } of creatureAtlas.creatures) {
@@ -43,7 +44,7 @@ await build({ entryPoints: ['macos/entry.js'], bundle: true, format: 'iife', pla
   target: 'safari16', charset: 'utf8', legalComments: 'inline', outfile: res + '/valley.js' });
 
 // Prepare native, uncompressed mono PCM from the game's own score.
-for (const id of 'music click jump swing hit hurt mine chop step land plant win loot eat'.split(' ')) {
+for (const id of 'music click jump swing hit hurt mine chop step land plant win loot eat howl spore rattle snap parry'.split(' ').concat(arenaTracks)) {
   const samples = sample(id), size = samples.length * 2, wav = Buffer.alloc(44 + size);
   wav.write('RIFF'); wav.writeUInt32LE(36 + size, 4); wav.write('WAVEfmt ', 8);
   wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);

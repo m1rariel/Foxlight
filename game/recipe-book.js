@@ -3,11 +3,11 @@ import { itemName } from './inventory.js';
 import { stationNames } from './workshop.js';
 
 const pageSize = 6;
-const byProduct = new Map(RECIPES.map(recipe => [recipe.output.item, recipe]));
+const details = (g,recipe,batches=1) => fixtureInfo(g,recipe.output.item,batches,recipe.id);
 const sorted = [...RECIPES].sort((a,b) => STATIONS.indexOf(a.station) - STATIONS.indexOf(b.station));
 
 export function resetBook(app) {
-  Object.assign(app, { recipeFilter:'all', recipePage:0, selectedStation:null, recipeId:null,
+  Object.assign(app, { batch:null, recipeFilter:'all', recipePage:0, selectedStation:null, recipeId:null,
     recipeQuery:'', recipeTyping:false, recipeBag:false, stationMenu:false, recipeTrail:[] });
 }
 
@@ -22,8 +22,9 @@ function catalog(g, app) {
       if (!query && filter !== 'ready') hidden.push(recipe);
       continue;
     }
-    if (query && !itemName(recipe.output.item).toLowerCase().includes(query)) continue;
-    if (filter === 'ready' && !fixtureInfo(g,recipe.output.item).ready) continue;
+    if (query && !itemName(recipe.output.item).toLowerCase().includes(query) &&
+        !recipe.title?.toLowerCase().includes(query)) continue;
+    if (filter === 'ready' && !details(g,recipe).ready) continue;
     known.push(recipe);
   }
   return known.concat(hidden);
@@ -35,14 +36,15 @@ export function recipePageEntries(g, app) {
   const requested = Number.isSafeInteger(app.recipePage) ? app.recipePage : 0;
   const page = Math.max(0, Math.min(requested, pages - 1));
   const entries = recipes.slice(page * pageSize, (page + 1) * pageSize)
-    .map(recipe => fixtureInfo(g,recipe.output.item));
+    .map(recipe => details(g,recipe,app.batch?.id===recipe.id ? app.batch.count : 1)
+      ?? details(g,recipe));
   let current = entries.find(info => info.recipe.id === app.recipeId);
   // Spending supplies in a linked recipe can remove its parent from the ready list.
   // Keep the parent in the detail pane only, without selecting a different craft.
   if (!current && app.recipeId && app.recipeFilter === 'ready') {
     const parent = catalog(g,{...app,recipeFilter:'all'}).find(r=>r.id===app.recipeId);
     if (parent && recipeKnown(g,parent.id)) {
-      const info = fixtureInfo(g,parent.output.item);
+      const info = details(g,parent);
       if (!info.ready) current = info;
     }
   }
@@ -59,10 +61,9 @@ export function markRecipesRead(g, app) {
 
 export function linkedRecipe(g, info, item) {
   if (!info?.known) return;
-  const target = byProduct.get(item);
-  if (!target || !recipeKnown(g,target.id)) return;
   if (info.costs.some(cost => cost.item === item) ||
-      (info.recipe.station && stationNames[item] === info.recipe.station)) return target;
+      (info.recipe.station && stationNames[item] === info.recipe.station))
+    return RECIPES.find(r=>r.output.item===item && recipeKnown(g,r.id));
 }
 
 // History is per open book. Restore the recipe by ID because crafting can reorder the ready list.
@@ -76,10 +77,12 @@ export function searchBook(g,app,query) {
   const next = query.replace(/[^а-яёa-z0-9 -]/gi,'').slice(0,22);
   if (next === app.recipeQuery) return;
   markRecipesRead(g,app);
+  app.batch = null;
   Object.assign(app,{ recipeQuery:next, recipePage:0, recipeId:null, recipeTrail:[], recipeBag:false, packHint:'' });
 }
 
 export function navigateBook(g, app, id) {
+  if (id !== 'recipes:bag') app.batch = null;
   app.recipeTyping = id === 'recipes:search';
   app.packHint = '';
   if (id === 'recipes:stations') {

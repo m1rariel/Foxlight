@@ -10,6 +10,7 @@ export function remainingLives(value) {
 export function attackPower(h) {
   if (!h.ambush || !(h.shadow>0)) return 1;
   h.ambush = false;
+  h.shadow = 0;
   return 3;
 }
 
@@ -23,7 +24,7 @@ function excavate(g, cells) {
   for (const cell of cells) {
     if (!front(g,cell.x,cell.y)) continue;
     const target = blockTarget(g,cell);
-    if (!target?.ok) return false;
+    if (!target?.ok || target.part || target.decor) return false;
     const id = target.material;
     amounts[id] = (amounts[id] ?? 0) + 1;
     targets.push(target);

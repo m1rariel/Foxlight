@@ -1,17 +1,36 @@
+import { drawBeaconMenu } from './rare-event-beacon.js';
+import { effectLabels } from './consumables.js';
+import { talentMenu } from './talent-menu.js';
+import { level, points, xp } from './level.js';
+import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
+import { drawGrimoire } from './grimoire.js';
+import { paintVillageTrade } from './village-trade-art.js';
+import { paintBlueprint } from './blueprint-art.js';
+import { paintCircuit } from './circuit.js';
+import { calendar } from './calendar.js';
+import { combatRows } from './combat-options.js';
+import { drawConditions } from './condition-art.js';
 import { W, H, round, abs, floor, cos, sin, max, limit, mix, surface } from './art.js';
 import { width, text } from './type.js';
 import { BEACON } from './valley.js';
 import { drawHero, equipment } from './hero.js';
-import { apple, sprout } from './props.js';
 import { time, promptFor, ready } from './world.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
-import { dashCost, maxVitals } from './vitals.js';
-import { PROFESSIONS, LEVEL_THRESHOLDS, MAX_LEVEL, levelFor } from './professions.js';
+import { dashCost, heartHP, maxVitals, staminaLimit, manaLimit } from './vitals.js';
+import { practiceRate, PROFESSIONS, LEVEL_THRESHOLDS, MAX_LEVEL, levelFor } from './professions.js';
+import { drawFishingChoice, fishingHint, fishingRequirements } from './fishing-art.js';
+import { hasSelectedRod } from './fishing.js';
 import { characters } from './characters.js';
 import { names as biomeNames, landscapeAt } from './biomes.js';
 import { SIZES } from './generator.js';
 import { QUICK_SLOTS } from './backpack.js';
-import { itemName, quickItem } from './inventory.js';
+import { buckets } from './buckets.js';
+import { furnishings, plumbingParts, colors, textures } from './decor.js';
+import { compatibleDisplay } from './display.js';
+import { drawFinish } from './decor-art.js';
+import { buildingMaterials } from './materials.js';
+import { houseParts } from './house.js';
+import { itemName, quickItem, stockCount } from './inventory.js';
 import { backpackWindow, isPlacementMaterial, packCell, packIcon, packItem } from './pack-ui.js';
 
 const sizeNames = { small: 'Маленький', medium: 'Средний', large: 'Большой' };
@@ -46,7 +65,7 @@ function pill(b, x, y, w, h) {
   cut(b, x + 1, y + 1, w - 2, h - 2, '523143');
   cut(b, x + 1, y + 1, w - 2, h - 3, '39283b');
 }
-function heart(b, x, y, full) {
+function heart(b, x, y, hp) {
   const map = [
     '..###..###..',
     '.##ww##rr##.',
@@ -60,17 +79,21 @@ function heart(b, x, y, full) {
     '....orb#....',
     '.....##.....',
   ];
-  const colors = full
-    ? { '#': dark, w: 'fff9e3', l: 'ffb39e', o: 'ec4043', r: 'ff484d', b: 'b42442' }
-    : { '#': dark, w: '664359', l: '664359', o: '39243b', r: '54334d', b: '3e283f' };
-  b.stamp(x, y, map, colors);
+  const full = { '#': dark, w: 'fff9e3', l: 'ffb39e', o: 'ec4043', r: 'ff484d', b: 'b42442' };
+  const empty = { '#': dark, w: '664359', l: '664359', o: '39243b', r: '54334d', b: '3e283f' };
+  b.stamp(x, y, map, hp >= heartHP ? full : empty);
+  if (hp > 0 && hp < heartHP) {
+    const rows = Math.ceil(9 * hp / heartHP);
+    b.stamp(x, y + 10 - rows, map.slice(10 - rows, 10), full);
+  }
 }
 function reserve(b, x, y, label, value, capacity, color) {
   text(b, label, x, y, cream);
+  const step=capacity>5?5:9;
   for (let i = 0; i < capacity; i++) {
-    const cell = x + 75 + i * 9;
-    b.r(cell, y, 8, 7, dark);
-    b.r(cell + 1, y + 1, 6, 5, i < value ? color : '64485a');
+    const cell = x + 75 + i * step;
+    b.r(cell, y, step-1, 7, dark);
+    b.r(cell + 1, y + 1, step-3, 5, i < value ? color : '64485a');
   }
 }
 function sun(b, x, y, night) {
@@ -131,27 +154,37 @@ function top(b, g, app) {
     center = floor(b.w / 2),
     x = 11,
     y = 10;
-  panel(b, x, y, 134, 47);
-  for (let i = 0; i < maxVitals.hp; i++) heart(b, x + 28 + i * 16, y + 7, i < g.h.hp);
-  reserve(b, x + 8, y + 23, 'Мана', g.h.mana, maxVitals.mana, 'a495ff');
-  reserve(b, x + 8, y + 34, 'Выносливость', g.h.stamina, maxVitals.stamina, '8bdd83');
-  if (g.h.species==='cat') text(b,'x'+g.lives,x+112,y+9,'dfbbff');
+  const active = !!g.h.conditions;
+  const healthY = active ? 15 : y;
+  panel(b, x, active ? 17 : y, 134, active ? 42 : 47);
+  text(b, String(Math.ceil(g.h.hp)), x + 24, healthY + 9, 'ff9283', 1);
+  for (let i = 0; i < maxVitals.hp / heartHP; i++)
+    heart(b, x + 28 + i * 16, healthY + 7, g.h.hp - i * heartHP);
+  reserve(b, x + 8, healthY + 21 + (active ? 0 : 2), 'Мана', g.h.mana, manaLimit(g.h), 'a495ff');
+  reserve(b, x + 8, healthY + 31 + (active ? 0 : 3), 'Выносливость', g.h.stamina, staminaLimit(g.h), '8bdd83');
+  if (g.h.species==='cat') text(b,'x'+g.lives,x+112,healthY+9,'dfbbff');
+  if(g.wolves){
+    const {rage,companion,cooldown,remaining}=g.wolves;
+    caption(b,'Альфа '+companion.level+' · '+(remaining?'Стая '+Math.ceil(remaining)+' с':cooldown?'R '+Math.ceil(cooldown)+' с':'R · Стая'),edge+439,43,'acd8fc');
+    b.r(edge+396,61,86,4,'432a3a');
+    b.r(edge+397,62,round(84*rage.value/10),2,'ff965e');
+  }
+  if (!g.h.shadow && g.h.shadowCooldown>0) caption(b,'Тень '+Math.ceil(g.h.shadowCooldown)+' с',edge+446,43,'b0abc3');
   if (g.h.shadow>0) caption(b,'Тень '+Math.ceil(g.h.shadow)+(g.h.ambush?'  x3':''),edge+446,43,'dfbbff');
+  effectLabels(g.h).forEach((label,i)=>text(b,label,x+67+i*148,85,'8bdd83',0.5));
   const a = button(b, app, 'quest', x, y + 51, 134, 18, 'thin');
   for (const [i, id] of BEACON_ITEMS.entries())
     counter(b, x + 9 + i * 32, y + 60, id, itemCount(g.bag, id));
   if (a === amber) text(b, 'Задание', x + 67, y + 74, cream, 0.5, 1, 2);
-  if (!app.demo) {
-    button(b, app, 'pack', 151, 59, 34, 26);
-    packIcon(b, 161, 66);
-  }
+  button(b, app, 'pack', 151, 59, 34, 26);
+  packIcon(b, 161, 66);
   const m = time(g),
-    d = floor(m / 1440) + 1,
+    {season,day} = calendar(g.clock),
     hour = floor(m / 60) % 24,
     pad = (n) => String(n).padStart(2, '0');
   panel(b, edge + 366, y, 76, 26);
   sun(b, edge + 380, 23, hour >= 20 || hour < 6);
-  text(b, 'День ' + d, edge + 414, 15, cream, 0.5);
+  text(b, season + ' ' + day, edge + 414, 15, cream, 0.5);
   text(b, pad(hour) + ':' + pad(floor(m % 60)), edge + 414, 25, amber, 0.5);
   tinyButtons(b, app);
   const region = g.map.biomeAt ? biomeNames[landscapeAt(g, g.h.x, g.h.y)] :
@@ -173,7 +206,8 @@ function top(b, g, app) {
     b.line(u + 5 * s, 20, u + 18 * s, 20, 'ffca87');
     b.p(u + 21 * s, 20, cream);
   }
-  if (g.h.tool === 1 && !app.demo) blockMaterials(b, g, app);
+  if (g.h.tool === 1) blockMaterials(b, g, app);
+  if (active) drawConditions(b, g.h, x, 1, app);
 }
 
 function blockMaterials(b, g, app) {
@@ -189,41 +223,68 @@ function blockMaterials(b, g, app) {
     text(b, id === 'dirt' ? 'Земля' : 'Камень', x + 24, y + 6, active ? amber : cream);
     text(b, count || 0, x + 24, y + 17, count ? cream : tan);
   }
+  const layer = { id: 'wallLayer', x: 151, y: 124, w: 64, h: 18 };
+  app.hits.push(layer);
+  const wall = app.blockLayer === 'back';
+  panel(b, layer.x, layer.y, layer.w, layer.h, wall || includes(layer, app.px, app.py));
+  text(b, wall ? 'Слой: фон' : 'Слой: блок', 183, 129, wall ? amber : cream, 0.5);
+  const pipes=[...plumbingParts,...buckets].filter(item=>stockCount(g,item)>0);
+  if (pipes.length && !app.decorList) {
+    const color=button(b,app,'plumbing-list',11,143,134,17);
+    text(b,app.plumbingList?'К блокам':pipes.includes(selected)?itemName(selected)+' >':'Жидкости >',78,148,color,.5);
+  }
+  const plumbing=app.plumbingList && pipes.length;
+  if (plumbing) for (const [i,item] of pipes.entries()) {
+    const x=11+(i%3)*106,y=162+floor(i/3)*19;
+    const color=button(b,app,'plumbing:'+item,x,y,104,18);
+    text(b,itemName(item)+' '+stockCount(g,item),x+52,y+6,color,.5);
+  }
+  const furniture=furnishings.filter(item=>stockCount(g,item)>0);
+  const paint=stockCount(g,'paint');
+  if (paint || furniture.length) {
+    const color=button(b,app,'decor-list',11,123,134,17);
+    text(b,app.decorList?'К блокам':(selected==='paint' || furnishings.includes(selected))?itemName(selected)+' >':'Оформление >',78,128,color,.5);
+  }
+  if (app.decorList && (paint || furniture.length)) {
+    const cols=furniture.length>12 ? 6 : 3;
+    for (const [i,item] of furniture.entries()) {
+      const x=11+(i%cols)*82,y=145+floor(i/cols)*18;
+      const color=button(b,app,'decor:'+item,x,y,80,17);
+      const short={flowerBox:'Ящик цветов',lantern:'Фонарь',teleporter:'Телепорт'};
+      text(b,(short[item]??itemName(item))+' '+stockCount(g,item),x+40,y+5,color,.5);
+    }
+    if (paint) {
+      const y=145+Math.ceil(furniture.length/cols)*18;
+      for (const [i,texture] of textures.entries()) for (const [j,color] of colors.entries()) {
+        const x=11+(i*3+j)*32;
+        button(b,app,'decor:paint:'+color+':'+texture,x,y,29,22);
+        drawFinish(b,x+6,y+3,{color,texture});
+      }
+      text(b,'Кирпич       Доски',286,y+7,tan,.5);
+    }
+  }
+  let index = 0;
+  const options=[['wall','wall'],...Object.entries(houseParts),...buildingMaterials.map(id=>[id,id])]
+    .filter(([part,item])=>selected===part || stockCount(g,item)>0);
+  const columns=Math.max(3,Math.ceil(options.length/4));
+  const pitch=Math.min(86,floor((W-16)/columns));
+  for (const [part,item] of options) {
+    if (plumbing || app.decorList && (paint || furniture.length)) break;
+    const count = stockCount(g,item);
+    const x = 11 + (index % columns) * pitch, y = 162 + floor(index / columns) * 19;
+    const color = button(b,app,'block-'+part,x,y,pitch-2,18);
+    const label = part === 'slopeLeft' ? 'Скос <' : part === 'slopeRight' ? 'Скос >' : itemName(item);
+    const short={amberBlock:'Янтарь',astralGlass:'Астр. стек.',healingResin:'Смола'}[part];
+    text(b,(short??label)+' '+count,x+floor(pitch/2),y+6,selected === part ? amber : color,0.5);
+    index++;
+  }
   // Ore is a resource, not a selectable placement material.
   pill(b, 151, 91, 64, 30);
   text(b, 'Руда', 159, 97, cream);
   text(b, g.ore || 0, 159, 108, g.ore ? cream : tan);
-  if (g.rareOre || g.map.biomeAt?.(g.h.x, g.h.y) === 'depths') {
+  if (!pipes.length && !(app.decorList && (paint || furniture.length)) && (g.rareOre || g.map.biomeAt?.(g.h.x, g.h.y) === 'depths')) {
     pill(b, 11, 140, 134, 18);
     text(b, 'Редкая руда  ' + g.rareOre, 18, 146, amber);
-  }
-}
-
-function demoBelt(b, g, app, x0, y) {
-  const tool = g.h.action?.tool ?? g.h.tool;
-  for (let i = 0; i < 5; i++) {
-    const sel = tool === i,
-      x = x0 + i * 39,
-      Y = sel ? y - 3 : y;
-    const rect = { id: 'slot' + i, x, y: Y, w: 35, h: 35 };
-    app.hits.push(rect);
-    const hover = includes(rect, app.px, app.py);
-    panel(b, x, Y, 35, 35, sel || hover);
-    if (i < 3) equipment(b, x + 10, Y + 26, i === 0 ? -0.79 : -0.84, i, i === 0 ? 0.73 : 0.83);
-    if (i === 3) {
-      b.r(x + 11, Y + 20, 14, 7, '603340');
-      b.r(x + 12, Y + 21, 13, 5, 'b65b35');
-      b.r(x + 14, Y + 22, 9, 2, 'efa245');
-      sprout(b, x + 18, Y + 15);
-    }
-    if (i === 4) {
-      apple(b, x + 17, Y + 19);
-      text(b, g.fruit, x + 29, Y + 23, cream, 1, 1, 2);
-    }
-    if (sel) {
-      b.poly('28172b', x + 11, Y - 7, x + 23, Y - 7, x + 17, Y - 1);
-      b.poly(amber, x + 13, Y - 6, x + 21, Y - 6, x + 17, Y - 2);
-    }
   }
 }
 
@@ -240,7 +301,7 @@ function quickBelt(b, g, app, y) {
     const item = quickItem(g, index);
     packCell(b, x, y, w, hit.h, { active: selected, hover, filled: !!item });
     if (item) packItem(b, center, y + 16, item);
-    if (item === 'apple' || isPlacementMaterial(item)) {
+    if (item === 'apple' || item === 'mintSeeds' || isPlacementMaterial(item)) {
       const count = g.pack.cells[g.pack.quick[index].slot].count;
       text(b, count, center, y + 25, cream, 0.5);
     }
@@ -258,13 +319,11 @@ function quickBelt(b, g, app, y) {
 function belt(b, g, app) {
   const edge = b.w - W;
   // Keep the bottom row playable when the camera reaches the world floor.
-  const bottom = g.h.y + app.viewTop > b.h - 62 ? -90 : b.h - H;
-  if (app.demo) demoBelt(b, g, app, floor(b.w / 2) - 95, bottom + 243);
-  else quickBelt(b, g, app, bottom + 243);
-  if (app.touch && !app.demo) {
-    const cc = button(b, app, 'demo', edge + 447, 42, 55, 18, 'thin');
-    b.poly(amber, edge + 454, 46, edge + 454, 55, edge + 461, 51);
-    text(b, 'Демо', edge + 479, 47, cc, 0.5);
+  const bottom = g.h.tool!==1 && g.h.y + app.viewTop > b.h - 62 ? -90 : b.h - H;
+  quickBelt(b, g, app, bottom + 243);
+  if (app.mode==='play' && !g.expedition && !g.noclip && hasSelectedRod(g))
+    drawFishingChoice(b,g,bottom+178,(id,x,y,w,h)=>button(b,app,id,x,y,w,h));
+  if (app.touch) {
     const dash = button(b, app, 'dash', edge + 458, bottom + 193, 42, 40);
     b.line(edge + 469, bottom + 208, edge + 483, bottom + 208, '8bdd83', 2);
     b.poly('8bdd83', edge + 480, bottom + 201, edge + 488, bottom + 208, edge + 480, bottom + 215);
@@ -286,43 +345,44 @@ function belt(b, g, app) {
     }
     return;
   }
-  if (app.demo) {
-    const cc = button(b, app, 'demo', edge + 391, bottom + 249, 110, 24);
-    b.r(edge + 400, bottom + 257, 8, 8, amber);
-    text(b, 'Завершить демо', edge + 452, bottom + 258, cc, 0.5);
-    text(b, 'Демонстрация', 11, bottom + 252, amber, 0, 1, 2);
-    text(b, app.demoTitle, 11, bottom + 266, cream, 0, 1, 2);
-  } else {
-    const cc = button(b, app, 'demo', edge + 406, bottom + 249, 66, 26);
-    b.poly(amber, edge + 416, bottom + 257, edge + 416, bottom + 268, edge + 424, bottom + 262);
-    text(b, 'Демо', edge + 445, bottom + 259, cc, 0.5);
-    const help = button(b, app, 'help', edge + 476, bottom + 249, 26, 26);
-    text(b, '?', edge + 489, bottom + 259, help, 0.5);
-  }
+  const help = button(b, app, 'help', edge + 476, bottom + 249, 26, 26);
+  text(b, '?', edge + 489, bottom + 259, help, 0.5);
 }
 function practice(b, g, center, y) {
-  for (const [i, id] of ['woodcutting', 'farming', 'athletics', 'mining'].entries()) {
-    const x = center + (i % 2 ? 70 : -70);
-    const row = y + Math.floor(i / 2) * 16;
-    const xp = g.professions[id].xp;
-    const level = levelFor(xp);
-    const start = LEVEL_THRESHOLDS[level - 1];
-    const progress = level === MAX_LEVEL ? 1 : (xp - start) / (LEVEL_THRESHOLDS[level] - start);
-    text(b, PROFESSIONS[id].name + ' ' + level, x, row, cream, 0.5);
-    b.r(x - 39, row + 9, 78, 3, '694450');
-    b.r(x - 39, row + 9, round(78 * progress), 3, amber);
+  const rows = [
+    ['woodcutting', 'farming', 'combat'],
+    ['athletics', 'mining', 'magic', 'fishing'],
+    ['smithing', 'alchemy', 'cooking'],
+  ];
+  for (const [r, ids] of rows.entries()) {
+    const row = y + r * 16;
+    const spacing = ids.length === 4 ? 76 : 96;
+    const barWidth = ids.length === 4 ? 68 : 78;
+    for (const [i, id] of ids.entries()) {
+      const x = center + (i - (ids.length - 1) / 2) * spacing;
+      const xp = g.professions[id].xp;
+      const level = levelFor(xp);
+      const start = LEVEL_THRESHOLDS[level - 1];
+      const progress = level === MAX_LEVEL ? 1 : (xp - start) / (LEVEL_THRESHOLDS[level] - start);
+      text(b, PROFESSIONS[id].name + ' ' + level, x, row, cream, 0.5);
+      b.r(x - barWidth/2, row + 9, barWidth, 3, '694450');
+      b.r(x - barWidth/2, row + 9, round(barWidth * progress), 3, amber);
+    }
   }
 }
 
 function book(b, app, g) {
-  const extra = app.mode === 'quest' ? 24 : 0;
+  const extra = app.mode === 'quest' ? 40 : 0;
   const center = floor(b.w / 2),
     x0 = center - W / 2,
     y0 = floor((b.h - H - extra) / 2);
   b.shade(0, 0, b.w, b.h, '150f25', 0.62);
   panel(b, x0 + 99, y0 + 26, 314, 235 + extra);
-  const title = app.mode === 'quest' ? 'Маяк на перевале' : 'Лисий огонь';
-  text(b, title, center, y0 + 40, amber, 0.5, 2);
+  if (app.mode === 'quest') {
+    text(b, 'Уровень '+level(g)+'  ·  Очки талантов '+points(g), center, y0 + 34, amber, 0.5);
+    text(b, level(g)===30 ? 'Максимальный уровень' : 'Опыт '+xp(g)%100+' / 100', center, y0 + 45, cream, 0.5);
+  } else text(b, 'Лисий огонь', center, y0 + 40, amber, 0.5, 2);
+  if (app.mode==='quest') text(b,'Рыбалка · '+fishingRequirements,center,y0+55,cream,.5);
   b.r(x0 + 116, y0 + 62, 281, 1, '93604d');
   if (app.mode === 'quest') {
     text(
@@ -336,7 +396,7 @@ function book(b, app, g) {
     if (!g.lit) text(b, 'Маяк расходует по 1 единице каждого ресурса', center, y0 + 84, tan, 0.5);
     else text(b, g.knowsSpark ? 'Заклинание Искра  ·  K в сторону курсора' : 'Нажми E у маяка, чтобы изучить заклинание', center, y0 + 84, amber, 0.5);
     const instr = {
-      crop: 'Посади семя у дома. Собери через 9 с',
+      crop: practiceRate(g.professions,'farming')>1 ? 'Посади семя у дома. Собери через 7,5 с' : 'Посади семя у дома. Собери через 9 с',
       stone: 'Разбей руду с голубыми кристаллами',
       wood: 'Сруби дерево у тропы',
       spark: 'Источник · Искристый слизень',
@@ -349,6 +409,12 @@ function book(b, app, g) {
     }
     text(b, g.knowsSpark ? 'Расход 1 ед. маны  ·  +1 каждые 5 с' : 'E   Действие рядом с целью', center, y0 + 194, '90e8d2', 0.5);
     practice(b, g, center, y0 + 207);
+    const bonuses=[];
+    if(levelFor(g.professions.mining.xp)>=5)bonuses.push('Руда +25%');
+    if(practiceRate(g.professions,'woodcutting')>1)bonuses.push('Рубка +25%');
+    if(practiceRate(g.professions,'farming')>1)bonuses.push('Рост +20%');
+    if(practiceRate(g.professions,'athletics')>1)bonuses.push('Бег +10%');
+    if(bonuses.length)text(b,bonuses.join(' · '),center,y0+254,amber,.5);
   } else {
     const lines = [
       ['A D  /  < >', 'Идти влево и вправо'],
@@ -357,23 +423,28 @@ function book(b, app, g) {
       ['E', 'Собирать, сажать, добывать, лечиться'],
       ['1 - 9 / 0', 'Выбрать предмет на панели'],
       ['B / TAB', 'Открыть рюкзак'],
-      ['X', 'Взмах мечом с любым предметом'],
-      ['C', 'Рывок  ·  ' + dashCost + ' ед. выносливости'],
-      ...(g.knowsSpark ? [['K', 'Искра к курсору  ·  1 ед. маны']] : []),
-      ...(g.h.species==='cat' ? [['R','Тень 4 с  ·  Отскок прыжком от стены']] : []),
+      ['X / G', 'Меч / заряд оружия 0,7 с (2 ед.)'],
+      ['SHIFT', 'Блок 2 ед. / парирование 0,18 с'+(g.knowsSpark?' · +K Искра':'')],
+      ['ALT / C', 'Тихий шаг сзади / рывок за ' + dashCost + ' ед.'],
+      ...(stockCount(g,'bow') ? [['Z Z V / G','Две стрелы и яд / дальний выстрел']] : []),
+      ...(g.knowsSpark ? [[g.grimoire?'K / L':'K',g.grimoire?'Искра / гримуар'+(g.knowsIce?'  ·  I копьё':''):'Искра · Ищи гримуар в руинах']] : []),
+      ...(g.h.species==='cat' ? [['R',`Тень ${g.h.choices?.[20]==='a'?5:4} с / 12 с  ·  Отскок от стены`]] : []),
+      ...(g.wolves ? [['R','Зов стаи 8 с · перезарядка 20 с']] : []),
       ...(g.h.species==='rabbit' ? [['R','Подкоп  ·  S при посадке для удара']] : []),
-      ['M / F / ESC', 'Звук / Весь экран / Пауза'],
+      ['S + X / F', 'Удар вниз / добивание до 20%'],
+      ['F', 'Ур. 5 · 1 с на контратаку'],
+      ['M ESC - =', 'Звук · Пауза · Чертёж · Проводка'],
     ];
     lines.forEach(([a, d], i) => {
-      text(b, a, x0 + 116, y0 + 70 + i * 9, amber);
-      text(b, d, x0 + 193, y0 + 70 + i * 9, cream);
+      text(b, a, x0 + 116, y0 + 65 + i * 8, amber);
+      text(b, d, x0 + 193, y0 + 65 + i * 8, cream);
     });
-    text(b, g.mapSpec ? mapDescription(g.mapSpec) : 'Дом и костры восстанавливают запасы', center, y0 + 177, cream, 0.5);
+    text(b, g.mapSpec ? mapDescription(g.mapSpec) : 'Дом и костры восстанавливают запасы', center, y0 + 186, cream, 0.5);
     text(
       b,
       g.mapSpec ? 'Заново  ·  Текущая карта с тем же зерном' : g.lit ? 'Маяк зажжён. Исследуй долину!' : 'Цель  ·  Зажги маяк за лесом справа',
       center,
-      y0 + 189,
+      y0 + 196,
       '93edd3',
       0.5,
     );
@@ -381,25 +452,47 @@ function book(b, app, g) {
       b,
       app.persistence ? 'Прогресс сохраняется на этом Mac' : 'Игра без сохранения',
       center,
-      y0 + 202,
+      y0 + 206,
       tan,
       0.5,
     );
   }
   const opts = app.mode === 'quest'
-    ? [['resume', 'К игре'], ['help', 'Управление']]
-    : [['resume', 'К игре'], ['quest', 'Задание'], app.demo ? ['demo', 'Выход'] : ['new', 'Заново']];
-  let w = opts.length === 3 ? 91 : 134;
+    ? [['resume', 'К игре'], ['talents', 'Таланты'], ['help', 'Управление']]
+    : [['resume', 'К игре'], ['quest', 'Задание'], ['new', 'Заново']];
+  const w = opts.length === 3 ? 91 : 134;
+  const buttonsY = y0 + (app.mode === 'quest' ? 262 : 217);
   for (let i = 0; i < opts.length; i++) {
     const [id, label] = opts[i],
       x = round(center - ((w + 5) * opts.length) / 2 + i * (w + 5) + 2);
-    const co = button(b, app, id, x, y0 + 217 + extra, w, 28);
-    text(b, label, x + w / 2, y0 + 227 + extra, id === 'resume' ? 'a5f5bf' : co, 0.5);
+    const co = button(b, app, id, x, buttonsY, w, 28);
+    text(b, label, x + w / 2, buttonsY + 10, id === 'resume' ? 'a5f5bf' : co, 0.5);
   }
-  if (app.mode !== 'quest' && !app.demo) {
+  if (app.mode !== 'quest') {
     const co = button(b, app, 'worlds', center - 46, y0 + 266, 92, 20);
-    text(b, 'Миры', center, y0 + 273, co, 0.5);
+    text(b, 'Мир', center, y0 + 273, co, 0.5);
+    const combat = button(b, app, 'combat', center + 51, y0 + 266, 92, 20);
+    text(b, 'Бой  C', center + 97, y0 + 273, combat, 0.5);
   }
+}
+
+function combatMenu(b, app) {
+  const cx = floor(b.w / 2), top = floor((b.h - H) / 2);
+  b.shade(0, 0, b.w, b.h, '150f25', 0.62);
+  panel(b, cx - 157, top + 9, 314, 270);
+  text(b, 'Бой', cx, top + 22, amber, 0.5, 2);
+  combatRows.forEach(([key, label, values, names = ['Вкл', 'Выкл']], i) => {
+    const y = top + 46 + i * 23;
+    const color = button(b, app, 'combat-' + key, cx - 141, y, 282, 21);
+    const value = names[values.indexOf(app.combatOptions[key])];
+    text(b, i + 1, cx - 130, y + 7, amber);
+    text(b, label, cx - 112, y + 7, color);
+    text(b, value, cx + 130, y + 7, value === 'Выкл' ? tan : 'a5f5bf', 1);
+  });
+  text(b, app.combatSaveError ? 'Не удалось сохранить настройки' : 'Общие настройки для всех миров',
+    cx, top + 231, app.combatSaveError ? 'ff9680' : tan, 0.5);
+  const back = button(b, app, 'combat-back', cx - 64, top + 244, 128, 21);
+  text(b, 'Назад  ESC', cx, top + 251, back, 0.5);
 }
 
 const portraits = characters.map(({ id }) => surface(80, 52, (b) => {
@@ -417,8 +510,10 @@ function characterPicker(b, app, canCancel) {
   b.shade(0, 0, b.w, b.h, dark, 0.7);
   panel(b, x0 + 16, y0 + 10, 480, 268);
   text(b, 'Выбор героя', center, y0 + 20, cream, 0.5, 2);
+  const difficulty=button(b,app,'difficulty',x0+29,y0+18,108,19);
+  text(b,'Сложность',x0+83,y0+24,difficulty,.5);
   const worlds = button(b, app, 'worlds', x0 + 398, y0 + 18, 85, 19);
-  text(b, 'Миры', x0 + 440, y0 + 24, worlds, 0.5);
+  text(b, 'Мир', x0 + 440, y0 + 24, worlds, 0.5);
   for (const [i, character] of characters.entries()) {
     const x = x0 + 29 + i * 92, y = y0 + 42;
     const current = character === selected;
@@ -430,9 +525,9 @@ function characterPicker(b, app, canCancel) {
     text(b, character.name, x + 43, y + 59, current ? character.accent : co, 0.5);
   }
   text(b, selected.name + '  ·  ' + selected.title, center, y0 + 120, selected.accent, 0.5);
-  pill(b, x0 + 29, y0 + 132, 454, 94);
+  pill(b, x0 + 29, y0 + 132, 454, 82);
   for (const [i, [name, description]] of selected.abilities.entries()) {
-    let y = y0 + 137 + i * 30;
+    let y = y0 + 137 + i * 26;
     if (i) b.r(x0 + 38, y - 4, 436, 1, '66485c');
     text(b, name, x0 + 38, y, selected.accent);
     text(b, abilityTypes[i], x0 + 474, y, tan, 1);
@@ -448,8 +543,7 @@ function characterPicker(b, app, canCancel) {
     }
     text(b, line, x0 + 38, y, cream);
   }
-  text(b, 'После подтверждения вид героя изменить нельзя', center, y0 + (app.replacing ? 230 : 235), amber, 0.5);
-  if (app.replacing) text(b, 'Новая игра заменит прежнее сохранение', center, y0 + 240, cream, 0.5);
+  drawDifficultySummary(b,app,center,y0+216,true);
   const x = center - (canCancel ? 4 : 76);
   const confirm = button(b, app, 'create-confirm', x, y0 + 251, 152, 20);
   text(b, 'Начать  ·  ENTER', x + 76, y0 + 258, confirm, 0.5);
@@ -468,7 +562,9 @@ function worldPicker(b, g, app) {
     character = characters[index];
   b.shade(0, 0, b.w, b.h, dark, 0.78);
   panel(b, x0 + 16, y0 + 10, 480, 268);
-  text(b, 'Блочный мир', center, y0 + 21, amber, 0.5, 2);
+  text(b, 'Настройки мира', center, y0 + 21, amber, 0.5, 2);
+  const difficulty=button(b,app,'difficulty',x0+31,y0+18,108,19);
+  text(b,'Сложность',x0+85,y0+24,difficulty,.5);
   for (const [i, [size, dimensions]] of Object.entries(SIZES).entries()) {
     const x = x0 + 31 + i * 152, y = y0 + 41;
     const co = button(b, app, 'size-' + size, x, y, 146, 22, 'plain');
@@ -507,9 +603,7 @@ function worldPicker(b, g, app) {
   text(b, app.seedText || 'Случайное зерно', x + 10, y0 + 92, app.seedText ? cream : tan);
   const random = button(b, app, 'seed-random', x + 204, y0 + 82, 99, 27);
   text(b, 'Случайное', x + 253, y0 + 92, random, 0.5);
-  text(b, 'Вводи цифры  ·  BACKSPACE стирает', x, y0 + 117, tan);
-  text(b, app.seedText ? 'Повтор: то же зерно, размер и версия' : 'Пустое поле выберет зерно при создании', x, y0 + 130, cream);
-  text(b, 'Сохранение долины останется отдельно', x, y0 + 143, 'a5f5bf');
+  drawDifficultySummary(b,app,x,y0+115);
   if (app.worldError) {
     let line = '', y = y0 + 154;
     for (const word of app.worldError.split(' ')) {
@@ -522,24 +616,76 @@ function worldPicker(b, g, app) {
       } else line = next;
     }
     if (y <= y0 + 164) text(b, line, x, y, 'ffac83');
-  } else text(b, app.hasWorld ? 'Прежний блочный мир будет удалён' : 'Герой начнёт на безопасной площадке', x, y0 + 158, app.hasWorld ? 'ffac83' : tan);
+  } else text(b, app.hasWorld ? 'Прежний мир будет удалён' : 'Герой начнёт на безопасной площадке', x, y0 + 158, app.hasWorld ? 'ffac83' : tan);
   const create = button(b, app, 'world-create', x, y0 + 173, 303, 28);
-  text(b, app.confirmWorld ? 'Подтвердить замену' : app.hasWorld ? 'Заменить блочный мир' : 'Создать блочный мир', x + 151, y0 + 183, app.confirmWorld ? 'ffac83' : create, 0.5);
+  text(b, app.confirmWorld ? 'Подтвердить замену' : app.hasWorld ? 'Заменить мир' : 'Создать мир', x + 151, y0 + 183, app.confirmWorld ? 'ffac83' : create, 0.5);
 
   if (app.hasWorld) {
     const co = button(b, app, 'world-resume', x0 + 31, y0 + 214, 222, 24);
-    text(b, 'Продолжить блочный мир', x0 + 142, y0 + 223, co, 0.5);
+    text(b, 'Продолжить игру', x0 + 142, y0 + 223, co, 0.5);
   }
-  if (app.hasValley || g.mapSpec) {
-    const co = button(b, app, app.hasValley ? 'valley-resume' : 'valley-new', x0 + 259, y0 + 214, 222, 24);
-    text(b, app.hasValley ? 'Вернуться в долину' : 'Создать долину', x0 + 370, y0 + 223, co, 0.5);
+  if (app.hasValley) {
+    const co = button(b, app, 'valley-resume', x0 + 259, y0 + 214, 222, 24);
+    text(b, 'Старое сохранение', x0 + 370, y0 + 223, co, 0.5);
   }
   const cancel = button(b, app, 'world-cancel', center - 68, y0 + 247, 136, 21);
   text(b, 'Назад  ·  ESC', center, y0 + 254, cancel, 0.5);
 }
 
-export function hud(b, g, cam, app) {
+function decorPanel(b,g,app) {
+  const d=app.decor,x=floor(b.w/2),y=floor(b.h/2);
+  b.shade(0,0,b.w,b.h,'150f25',.6);
+  panel(b,x-140,y-73,280,146);
+  text(b,itemName(d.item),x,y-60,amber,.5,2);
+  const action=(id,label,top)=>{
+    const color=button(b,app,id,x-84,y+top,168,19);
+    text(b,label,x,y+top+6,color,.5);
+  };
+  if (d.item==='bed') {
+    text(b,g.bed===d?'Здесь ты возродишься':'Возрождаться здесь?',x,y-18,cream,.5);
+    action('decor-bed','Назначить кровать',6);
+  } else if (d.item==='teleporter') {
+    const destinations=g.decor.filter(t=>t!==d && t.item==='teleporter');
+    const start=app.travelPage*3;
+    for (const [i,t] of destinations.slice(start,start+3).entries())
+      action('travel:'+g.decor.indexOf(t),'Перейти · '+t.x+' / '+t.y,-33+i*20);
+    if (!destinations.length) text(b,'Поставь второй телепорт',x,y-7,tan,.5);
+    if (start>0) text(b,'<',x-107,y-5,button(b,app,'travel-prev',x-120,y-12,26,20),.5);
+    if (start+3<destinations.length) text(b,'>',x+107,y-5,button(b,app,'travel-next',x+94,y-12,26,20),.5);
+  } else if (d.item==='sign') {
+    pill(b,x-115,y-32,230,22);
+    text(b,app.signDraft+'_',x,y-25,cream,.5);
+    text(b,app.signDraft.length+' / 32',x,y-3,tan,.5);
+    action('decor-save','Записать · Enter',17);
+  } else if (d.display) {
+    packItem(b,x,y-15,d.display.item);
+    action('decor-take','Забрать · '+itemName(d.display.item),10);
+  } else {
+    const seen=new Set();
+    for (const [slot,stack] of g.pack.cells.entries()) {
+      if (!compatibleDisplay(d.item,stack) || seen.has(stack.item)) continue;
+      action('display:'+slot,itemName(stack.item),-33+seen.size*20);
+      seen.add(stack.item);
+    }
+    if (!seen.size) text(b,'Нет подходящих предметов',x,y-7,tan,.5);
+  }
+  if (app.decorHint) text(b,app.decorHint,x,y+32,'ffac83',.5);
+  action('decor-cancel','Назад · Esc',45);
+}
+
+import { drawDeath } from './death-ui.js';
+export function hud(b, g, cam, app, signLabelY) {
   app.hits = [];
+  if (app.mode === 'talents') return talentMenu(b,app,g,panel,button);
+  if (app.mode==='death') return drawDeath(b,app,panel,button);
+  if (app.difficultyOpen && ['create','worlds'].includes(app.mode)) return drawDifficulty(b,app,button,panel);
+  if (app.mode === 'grimoire') return drawGrimoire(b,g,app);
+  if (app.mode==='blueprint') return paintBlueprint(b,g,app);
+  if (app.mode==='beacon') return drawBeaconMenu(b,app,g,button,panel);
+  if (app.mode==='circuit') return paintCircuit(b,g,app);
+  if (app.mode==='village-trade') return paintVillageTrade(b,g,app,panel,button);
+  if (app.mode === 'decor') return decorPanel(b,g,app);
+  if (app.mode === 'combat') return combatMenu(b, app);
   if (app.mode === 'worlds') {
     worldPicker(b, g, app);
     return;
@@ -561,21 +707,26 @@ export function hud(b, g, cam, app) {
     h = g.h,
     target = promptFor(g);
   if (target && h.grounded && !h.action && g.respawn <= 0 && g.toastTime <= 0 &&
-      app.mode === 'play' && !app.demo) {
-    caption(b, target.label, h.x - cam, h.y + app.viewTop - 65, cream);
+      app.mode === 'play') {
+    const y=h.y+app.viewTop-65;
+    // Keep the nearby interaction prompt clear of the inscription under the cursor.
+    const overlap=signLabelY!==undefined && abs(y-signLabelY)<20;
+    caption(b,target.label,h.x-cam,overlap?signLabelY+(signLabelY<48?24:-24):y,cream);
   }
   if (g.noclip) caption(b, 'Noclip', center, 42, amber);
   else if (g.win > 0) {
-    caption(b, app.demo ? 'Маяк зажжён!' : 'Маяк зажжён!  ·  Изучена Искра', center, 33, amber);
-    if (!app.demo && g.toastTime > 0) caption(b, g.toast, center, 51, cream);
+    caption(b, 'Маяк зажжён!  ·  Изучена Искра', center, 33, amber);
+    if (g.toastTime > 0) caption(b, g.toast, center, 51, cream);
+  } else if (g.fishing && app.mode==='play') {
+    caption(b,fishingHint(b,g.fishing),center,42,amber);
   } else if (g.toastTime > 0) caption(b, g.toast, center, 42, amber);
-  else if (!app.demo) {
+  else {
     if (ready(g) && !g.lit && abs(h.x - BEACON) > 42)
       caption(b, h.x < BEACON ? 'Маяк  >' : '<  Маяк', center, 37, amber);
     else if (g.lit && !g.knowsSpark && !target) caption(b, 'Вернись к маяку за заклинанием', center, 37);
     else if (!g.lit && g.clock > 1 && g.clock < 8) caption(b, 'Зажги маяк', center, 37);
   }
-  if (g.recipeNotice > 0 && g.newRecipes.size && !app.demo && app.mode === 'play')
+  if (g.recipeNotice > 0 && g.newRecipes.size && app.mode === 'play' && !g.fishing)
     caption(b, 'Новые рецепты · ' + g.newRecipes.size, center, 66, amber);
   belt(b, g, app);
   if (app.mode !== 'play') {

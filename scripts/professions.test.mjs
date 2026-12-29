@@ -25,7 +25,12 @@ test('The registry lists the ten professions from the spec with Russian display 
   assert.equal(Object.keys(PROFESSIONS).length, 10);
   for (const id of PROFESSION_IDS) {
     assert.match(PROFESSIONS[id].name, /^[А-ЯЁа-яё ]+$/);
-    assert.deepEqual(PROFESSIONS[id].unlocks, []);
+    const rewards={
+      mining:{oreRate:1.25}, woodcutting:{rate:1.25}, farming:{rate:1.2}, athletics:{rate:1.1},
+      smithing:{maxBatch:5},alchemy:{maxBatch:5},cooking:{maxBatch:5},
+      combat:{counterSeconds:1},magic:{every:3,mana:1},
+    };
+    assert.deepEqual(PROFESSIONS[id].unlocks,rewards[id]?[{level:5,...rewards[id]}]:[]);
   }
   assert.equal(MAX_LEVEL, 10);
   assert.equal(LEVEL_THRESHOLDS.length, MAX_LEVEL);

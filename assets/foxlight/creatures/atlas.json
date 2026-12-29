@@ -46,7 +46,10 @@
     "Болото",
     "Грибной лес",
     "Пустыня",
-    "Морозные вершины"
+    "Морозные вершины",
+    "Кристальные пещеры",
+    "Огненные глубины",
+    "Небесные острова"
   ],
   "creatures": [
     {
@@ -371,6 +374,186 @@
       "name": "Панцирная сколопендра",
       "tier": 5,
       "file": "sheets/centipede.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "crystal-crab",
+      "name": "Кристальный краб",
+      "tier": 6,
+      "file": "sheets/crystal-crab.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "prism-moth",
+      "name": "Призменный мотылёк",
+      "tier": 6,
+      "file": "sheets/prism-moth.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "glass-spider",
+      "name": "Стеклянный паук",
+      "tier": 6,
+      "file": "sheets/glass-spider.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "floating-eye",
+      "name": "Парящий глаз",
+      "tier": 6,
+      "file": "sheets/floating-eye.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "living-geode",
+      "name": "Живой жеод",
+      "tier": 6,
+      "file": "sheets/living-geode.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "shadow-spirit",
+      "name": "Теневой дух",
+      "tier": 6,
+      "file": "sheets/shadow-spirit.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "ash-imp",
+      "name": "Пепельный бес",
+      "tier": 7,
+      "file": "sheets/ash-imp.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "abyss-eye",
+      "name": "Око бездны",
+      "tier": 7,
+      "file": "sheets/abyss-eye.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "cursed-knight",
+      "name": "Проклятый рыцарь",
+      "tier": 7,
+      "file": "sheets/cursed-knight.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "weeping-soul",
+      "name": "Плачущая душа",
+      "tier": 7,
+      "file": "sheets/weeping-soul.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "hell-hound",
+      "name": "Адская гончая",
+      "tier": 7,
+      "file": "sheets/hell-hound.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "ember-keeper",
+      "name": "Хранитель углей",
+      "tier": 7,
+      "file": "sheets/ember-keeper.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "winged-guard",
+      "name": "Крылатый страж",
+      "tier": 8,
+      "file": "sheets/winged-guard.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "storm-spirit",
+      "name": "Грозовой дух",
+      "tier": 8,
+      "file": "sheets/storm-spirit.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "cloud-drake",
+      "name": "Облачный дракончик",
+      "tier": 8,
+      "file": "sheets/cloud-drake.png",
+      "motion": "fly",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "sky-automaton",
+      "name": "Небесный автоматон",
+      "tier": 8,
+      "file": "sheets/sky-automaton.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "star-deer",
+      "name": "Звёздный олень",
+      "tier": 8,
+      "file": "sheets/star-deer.png",
+      "motion": "ground",
+      "overrides": {},
+      "moveHeight": 0,
+      "attackHeight": 0
+    },
+    {
+      "id": "moon-phantom",
+      "name": "Лунный фантом",
+      "tier": 8,
+      "file": "sheets/moon-phantom.png",
       "motion": "ground",
       "overrides": {},
       "moveHeight": 0,

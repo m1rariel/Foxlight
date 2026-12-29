@@ -1,3 +1,4 @@
+import { locateRecipe } from '../game/recipe-book.js';
 import { stationNames } from '../game/workshop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,14 +24,19 @@ function interact(g,item) {
   wait(g,0.75);
 }
 
-test('All nine workshop sites can be targeted on each map size',()=>{
+test('All eleven workshop sites can be targeted on each map size',()=>{
   for(const size of ['small','medium','large']) for(const seed of [0,1,42,999999]) {
     const g=world(seed,size);
-    assert.equal(new Set(g.workshopSites.map(s=>s.item)).size,9);
+    assert.equal(new Set(g.workshopSites.map(s=>s.item)).size,11);
     for(const site of g.workshopSites) {
       stand(g,site);
       assert.equal(promptFor(g)?.entity,site);
-      const zone={crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
+      if(site.item==='mintSeeds'){
+        assert.ok([...g.water.cells.values()].some(([u,v,type='water'])=>type==='water' &&
+          Math.abs(u+8-site.x)===16 && Math.abs(v-site.y)<=16));
+        continue;
+      }
+      const zone={mushroom:'mushroom',crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
       assert.equal(g.map.biomeAt(site.x,site.y),zone[site.item]??'valley');
     }
   }
@@ -90,14 +96,30 @@ test('Craft and install seven kits by a workbench, reload and use only their own
     g=createGame(snapshot(g));
     assert.deepEqual(g.stations,[{item,x:248,y:208}]);
     const app={chestOpen:true,chestCraft:true,selectedStation: stationNames[item]};
-    const {entries}=recipePageEntries(g,app);
-    assert.equal(entries.length,1);
-    const {recipe}=entries[0];
+    const {entries,pages}=recipePageEntries(g,app);
+    const all=Array.from({length:pages},(_,recipePage)=>recipePageEntries(g,{...app,recipePage}).entries).flat();
+    if (item === 'sawmill') {
+      assert.deepEqual(entries.map(e=>e.recipe.id), ['R134','R135','R136','R137','R138','R139']);
+      assert.ok(entries.slice(1).every(e=>!e.known));
+      assert.deepEqual(all.slice(6).map(e=>e.recipe.id),['R140','R141','R142','R143','R144','R145','R148','R161','R162','R171']);
+    } else if (item==='enchanting') {
+      assert.deepEqual(entries.map(e=>e.recipe.id),['R160','R163']);
+    } else if(item==='jeweler'){
+      assert.deepEqual(all.map(e=>e.recipe.id).sort(),['R037',...Array.from({length:15},(_,i)=>'R'+(109+i))]);
+    } else if (item==='forge' || item==='alchemy') {
+      const ids=['R021','R172','R055','R056','R057','R058','R075','R076','R077','R078','R103','R104','R105','R106','R107','R108'];
+      assert.deepEqual(all.map(e=>e.recipe.id).sort(),item==='forge'?ids.sort():['R124','R125','R126','R127','R128','R173']);
+      assert.equal(all.find(e=>e.recipe.id===(item==='forge'?'R172':'R173')).known,false);
+    } else if (item==='kitchen') {
+      assert.deepEqual(all.map(e=>e.recipe.id),['R129','R130','R131','R132','R133']);
+    } else assert.deepEqual(all.map(e=>e.recipe.id),['R031','R146','R147']);
+    const {recipe}=item==='forge'?all.find(e=>e.recipe.id==='R021'):entries[0];
     g.knownRecipes.add(recipe.id);
     for(const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));
     addStock(g,'wood',6);
     assert.equal(editPack(g,app,'make:R002'),false);
     assert.equal(stockCount(g,'wood'),6);
+    locateRecipe(g,app,recipe.id);
     editPack(g,app,'recipe:'+recipe.id);
     assert.ok(editPack(g,app,'make:'+recipe.id));
     assert.equal(stockCount(g,recipe.output.item),recipe.output.count,item);

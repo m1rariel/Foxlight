@@ -1,7 +1,9 @@
 import { isStationKit } from './workshop.js';
 import { removeStock, stockCount } from './inventory.js';
 import { CHEST_SIZE, nearbyChests } from './chests.js';
-import { CELL } from './grid.js';
+import { decorAt } from './decor.js';
+import { houseItem } from './house.js';
+import { CELL, materialAt } from './grid.js';
 import { blocked, solid } from './terrain.js';
 import { BEACON, ground } from './valley.js';
 import { beds, fires } from './world.js';
@@ -15,14 +17,21 @@ export const placeChest = g => placeFixture(g, 'chest');
 export const placeWorkbench = g => placeFixture(g, 'workbench');
 export const placeStation = (g, item) => isStationKit(item) && placeFixture(g, item);
 
-function spaceFree(g, x, y) {
+export function spaceFree(g, x, y, plannedSupport = false) {
   const h = g.h, chests = g.chests ?? [];
   const objects = [...beds, ...fires, BEACON, 109].map(x => ({ x: origin(x) + CELL / 2, y: ground(x) }));
   for (const n of g.nodes ?? []) objects.push({x:origin(n.x) + CELL / 2,y:n.y});
+  if(g.greenPortal)objects.push(g.greenPortal,...(g.gates??[]));
+  objects.push(...(g.miniSites??[]));
   objects.push(...g.workbenches, ...g.stations, ...g.workshopSites, g.recipeSites.carpenter);
-  if (g.recipeSites.cache && !g.knownRecipes.has('R153')) objects.push(g.recipeSites.cache);
+  for (const site of [g.recipeSites.dyer,g.recipeSites.villager,g.recipeSites.abandoned])
+    if (site) objects.push(site);
+  if (g.recipeSites.cache && (!g.knownRecipes.has('R153') || g.knowsSpark && !g.grimoire)) objects.push(g.recipeSites.cache);
   return !(x - CELL / 2 < g.map.west || x + CELL / 2 > g.map.east || y - CELL < g.map.top || y >= g.map.bottom ||
-        blocked(g,x,y,CELL / 2,CELL) || !solid(g,x-CELL / 2,y) || !solid(g,x+CELL / 2-1,y) ||
+        decorAt(g,x,y-1) || houseItem(materialAt(g.grid,x,y-1,'front',g.map.baseAt)) ||
+        houseItem(materialAt(g.grid,x,y,'front',g.map.baseAt)) === 'door' ||
+        blocked(g,x,y,CELL / 2,CELL) ||
+        (!plannedSupport && (!solid(g,x-CELL / 2,y) || !solid(g,x+CELL / 2-1,y))) ||
         overlaps(x,y,h.x,h.y,6,32) || chests.some(c=>overlaps(x,y,c.x,c.y)) ||
         objects.some(o=>overlaps(x,y,o.x,o.y)));
 }

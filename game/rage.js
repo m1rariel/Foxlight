@@ -19,9 +19,9 @@ export function createRage() {
 }
 
 /** Register a hit on an enemy — builds series and adds base rage */
-export function noteHit(rage, now) {
+export function noteHit(rage, now, window = SERIES_WINDOW) {
   if (!Number.isFinite(now) || now < 0) return;
-  if (rage.series > 0 && now - rage.lastHit > SERIES_WINDOW) {
+  if (rage.series > 0 && now - rage.lastHit > window) {
     // Series window expired, start a fresh series
     rage.series = 1;
   } else if (rage.series === 0) {
@@ -32,7 +32,7 @@ export function noteHit(rage, now) {
     rage.series += 1;
   }
   rage.lastHit = now;
-  rage.seriesRemaining = SERIES_WINDOW;
+  rage.seriesRemaining = window;
   // Add base rage for this hit
   rage.value = Math.min(RAGE_MAX, rage.value + 1);
 }
@@ -47,7 +47,7 @@ export function noteDamage(rage, amount) {
 }
 
 /** Tick rage state by dt seconds */
-export function tickRage(rage, dt) {
+export function tickRage(rage, dt, freezeDecay = false) {
   if (!Number.isFinite(dt) || dt <= 0) return;
   let decayTime = dt;
   if (rage.series > 0) {
@@ -57,7 +57,7 @@ export function tickRage(rage, dt) {
     decayTime -= protectedTime;
     if (rage.seriesRemaining === 0) rage.series = 0;
   }
-  rage.value = Math.max(0, rage.value - DECAY_SPEED * decayTime);
+  if (!freezeDecay) rage.value = Math.max(0, rage.value - DECAY_SPEED * decayTime);
 }
 
 /** Attack speed multiplier from current rage (monotonic, bounded) */
@@ -99,12 +99,12 @@ export function getCompanionLevel(comp) {
 export const companionLevel = getCompanionLevel;
 
 /** Serialize rage + companion state */
-export function serialize(state) {
-  return { version: 1, ...restore(state) };
+export function serialize(state, window = SERIES_WINDOW) {
+  return { version: 1, ...restore(state, window) };
 }
 
 /** Restore rage + companion state from serialized data */
-export function restore(data) {
+export function restore(data, window = SERIES_WINDOW) {
   const defaultState = {
     rage: createRage(),
     companion: createCompanion(),
@@ -121,7 +121,7 @@ export function restore(data) {
     rage.series = Number.isInteger(rageData.series) ? Math.max(0, rageData.series) : 0;
     rage.lastHit = Number.isFinite(rageData.lastHit) ? Math.max(0, rageData.lastHit) : 0;
     rage.seriesRemaining = rage.series > 0
-      ? (Number.isFinite(rageData.seriesRemaining) ? Math.max(0, Math.min(SERIES_WINDOW, rageData.seriesRemaining)) : SERIES_WINDOW)
+      ? (Number.isFinite(rageData.seriesRemaining) ? Math.max(0, Math.min(window, rageData.seriesRemaining)) : window)
       : 0;
     if (rage.seriesRemaining === 0) rage.series = 0;
   }

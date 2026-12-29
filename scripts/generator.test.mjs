@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateMap } from '../game/generator.js';
+import { generateMap, GENERATOR_VERSION } from '../game/generator.js';
 import { CELL, createGrid, materialAt, mine, place } from '../game/grid.js';
 import { ground as valleyGround, SPAWN } from '../game/valley.js';
 
@@ -15,7 +15,7 @@ test('generator accepts only supported numeric seeds, size and version', () => {
     assert.equal(generateMap(parameters(seed)), null);
   for (const size of ['medium', 'large', 'toString', '', 1200, null])
     assert.equal(generateMap({ ...parameters(0), size }), null);
-  for (const generatorVersion of [0, 8, '1', null, undefined])
+  for (const generatorVersion of [0, GENERATOR_VERSION + 1, '1', null, undefined])
     assert.equal(generateMap({ ...parameters(0), generatorVersion }), null);
   assert.ok(generateMap(parameters(0)));
   assert.ok(generateMap(parameters(999999)));

@@ -4,11 +4,11 @@ import AppKit
 func selfTest() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
-    let store = SaveStore(dir)
-    let game = try Engine(store: store, silent: true)
+    var store = SaveStore(dir)
+    var game = try Engine(store: store, silent: true)
     func check(_ ok: Bool, _ why: String) throws { if !ok { throw GameError(why) } }
     func flag(_ name: String) -> Bool { game.send("status").forProperty(name).toBool() }
-    try check(game.send("checkCreatures").toBool(), "30 creature sheets and 2160 native frames")
+    try check(game.send("checkCreatures").toBool(), "48 creature sheets, 3456 atlas frames and 288 scorpion composites")
     var time = 0.0
     func step() throws -> CGImage {
         time += 1000 / 30
@@ -28,13 +28,161 @@ func selfTest() throws {
         game.send("release", key)
         try capture(step(), "hero-\(digit)")
         game.send("save")
-        try check(store.read("valley").isEmpty, "Preview wrote a save for \(key)")
+        try check(store.read("valley").isEmpty && store.read("foxlight.world.v2").isEmpty &&
+                  store.read("foxlight.active").isEmpty, "Preview wrote a save for \(key)")
     }
     game.send("keyDown", "Enter")
     try check(game.send("status").forProperty("mode").toString() == "play", "Character confirmation")
+    let freshWorld = try JSONSerialization.jsonObject(with: Data(store.read("foxlight.world.v2").utf8)) as! [String:Any]
+    let freshSpec = freshWorld["mapSpec"] as? [String:Any]
+    try check(freshWorld["version"] as? Int == 2 && freshSpec?["generatorVersion"] as? Int == 9 &&
+              freshSpec?["size"] as? String == "small" && freshSpec?["seed"] is Int,
+              "New hero creates a small generated world")
+    try check(freshWorld["species"] as? String == "cat" && freshWorld["lives"] as? Int == 9,
+              "Character save")
+    try check(store.read("valley").isEmpty && store.read("foxlight.active") == "foxlight.world.v2",
+              "New hero does not create a valley")
+    try check(!GameView.needsAim("KeyK", modifiers: .shift) &&
+              GameView.needsAim("KeyK", modifiers: []) &&
+              GameView.needsAim("KeyI", modifiers: .shift), "Only parry Spark is cursor independent")
+    try check(GameView.keys[43] == "Comma", "Mythic blade key")
+    try check(GameView.keys[9] == "KeyV" && GameView.keys[6] == "KeyZ", "Physical bow keys")
+    try check(GameView.keys[24] == "Equal", "Physical wiring key")
+    game.send("keyDown", "Equal")
+    try check(game.send("status").forProperty("mode").toString() == "play", "Circuit needs door")
+    _ = try step()
+    try check(game.send("point", 437, 260).isUndefined, "No demo button")
+    game.send("keyDown", "KeyV")
+    try check(!flag("demo") && game.send("status").forProperty("mode").toString() == "play", "No demo action")
+    game.send("keyDown", "Escape")
+    _ = try step()
+    game.send("pointerDown", 0, 256, 275, false, false)
+    game.send("release", 0)
+    _ = try step()
+    try check(game.send("status").forProperty("mode").toString() == "worlds", "New world picker")
+    let absentValley = game.send("point", 372, 225)
+    try check(absentValley.isUndefined, "No valley creation or empty resume")
+    try check(store.read("valley").isEmpty, "World picker does not create a valley")
+
+    // Keep legacy mechanics checks in an isolated v1 save, never create a valley through UI.
+    store = SaveStore(dir.appendingPathComponent("legacy"))
+    let legacy: [String:Any] = [
+        "version": 1, "species": "cat", "lives": 9, "clock": 0, "x": 256, "y": 208,
+        "grid": ["version": 1, "chunks": [String:Any]()], "dirt": 0,
+        "hp": 5, "mana": 5, "manaRecovery": 0, "stamina": 5,
+        "lit": false, "knowsSpark": false, "bag": [0, 0, 0, 0], "fruit": 2,
+        "crops": [-1, -1, -1], "timers": Array(repeating: 0, count: 19),
+        "slimes": Array(repeating: 0, count: 8),
+    ]
+    let legacyData = try JSONSerialization.data(withJSONObject: legacy)
+    try check(store.write("valley", String(decoding: legacyData, as: UTF8.self)) &&
+              store.write("foxlight.active", "foxlight.valley.v1"), "Prepare legacy compatibility")
+    game = try Engine(store: store, silent: true)
+    time = 0
+    _ = try step()
+    try check(game.send("status").forProperty("mode").toString() == "play" &&
+              game.send("status").forProperty("species").toString() == "cat", "Load active legacy valley")
+    game.send("save")
     let created = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
-    try check(created["species"] as? String == "cat", "Character save")
-    try check(created["lives"] as? Int == 9, "Initial cat lives")
+    try check(created["version"] as? Int == 1 && created["lives"] as? Int == 9, "Preserve legacy character")
+    try check(created["hp"] as? Int == 100 && created["hpUnit"] as? String == "hp", "Legacy health migrated to HP")
+    do {
+        let slot = SaveStore(dir.appendingPathComponent("spell-book"))
+        var trained = created
+        for field in ["lit","knowsSpark","grimoire","knowsIce","knowsBarrier","knowsHeal","knowsSummon"] {
+            trained[field] = true
+        }
+        trained["sparkHits"] = 10
+        trained["hp"] = 65
+        let data = try JSONSerialization.data(withJSONObject: trained)
+        try check(slot.write("valley", String(decoding: data, as: UTF8.self)), "Prepare trained player")
+        let player = try Engine(store: slot, silent: true)
+        var now = 1.0
+        _ = try player.frame(now)
+        for code: UInt16 in [37,37,34,31] {
+            guard let key = GameView.keys[code] else { throw GameError("Spell key missing") }
+            player.send("point", 390, 185)
+            player.send("keyDown", key)
+            player.send("release", key)
+            for _ in 0..<3 { now += 40; _ = try player.frame(now) }
+            if code == 37 && now < 200 {
+                try check(player.send("status").forProperty("mode").toString() == "grimoire", "Open grimoire")
+            }
+        }
+        player.send("save")
+        let result = try JSONSerialization.jsonObject(with: Data(slot.read("valley").utf8)) as! [String:Any]
+        try check(result["mana"] as? Int == 1 && result["hp"] as? Int == 95, "Cast lance and heal")
+    }
+    do {
+        let isolated = SaveStore(dir.appendingPathComponent("sword-charge"))
+        try check(GameView.keys[5] == "KeyG" && GameView.keys[7] == "KeyX" && GameView.keys[3] == "KeyF", "Physical sword keys")
+        try check(isolated.write("valley", store.read("valley")), "Prepare charged sword")
+        let sword = try Engine(store: isolated, silent: true)
+        _ = try sword.frame(1)
+        sword.send("keyDown","KeyG")
+        for i in 1...18 { _ = try sword.frame(1 + Double(i)*50) }
+        sword.send("release","KeyG")
+        _ = try sword.frame(951)
+        sword.send("save")
+        let released = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(released["stamina"] as? Int == 3, "Charged sword spends two on release")
+    }
+    do {
+        let isolated = SaveStore(dir.appendingPathComponent("quiet-approach"))
+        try check(isolated.write("valley", store.read("valley")), "Prepare Option input")
+        let runner = try Engine(store: isolated, silent: true)
+        var toggled = false
+        runner.toggle = { toggled = true }
+        _ = try runner.frame(1)
+        runner.send("keyDown", "KeyF")
+        runner.send("release", "KeyF")
+        runner.send("keyDown", "AltLeft")
+        runner.send("keyDown", "KeyD")
+        for i in 1...8 { _ = try runner.frame(1 + Double(i)*40) }
+        runner.send("release", "AltLeft")
+        runner.send("save")
+        let quiet = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        let x = quiet["x"] as! Double
+        try check(!toggled && x > 270 && x < 280, "F stays in play and Option slows the approach")
+        for i in 9...16 { _ = try runner.frame(1 + Double(i)*40) }
+        runner.send("release", "KeyD")
+        runner.send("save")
+        let normal = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check((normal["x"] as! Double) - x > 35, "Release Option resumes normal walking")
+    }
+    for jumpKey in ["KeyW", "Space"] {
+        let isolated = SaveStore(dir.appendingPathComponent("dash-" + jumpKey))
+        try check(isolated.write("valley", store.read("valley")), "Prepare dash")
+        let runner = try Engine(store: isolated, silent: true)
+        _ = try runner.frame(1)
+        runner.send("keyDown", jumpKey)
+        runner.send("keyDown", "KeyC")
+        for i in 1...5 { _ = try runner.frame(1 + Double(i)*40) }
+        runner.send("release", jumpKey)
+        runner.send("release", "KeyC")
+        runner.send("save")
+        let dashSave = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(abs((dashSave["x"] as! Double)-320) < 0.01 && (dashSave["y"] as! Double) < 190 &&
+                  dashSave["stamina"] as? Int == 4, "Jump and dash " + jumpKey)
+        let resumed = try Engine(store: isolated, silent: true)
+        _ = try resumed.frame(1)
+        resumed.send("keyDown", "KeyC")
+        for i in 1...5 { _ = try resumed.frame(1 + Double(i)*40) }
+        resumed.send("release", "KeyC")
+        resumed.send("save")
+        let again = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(again["stamina"] as? Int == 3, "Repeat dash after reload")
+        resumed.send("keyDown", "ShiftLeft")
+        for i in 6...59 { _ = try resumed.frame(1 + Double(i)*40) }
+        resumed.send("save")
+        let guarded = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(guarded["stamina"] as? Int == 3, "Shift suspends stamina recovery")
+        resumed.send("release", "ShiftLeft")
+        for i in 60...113 { _ = try resumed.frame(1 + Double(i)*40) }
+        resumed.send("save")
+        let rested = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+        try check(rested["stamina"] as? Int == 5, "Dash recovery after reload")
+    }
     do {
         let isolated = SaveStore(dir.appendingPathComponent("noclip"))
         try check(isolated.write("valley", store.read("valley")), "Prepare noclip")
@@ -139,7 +287,7 @@ func selfTest() throws {
         let player = try Engine(store: isolated, silent: true)
         var now = 1.0
         _ = try player.frame(now)
-        for (x,y,id) in [(168,72,"pack"),(320,35,"craft"),(72,138,"recipe:R003"),
+        for (x,y,id) in [(168,72,"pack"),(320,35,"craft"),(72,167,"recipe:R003"),
                          (340,150,"link:workbench"),(225,80,"recipes:back"),
                          (280,262,"make:R003"),(280,262,"make:R003"),(420,262,"place:R003"),(450,29,"pack")] {
             try check(player.send("point", x, y).forProperty("id").toString() == id, "Discovery hit " + id)
@@ -155,7 +303,7 @@ func selfTest() throws {
         let stations = saved["stations"] as? [[String:Any]]
         try check(stations?.count == 1 && stations?.first?["item"] as? String == "furnace" &&
                   saved["bag"] as? [Int] == [0,0,0,0] &&
-                  (saved["knownRecipes"] as? [String])?.sorted() == ["R003","R005","R006","R007","R029","R030"] &&
+                  (saved["knownRecipes"] as? [String])?.sorted() == ["R003","R005","R006","R007","R029","R030","R034","R149"] &&
                   (saved["chests"] as? [[String:Any]])?.compactMap { ($0["slots"] as? [Any])?.first is NSNull }.filter { $0 }.count == 2, "Recipe migration and furnace")
     }
     // R001 and R002 share one stock of ten wood.
@@ -181,7 +329,7 @@ func selfTest() throws {
         try capture(click(320, 35, "craft"), "recipes-pack")
         try capture(click(216, 55, "recipes:ready"), "recipes-ready")
         try click(42, 55, "recipes:all")
-        try click(72, 110, "recipe:R002")
+        try click(72, 139, "recipe:R002")
         try capture(click(280, 262, "makeChest"), "recipes-missing")
         try click(340, 150, "link:workbench")
         try click(280, 262, "makeWorkbench")
@@ -319,7 +467,7 @@ func selfTest() throws {
     do {
         let isolated = SaveStore(dir.appendingPathComponent("backpack"))
         var initial = created
-        initial["hp"] = 3
+        initial["hp"] = 60
         initial["bag"] = [1, 999, 100, 1]
         initial["dirt"] = 99
         initial["ore"] = 7
@@ -371,7 +519,7 @@ func selfTest() throws {
         let shortcut = (layout?["quick"] as? [Any])?[9] as? [String:Any]
         try check(layout?["version"] as? Int == 3 && layout?["capacity"] as? Int == 60 && shortcut?["slot"] as? Int == 59,
                   "Expanded backpack and moved shortcut after filters and reload")
-        try check(saved["hp"] as? Int == 5 && saved["fruit"] as? Int == 1 &&
+        try check(saved["hp"] as? Int == 100 && saved["fruit"] as? Int == 1 &&
                   saved["bag"] as? [Int] == [1, 999, 100, 1], "Tenth shortcut consumes one apple")
         next.send("pointerDown", 0, 286, 208, false, false, ["altKey":true])
         next.send("release", 0)
@@ -410,8 +558,10 @@ func selfTest() throws {
         }
         let drop = try walkOrFight("KeyJ", 38, "coin-drop")
         try check((drop["coinDrops"] as? [Any])?.count == 1 && drop["coins"] == nil, "One uncollected coin")
+        let amount = (drop["coinDrops"] as? [[String:Any]])?.first?["amount"] as? Int ?? 0
+        try check((1...2).contains(amount), "Valley coin reward")
         let wallet = try walkOrFight("KeyD", 9, "coin-wallet")
-        try check(wallet["coins"] as? Int == 1 && wallet["coinDrops"] == nil, "Pickup after reload")
+        try check(wallet["coins"] as? Int == amount && wallet["coinDrops"] == nil, "Pickup after reload")
     }
     for species in ["cat", "rabbit"] {
         let isolated = SaveStore(dir.appendingPathComponent(species))
@@ -488,29 +638,42 @@ func selfTest() throws {
     let saved = store.read("valley")
     let obj = try JSONSerialization.jsonObject(with: Data(saved.utf8)) as! [String:Any]
     try check((obj["x"] as! Double) < 230 && flag("persistence"), "Movement or save")
+    let switches = ["numbers", "bars", "elite", "flashes", "trails", "edges"]
+    func checkCombat(_ engine: Engine, enabled: Bool) throws {
+        let options = engine.send("status").forProperty("combatOptions")!
+        for key in switches {
+            let value = options.forProperty(key)!
+            try check(value.isBoolean && value.toBool() == enabled, "Combat option " + key)
+        }
+        try check(options.forProperty("shake").toDouble() == (enabled ? 0.5 : 0), "Camera shake")
+        try check(options.forProperty("particles").toString() == (enabled ? "high" : "off"), "Particles")
+    }
+    try checkCombat(game, enabled: true)
+    game.send("keyDown", "KeyC")
+    _ = try step()
+    try check(game.send("status").forProperty("mode").toString() == "combat", "Combat menu")
+    for index in 1...8 {
+        game.send("keyDown", "Digit" + String(index))
+        game.send("release", "Digit" + String(index))
+    }
+    try checkCombat(game, enabled: false)
+    try check(!store.read("foxlight.combat.v1").isEmpty && store.read("valley") == saved,
+              "Combat settings must not overwrite the world")
+    game.send("keyDown", "Escape")
+    try check(game.send("status").forProperty("mode").toString() == "help", "Back to pause")
     game.send("keyDown","Escape")
     _ = try step()
-    game.send("pointerDown", 0, 437, 260, false, false)
-    game.send("release", 0)
-    try check(flag("demo"), "Mouse input")
-    var victory = false
-    for i in 0..<1100 {
-        try autoreleasepool {
-            let image = try step()
-            if i == 17 { try capture(image, "strike") }
-            if i == 41 { try capture(image, "jump") }
-            if flag("lit") && !victory { victory = true; try capture(image,"beacon") }
-        }
-        if !flag("demo") { break }
-    }
-    try check(victory && !flag("demo") && !flag("lit"), "Demo or return to player")
+    try check(game.send("point", 437, 260).isUndefined, "No legacy demo button")
+    game.send("keyDown", "KeyV")
+    try check(!flag("demo"), "No legacy demo action")
     game.send("save")
-    try check(store.read("valley") == saved, "Demo wrote to live save")
-    let reload = try Engine(store: SaveStore(dir), silent: true)
+    try check(store.read("valley") == saved, "Removed demo shortcut changed live save")
+    let reload = try Engine(store: SaveStore(store.directory), silent: true)
     _ = try reload.frame(1)
     try check(reload.send("status").forProperty("mute").toBool(), "Mute persistence")
+    try checkCombat(reload, enabled: false)
     try check(reload.send("status").forProperty("mode").toString() == "play" &&
-              reload.send("status").forProperty("species").toString() == "cat", "Species after demo and reload")
+              reload.send("status").forProperty("species").toString() == "cat", "Species after reload")
     reload.send("keyDown","Space")
     _ = try reload.frame(30)
     reload.send("save")
@@ -540,7 +703,7 @@ func selfTest() throws {
         session.send("save")
         let progress = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
         try check(progress["mana"] as? Int == expected && progress["stamina"] as? Int == 5 &&
-                  progress["hp"] as? Int == 5, "Independent reserves after " + name)
+                  progress["hp"] as? Int == 100, "Independent reserves after " + name)
     }
     try cast(visit, 1033, "spark", 4)
     let mage = try Engine(store: store, silent: true)
@@ -599,6 +762,35 @@ func selfTest() throws {
     digger.send("save")
     let blockedMine = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
     try check(blockedMine["dirt"] as? Int == 0 && blockedMine["y"] as? Int == 208, "Mining through ground")
+    // Hold the native pointer bridge across successive targets, then release.
+    // An unreachable initial click must still select accessible ground on hold.
+    do {
+        let holdStore = SaveStore(dir.appendingPathComponent("mining-hold"))
+        try check(holdStore.write("valley", String(decoding: mineData, as: UTF8.self)), "Prepare held mining")
+        let heldMiner = try Engine(store: holdStore, silent: true)
+        _ = try heldMiner.frame(1)
+        heldMiner.send("keyDown", "Digit2")
+        heldMiner.send("release", "Digit2")
+        heldMiner.send("pointerDown", 0, 256, 280, false, false)
+        for i in 1...40 { _ = try heldMiner.frame(1 + Double(i) * 80) }
+        heldMiner.send("release", 0)
+        for i in 41...52 { _ = try heldMiner.frame(1 + Double(i) * 80) }
+        heldMiner.send("save")
+        let heldSave = try JSONSerialization.jsonObject(with: Data(holdStore.read("valley").utf8)) as! [String:Any]
+        let count = (heldSave["dirt"] as? Int ?? 0) + ((heldSave["bag"] as? [Int])?[1] ?? 0)
+        try check(count > 2 && (heldSave["y"] as? Int ?? 0) > 208, "Held mining selects successive targets")
+        for i in 53...72 { _ = try heldMiner.frame(1 + Double(i) * 80) }
+        heldMiner.send("save")
+        let stoppedSave = try JSONSerialization.jsonObject(with: Data(holdStore.read("valley").utf8)) as! [String:Any]
+        try check(NSDictionary(dictionary: heldSave["grid"] as? [String:Any] ?? [:]) ==
+                  NSDictionary(dictionary: stoppedSave["grid"] as? [String:Any] ?? [:]), "Held mining stops on release")
+        let restoredMiner = try Engine(store: holdStore, silent: true)
+        for i in 1...20 { _ = try restoredMiner.frame(Double(i) * 80) }
+        restoredMiner.send("save")
+        let restoredSave = try JSONSerialization.jsonObject(with: Data(holdStore.read("valley").utf8)) as! [String:Any]
+        try check(NSDictionary(dictionary: heldSave["grid"] as? [String:Any] ?? [:]) ==
+                  NSDictionary(dictionary: restoredSave["grid"] as? [String:Any] ?? [:]), "Reload does not restore held mining")
+    }
     for aim in [216, 200, 184, 168, 168, 168, 168] {
         digger.send("pointerDown", 0, 256, aim, false, false)
         digger.send("release", 0)
@@ -644,10 +836,118 @@ func selfTest() throws {
     let spec = mapSave["mapSpec"] as? [String:Any]
     try check(mapSave["version"] as? Int == 2 && mapSave["dirt"] as? Int == 1 &&
               spec?["seed"] as? Int == 147 && spec?["size"] as? String == "small" &&
-              spec?["generatorVersion"] as? Int == 7, "World seed, size, version and mining")
+              spec?["generatorVersion"] as? Int == 9, "World seed, size, version and mining")
     try check(store.read("valley") == priorValley && store.read("foxlight.active") == worldKey, "Independent valley")
-    try checkPackMigration(dir, "foxlight.valley.v1", created)
-    try checkPackMigration(dir, worldKey, mapSave)
+    try checkPackMigration(store.directory, "foxlight.valley.v1", created)
+    try checkPackMigration(store.directory, worldKey, mapSave)
+    // Exercise breath through the native bridge in a generated lake, away from player saves.
+    do {
+        let lakeStore = SaveStore(dir.appendingPathComponent("lake-breath"))
+        var save = mapSave
+        save["mapSpec"] = ["seed": 42, "size": "small", "generatorVersion": 7]
+        save["species"] = "fox"
+        save["x"] = 2152
+        save["y"] = 208
+        save.removeValue(forKey: "water")
+        save.removeValue(forKey: "airSeconds")
+        let data = try JSONSerialization.data(withJSONObject: save)
+        try check(lakeStore.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare lake breath")
+        let swimmer = try Engine(store: lakeStore, silent: true)
+        var lakeTime = 1.0
+        _ = try swimmer.frame(lakeTime)
+        func lakeSteps(_ count: Int) throws {
+            for _ in 0..<count {
+                lakeTime += 50
+                _ = try swimmer.frame(lakeTime)
+            }
+        }
+        func lakeSave() throws -> [String:Any] {
+            swimmer.send("save")
+            return try JSONSerialization.jsonObject(with: Data(lakeStore.read(worldKey).utf8)) as! [String:Any]
+        }
+        try lakeSteps(20)
+        let submerged = try lakeSave()
+        let air = submerged["airSeconds"] as? Double ?? 12
+        try check(air > 0 && air < 12, "Underwater breath drains in native engine")
+        swimmer.send("keyDown", "Escape")
+        swimmer.send("release", "Escape")
+        try check(swimmer.send("status").forProperty("mode").toString() == "help", "Pause underwater")
+        try lakeSteps(20)
+        let paused = try lakeSave()
+        try check(abs((paused["airSeconds"] as? Double ?? 12) - air) < 1e-8, "Paused breath stays fixed")
+        swimmer.send("keyDown", "Escape")
+        swimmer.send("release", "Escape")
+        swimmer.send("keyDown", "Space")
+        swimmer.send("release", "Space")
+        try lakeSteps(10)
+        let surfaced = try lakeSave()
+        try check((surfaced["airSeconds"] as? Double ?? 12) > air, "Surfacing replenishes breath")
+        try lakeSteps(40)
+        let redive = try lakeSave()
+        try check((redive["airSeconds"] as? Double ?? 12) < 12, "Repeated dive drains breath")
+        swimmer.send("keyDown", "KeyD")
+        for _ in 0..<16 {
+            let position = try lakeSave()["x"] as? Double ?? 0
+            if position >= 2380 { break }
+            if position < 2370 {
+                swimmer.send("keyDown", "Space")
+                swimmer.send("release", "Space")
+            }
+            try lakeSteps(10)
+        }
+        swimmer.send("release", "KeyD")
+        try lakeSteps(60)
+        let ashore = try lakeSave()
+        try check((ashore["x"] as? Double ?? 0) >= 2380 && ashore["airSeconds"] == nil,
+                  "Swimming and repeated jumps reach shore with full breath")
+
+        // The same basin with a two-cell-high passage below a stone ceiling.
+        var roof = [String: [String: String]]()
+        for column in 132...137 { roof["\(column),10"] = ["front": "stone"] }
+        save["grid"] = ["version": 1, "chunks": ["4": roof]]
+        save["x"] = 2120
+        let tunnelStore = SaveStore(dir.appendingPathComponent("lake-tunnel"))
+        let tunnelData = try JSONSerialization.data(withJSONObject: save)
+        try check(tunnelStore.write(worldKey, String(decoding: tunnelData, as: UTF8.self)), "Prepare flooded passage")
+        let tunnel = try Engine(store: tunnelStore, silent: true)
+        _ = try tunnel.frame(1)
+        tunnel.send("keyDown", "KeyD")
+        tunnel.send("keyDown", "Space")
+        tunnel.send("release", "Space")
+        for i in 1...20 { _ = try tunnel.frame(1 + Double(i)*50) }
+        tunnel.send("release", "KeyD")
+        tunnel.send("save")
+        let under = try JSONSerialization.jsonObject(with: Data(tunnelStore.read(worldKey).utf8)) as! [String:Any]
+        try check((under["x"] as? Double ?? 0) > 2170 && under["y"] as? Int == 208 &&
+                  (under["airSeconds"] as? Double ?? 12) < 11.1, "Swim under rock without surfacing")
+    }
+    // Mature regional ground cover in v7, both while scrolling and on reload.
+    for (region, x, y) in [("frost", -8992, 144), ("mushroom", -3280, 208), ("desert", 4192, 224)] {
+        let slot = SaveStore(dir.appendingPathComponent("rim-" + region))
+        var save = mapSave
+        save["mapSpec"] = ["seed": 42, "size": "small", "generatorVersion": 7]
+        save["clock"] = 840
+        save["x"] = x + 8
+        save["y"] = y
+        save.removeValue(forKey: "water")
+        let data = try JSONSerialization.data(withJSONObject: save)
+        try check(slot.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare " + region)
+        let walker = try Engine(store: slot, silent: true)
+        _ = try walker.frame(1)
+        walker.send("keyDown", "KeyD")
+        walker.send("keyDown", "Space")
+        for i in 1...12 { _ = try walker.frame(1 + Double(i) * 50) }
+        walker.send("release", "Space")
+        walker.send("release", "KeyD")
+        walker.send("save")
+        let moved = try JSONSerialization.jsonObject(with: Data(slot.read(worldKey).utf8)) as! [String:Any]
+        try check((moved["x"] as? Double ?? 0) > Double(x+24), "Scroll across " + region)
+        let reopened = try Engine(store: slot, silent: true)
+        _ = try reopened.frame(1)
+        reopened.send("save")
+        let restored = try JSONSerialization.jsonObject(with: Data(slot.read(worldKey).utf8)) as! [String:Any]
+        try check(restored["x"] as? Double == moved["x"] as? Double, "Reload " + region)
+    }
     // Load real trees in isolated slots and swing the axe through normal mouse input.
     for (kind, version, seed, x, y) in [
         ("valley", 6, 147, 447, 192), ("shade", 6, 147, -332, 208),
@@ -842,7 +1142,9 @@ func selfTest() throws {
     worldReload.send("save")
     let back = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
     try check(store.read("foxlight.active") == "foxlight.valley.v1" && back["y"] as? Int == 320, "Return to valley")
-    print("PASS · 2160 creature frames, independent world slots, seed, shaft, slime landing, camera, hero selection, native frames, input, pause, beacon, isolated demo, spell and reserves after reload")
+    try checkCombatRaster()
+    try checkCombatRoute(dir)
+    print("PASS · 3456 creature frames, independent world slots, seed, shaft, slime landing, camera, hero selection, native frames, input, pause, beacon, no demo, spell and reserves after reload")
 }
 
 // Exercise both old inventory layouts through the native store and a fresh engine.

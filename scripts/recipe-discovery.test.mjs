@@ -75,7 +75,7 @@ test('Unlit beacon and missing workbench withhold their recipes, then study and 
     assert.equal(g.knownRecipes.has('R157'),false);
     interact(g,'studyFire');
     g = reload(g);
-    assert.equal(promptFor(g),null);
+    assert.equal(promptFor(g)?.type,'beaconMenu');
     assert.ok(g.knownRecipes.has('R157'));
     assert.equal(g.bag[1],0);
     assert.ok(g.knownRecipes.has('R003'));
@@ -86,8 +86,9 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   let g = createGame(undefined,'fox',spec);
   for (const r of RECIPES.slice(2)) assert.equal(fixtureInfo(g,r.output.item).known,false);
   // Only movement between sites is skipped. Use the actual tree timer, axe and ore cells.
-  stand(g,-67);
-  const tree=g.nodes.find(n=>n.kind==='tree' && n.x===-67);
+  // Wait out each regrowth at the tree inside the protected home area.
+  stand(g,32);
+  const tree=g.nodes.find(n=>n.kind==='tree' && n.x===32);
   for (let i=0;i<15;i++) {
     for(let n=0;tree.respawn>0 && n<54/STEP;n++) tick(g,STEP);
     for(let swing=0;swing<3;swing++) interact(g,'tree');
@@ -151,11 +152,14 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   craft(g,'R157');
   g=reload(reload(g));
   assert.deepEqual(['wood','stone','ore','iron','ironOre','fence','paving','campfire'].map(k=>stockCount(g,k)),[0,minedStone-17,0,0,0,3,4,1]);
-  assert.deepEqual(snapshot(g).knownRecipes.sort(),[
+  const learned=snapshot(g).knownRecipes.sort();
+  assert.equal(learned.pop(),'R174');
+  assert.deepEqual(learned,[
     'R003','R004','R005','R006','R007','R008','R009','R012',
-    'R014','R029','R030','R035','R134','R150','R153','R157',
+    'R014','R020','R029','R030','R034','R035','R047','R048','R049','R050','R052','R054','R067','R068','R069','R070','R073',
+    'R091','R092','R093','R094','R095','R134','R135','R140','R141','R144','R149','R150','R153','R157','R161','R162','R164','R165','R166','R167','R168','R169','R170',
   ]);
-  assert.equal(new Set(snapshot(g).knownRecipes).size,16);
+  assert.equal(new Set(snapshot(g).knownRecipes).size,snapshot(g).knownRecipes.length);
 });
 
 test('First desert ruins offer a reachable interaction at their surface across biome versions',()=>{

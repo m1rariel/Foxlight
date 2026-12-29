@@ -40,7 +40,9 @@ private func creaturePixels(_ id: String) -> [UInt32]? {
 private func withPixels(_ value: JSValue, _ count: Int, _ body: (UnsafeMutablePointer<UInt32>) -> Void) {
     let context = value.context.jsGlobalContextRef
     let ref = value.jsValueRef
-    guard JSObjectGetTypedArrayByteLength(context, ref, nil) == count * 4,
+    guard JSValueGetTypedArrayType(context, ref, nil) == kJSTypedArrayTypeUint32Array,
+          JSObjectGetTypedArrayByteOffset(context, ref, nil) == 0,
+          JSObjectGetTypedArrayByteLength(context, ref, nil) == count * 4,
           let raw = JSObjectGetTypedArrayBytesPtr(context, ref, nil) else { return }
     withExtendedLifetime(value) { body(raw.assumingMemoryBound(to: UInt32.self)) }
 }
@@ -106,6 +108,55 @@ func installRaster(_ context: JSContext) {
             }
         }
     }
+    // A 16 x 16 section of an immutable terrain sheet, wrapping at its edges.
+    let strata: @convention(block) (JSValue, Int, Int, Int, Int, Int, Int, Int, Double) -> Bool = {
+        dst, width, height, id, x, y, u, v, weight in
+        guard planes.indices.contains(id), (1...16384).contains(width), (1...16384).contains(height),
+              (0...1).contains(weight) else { return false }
+        let src = planes[id]
+        guard (0..<src.width).contains(u), (0..<src.height).contains(v) else { return false }
+        guard x > -16, y > -16, x < width, y < height else { return true }
+        var painted = false
+        withPixels(dst, width * height) { ptr in
+            for j in max(0,-y)..<min(16,height-y) {
+                let row = (v+j) % src.height * src.width
+                let base = (j+y)*width+x
+                for i in max(0,-x)..<min(16,width-x) {
+                    let color = src.pixels[row + (u+i) % src.width]
+                    if color != 0 {
+                        ptr[base+i] = weight == 1 ? color : mixColor(ptr[base+i], color, weight)
+                    }
+                }
+            }
+            painted = true
+        }
+        return painted
+    }
+    // Copy each JS input before borrowing the output. JSCore may move the
+    // underlying memory on any subsequent call into the context.
+    let weather: @convention(block) (JSValue, Int, Int, JSValue, JSValue) -> Bool = {
+        dst, width, height, source, limits in
+        guard (1...16384).contains(width), (1...16384).contains(height) else { return false }
+        var frame = [UInt32](), surface = [UInt32]()
+        withPixels(source, 320*180) { frame = Array(UnsafeBufferPointer(start: $0, count: 320*180)) }
+        withPixels(limits, width) { surface = Array(UnsafeBufferPointer(start: $0, count: width)) }
+        guard frame.count == 320*180, surface.count == width else { return false }
+        var painted = false
+        withPixels(dst, width*height) { ptr in
+            for x in 0..<width {
+                let sx = (2*x+1)*160/width
+                for y in 0..<min(height,Int(surface[x])) {
+                    let color = frame[(2*y+1)*90/height*320+sx]
+                    let alpha = color >> 24
+                    if alpha == 0 { continue }
+                    let i = y*width+x
+                    ptr[i] = alpha == 255 ? color : mixColor(ptr[i], color, Double(alpha)/255)
+                }
+            }
+            painted = true
+        }
+        return painted
+    }
     let shade: @convention(block) (JSValue, Int, Int, Int, Int, Int, Int, UInt32, Double) -> Void = {
         dst, width, height, x, y, w, h, color, amount in
         let l = max(0,x), r = min(width, x+w), t = max(0,y), b = min(height,y+h)
@@ -139,6 +190,8 @@ func installRaster(_ context: JSContext) {
         }
     }
     context.setObject(upload, forKeyedSubscript: "nativeUpload" as NSString)
+    context.setObject(strata, forKeyedSubscript: "nativeStrata" as NSString)
+    context.setObject(weather, forKeyedSubscript: "nativeWeather" as NSString)
     context.setObject(blit, forKeyedSubscript: "nativeBlit" as NSString)
     context.setObject(light, forKeyedSubscript: "nativeLight" as NSString)
     context.setObject(shade, forKeyedSubscript: "nativeShade" as NSString)

@@ -1,3 +1,7 @@
+import { fishingRod } from './fishing-items.js';
+import { series } from './series.js';
+export const workshopPlans = ['R136','R137','R138','R139','R152','R171'];
+import { mimicItems } from './gear.js';
 // Canonical names double as station requirements in the recipe book.
 export const stationNames = Object.freeze({
   workbench:'верстак', furnace:'печь', anvil:'наковальня', sawmill:'лесопилка', loom:'ткацкий станок',
@@ -10,13 +14,50 @@ const metals = [
   ['cobalt','Кобальт','Кобальтовая руда'], ['titanium','Титан','Титановая руда'],
 ];
 export const workshopNames = {
+  starShard:'Звёздный осколок',
+  clarityPotion:'Зелье ясности', staminaPotion:'Зелье бодрости', defensePotion:'Зелье защиты', windPotion:'Зелье ветра',
+  bakedApple:'Печёное яблоко', stew:'Грибное рагу', berryPie:'Ягодный пирог', mintSalad:'Мятный салат',
+  wall:'Стена', chair:'Стул', wardrobe:'Шкаф', frame:'Рама', carpet:'Ковёр', curtains:'Шторы',
+  lamp:'Лампа', gate:'Калитка', bench:'Скамья', lantern:'Уличный фонарь', flowerBox:'Цветочный ящик', vane:'Флюгер',
+  mushroom:'Гриб', ribbon:'Лента', beaconLens:'Линза-маяк', mintSeeds:'Семена мяты', mint:'Мята', bronze:'Бронза', heartRing:'Кольцо сердца', trailRing:'Кольцо тропы',
+  torch:'Факел', bow:'Лук', arrow:'Стрела', poisonArrow:'Отравленная стрела',
+  bucket:'Ведро', waterBucket:'Вода', lavaBucket:'Лава', poisonBucket:'Ядовитая жижа', honeyBucket:'Мёд', dewBucket:'Звёздная роса',
+  pump:'Насос', pipe:'Труба', tank:'Резервуар',
+  obsidian:'Обсидиан', amberBlock:'Янтарный блок', astralGlass:'Астральное стекло', healingResin:'Лечебная смола',
+  gravel:'Гравий', ice:'Лёд', snow:'Снег',
+  bed:'Кровать', teleporter:'Телепорт',
+  table:'Стол', shelf:'Полка', sign:'Табличка', paint:'Краска', rack:'Стойка', mannequin:'Манекен',
+  window:'Окно', door:'Дверь', ladder:'Лестница', slope:'Скос', platform:'Платформа', roof:'Крыша',
   fiber:'Волокно', berry:'Ягода', sand:'Песок', crystal:'Кристалл', coal:'Уголь', glass:'Стекло', vial:'Флакон',
-  floor:'Пол', cloth:'Ткань', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
-  deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар',
+  floor:'Пол', cloth:'Ткань', brick:'Кирпич', thread:'Нить', healingPotion:'Зелье исцеления', soup:'Овощной суп', lens:'Линза',
+  steel:'Сталь', deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар', catCharm:'Кошачий оберег',
 };
-export const workshopCategories = {fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
+export const workshopCategories = {
+  clarityPotion:'alchemy', staminaPotion:'alchemy', defensePotion:'alchemy', windPotion:'alchemy',
+  bakedApple:'produce', stew:'produce', berryPie:'produce', mintSalad:'produce',
+  wall:'building', gate:'building', chair:'fixtures', wardrobe:'fixtures', frame:'fixtures', carpet:'fixtures',
+  curtains:'fixtures', lamp:'fixtures', bench:'fixtures', lantern:'fixtures', flowerBox:'fixtures', vane:'fixtures',
+  mushroom:'produce', ribbon:'weapons', beaconLens:'weapons', mintSeeds:'produce', mint:'produce', bronze:'ores', heartRing:'weapons', trailRing:'weapons',
+  torch:'fixtures', bow:'weapons', arrow:'weapons', poisonArrow:'weapons',
+  bucket:'fixtures', pump:'fixtures', pipe:'fixtures', tank:'fixtures',
+  waterBucket:'fixtures', lavaBucket:'fixtures', poisonBucket:'fixtures', honeyBucket:'fixtures', dewBucket:'fixtures',
+  obsidian:'building', amberBlock:'building', astralGlass:'building', healingResin:'building',
+  gravel:'building', ice:'building', snow:'building',
+  bed:'fixtures', teleporter:'fixtures',
+  table:'fixtures', shelf:'fixtures', sign:'fixtures', paint:'building', rack:'fixtures', mannequin:'fixtures',
+  window:'building', door:'building', ladder:'building', slope:'building', platform:'building', roof:'building',
+  fiber:'produce', berry:'produce', sand:'building', crystal:'ores',
+  brick:'building', thread:'building',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
-  soup:'produce', lens:'building', deepAlloy:'ores', enchantBlank:'alchemy'};
+  soup:'produce', lens:'building', steel:'ores', deepAlloy:'ores', enchantBlank:'alchemy', catCharm:'alchemy'};
+for (const {item,name} of Object.values(series)) {
+  workshopNames[item]=name;
+  workshopCategories[item]='weapons';
+}
+for (const [id,item] of Object.entries(mimicItems)) {
+  workshopNames[id]=item.name;
+  workshopCategories[id]='weapons';
+}
 for (const [id,label] of Object.entries(stationNames)) {
   workshopNames[id] = label[0].toUpperCase()+label.slice(1);
   workshopCategories[id] = 'fixtures';
@@ -39,14 +80,70 @@ export const workshopRecipes = [
   recipe('R010','workbench','enchanting',1,{plank:4,gold:2,crystal:2}),
   recipe('R011','workbench','forge',1,{stone:8,titanium:4,cobalt:2}),
   ...metals.map(([item],i)=>recipe('R0'+(12+i),'furnace',item,1,{[item+'Ore']:2,wood:1})),
+  recipe('R019','furnace','bronze',3,{copper:2,tin:1,wood:1}),
+  recipe('R020','furnace','steel',2,{iron:2,coal:1}),
   recipe('R021','forge','deepAlloy',2,{titanium:1,cobalt:1,coal:1}),
   recipe('R029','furnace','coal',2,{wood:2}),
   recipe('R031','loom','cloth',1,{fiber:3}),
   recipe('R032','furnace','glass',2,{sand:2,wood:1}),
   recipe('R033','furnace','vial',2,{glass:1,wood:1}),
+  recipe('R034','furnace','brick',3,{stone:3,wood:1}),
+  recipe('R036','workbench','thread',3,{fiber:2}),
   recipe('R037','jeweler','lens',1,{glass:2,silver:1}),
+  recipe('R038','workbench','paint',3,{berry:2,coal:1}),
+  recipe('R109','jeweler','heartRing',1,{silver:1,copper:2}),
+  recipe('R111','jeweler','trailRing',1,{silver:1,bronze:1}),
+  recipe('R120','jeweler','beaconLens',1,{cloth:1,lens:1}),
+  recipe('R123','jeweler','ribbon',1,{cloth:1,cobalt:1}),
   recipe('R124','alchemy','healingPotion',1,{vial:1,berry:2}),
+  recipe('R125','alchemy','clarityPotion',1,{vial:1,mint:2}),
+  recipe('R126','alchemy','staminaPotion',1,{vial:1,apple:1,mint:1}),
+  recipe('R127','alchemy','defensePotion',1,{vial:1,mushroom:1,crystal:1}),
+  recipe('R128','alchemy','windPotion',1,{vial:1,berry:1,mint:1}),
   recipe('R129','kitchen','soup',1,{crop:2}),
+  recipe('R130','kitchen','bakedApple',1,{apple:1,berry:1}),
+  recipe('R131','kitchen','stew',1,{mushroom:2,crop:1}),
+  recipe('R132','kitchen','berryPie',1,{berry:2,crop:1}),
+  recipe('R133','kitchen','mintSalad',1,{mint:1,apple:1,crop:1}),
   recipe('R134','sawmill','floor',4,{plank:2}),
+  recipe('R135','sawmill','wall',4,{plank:2}),
+  recipe('R136','sawmill','window',1,{plank:2,glass:2}),
+  recipe('R137','sawmill','door',1,{plank:4,nail:2}),
+  recipe('R138','sawmill','ladder',3,{plank:3,nail:2}),
+  recipe('R151','workbench','gate',1,{plank:3,iron:1}),
+  recipe('R152','workbench','roof',4,{brick:2}),
+  recipe('R139','sawmill','slope',2,{plank:2}),
+  recipe('R140','sawmill','bed',1,{plank:5,cloth:3}),
+  recipe('R141','sawmill','table',1,{plank:4,nail:2}),
+  recipe('R142','sawmill','chair',1,{plank:2,nail:1}),
+  recipe('R143','sawmill','wardrobe',1,{plank:6,nail:4}),
+  recipe('R144','sawmill','shelf',1,{plank:2,nail:2}),
+  recipe('R145','sawmill','frame',1,{plank:2,gold:1}),
+  recipe('R146','loom','carpet',1,{cloth:3,paint:1}),
+  recipe('R147','loom','curtains',1,{cloth:2,thread:2}),
+  recipe('R148','sawmill','lamp',1,{copper:1,glass:1,coal:1}),
+  recipe('R149',null,'torch',1,{wood:1}),
+  recipe('R154','workbench','sign',1,{plank:2,coal:1}),
+  recipe('R155','workbench','bench',1,{plank:4,nail:2}),
+  recipe('R156','workbench','lantern',1,{iron:2,lamp:1}),
+  recipe('R158','workbench','flowerBox',1,{plank:3,fiber:2}),
+  recipe('R159','workbench','vane',1,{tin:2,copper:1}),
   recipe('R160','enchanting','enchantBlank',1,{crystal:2,lens:1}),
+  recipe('R161','sawmill','rack',1,{plank:4,nail:2}),
+  recipe('R162','sawmill','mannequin',1,{plank:4,nail:2}),
+  recipe('R163','enchanting','teleporter',1,{enchantBlank:1,crystal:2}),
+  recipe('R164','anvil','bucket',1,{iron:2}),
+  recipe('R165','anvil','pipe',4,{iron:1}),
+  recipe('R166','anvil','pump',1,{iron:3,nail:2}),
+  recipe('R167','anvil','tank',1,{iron:2,glass:2}),
+  recipe('R171','sawmill','platform',4,{plank:2,nail:1}),
+  recipe('R168','workbench','bow',1,{plank:4,fiber:2}),
+  recipe('R169','workbench','arrow',10,{plank:1}),
+  {...recipe('R170','workbench','poisonArrow',5,{arrow:5,poisonBucket:1}), returns:[{item:'bucket',count:1}]},
+  {...recipe('R172','forge','steel',2,{iron:2,lavaBucket:1}),
+    title:'Огненная закалка',returns:[{item:'bucket',count:1}]},
+  {...recipe('R173','alchemy','healingPotion',1,{vial:1,mint:1,poisonBucket:1}),
+    title:'Лечебная вытяжка',returns:[{item:'bucket',count:1}]},
+  recipe('R174','workbench',fishingRod,1,{plank:2,fiber:2}),
+  ...Object.values(series).map(({id,station,item,costs})=>recipe(id,station,item,1,costs)),
 ];

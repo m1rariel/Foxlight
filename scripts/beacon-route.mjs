@@ -1,6 +1,6 @@
-import { STEP, tick, createGame } from './world.js';
-import { abs } from './art.js';
-import { itemCount } from './catalog.js';
+import { STEP, tick, createGame } from '../game/world.js';
+import { abs } from '../game/art.js';
+import { itemCount } from '../game/catalog.js';
 
 // A recording of intentions, not positions. Each waypoint uses ordinary game inputs.
 // The live world is retained by the caller while the replay runs on a separate save.
@@ -27,10 +27,10 @@ const track = [
   ['Лисий огонь', 0.7, { use: true }],
   ['Лисий огонь', 2.9, {}],
 ];
-export function newDemo() {
+export function newBeaconRoute() {
   return { world: createGame(), index: 0, elapsed: 0, done: false, frames: 0, title: track[0][0] };
 }
-export function stepDemo(d) {
+export function stepBeaconRoute(d) {
   if (d.done) return;
   const g = d.world,
     h = g.h;

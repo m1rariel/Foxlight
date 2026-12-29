@@ -2,11 +2,12 @@ import { excavations } from './mines.js';
 import { regions, SKY_TOP } from './biomes.js';
 import { underground } from './caves.js';
 import { strata } from './strata.js';
-import { CELL } from './grid.js';
+import { CELL, createGrid } from './grid.js';
+import { fluidSites } from './fluid-sites.js';
 import { ground as valleyGround, SPAWN } from './valley.js';
 import { oreVeins } from './ore-veins.js';
 
-export const GENERATOR_VERSION = 7;
+export const GENERATOR_VERSION = 9;
 export const SIZES = { small: [1200, 500], medium: [2400, 900], large: [4800, 1800] };
 // Keep the first valley's story objects on their original foundations.
 const VALLEY_WEST = -656, VALLEY_EAST = 1664;
@@ -17,7 +18,7 @@ export function generateMap(parameters) {
   const { seed, size, generatorVersion } = parameters;
   if (!Number.isInteger(seed) || seed < 0 || seed > 999999 ||
       typeof size !== 'string' || !Object.hasOwn(SIZES, size) ||
-      !(generatorVersion === 1 && size === 'small' || [2, 3, 4, 5, 6, GENERATOR_VERSION].includes(generatorVersion))) return null;
+      !(generatorVersion === 1 && size === 'small' || [2, 3, 4, 5, 6, 7, 8, GENERATOR_VERSION].includes(generatorVersion))) return null;
 
   const [WIDTH, HEIGHT] = SIZES[size];
 
@@ -75,18 +76,31 @@ export function generateMap(parameters) {
     return rows[column] * CELL;
   }
 
-  function baseAt(x, y, layer) {
+  function terrainAt(x, y, layer, resources) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < west || x >= east ||
         y < top || y >= bottom || (layer !== 'front' && layer !== 'back')) return null;
     if (y < 0) return zones.island(x, y, layer);
     const depth = y - ground(x);
     if (depth < 0) return null;
     if (layer === 'back') return 'stone';
-    if (depth < CELL * 2) return 'dirt';
+    if (depth < CELL * 2) {
+      if (generatorVersion>=8) {
+        const biome=zones.biomeAt(x,y);
+        if (biome==='desert') return 'sand';
+        if (biome==='frost') return depth>=CELL || (Math.floor(x/(6*CELL))+seed)%3===0 ? 'ice' : 'snow';
+      }
+      return 'dirt';
+    }
     if (generatorVersion >= 7) {
       if (y >= bottom - CELL) return 'stone';
       const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-      return rockAt(cx, cy) ? ores(cx, cy) ?? 'stone' : null;
+      if (!rockAt(cx, cy)) return null;
+      const ore=resources && ores(cx,cy);
+      if (ore) return ore;
+      // Start gravel only on stable rock, never in a protected opening or ore vein.
+      if (generatorVersion>=8 && cy>=26 && rockAt(cx,cy+1) &&
+          ((Math.imul(Math.floor(cx/3),73856093)^Math.imul(cy,19349663)^seed) & 15)===0) return 'gravel';
+      return 'stone';
     }
     // Version 1 saves contain only deltas against uninterrupted rock.
     if (generatorVersion === 1 || y < 26 * CELL || y >= bottom - CELL) return 'stone';
@@ -105,7 +119,21 @@ export function generateMap(parameters) {
     return x >= west && x < east && y >= ground(x) + 2 * CELL && y < bottom - CELL &&
       (y < 26 * CELL || y >= bottom - CELL || !!bedrock(cx, cy));
   }
-  const ores = generatorVersion >= 7 ? oreVeins(seed, zones.biomeAt, ground, rockAt) : null;
+  function baseAt(x,y,layer) { return terrainAt(x,y,layer,true); }
+  // Resources replace rock without changing its outline. Find fluid sources on
+  // that same outline before assigning ores, avoiding ore/fluid recursion.
+  let fluidCells;
+  function dryAt(cx,cy) {
+    if (!fluidCells) {
+      const outline={west,east,top,bottom,ground,tunnels,biomeAt:zones.biomeAt,
+        baseAt:(x,y,layer)=>terrainAt(x,y,layer,false)};
+      const sources=fluidSites({map:outline,mapSpec:{seed,size,generatorVersion},grid:createGrid()});
+      fluidCells=new Set(sources.map(([x,y])=>`${x},${y}`));
+    }
+    return !fluidCells.has(`${cx*CELL},${cy*CELL}`);
+  }
+  const ores = generatorVersion >= 7 ? oreVeins(seed, zones.biomeAt, ground, rockAt,
+    {generatorVersion,dryAt}) : null;
 
   return { west, east, top, bottom, ground, baseAt, ...(tunnels && { tunnels }), ...(zones && { biomeAt: zones.biomeAt, secretAt: zones.secretAt }) };
 }

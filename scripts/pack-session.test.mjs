@@ -41,6 +41,7 @@ for(const version of [1,2]) test('Backpack in save v'+version+' expands, moves a
   const spec=version===2?{seed:147,size:'small',generatorVersion:6}:undefined;
   const legacy=snapshot(createGame(undefined,'fox',spec));
   assert.equal(legacy.inventory,undefined);
+  delete legacy.hpUnit;
   const p=launch({...legacy,hp:3,fruit:2});
   p.click('pack');
   const before=p.read();
@@ -61,7 +62,7 @@ for(const version of [1,2]) test('Backpack in save v'+version+' expands, moves a
   next.press('Digit0');
   next.press('KeyJ');
   next.advance();
-  assert.equal(next.read().hp,5);
+  assert.equal(next.read().hp,100);
   assert.equal(next.read().fruit,1);
   next.click('slot9');
   next.press('KeyJ');

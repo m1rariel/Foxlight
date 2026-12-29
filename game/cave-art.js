@@ -1,3 +1,4 @@
+import { caveLights } from './cave-light.js';
 import { layers } from './assets/rock-layers.js';
 import { landscapeAt } from './biomes.js';
 import { sandstoneWall } from './sandstone.js';
@@ -149,6 +150,10 @@ function transition(b,blend,key,sx,x,y,cover) {
 function section(b, image, sx, y, x, weight=1) {
   const start = Math.max(0,-sx), end = Math.min(16,b.w-sx);
   const sy = y + b.offsetY, u = mod(x,image.w);
+  if(globalThis.nativeStrata && Number.isInteger(sx) && Number.isInteger(sy)) {
+    if(image.plane===undefined) image.freezeLayer();
+    if(image.plane>=0 && globalThis.nativeStrata(b.data,b.w,b.h,image.plane,sx,sy,u,mod(y,image.h),weight)) return;
+  }
   for (let i=Math.max(0,-sy);i<Math.min(16,b.h-sy);i++) {
     let dst = (sy+i)*b.w + sx + start;
     const row = mod(y+i,image.h)*image.w;
@@ -267,7 +272,8 @@ export function paintStrata(b,g,biome,sx,x,y,front,back,at,lights,posts,cover=0)
   }
 }
 
-export function finishStrata(b,lights,posts) {
+export function finishStrata(b,lights,posts,at,cam=0) {
   for (const post of posts) timber(b,...post);
-  for (const light of lights) b.glow(...light);
+  if (at) caveLights(b,lights,at,cam);
+  else for (const light of lights) b.glow(...light);
 }

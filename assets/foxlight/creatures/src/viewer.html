@@ -24,7 +24,7 @@ footer{padding:10px 14px}
 footer a{font:13px monospace}
 p{color:#afc2bf}
 </style>
-<header><div><small>FOXLIGHT &nbsp; / &nbsp; 30 СУЩЕСТВ</small><h1>Мастерская анимации</h1></div>
+<header><div><small>FOXLIGHT &nbsp; / &nbsp; 48 СУЩЕСТВ</small><h1>Мастерская анимации</h1></div>
 <a href="atlas.json">Метаданные JSON</a></header>
 <nav aria-label="Биом"></nav>
 <div class="tools">
@@ -53,7 +53,7 @@ let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, index=0, la
 function select(tier){
   $('main').replaceChildren();
   document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===tier-1));
-  document.body.style.setProperty('--sky',['#436452','#31595d','#5b3968','#764433','#374e72'][tier-1]);
+  document.body.style.setProperty('--sky',['#436452','#31595d','#5b3968','#764433','#374e72','#554c78','#54252f','#54729e'][tier-1]);
   actors=atlas.creatures.filter(a=>a.tier===tier).map(a=>{
     const card=document.createElement('article');
     const canvas=document.createElement('canvas');

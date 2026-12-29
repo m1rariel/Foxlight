@@ -48,7 +48,7 @@ test('Every hero learns Spark only after successfully lighting the beacon', () =
     assert.equal(g.lit, false);
     assert.equal(g.sparks.length, 0);
     assert.deepEqual(g.bag, [1, 1, 0, 1]);
-    assert.deepEqual(reserves(g), [5, 5, 5]);
+    assert.deepEqual(reserves(g), [100, 5, 5]);
 
     g.bag[2] = 1;
     interact(g);
@@ -59,7 +59,7 @@ test('Every hero learns Spark only after successfully lighting the beacon', () =
     assert.deepEqual(g.bag, [0, 0, 0, 0]);
     castUp(g);
     assert.equal(g.sparks.length, 1);
-    assert.deepEqual(reserves(g), [5, 4, 5]);
+    assert.deepEqual(reserves(g), [100, 4, 5]);
   }
 });
 
@@ -80,13 +80,13 @@ test('A legacy lit beacon teaches Spark on interaction without replay or materia
   assert.equal(promptFor(g)?.type, 'studyFire');
   interact(g);
   assert.ok(g.knownRecipes.has('R157'));
-  assert.equal(promptFor(g), null);
+  assert.equal(promptFor(g)?.type, 'beaconMenu');
 
   castUp(g);
   const reloaded = createGame(JSON.parse(JSON.stringify(snapshot(g))));
   assert.equal(reloaded.h.species, 'cat');
   assert.equal(reloaded.knowsSpark, true);
-  assert.deepEqual(reserves(reloaded), [5, 4, 5]);
+  assert.deepEqual(reserves(reloaded), [100, 4, 5]);
   assert.equal(reloaded.sparks.length, 0);
   interact(reloaded);
   assert.equal(reloaded.win, 0);
@@ -127,7 +127,7 @@ test('A Spark hits only the first slime and cannot pass through the ground', () 
   assert.equal(g.sparks.length, 0);
   assert.equal(g.bag[3], 1);
   assert.ok(g.texts.some(({ str }) => str === '-1'));
-  assert.deepEqual(reserves(g), [5, 4, 5]);
+  assert.deepEqual(reserves(g), [100, 4, 5]);
 
   castAt(g, g.h.x, g.h.y + 100);
   assert.equal(g.sparks.length, 1);
@@ -140,21 +140,21 @@ test('A Spark hits only the first slime and cannot pass through the ground', () 
   assert.equal(near.hp, 0);
   assert.equal(far.hp, 2);
   assert.equal(g.sparks.length, 0);
-  assert.deepEqual(reserves(g), [5, 2, 5]);
+  assert.deepEqual(reserves(g), [100, 2, 5]);
 });
 
 test('Only mana is spent for Spark, a depleted cast is refused, and a dash still works', () => {
   const g = awaken();
   for (let i = 0; i < 5; i++) castUp(g);
   assert.equal(g.sparks.length, 5);
-  assert.deepEqual(reserves(g), [5, 0, 5]);
+  assert.deepEqual(reserves(g), [100, 0, 5]);
   castUp(g);
   assert.equal(g.sparks.length, 5);
-  assert.deepEqual(reserves(g), [5, 0, 5]);
+  assert.deepEqual(reserves(g), [100, 0, 5]);
   assert.match(g.toast, /Не хватает маны/);
 
   tick(g, STEP, { dash: true });
-  assert.deepEqual(reserves(g), [5, 0, 4]);
+  assert.deepEqual(reserves(g), [100, 0, 4]);
   assert.ok(g.h.dash > 0);
 });
 
@@ -175,7 +175,7 @@ test('Mana recovers in five-second intervals without restarting on the next cast
   castUp(g);
   place(g, 109);
   interact(g);
-  assert.deepEqual(reserves(g), [5, 5, 5]);
+  assert.deepEqual(reserves(g), [100, 5, 5]);
   castUp(g);
   advance(g, 4.5);
   assert.equal(g.h.mana, 4);
@@ -215,5 +215,5 @@ test('Enemy damage spends health alone and respawn retains the hero and Spark kn
   assert.equal(g.h.species, 'raccoon');
   assert.equal(g.knowsSpark, true);
   castUp(g);
-  assert.deepEqual(reserves(g), [5, 4, 5]);
+  assert.deepEqual(reserves(g), [100, 4, 5]);
 });

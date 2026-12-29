@@ -4,6 +4,10 @@ import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {Screen} from '../game/art.js';
 import {drawCreature,moveOffset} from '../game/creature-art.js';
+import {drawEliteCreature} from '../game/elite-art.js';
+import {attackLayer} from '../game/scorpion-tail.js';
+import {drawVenom} from '../game/desert-venom.js';
+import {mobPose} from '../game/mob-ai.js';
 
 const root=new URL('../assets/foxlight/creatures/',import.meta.url);
 const atlas=JSON.parse(readFileSync(new URL('atlas.json',root)));
@@ -53,8 +57,8 @@ function compare(a,state,index,dir=1,physical=false,options={}) {
   assert.deepEqual(b.data,expectedFrame(a,state,index,dir,physical,x,y,offsetY,w,h).data,label);
 }
 
-test('30 creatures × 6 states × 12 frames match every PNG pixel in both directions',()=>{
-  assert.equal(atlas.creatures.length,30);
+test('48 creatures × 6 states × 12 frames match every PNG pixel in both directions',()=>{
+  assert.equal(atlas.creatures.length,48);
   for(const a of atlas.creatures) for(const state of Object.keys(atlas.clips)) for(let i=0;i<atlas.count;i++) {
     compare(a,state,i,1);
     compare(a,state,i,-1);
@@ -95,7 +99,7 @@ test('clip timing loops or clamps, and contact follows individual overrides',()=
 
 test('jump compensation removes exactly one embedded arc; airborne bounds and landing',()=>{
   assert.equal(atlas.creatures.filter(a=>a.attackHeight>0).length,5);
-  assert.equal(atlas.creatures.filter(a=>a.motion==='fly').length,8);
+  assert.equal(atlas.creatures.filter(a=>a.motion==='fly').length,17);
   for(const a of atlas.creatures) for(const state of ['move','attack']) {
     const clearance=[];
     for(let i=0;i<12;i++) {
@@ -123,5 +127,67 @@ test('ground stride advances continuously in either direction, including cycle b
     const seconds=(tick+.01)/clipFor(a,'move').fps;
     const expected=a.motion==='ground'?dir*Math.round(tick*atlas.stridePixels/12):0;
     assert.equal(moveOffset(a.id,seconds,dir),expected,`${a.id} tick=${tick} dir=${dir}`);
+  }
+});
+
+test('the native sheet, a claw strike and the two tail actions never share a cached base',()=>{
+  const original=globalThis.nativeCreatureSheet;
+  let reads=0;
+  globalThis.nativeCreatureSheet=(id,pixels)=>{
+    reads++;
+    assert.equal(id,'scorpion');
+    for(const {row} of Object.values(atlas.clips)) for(let i=0;i<atlas.count;i++) {
+      const frame=sheets.get(id)(row,i);
+      for(let y=0;y<frame.h;y++) pixels.set(frame.data.subarray(y*frame.w,(y+1)*frame.w),
+        ((row*frame.h+y)*atlas.count+i)*frame.w);
+    }
+    return true;
+  };
+  try {
+    const actor=atlas.creatures.find(a=>a.id==='scorpion');
+    const x=100,y=100;
+    for(const dir of [-1,1]) for(const warning of [false,true]) for(let i=0;i<12;i++) {
+      const state=warning?'tell':'attack',aiState=warning?'warning':'attack';
+      const idle=expectedFrame(actor,'idle',i,dir);
+      const full=()=>compare(actor,state,i,dir);
+      full();
+      let tailBase;
+      for(const move of ['claw','arc','sting','claw']) {
+        const duration=move==='claw'?.25:move==='arc'?.2:.28;
+        const time=i===3 && move==='claw' && !warning?.07:(i+.1)*(warning?1:duration)/12;
+        const ai={dir,state:aiState,venomMove:move,time,windup:1,duration};
+        const m={id:'scorpion',hp:3,dir,warning,attacking:!warning,ai};
+        const b=new Screen(220,200);
+        drawEliteCreature(b,m,mobPose(m,0),x,y,0,attackLayer(m));
+        const claw=move==='claw';
+        // The resting appendage must match the PNG. The attacking appendage
+        // is absent from this base and will be supplied by drawVenom.
+        for(let v=y-58;v<y;v++) for(let u=-34;u<=40;u++) {
+          if(v>=y-32 && u<16) continue;
+          const j=v*b.w+x+dir*u-(dir<0?1:0);
+          const resting=claw?v<y-32:u>=16;
+          assert.equal(b.data[j],resting?idle.data[j]:0,`${move} ${state} ${i} at ${u},${v-y}`);
+        }
+        if(move==='arc') tailBase=b.data.slice();
+        if(move==='sting') assert.deepEqual(b.data,tailBase);
+        drawVenom(b,m,x,y);
+        if(!warning && claw) assert.ok(b.data[(y-10)*b.w+x+dir*40]);
+        if(!warning && move==='sting') assert.ok(b.data[(y-12)*b.w+x+dir*80]);
+        full();
+      }
+    }
+    assert.equal(reads,1);
+  } finally {
+    if(original) globalThis.nativeCreatureSheet=original;
+    else delete globalThis.nativeCreatureSheet;
+  }
+});
+
+test('#123: ordinary creatures have distinct silhouettes without colour',()=>{
+  const seen=new Map();
+  for(const [id,frame] of sheets){
+    const mask=Array.from(frame(atlas.clips.idle.row,0).data,p=>p?'1':'0').join('');
+    assert.ok(!seen.has(mask),id+' matches '+seen.get(mask));
+    seen.set(mask,id);
   }
 });

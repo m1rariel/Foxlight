@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGame,STEP,tick,snapshot} from '../game/world.js';
+import {BEACON} from '../game/valley.js';
+import {addStock} from '../game/inventory.js';
+import {makeFixture} from '../game/craft.js';
+import {damageMini} from '../game/mini-sites.js';
+import {level,xp,points} from '../game/progression.js';
+const make=()=>createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:9});
+const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
+const use=g=>tick(g,STEP,{press:true,use:true});
+test('lighting the beacon immediately saves one level and one point',()=>{
+  const g=make();
+  Object.assign(g.h,{x:BEACON,y:g.map.ground(BEACON),grounded:true});
+  use(g);
+  assert.equal(xp(g),0);
+  for(let i=0;i<60;i++)tick(g,STEP,{});
+  g.bag=[1,1,1,1];
+  use(g);
+  for(let i=0;i<60 && !g.lit;i++)tick(g,STEP,{});
+  assert.ok(g.lit);
+  const next=reload(g);
+  assert.deepEqual([level(next),xp(next),points(next)],[2,100,1]);
+});
+test('the first completed recipe counts once across saves',()=>{
+  const g=make();
+  assert.equal(makeFixture(g,'workbench'),false);
+  assert.equal(xp(g),0);
+  addStock(g,'wood',8);
+  assert.ok(makeFixture(g,'workbench'));
+  const next=reload(g);
+  assert.ok(makeFixture(next,'workbench'));
+  assert.equal(xp(next),10);
+});
+test('entering a region and winning its mini fight have separate rewards',()=>{
+  const g=make(),site=g.miniSites.find(s=>s.biome==='mushroom');
+  Object.assign(g.h,{x:site.x,y:site.y,grounded:true});
+  use(g);
+  tick(g,STEP,{});
+  assert.equal(xp(g),60);
+  damageMini(g,g.miniBoss,g.miniBoss.hp);
+  const next=reload(g);
+  tick(next,STEP,{});
+  assert.equal(xp(next),140);
+  assert.equal(points(next),1);
+});
+test('defeating a slime in melee counts the species',()=>{
+  const g=createGame();
+  g.h.x=317;
+  Object.assign(g.slimes[2],{phase:.05,x:354,hp:1});
+  for(let i=0;i<30;i++)tick(g,STEP,{attack:true,press:i===0});
+  assert.equal(xp(reload(g)),15);
+});

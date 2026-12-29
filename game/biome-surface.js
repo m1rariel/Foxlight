@@ -4,6 +4,9 @@ import { STEP, anchorHash, footing, landmarks } from './landmarks.js';
 import { jungleTree, thicket, understory } from './jungle.js';
 import { hash as mixSeed } from './strata.js';
 import { surface, random } from './art.js';
+import { plantSources, fungalPlants, rootedPlant } from './light-sources.js';
+import { materialAt } from './grid.js';
+import { caveLights } from './cave-light.js';
 
 // Decorative silhouettes only: anchors use the immutable generated surface,
 // while the foreground grid remains responsible for terrain and collisions.
@@ -72,15 +75,22 @@ function drawForest(b,g,cam) {
 }
 
 function fungi(b,g,cam,x,variant) {
-  const rng=random(variant*137+431);
-  for (let i=0;i<8;i++) {
-    const u=x+Math.floor(rng(-56,56)), y=g.map.ground(u), h=rng(5,23);
-    if (g.map.biomeAt(u-10,0)!=='mushroom' || g.map.biomeAt(u+4,0)!=='mushroom') continue;
+  for (const plant of fungalPlants(g,x,variant)) {
+    if (!rootedPlant(g,plant)) continue;
+    const {x:u,y,h,width,sporeY,color}=plant;
     b.line(u-cam,y,u-cam-2,y-h,'4c8790',2);
-    b.oval(u-cam-3,y-h,rng(3,6),2,i%2?'6bbfba':'b7cafa');
+    b.oval(u-cam-3,y-h,width,2,color);
     b.r(u-cam-4,y-h-1,3,1,'e2ffe6');
-    b.p(u-cam,y-rng(28,166),'a8d7dc');
+    b.p(u-cam,sporeY,'a8d7dc');
   }
+}
+
+// Dynamic light belongs after the terrain pass: cached silhouettes must never
+// retain illumination through an edited block or a removed natural root.
+export function drawPlantLights(b,g,cam) {
+  const lights=plantSources(g,cam,b.w,-b.offsetY,b.h-b.offsetY);
+  for(const light of lights) light[0]-=cam;
+  caveLights(b,lights,(x,y)=>materialAt(g.grid,x,y,'front',g.map.baseAt),cam,g.grid);
 }
 
 function masonry(b, rng, x, y, w, h, jungle) {

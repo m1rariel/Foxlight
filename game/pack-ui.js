@@ -1,10 +1,17 @@
+import { activeEffect, consumable, descriptionOfEffect } from './consumables.js';
+import { series } from './series.js';
+import { ancientItem } from './ancient-items.js';
+import { drawProperties } from './property-panel.js';
+import { isFang, fangDescription } from './fang.js';
 import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
 import { MAX_SLOTS } from './backpack.js';
-import { inventoryView, itemName, itemSection } from './inventory.js';
+import { isRelic, relicDescription } from './relics.js';
+import { inventoryView, stackName, packSection } from './inventory.js';
 import { RARITIES, rarityFor } from './rarity.js';
 import { text } from './type.js';
+import { durability } from './bow.js';
 import { gearPanel } from './gear-ui.js';
 import { chestWindow, stashWindow } from './chest-ui.js';
 
@@ -96,7 +103,7 @@ function transferCell(b, x, y, w, h, stack, hover, active = false) {
   if (stack.favorite) favoriteMark(b, x + 2, y + 3);
 }
 
-function filterButtons(b, app, button, filter, x, y) {
+function filterButtons(b, g, app, button, filter, x, y) {
   let left = x + 14;
   for (const [id, label, width] of filters) {
     const color = button(b, app, `filter:${id}`, left, y, width, 16, 'thin');
@@ -121,24 +128,33 @@ function filterButtons(b, app, button, filter, x, y) {
   ], { '#': '271a2e', b: 'a45634', h: stash, G: 'ffecab' });
   const chests = button(b, app, 'chests', x + 306, y, 66, 16, 'thin');
   text(b, 'Сундуки >', x + 339, y + 4, chests, 0.5);
-  text(b, 'Экипировка', x + 420, y + 4, amber, 0.5);
+  if (g.scarfGift) {
+    const ink=button(b,app,'property:scarf',x+376,y,86,16,'thin');
+    text(b,'Косметика',x+419,y+4,ink,.5);
+  } else text(b, 'Экипировка', x + 420, y + 4, amber, 0.5);
   return stash === amber ? 'Быстрая раскладка' : null;
 }
 
 const stackRarity = stack => rarityFor(stack.rarity ?? 0) ?? RARITIES[0];
 
-function rarityMark(b, stack, x, y) {
+function rarityMark(b, stack, x, y, vertical = false) {
   const { color } = stackRarity(stack);
   if (color === 'rainbow') {
-    for (const [i, stripe] of rainbow.entries()) b.r(x + i, y, 1, 2, stripe);
+    for (const [i, stripe] of rainbow.entries()) {
+      if (vertical) b.r(x, y + i, 2, 1, stripe);
+      else b.r(x + i, y, 1, 2, stripe);
+    }
   } else {
-    b.r(x, y, 6, 2, rarityColors[color]);
+    b.r(x, y, vertical ? 2 : 6, vertical ? 6 : 2, rarityColors[color]);
   }
 }
 
 function description(stack) {
+  if(ancientItem(stack.item))return stackName(stack)+' · '+stackRarity(stack).name;
+  if(series[stack.item])return stackName(stack)+' · '+series[stack.item].effect;
+  if(stack.item==='bow')return 'Лук · прочность '+durability(stack)+'/100';
   const count = stack.count > 1 ? ` · ${stack.count} шт.` : '';
-  return `${itemName(stack.item)}${count} · ${stackRarity(stack).name}`;
+  return `${stackName(stack)}${count} · ${stackRarity(stack).name}`;
 }
 
 function packGrid(b, pack, app, button, filter, x, y) {
@@ -146,7 +162,7 @@ function packGrid(b, pack, app, button, filter, x, y) {
   for (const [slot, source] of pack.cells.entries()) {
     const cx = x + (slot % columns) * columnPitch;
     const cy = y + floor(slot / columns) * rowPitch;
-    if (source && filter !== 'all' && itemSection(source.item) !== filter) {
+    if (source && filter !== 'all' && packSection(source.item) !== filter) {
       b.shade(cx, cy, cellWidth, cellHeight, '181222', 0.68);
       b.r(cx + 1, cy + cellHeight - 1, cellWidth - 2, 1, '4c3548');
       continue;
@@ -155,13 +171,15 @@ function packGrid(b, pack, app, button, filter, x, y) {
     const active = app.packSelection?.chestId === undefined && app.packSelection?.slot === slot;
     const stack = remainingStack(source, active ? app.packSelection : null);
     packCell(b, cx, cy, cellWidth, cellHeight, { active, hover, filled: !!stack, translucent: true });
-    if (hover) hovered = stack ? description(stack) : 'Пустая ячейка';
+    if (hover) hovered = isFang(stack) || isRelic(stack) ? stack : stack ? description(stack) : 'Пустая ячейка';
     if (!stack) continue;
     packItem(b, cx + 11, cy + (stack.count > 1 ? 8 : 11), stack.item);
     if (stack.count > 1) text(b, stack.count, cx + 23, cy + 13, cream, 1);
     if (stack.favorite) favoriteMark(b, cx + 18, cy + 2);
     if (pack.quick.some(ref => ref?.slot === slot)) b.star(cx + 4, cy + 4, 2, mint);
-    rarityMark(b, stack, cx + 3, cy + 18);
+    // Three digits leave room for the full six-pixel stripe on the left.
+    if (stack.count >= 100) rarityMark(b, stack, cx + 2, cy + 14, true);
+    else rarityMark(b, stack, cx + 3, cy + 18);
   }
   return hovered;
 }
@@ -201,6 +219,10 @@ function storagePanel(b, x, y, w, h) {
 }
 
 export function backpackWindow(b, g, app, button) {
+  if (app.properties) {
+    drawProperties(b,g,app,button,storagePanel);
+    return;
+  }
   if (app.stashMenu) {
     stashWindow(b, app, storagePanel, button);
     return;
@@ -236,7 +258,7 @@ export function backpackWindow(b, g, app, button) {
   text(b, 'Закрыть', x + 431, y + 20, close, 0.5);
 
   const filter = app.packFilter ?? 'all';
-  const hoverStash = filterButtons(b, app, button, filter, x, y + 42);
+  const hoverStash = filterButtons(b, g, app, button, filter, x, y + 42);
   const hoverCell = packGrid(b, pack, app, button, filter, x + 14, y + 61);
   const hoverGear = gearPanel(b, g, app, button, x + 286, y + 61);
   const selected = app.packSelection?.chestId === undefined ? pack.cells[app.packSelection?.slot] : null;
@@ -254,13 +276,75 @@ export function backpackWindow(b, g, app, button) {
       rarityMark(b, stack, sx + 3, beltY + 20);
     }
     if (hover) {
-      hoverQuick = stack ? description(stack) : 'Свободный слот';
+      hoverQuick = isFang(stack) || isRelic(stack) ? stack : stack ? description(stack) : 'Свободный слот';
     }
   }
 
   const target = hoverStash || hoverQuick || hoverCell || hoverGear;
-  const message = app.packHint || (selected ? `Выбрано  ·  ${description(selected)}` : target);
+  const relic=isRelic(target)?target:!target && isRelic(selected)?selected:null;
+  if (relic) {
+    text(b,'Реликвия · '+description(relic),x+18,beltY-22,cream);
+    text(b,relicDescription(relic),x+18,beltY-12,mint);
+    heldStack(b,g,app);
+    return;
+  }
+  const blade=isFang(target)?target:hoverGear?.includes('Зубастый клинок')?g.h.fang:null;
+  if (blade) {
+    // While inspecting, use the header for the reference blade. Moving back to
+    // the toolbar restores its buttons without hiding any inventory cells.
+    const reference=isFang(selected)?selected:g.h.fang;
+    const compare=reference && reference.instanceId!==blade.instanceId;
+    b.r(x+10,y+8,456,30,'241e36');
+    function line(c,label,dy) {
+      const [name,bonuses,power]=fangDescription(c);
+      const color=rarityColors[stackRarity(c).color] ?? mint;
+      rarityMark(b,c,x+15,dy+3);
+      text(b,label+' · '+name+' · '+bonuses,x+25,dy,color);
+      text(b,power || 'Зубастый клинок · +25% по раненым',x+25,dy+10,cream);
+    }
+    if(compare) line(reference,isFang(selected)?'Выбрано':'Надето',y+13);
+    else text(b,'Зубастый клинок · +25% урона по раненым',x+22,y+18,cream);
+    line(blade,g.equippedFangId===blade.instanceId?'Надето':'Клинок',beltY-22);
+    heldStack(b,g,app);
+    return;
+  }
+  if (isFang(selected) && selected.properties.length) {
+    const ink=button(b,app,'property:open',x+350,beltY-25,111,22);
+    text(b,'Свойства',x+405,beltY-18,ink,.5);
+    text(b,'Клинок · '+fangDescription(selected)[0],x+18,beltY-22,cream);
+    text(b,g.h.species==='raccoon'?'Очумелые лапки или звёздная роса':'Обработка звёздной росой',x+18,beltY-12,mint);
+    heldStack(b,g,app);
+    return;
+  }
+  const serving = consumable(selected?.item);
+  if (serving && app.packSelection.replace) {
+    const old = activeEffect(g.h,serving.group);
+    if (old?.item===app.packSelection.replace) {
+      text(b,'Заменить? Пропадёт '+Math.ceil(old.time)+' с · '+consumable(old.item).label,x+18,beltY-22,cream);
+      text(b,descriptionOfEffect(serving),x+18,beltY-12,mint);
+      const yes=button(b,app,'confirmConsume',x+324,beltY-25,70,22);
+      const no=button(b,app,'cancelConsume',x+398,beltY-25,63,22);
+      text(b,'Заменить',x+359,beltY-18,yes,.5);
+      text(b,'Отмена',x+429,beltY-18,no,.5);
+      heldStack(b,g,app);
+      return;
+    }
+  }
+  const charm = selected?.item === 'catCharm';
+  const repair=selected?.item==='bow' && durability(selected)<100;
+  if(repair){
+    const ink=button(b,app,'repairBow',x+365,beltY-25,96,22);
+    text(b,'Починить',x+413,beltY-18,ink,.5);
+  }
+  if (serving || charm) {
+    const ink = button(b, app, 'consume', x + 365, beltY - 25, 96, 22);
+    text(b, charm ? 'Применить' : serving.group==='meal' ? 'Съесть' : 'Выпить', x + 413, beltY - 18, ink, 0.5);
+  }
+  const effect = repair ? 'Лук '+durability(selected)+'/100 · Верстак · 1 доска и 1 волокно' : serving ? descriptionOfEffect(serving)
+    : charm ? 'Кошачий оберег · +1 жизнь Коту, до 9' : '';
+  const message = app.packHint || effect || (selected ? `Выбрано  ·  ${description(selected)}` : target);
   if (message) text(b, message, x + 18, beltY - 22, cream);
   if (target && (selected || app.packHint)) text(b, target, x + 18, beltY - 12, mint);
+  else if (selected && ancientItem(selected.item)) text(b,ancientItem(selected.item).effect,x+18,beltY-12,mint);
   heldStack(b, g, app);
 }
