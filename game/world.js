@@ -85,6 +85,7 @@ import { growthFor } from './seeds.js';
 import { spendArrow, onDisplay, quickItem, itemName, stockCount, stockRoom, canAddStock, addStock, removeStock, readableInventory, restoreInventory, inventoryDelta, resetSelection } from './inventory.js';
 import { extraTrees } from './trees.js';
 import * as catSkills from './cat-talents.js';
+import { resolveDeath, deathSave, holdsTool } from './death.js';
 import { remainingLives, attackPower, burrow, quake } from './abilities.js';
 import { generateMap } from './generator.js';
 import { createGrid, restore as restoreGrid, serialize as serializeGrid, CELL } from './grid.js';
@@ -377,6 +378,7 @@ export function createGame(save, species, spec, rules) {
           v.respawn = save.slimes[i];
         });
       g.used = true;
+      g.fallen = save.fallen===true;
     }
   }
   g.chests = restoreChests(g.map, g.used ? save?.chests : null);
@@ -423,6 +425,7 @@ export function createGame(save, species, spec, rules) {
   g.pendingCharm=!!(g.used && save.pendingCharm===true && g.h.species==='cat' && g.miniWins.has('mushroom'));
   restoreTrials(g,g.used ? save : null);
   restorePortal(g,g.used ? save : null);
+  if (g.fallen) g.expedition=null;
   loadCaveLife(g,g.used ? save : null);
   restoreScribe(g,g.used ? save : null);
   restoreBlueprint(g,g.used ? save : null);
@@ -527,7 +530,8 @@ export function snapshot(g) {
     ...(g.coinDrops.length && {coinDrops:g.coinDrops.map(savedDrop)}),
     ...(g.rareOre ? { rareOre: g.rareOre } : {}),
     ...(g.ore ? { ore: g.ore } : {}),
-    hp: h.hp || healthLimit({...h,soupTime:0}),
+    ...deathSave(g),
+    hp: g.fallen ? 0 : h.hp || healthLimit({...h,soupTime:0}),
     hpUnit: 'hp',
     ...(h.hp > 0 && saveEffects(h)),
     ...(h.hp > 0 && h.conditions && {conditions: copyConditions(h.conditions)}),
@@ -760,7 +764,7 @@ function inSwordReach(g,h,m,down,bite=false,bonus=reachBonus(activeWeapon(h))) {
 
 function specialSword(g) {
   const h=g.h;
-  if(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab || onDisplay(g,'sword'))return;
+  if(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab || !holdsTool(g,'sword') || onDisplay(g,'sword'))return;
   const ancient=activeAncient(h);
   if(ancient===dawnThread || ancient===hollowStar) {
     const message=ancient===dawnThread ? formDawnBridge(g) :
@@ -1187,7 +1191,7 @@ function begin(g, input) {
     return;
   }
   if (input.shovel && input.shovel!==activeTool(g)) { h.queue=0; return; }
-  if (input.block && h.tool===1 && onDisplay(g,'pickaxe')) { h.queue=0; return; }
+  if (input.block && h.tool===1 && (!holdsTool(g,'pickaxe') || onDisplay(g,'pickaxe'))) { h.queue=0; return; }
   if (input.block && h.tool === 1) {
     h.queue = 0;
     h.face = sign(input.block.x - h.x) || h.face;
@@ -1216,7 +1220,8 @@ function begin(g, input) {
     active = target.slot;
     if (abs(target.x - h.x) > 2) h.face = sign(target.x - h.x);
   } else if (input.aim != null) h.face = sign(input.aim - h.x) || h.face;
-  if (active<=2 && onDisplay(g,['sword','pickaxe','axe'][active])) { h.queue=0; return; }
+  const tool=['sword','pickaxe','axe'][active];
+  if (tool && (!holdsTool(g,tool) || onDisplay(g,tool))) { h.queue=0; return; }
   h.action = active===0 ? swing(g) : { t:0,tool:active,target,face:h.face,power:1 };
   if (active===1 || active===2) {
     h.action.seriesTool=activeTool(g);
@@ -1333,7 +1338,7 @@ function tickPlayer(g, dt, input) {
     else startBite(g);
   }
   if(input.special)specialSword(g);
-  if(chargeWeapon(g,input.charge,dt)){
+  if(chargeWeapon(g,input.charge && (h.tool===bowTool || holdsTool(g,'sword')),dt)){
     const aim=input.bowAim??{x:h.x+h.face*96,y:h.y-16};
     castSpark(g,{kind:'arrow',x:aim.x,y:aim.y},true);
     input={...input,press:false,attack:false,slash:false};
@@ -1764,38 +1769,40 @@ function drainHero(g,m) {
 }
 function resolveDefeat(g) {
   const h=g.h;
-  if (saveFromDefeat(g)) {
-    releaseGrab(g);
+  const result=resolveDeath(g);
+  if (!result) return;
+  releaseGrab(g);
+  if (result==='fox') {
     fx(g,'falseTrail',h.x,h.y-16);
     tell(g,'Возрождение · Лисий огонь');
-    return;
-  }
-  if (h.hp<=0 && h.species==='cat' && g.lives>0) {
-    h.hp=1;
-    g.lives--;
-    tell(g,'Девять жизней  ·  Осталось '+g.lives);
-  }
-  if (h.hp <= 0) {
+  } else if (result==='cat') {
+    tell(g,'Девять жизней · Осталось '+g.lives);
+  } else {
     h.conditions=null;
-    releaseGrab(g);
     for (const enemy of g.slimes) enemy.observation=null;
     g.spirit=null;
     g.decoys.length=0;
     delete g.ancient;
-    g.respawn = 1.25;
-    h.vx = 0;
     delete g.openTailor;
-    tell(g, 'Возвращение домой', 1.25);
+    g.expedition=null;
+    g.noclip=null;
+    h.vx=0;
+    tell(g,g.fallen?'Герой погиб навсегда':'Возвращение домой',1.25);
   }
 }
 const finales={wolf:wolfFinal,rabbit:rabbitFinal,fox:foxFinal,raccoon:raccoonFinal,cat:catSkills.ultimate};
 
 export function tick(g, dt, input = {}) {
+  if (g.fallen) return;
+  if (g.h.hp<=0 && g.respawn<=0) {
+    resolveDefeat(g);
+    if (g.h.hp<=0) return;
+  }
   if (g.stop<=0 && g.ultimateCooldown>0) {
     g.ultimateCooldown-=dt;
     if (g.ultimateCooldown<1e-8) g.ultimateCooldown=0;
   }
-  if(!g.expedition && g.stop<=0 && !(g.h.stun>0) && !g.h.action && !g.h.dash && input.press && input.use && (enterPortal(g) || summonMini(g))) return;
+  if(g.h.hp>0 && !g.expedition && g.stop<=0 && !(g.h.stun>0) && !g.h.action && !g.h.dash && input.press && input.use && (enterPortal(g) || summonMini(g))) return;
   if (g.stop<=0 && g.respawn<=0) tickStun(g.h,dt);
   if (g.h.stun>0 && !g.noclip) input={};
   if (g.stop<=0 && g.h.species==='cat') catSkills.tickCat(g,dt);
@@ -1831,10 +1838,7 @@ export function tick(g, dt, input = {}) {
     h.hp=max(0,h.hp-damage);
     if(damage>0){g.heroHitAt=g.t;heroNumber(g,damage,'periodic');}
     if(h.hp>0)tickExpedition(g,input,dt);
-    if(h.hp<=0) {
-      resolveDefeat(g);
-      if(h.hp<=0)g.expedition=null;
-    }
+    if(h.hp<=0) resolveDefeat(g);
     return;
   }
   if (!g.noclip && input.cast && g.h.hp > 0 && g.respawn <= 0 &&

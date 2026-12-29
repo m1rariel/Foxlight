@@ -58,6 +58,7 @@ export function tickSoup(h, dt) {
 
 // Both valley and generated worlds used to store HP in hearts.
 export function savedHealth(save) {
+  if (save?.fallen===true) return save.hpUnit==='hp' && save.hp===0 ? 0 : null;
   if (!Number.isFinite(save?.hp) || save.hp < 1) return null;
   const hp = save.hpUnit === undefined ? save.hp * heartHP : save.hpUnit === 'hp' ? save.hp : NaN;
   const mimicHeart=save.hpUnit==='hp' && gearItems.mimicHeart.slots.some(slot=>save.gear?.[slot]==='mimicHeart');

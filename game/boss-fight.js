@@ -8,6 +8,7 @@ import { rememberDefeat } from './boss-exit.js';
 import { enemyCoins, hungerHeal, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { noteCombat, practiceRate } from './professions.js';
 import { bossNames } from './gates.js';
+import { holdsTool } from './death.js';
 import { swing, swingDuration, startBite, swordDamage, chargeWeapon, canCancelSwing } from './sword.js';
 import { attackPower } from './abilities.js';
 import { bowTool, selectedBow, durability } from './bow.js';
@@ -356,10 +357,10 @@ export function tickArena(g,s,input,dt) {
   }
   if(input.special)arenaSpecial(g,s,m);
   if(input.bite)startBite(g);
-  const charged=chargeWeapon(g,!h.guarding && input.charge,dt);
+  const charged=chargeWeapon(g,!h.guarding && input.charge && (h.tool===bowTool || holdsTool(g,'sword')),dt);
   arrows(g,s,m,input,dt,charged);
   if(!s.boss)return;
-  if(!charged && !h.action && !h.dash && !h.charge && !h.guarding && (input.attack && h.tool!==bowTool || input.slash) && !onDisplay(g,'sword')){
+  if(!charged && !h.action && !h.dash && !h.charge && !h.guarding && (input.attack && h.tool!==bowTool || input.slash) && holdsTool(g,'sword') && !onDisplay(g,'sword')){
     h.action=swing(g);
   }
   if(h.action){
