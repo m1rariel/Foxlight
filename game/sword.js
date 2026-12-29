@@ -29,6 +29,7 @@ export function swing(g,heavy=false) {
   const dagger=weapon?.kind==='dagger';
   const strength=(1+(weapon?.tier??0)/10)*(dagger ? .8 : 1);
   return {tool:0,face:h.face,t:0,index,heavy,critical,
+    damageType:!weapon || weapon.kind==='sword'?'slash':undefined,
     ...(ancient && {ancient}),
     reach:reachBonus(weapon)+thirdSwingReach(h,weapon,index),interval:dagger ? .8 : weapon?.kind==='spear' ? 1.25 : 1,
     ...(h.ambush && h.shadow>0 && {fromShadow:true}),

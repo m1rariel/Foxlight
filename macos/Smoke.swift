@@ -1142,6 +1142,8 @@ func selfTest() throws {
     worldReload.send("save")
     let back = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
     try check(store.read("foxlight.active") == "foxlight.valley.v1" && back["y"] as? Int == 320, "Return to valley")
+    try checkCombatRaster()
+    try checkCombatRoute(dir)
     print("PASS · 3456 creature frames, independent world slots, seed, shaft, slime landing, camera, hero selection, native frames, input, pause, beacon, no demo, spell and reserves after reload")
 }
 

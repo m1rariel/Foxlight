@@ -39,10 +39,11 @@ export function lightReaches(sx,sy,tx,ty,at) {
   });
 }
 
-function visibility(sx,sy,r,at) {
+function visibility(source,at,previous) {
+  const {x:sx,y:sy,r}=source;
   const west=Math.floor((sx-r-CELL)/CELL),north=Math.floor((sy-r-CELL)/CELL);
   const width=Math.ceil((2*r+2*CELL)/CELL)+2;
-  const cells=new Uint8Array(width*width);
+  const cells=source.cells=new Uint8Array(width*width);
   const opaque=(x,y)=>{
     const i=(y-north)*width+x-west;
     if(!cells[i]) {
@@ -53,7 +54,17 @@ function visibility(sx,sy,r,at) {
   };
   const left=Math.floor((sx-r-PATCH)/PATCH),top=Math.floor((sy-r-PATCH)/PATCH);
   const stride=Math.ceil((2*r+2*PATCH)/PATCH)+2;
-  const mask=new Uint8Array(stride*stride);
+  // Reuse rays only when every cell they consulted is still as opaque.
+  // Unseen patches remain lazy when scrolling reveals more of a source.
+  let valid=previous?.r===r;
+  if(valid) {
+    for(let i=0;i<cells.length;i++) {
+      if(!previous.cells[i])continue;
+      opaque(west+i%width,north+Math.floor(i/width));
+      if(cells[i]!==previous.cells[i]) {valid=false;break;}
+    }
+  }
+  const mask=source.mask=valid?previous.mask:new Uint8Array(stride*stride);
   return (x,y)=>{
     const mx=Math.floor(x/PATCH),my=Math.floor(y/PATCH),i=(my-top)*stride+mx-left;
     if(!mask[i]) mask[i]=trace(sx,sy,mx*PATCH+PATCH/2,my*PATCH+PATCH/2,opaque)?1:2;
@@ -61,14 +72,17 @@ function visibility(sx,sy,r,at) {
   };
 }
 
-export function caveLights(b,lights,at,cam=0) {
+const lastSources=new WeakMap();
+export function caveLights(b,lights,at,cam=0,staticLayer) {
   const sources=new Map();
   for(const [sx,y,r] of lights) {
     const x=sx+cam,key=`${x},${y}`;
     const previous=sources.get(key);
     if(!previous || r>previous.r) sources.set(key,{x,y,r});
   }
-  for(const source of sources.values()) source.visible=visibility(source.x,source.y,source.r,at);
+  const previous=lastSources.get(staticLayer);
+  for(const [key,source] of sources) source.visible=visibility(source,at,previous?.get(key));
+  if(staticLayer) lastSources.set(staticLayer,sources);
   for(const light of lights) {
     const [sx,y,r]=light,cx=Math.round(sx),cy=Math.round(y)+b.offsetY;
     const left=Math.max(0,cx-r),right=Math.min(b.w,cx+r+1);
@@ -81,15 +95,17 @@ export function caveLights(b,lights,at,cam=0) {
     const worldTop=Math.floor((top-b.offsetY)/PATCH)*PATCH;
     for(let wy=worldTop;wy<bottom-b.offsetY;wy+=PATCH) {
       const py=Math.round(wy)+b.offsetY,firstY=Math.max(top,py),lastY=Math.min(bottom,py+PATCH);
+      // A patch wholly outside the glow cannot need a shadow restored.
+      const dy=Math.max(0,firstY-cy,cy-lastY+1);
       for(let wx=worldLeft;wx<right+cam;wx+=PATCH) {
-        if(visible(wx,wy)) continue;
         const px=Math.round(wx-cam),firstX=Math.max(left,px),lastX=Math.min(right,px+PATCH);
         const length=lastX-firstX;
-        if(length<=0) continue;
+        const dx=Math.max(0,firstX-cx,cx-lastX+1);
+        if(length<=0 || dx*dx+dy*dy>=r*r || visible(wx,wy)) continue;
         for(let row=firstY;row<lastY;row++) {
           const start=row*b.w+firstX;
           spans[spanCount++]=start;spans[spanCount++]=length;
-          pixels.set(b.data.subarray(start,start+length),count);count+=length;
+          for(let j=0;j<length;j++) pixels[count++]=b.data[start+j];
         }
       }
     }
@@ -97,7 +113,7 @@ export function caveLights(b,lights,at,cam=0) {
     let saved=0;
     for(let i=0;i<spanCount;i+=2) {
       const start=spans[i],length=spans[i+1];
-      b.data.set(pixels.subarray(saved,saved+length),start);saved+=length;
+      for(let j=0;j<length;j++) b.data[start+j]=pixels[saved++];
     }
   }
 }

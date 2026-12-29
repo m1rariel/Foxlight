@@ -342,7 +342,8 @@ export function makeSky() {
       }
     }
     if (night > 0) {
-      for (let y = 42; y < 158; y++) b.shade(0, y, b.w, 1, '261840', night * limit((y - 42) / 70) * 0.46);
+      for (let y = 42; y < 112; y++) b.shade(0, y, b.w, 1, '261840', night * ((y - 42) / 70) * 0.46);
+      b.shade(0, 112, b.w, 46, '261840', night * 0.46);
       b.shade(0, 158, b.w, 53, '17123e', night * 0.58);
     }
     repeatScenery(b, pines[1], -370 - cam * 0.47);

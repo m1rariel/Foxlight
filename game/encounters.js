@@ -1,5 +1,6 @@
 import { biomeCreatures } from './biome-creatures.js';
 import { landscapeAt } from './biomes.js';
+import { damageRemainders } from './damage-types.js';
 import { availableRuin, mimicDay, ruinAt } from './desert-mimic.js';
 import { CELL } from './grid.js';
 import { applyElite, rollElite } from './elite.js';
@@ -66,6 +67,8 @@ export function startEncounters(g,save) {
     }
     if(['crab','hedgehog','stump','scarab','snail','golem','centipede','mimic','crystal-crab'].includes(a.id) && Number.isInteger(a.shellRemainder) && valid(a.shellRemainder,1,99))
       m.shellRemainder=a.shellRemainder;
+    const carry=damageRemainders(m.id,a.damageRemainders);
+    if(carry)m.damageRemainders=carry;
     if(Number.isInteger(a.swordRemainder) && valid(a.swordRemainder,-500,499)) m.swordRemainder=a.swordRemainder;
     if(a.id==='crab' && Number.isInteger(a.armorRemainder) && valid(a.armorRemainder,-50,49))
       m.armorRemainder=a.armorRemainder;
@@ -85,6 +88,7 @@ export function saveEncounters(g) {
     ...(m.id==='mimic'?{awake:!!m.awake,elite:!!m.elite}:{}),
     ...(m.modifiers?.length?{modifiers:[...m.modifiers]}:{}),
     ...(m.eliteRemainder?{eliteRemainder:m.eliteRemainder}:{}),
+    ...(m.damageRemainders ? {damageRemainders:damageRemainders(m.id,m.damageRemainders)} : {}),
     ...(m.swordRemainder ? {swordRemainder:m.swordRemainder} : {}),
     ...(m.armorRemainder ? {armorRemainder:m.armorRemainder} : {}),
     ...(m.shellRemainder ? {shellRemainder:m.shellRemainder} : {}),

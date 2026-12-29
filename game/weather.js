@@ -37,12 +37,19 @@ function weatherFrame(type,clock) {
   return pixels;
 }
 
+let limits=new Uint32Array(0);
 export function drawWeather(b,g,cam) {
   const type=weatherAt(g.clock);
   if(!type || g.expedition || !b.w || !b.h)return;
   const ground=g.map.ground,offset=b.offsetY??0;
   if(g.h.y-16>ground(g.h.x))return;
   const source=weatherFrame(type,g.clock);
+  // AppKit composites the same PixelFX frame, clipped to each terrain column.
+  if(globalThis.nativeWeather) {
+    if(limits.length!==b.w) limits=new Uint32Array(b.w);
+    for(let x=0;x<b.w;x++) limits[x]=Math.min(b.h,Math.max(0,Math.ceil(ground(x+cam)+offset)));
+    if(globalThis.nativeWeather(b.data,b.w,b.h,source,limits)) return;
+  }
   for(let x=0;x<b.w;x++) {
     // Clip against the world surface even when looking down a cave entrance.
     const bottom=Math.min(b.h,Math.max(0,Math.ceil(ground(x+cam)+offset)));
