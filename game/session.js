@@ -1,3 +1,4 @@
+import { level } from './progression.js';
 import { presets, rulesFor, changeRule } from './difficulty.js';
 import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
@@ -805,6 +806,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     game.viewHeight = height;
     if (app.mode === 'play') {
       const arena=game.expedition?.boss,boss=game.miniBoss,trip=game.expedition,claimed=game.greenPortal?.claimed;
+      const priorLevel = level(game);
       const alreadyLearned = game.knowsSpark;
       carry += delta;
       timer += delta;
@@ -828,7 +830,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           for (const [id, input] of held) if (input.key === 'attack') held.delete(id);
         }
       }
-      if (timer >= 2 || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
+      if (timer >= 2 || level(game)!==priorLevel || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
         timer = 0;
         save();
       }

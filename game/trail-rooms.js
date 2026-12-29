@@ -33,6 +33,7 @@ const rooms={
 };
 const room=s=>rooms[s?.portal?.room];
 const progress=s=>Number.isSafeInteger(s.progress)&&s.progress>=0?s.progress&15:0;
+export const trailCompleted=s=>!!room(s) && !!(progress(s)&8);
 function nearby(s) {
   const data=room(s);
   if(!data || Math.abs(s.vy||0)>1e-7) return -1;
@@ -148,7 +149,7 @@ export function drawTrailRoom(b,s,t=0) {
   for(const x of [-76,64,200]) {b.r(center+x,floor-40,6,40,p[1]);b.r(center+x,floor-40,1,39,p[2]);}
   // Small ledge teeth expose the jump route without adding a new control.
   for(const x of [-91,-85,-79])b.r(center+x,floor-4-(x+91)*3,4,3,p[3]);
-  const found=!!(progress(s)&8);
+  const found=trailCompleted(s);
   data.nodes.forEach(([u,v],i)=>{
     const x=center+u,y=floor+v,goal=i===3;
     if(data.kind==='village') {

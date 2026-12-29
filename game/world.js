@@ -1,6 +1,7 @@
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hearingCells } from './desert-weather.js';
+import { award, loadProgress, progressDelta } from './progression.js';
 import { combatNumber, heroNumber, advanceTexts } from './combat-numbers.js';
 import { mobBarOffset, mobImpact, parryImpact } from './combat-feedback.js';
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
@@ -386,6 +387,7 @@ export function createGame(save, species, spec, rules) {
   restoreScribe(g,g.used ? save : null);
   restoreBlueprint(g,g.used ? save : null);
   restoreCircuit(g,g.used ? save : null);
+  loadProgress(g,g.used ? save : null);
   resetSelection(g);
   g.fires = fires;
   loadMaterials(g,save?.placedWood);
@@ -442,6 +444,7 @@ export function snapshot(g) {
   return {
     ...(g.mapSpec ? { version: 2, mapSpec: { ...g.mapSpec } } : { version: 1 }),
     species: h.species,
+    ...progressDelta(g),
     ...(h.species==='cat' ? {lives:g.lives,shadowCooldown:h.shadowCooldown} : {}),
     clock: g.clock,
     ...(h.hp>0 && h.airSeconds<airCapacity && {airSeconds:h.airSeconds}),
@@ -665,6 +668,7 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x, periodic=false)
     wolfVictory(g,m);
     noteForestWin(g,m,y);
     recordDefeat(g,m,y);
+    award(g,'enemy',m.id ?? 'slime');
     if (g.h.species==='fox' && g.wisps<wispLimit) g.wisps++;
     const spark = (!m.id || m.id==='slime') && !gain(g, 'spark', m.x, y);
     victoryHeal(g);
@@ -1008,6 +1012,7 @@ function interact(g, h, a) {
       if (ready(g)) {
         for (const id of BEACON_ITEMS) removeStock(g, id, 1);
         g.lit = true;
+        award(g,'beacon');
         g.knowsSpark = true;
         g.win = awakeningDuration;
         fx(g, 'loot', x, y - 30);
@@ -1688,6 +1693,7 @@ export function tick(g, dt, input = {}) {
   if (g.noclip) fly(g, dt, input);
   else {
     tickPlayer(g, dt, input);
+    if(g.h.hp>0 && g.map.biomeAt) award(g,'biome',g.map.biomeAt(g.h.x,g.h.y-1));
     tickDecoys(g,dt);
     tickBreath(g,dt);
     const damage = shielded(g.h,contactFluid(g,dt) + tickConditions(g.h, dt));
