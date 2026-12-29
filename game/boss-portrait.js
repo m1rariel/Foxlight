@@ -1,4 +1,4 @@
-import { c, limit, mix } from './art.js';
+import { c, limit, mix, surface } from './art.js';
 import { danger, warning, period } from './boss-fight.js';
 import { roots, spores, heart } from './boss-portrait-grove.js';
 import { king, guardian } from './boss-portrait-regalia.js';
@@ -8,6 +8,8 @@ import { serpent } from './boss-mirror-art.js';
 
 const artists = {crystal:serpent,valley:roots,mushroom:spores,desert:king,frost:devourer,jungle:heart,depths:titan,sky:guardian};
 const {sin,PI,round} = Math;
+const altarImages=new Map();
+const luminance=v=>((v&255)*2+((v>>8)&255)*3+((v>>16)&255))/1530;
 
 function ease(v) {
   const a=limit(v);
@@ -51,13 +53,14 @@ export function bossScale(id) {
 // while fine glints and the thinnest outlines stay one pixel wide.
 function painter(b,x,y,paint,scale,dir=1) {
   const size=v=>round(v*scale);
+  const extent=v=>Math.max(1,size(v));
   const X=u=>x+dir*size(u),Y=v=>y+size(v);
   function at(u,v,side=1) { return painter(b,X(u),Y(v),paint,scale,dir*side); }
   function oval(col,u,v,rx,ry) { b.oval(X(u),Y(v),size(rx),size(ry),paint(col)); }
-  function rect(col,u,v,w=1,h=1) { b.r(X(u)-(dir<0?size(w)-1:0),Y(v),size(w),size(h),paint(col)); }
+  function rect(col,u,v,w=1,h=1) { b.r(X(u)-(dir<0?extent(w)-1:0),Y(v),extent(w),extent(h),paint(col)); }
   function line(col,width,...points) {
     for(let i=2;i<points.length;i+=2)
-      b.line(X(points[i-2]),Y(points[i-1]),X(points[i]),Y(points[i+1]),paint(col),size(width));
+      b.line(X(points[i-2]),Y(points[i-1]),X(points[i]),Y(points[i+1]),paint(col),extent(width));
   }
   function poly(col,...points) {
     for(let i=0;i<points.length;i+=2) {
@@ -84,8 +87,7 @@ function tint(pose,illusion) {
   return color=>{
     if(palette.has(color))return palette.get(color);
     const v=c(color);
-    const lum=((v&255)*2+((v>>8)&255)*3+((v>>16)&255))/1530;
-    const adjusted=illusion ? mix('402d61','c894e4',lum) : mix(v,'ffdfbf',pose.hurt*.65);
+    const adjusted=illusion ? mix('402d61','c894e4',luminance(v)) : mix(v,'ffdfbf',pose.hurt*.65);
     palette.set(color,adjusted);
     return adjusted;
   };
@@ -97,4 +99,17 @@ export function drawBoss(b,biome,x,y,t,phase,intro=1,hit=false,illusion=false,m,
   const pose=bossPose(t,phase,intro,hit,m,illusion);
   const p=painter(b,round(x),round(y),tint(flashes?pose:{...pose,hurt:0},illusion),bossScale(biome));
   paint(p,pose);
+}
+
+export function drawAltarPortrait(b,biome,x,y) {
+  let image=altarImages.get(biome);
+  if(!image) {
+    const gold=color=>mix('62371d','fff4ae',luminance(c(color)));
+    image=surface(76,58,canvas=>{
+      const p=painter(canvas,38,58,gold,bossScale(biome)*.36);
+      artists[biome](p,bossPose(.35,1,1,false));
+    });
+    altarImages.set(biome,image);
+  }
+  b.blit(image,x-38,y-58);
 }

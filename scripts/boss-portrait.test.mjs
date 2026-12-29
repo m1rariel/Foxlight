@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Screen, c } from '../game/art.js';
 import { bossNames } from '../game/gates.js';
-import { arenaFloor, period, warning, danger, bossX, copies } from '../game/boss-fight.js';
+import { altar, arenaFloor, period, warning, danger, bossX, copies } from '../game/boss-fight.js';
 import { drawBoss } from '../game/boss-art.js';
 import { bossPose } from '../game/boss-portrait.js';
 import { drawBossLight } from '../game/boss-portrait-light.js';
 import { drawArena } from '../game/boss-arena.js';
+import { createGame, snapshot } from '../game/world.js';
 
 const ids=Object.keys(bossNames);
 const width=225,pivot=112,baseline=188;
@@ -97,5 +98,31 @@ test('backlight follows the attack, leaves floor and HUD intact and goes behind 
     assert.notDeepEqual(idle,wind,id);
     assert.notDeepEqual(wind,strike,id);
     if(phase===2)assert.notDeepEqual(idle,light(1.8,.3),id);
+  }
+});
+
+test('each permanent altar portrait has a different golden silhouette after reload',()=>{
+  const g=createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:9});
+  const portraits=new Map();
+  for(const id of ids){
+    const old={...snapshot(g),bossWins:[id],coins:30};
+    const clear=createGame(old),reward=createGame({...old,bossRematchWins:[id],coins:90});
+    const arena={portal:reward.gates.find(p=>p.biome===id)};
+    const baseline=new Screen(),golden=new Screen();
+    drawArena(baseline,clear,arena);
+    drawArena(golden,reward,arena);
+    const silhouette=[];
+    for(let i=0;i<golden.data.length;i++){
+      const pixel=golden.data[i];
+      if(pixel===baseline.data[i])continue;
+      const x=i%golden.w-256-altar,y=Math.floor(i/golden.w);
+      assert.ok(Math.abs(x)<38 && y>=120 && y<186,id+' altar extent');
+      const r=pixel&255,g=(pixel>>>8)&255,b=(pixel>>>16)&255;
+      assert.ok(r>g && g>b,id+' golden tint');
+      silhouette.push(i);
+    }
+    assert.ok(silhouette.length>130,id+' portrait visible');
+    for(const [other,shape] of portraits)assert.notDeepEqual(silhouette,shape,id+' and '+other);
+    portraits.set(id,silhouette);
   }
 });

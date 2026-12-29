@@ -82,7 +82,9 @@ test('ice velocity and damaged boss survive reload without resetting momentum or
 });
 
 test('a completed frost fight pays 30 once and its cleared floor no longer slides',()=>{
-  let g=battle();freeze(g);
+  let g=battle();
+  const initialHp=g.expedition.boss.maxHp;
+  freeze(g);
   // No movement was held at the phase change, so the player can keep the
   // chosen position and finish the fight with the existing sword action.
   for(let i=0;i<1300 && g.expedition.boss;i++)tick(g,STEP,{slash:true});
@@ -91,7 +93,9 @@ test('a completed frost fight pays 30 once and its cleared floor no longer slide
   run(g,25,{left:true});const x=g.expedition.x;run(g,15);
   assert.equal(g.expedition.x,x);
   g=reload(g);move(g,-96);run(g,80);tick(g,STEP,{press:true,use:true});
-  assert.ok(!g.expedition.boss);assert.equal(g.coins,30);
+  assert.ok(g.expedition.boss.enhanced);
+  assert.equal(g.expedition.boss.hp,Math.round(initialHp*1.25));
+  assert.equal(g.coins,30);
   move(g,-176);tick(g,STEP,{press:true,use:true});
   assert.ok(!g.expedition);assert.equal(g.coins,30);
 });

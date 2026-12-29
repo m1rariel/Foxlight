@@ -13,7 +13,6 @@ import { ultimate as raccoonFinal } from './raccoon-talents.js';
 import { ultimate as foxFinal } from './fox-talents.js';
 import { ultimate as wolfFinal } from './wolf-talents.js';
 import { loadTalents, talentDelta } from './talents.js';
-import { activeWeapon } from './series.js';
 import { restoreFang, fangDelta, tickFang } from './fang.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { tailorTarget, canVisitTailor, restoreScarf, scarfDelta } from './tailor.js';
