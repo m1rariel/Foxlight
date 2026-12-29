@@ -77,7 +77,10 @@ export function syncSeries(g) {
   }
   const main=specimen?ancient:series[g.gear.mainHand],off=series[g.gear.offHand];
   const h=g.h;
-  if(g.ancient && h.seriesWeapon!==main)delete g.ancient.strokes;
+  if(g.ancient && h.seriesWeapon!==main) {
+    delete g.ancient.strokes;
+    delete g.ancient.mark;
+  }
   if(h.offHandTool!==g.gear.offHand || !main) delete h.offHandTool;
   if(main?.tool===0) h.seriesWeapon=main;
   else delete h.seriesWeapon;

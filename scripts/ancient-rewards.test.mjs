@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ancientItems, yesterdayLight } from '../game/ancient-items.js';
+import { ancientItems, dawnThread, yesterdayLight } from '../game/ancient-items.js';
 import { drawAncientRewards, handleAncientReward } from '../game/ancient-rewards.js';
 import { c, surface } from '../game/art.js';
 import { applyCondition } from '../game/conditions.js';
@@ -62,6 +62,13 @@ test('точные пороги XP, отдельная выдача и маяк 
   g.h.x=x;
   assert.equal(claim(g,yesterdayLight),true);
   assert.equal(claim(g,yesterdayLight),false);
+  g.professions.combat.xp=59;
+  assert.equal(claim(g,dawnThread),false);
+  g.professions.combat.xp=60;
+  g.professions.athletics.xp=39;
+  assert.equal(claim(g,dawnThread),false);
+  g.professions.athletics.xp=40;
+  assert.equal(claim(g,dawnThread),true);
   assert.equal(g.coins,23);
   assert.equal(g.grimoire,false);
   assert.equal(g.knowsIce,false);
@@ -78,15 +85,15 @@ test('полный рюкзак сохраняется без флага и по
   g.coins=0;
   g.pack.cells=g.pack.cells.map(c=>c??{item:'stone',count:999});
   const before=json(snapshot(g));
-  assert.equal(claim(g,yesterdayLight),false);
+  assert.equal(claim(g,dawnThread),false);
   assert.deepEqual(json(snapshot(g)),before);
   const saved=reload(g);
-  assert.equal(saved.ancientRewards.has(yesterdayLight),false);
+  assert.equal(saved.ancientRewards.has(dawnThread),false);
   const empty=saved.pack.cells.findIndex(c=>c?.item==='stone');
   assert.equal(removeStock(saved,'stone',999,empty),999);
-  assert.ok(claim(saved,yesterdayLight));
-  assert.equal(saved.pack.cells[empty].instanceId,'ancient:'+yesterdayLight);
-  assert.deepEqual(snapshot(saved).ancientRewards,[yesterdayLight]);
+  assert.ok(claim(saved,dawnThread));
+  assert.equal(saved.pack.cells[empty].instanceId,'ancient:'+dawnThread);
+  assert.deepEqual(snapshot(saved).ancientRewards,[dawnThread]);
   assert.equal(saved.coins,0);
 });
 
@@ -265,4 +272,13 @@ test('опыт обычного удара и атлетики открывае�
   hitBoar();
   assert.equal(g.professions.combat.xp,40);
   assert.equal(claim(g,yesterdayLight),true);
+  g.professions.combat.xp=59;
+  assert.equal(claim(g,dawnThread),false);
+  for(let i=0;i<34;i++)tick(g,STEP,{right:true});
+  assert.ok(g.professions.athletics.xp>=40);
+  assert.equal(g.professions.combat.xp,59);
+  assert.equal(claim(g,dawnThread),false);
+  hitBoar();
+  assert.equal(g.professions.combat.xp,60);
+  assert.equal(claim(g,dawnThread),true);
 });

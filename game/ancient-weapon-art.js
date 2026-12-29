@@ -1,4 +1,4 @@
-import { yesterdayLight } from './ancient-items.js';
+import { dawnThread, yesterdayLight } from './ancient-items.js';
 
 export function drawAncientIcon(b,item,x,y) {
   drawAncientWeapon(b,item,x-3,y+3,-Math.PI/4,.54);
@@ -29,5 +29,13 @@ export function drawAncientWeapon(b,item,x,y,angle,scale=1) {
     line(point(4,-1),point(21,-1),'fffee1',1);
     line(point(1,-4),point(1,4),'de9ef2',2);
     star(point(22),Math.max(1,Math.round(2*scale)),'fff4b7');
+  } else if(item===dawnThread) {
+    line(point(-5),point(21),dark,4);
+    line(point(2),point(20),'f39b69',2);
+    line(point(4,-2),point(18,-2),'ffdb86',1);
+    line(point(2),point(4,-2),'fff5ba',1);
+    line(point(18,-2),point(21),'fff5ba',1);
+    b.p(...point(8,-2),'fff4b7');
+    b.p(...point(16,-2),'fff4b7');
   }
 }
