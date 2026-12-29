@@ -109,7 +109,7 @@ function indexPanel(b,g,app,button,x,y,{entries,current,page,pages}) {
     if(known) packItem(b,x+27,top+14,recipe.output.item);
     else text(b,'?',x+27,top+10,tan,0.5);
     const fresh=known && g.newRecipes?.has(recipe.id);
-    text(b,known?itemName(recipe.output.item):'Неизвестный рецепт',x+41,top+5,info===current?gold:cream);
+    text(b,known?fit(recipe.title ?? itemName(recipe.output.item),124):'Неизвестный рецепт',x+41,top+5,info===current?gold:cream);
     text(b,known?recipe.station || 'Вручную':'Подсказка >',x+41,top+16,tan);
     if(fresh) text(b,'Нов',x+165,top+16,gold,1);
     if(ready) {

@@ -1,3 +1,4 @@
+import { series } from './series.js';
 import { locateRecipe, markRecipesRead, navigateBook, recipePageEntries, resetBook } from './recipe-book.js';
 export { markRecipesRead, recipePageEntries } from './recipe-book.js';
 import { isStationKit } from './workshop.js';
@@ -18,6 +19,13 @@ import { activateTool, packSection, itemName, bindQuick, quickItem, resetSelecti
 export function selectSlot(g, app, index) {
   const id = quickItem(g, index);
   if (!id) return false;
+  const starter=['sword','pickaxe','axe'].includes(id);
+  if ((series[id]?.tool!=null || (starter && series[g.gear?.mainHand])) && g.gear.mainHand!==id) {
+    g.gear=changeGear(g.gear,'mainHand',id);
+    syncBow(g);
+    syncRingBonuses(g);
+  }
+  delete g.h.offHandTool;
   g.quickSlot = index;
   g.h.tool = toolFor(id);
   if (id === 'stone' || id === 'dirt') app.blockMaterial = id;
@@ -29,7 +37,7 @@ function editGear(g, app, id, secondary) {
   const old = g.gear[slot];
   const hand = slot === 'mainHand' || slot === 'offHand';
   if (secondary) {
-    if (hand && old) {
+    if (hand && old && toolFor(old)!==null) {
       activateTool(g, old);
       app.packSelection = null;
       app.packHint = 'В руке · ' + itemName(old);
@@ -54,7 +62,7 @@ function editGear(g, app, id, secondary) {
   if(bow)g.equippedBowId=identifyBow(g,bow);
   syncBow(g);
   syncRingBonuses(g);
-  if (hand && item) activateTool(g, item);
+  if (hand && item && toolFor(item)!==null) activateTool(g, item);
   else if (hand && g.h.tool === toolFor(old)) resetSelection(g);
   app.packSelection = null;
   app.packHint = item ? itemName(item) + ' · ' + gearItems[item].effect : 'Снято · ' + itemName(old);

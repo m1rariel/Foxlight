@@ -1,3 +1,4 @@
+import { series } from './series.js';
 import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
@@ -141,6 +142,7 @@ function rarityMark(b, stack, x, y, vertical = false) {
 }
 
 function description(stack) {
+  if(series[stack.item])return stackName(stack)+' · '+series[stack.item].effect;
   if(stack.item==='bow')return 'Лук · прочность '+durability(stack)+'/100';
   const count = stack.count > 1 ? ` · ${stack.count} шт.` : '';
   return `${stackName(stack)}${count} · ${stackRarity(stack).name}`;
