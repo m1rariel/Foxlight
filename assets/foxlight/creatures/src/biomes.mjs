@@ -55,7 +55,20 @@ function glassSpider(b,s) {
 }
 function eye(b,s,abyss) {
   const y=floating(s)-7, rim=abyss?'4c264c':'36568d', iris=abyss?'cd6ff7':'74efec';
-  b.poly([[-17,y-4],[-11,y-12],[8,y-13],[18,y],[10,y+8],[-9,y+8]],rim);
+  if(abyss){
+    // A horned, hanging orb. The tendrils tighten during the beam warning.
+    for(const d of [-1,1]){
+      b.poly([[d*5,y-9],[d*15,y-21],[d*14,y-4]],rim);
+      b.line(d*10,y-11,d*14,y-18,iris,1);
+    }
+    for(const d of [-1,1]){
+      const u=-22+Math.round(4*s.wind), v=y-5+d*5;
+      const curl=Math.round(2*Math.sin(s.phase+d));
+      b.line(-9,y-3,u,v+curl,rim,3);
+      b.line(u,v+curl,u-4,v+curl-3,iris,1);
+    }
+    b.oval(0,y-3,16,11,rim);
+  }else b.poly([[-17,y-4],[-11,y-12],[8,y-13],[18,y],[10,y+8],[-9,y+8]],rim);
   b.oval(0,y-2,14,7,abyss?'9050b0':'a6e3ed');
   b.oval(4,y-2,7,7,iris);
   b.oval(5,y-2,Math.max(1,4-Math.round(3*s.wind)),6,'281d43');
