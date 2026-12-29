@@ -15,7 +15,7 @@ export function stockCount(g,item) {
 export function stockRoom(g,item,species) {
   species=woodSpecies({item,species});
   if (!materials.includes(item)) return 0;
-  return g.pack.cells.reduce((sum,c)=>sum+(!c ? (item==='bow'?1:MAX_STACK) : c.item===item && woodSpecies(c)===species && item!=='bow' ? MAX_STACK-c.count : 0),0);
+  return g.pack.cells.reduce((sum,c)=>sum+(!c ? (item==='bow'?1:MAX_STACK) : !c.instanceId && c.item===item && woodSpecies(c)===species && item!=='bow' ? MAX_STACK-c.count : 0),0);
 }
 
 export function insert(pack,item,n,species) {
@@ -25,7 +25,7 @@ export function insert(pack,item,n,species) {
   for (const empty of [false,true]) {
     for (let i=0;i<pack.cells.length && left;i++) {
       const c=pack.cells[i];
-      if (empty ? c!==null : c?.item!==item || woodSpecies(c)!==species || item==='bow') continue;
+      if (empty ? c!==null : c?.item!==item || c.instanceId || woodSpecies(c)!==species || item==='bow') continue;
       const count=Math.min(left,(item==='bow'?1:MAX_STACK)-(c?.count??0));
       if (count) pack.cells[i]={...c,item,...(species && {species}),count:(c?.count??0)+count};
       left-=count;

@@ -1,4 +1,5 @@
 import { series } from './series.js';
+import { isFang } from './fang.js';
 import { syncBow, bowTool, selectedBow, durability, wearBow } from './bow.js';
 import { spend, syncRingBonuses } from './vitals.js';
 import { gearItems } from './gear.js';
@@ -76,7 +77,11 @@ export function readableInventory(save) {
     if (cell===null) return true;
     const type=itemSection(cell?.item);
     if (!type || (section && type!==section) || !Number.isInteger(cell.count) || cell.count<1 || cell.count>MAX_STACK) return false;
-    if (type==='materials') return cell.instanceId===undefined;
+    if (type==='materials') {
+      if (cell.instanceId===undefined) return true;
+      if (cell.item==='fangBlade' ? !isFang(cell) :
+          !Number.isInteger(cell.rarity) || cell.rarity<0 || cell.rarity>6) return false;
+    }
     if (cell.count!==1 || typeof cell.instanceId!=='string' || !cell.instanceId || cell.instanceId.length>96 ||
         ids.has(cell.instanceId)) return false;
     ids.add(cell.instanceId);
@@ -189,7 +194,8 @@ export function activateTool(g, item) {
   if (series[g.gear?.mainHand] && item===g.gear.offHand) g.h.offHandTool=item;
   else delete g.h.offHandTool;
   g.quickSlot = g.pack.quick.findIndex((ref,i)=>quickItem(g,i)===item &&
-    (item!=='bow' || g.pack.cells[ref.slot].bowId===g.equippedBowId));
+    (item!=='bow' || g.pack.cells[ref.slot].bowId===g.equippedBowId) &&
+    (item!=='fangBlade' || g.pack.cells[ref.slot].instanceId===g.equippedFangId));
 }
 
 export function onDisplay(g,item) {
