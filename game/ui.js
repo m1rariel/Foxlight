@@ -14,7 +14,9 @@ import { drawHero, equipment } from './hero.js';
 import { time, promptFor, ready } from './world.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
 import { dashCost, heartHP, maxVitals, staminaLimit, manaLimit } from './vitals.js';
-import { PROFESSIONS, LEVEL_THRESHOLDS, MAX_LEVEL, levelFor } from './professions.js';
+import { practiceRate, PROFESSIONS, LEVEL_THRESHOLDS, MAX_LEVEL, levelFor } from './professions.js';
+import { drawFishingChoice, fishingHint, fishingRequirements } from './fishing-art.js';
+import { hasSelectedRod } from './fishing.js';
 import { characters } from './characters.js';
 import { names as biomeNames, landscapeAt } from './biomes.js';
 import { SIZES } from './generator.js';
@@ -316,6 +318,8 @@ function belt(b, g, app) {
   // Keep the bottom row playable when the camera reaches the world floor.
   const bottom = g.h.tool!==1 && g.h.y + app.viewTop > b.h - 62 ? -90 : b.h - H;
   quickBelt(b, g, app, bottom + 243);
+  if (app.mode==='play' && !g.expedition && !g.noclip && hasSelectedRod(g))
+    drawFishingChoice(b,g,bottom+178,(id,x,y,w,h)=>button(b,app,id,x,y,w,h));
   if (app.touch) {
     const dash = button(b, app, 'dash', edge + 458, bottom + 193, 42, 40);
     b.line(edge + 469, bottom + 208, edge + 483, bottom + 208, '8bdd83', 2);
@@ -342,10 +346,15 @@ function belt(b, g, app) {
   text(b, '?', edge + 489, bottom + 259, help, 0.5);
 }
 function practice(b, g, center, y) {
-  const rows = [['woodcutting', 'farming', 'combat'], ['athletics', 'mining', 'magic'], ['smithing', 'alchemy', 'cooking']];
+  const rows = [
+    ['woodcutting', 'farming', 'combat'],
+    ['athletics', 'mining', 'magic', 'fishing'],
+    ['smithing', 'alchemy', 'cooking'],
+  ];
   for (const [r, ids] of rows.entries()) {
     const row = y + r * 16;
-    const spacing = 96;
+    const spacing = ids.length === 4 ? 76 : 96;
+    const barWidth = ids.length === 4 ? 68 : 78;
     for (const [i, id] of ids.entries()) {
       const x = center + (i - (ids.length - 1) / 2) * spacing;
       const xp = g.professions[id].xp;
@@ -353,8 +362,8 @@ function practice(b, g, center, y) {
       const start = LEVEL_THRESHOLDS[level - 1];
       const progress = level === MAX_LEVEL ? 1 : (xp - start) / (LEVEL_THRESHOLDS[level] - start);
       text(b, PROFESSIONS[id].name + ' ' + level, x, row, cream, 0.5);
-      b.r(x - 39, row + 9, 78, 3, '694450');
-      b.r(x - 39, row + 9, round(78 * progress), 3, amber);
+      b.r(x - barWidth/2, row + 9, barWidth, 3, '694450');
+      b.r(x - barWidth/2, row + 9, round(barWidth * progress), 3, amber);
     }
   }
 }
@@ -368,6 +377,7 @@ function book(b, app, g) {
   panel(b, x0 + 99, y0 + 26, 314, 235 + extra);
   const title = app.mode === 'quest' ? 'Маяк на перевале' : 'Лисий огонь';
   text(b, title, center, y0 + 40, amber, 0.5, 2);
+  if (app.mode==='quest') text(b,'Рыбалка · '+fishingRequirements,center,y0+55,cream,.5);
   b.r(x0 + 116, y0 + 62, 281, 1, '93604d');
   if (app.mode === 'quest') {
     text(
@@ -381,7 +391,7 @@ function book(b, app, g) {
     if (!g.lit) text(b, 'Маяк расходует по 1 единице каждого ресурса', center, y0 + 84, tan, 0.5);
     else text(b, g.knowsSpark ? 'Заклинание Искра  ·  K в сторону курсора' : 'Нажми E у маяка, чтобы изучить заклинание', center, y0 + 84, amber, 0.5);
     const instr = {
-      crop: 'Посади семя у дома. Собери через 9 с',
+      crop: practiceRate(g.professions,'farming')>1 ? 'Посади семя у дома. Собери через 7,5 с' : 'Посади семя у дома. Собери через 9 с',
       stone: 'Разбей руду с голубыми кристаллами',
       wood: 'Сруби дерево у тропы',
       spark: 'Источник · Искристый слизень',
@@ -394,7 +404,12 @@ function book(b, app, g) {
     }
     text(b, g.knowsSpark ? 'Расход 1 ед. маны  ·  +1 каждые 5 с' : 'E   Действие рядом с целью', center, y0 + 194, '90e8d2', 0.5);
     practice(b, g, center, y0 + 207);
-    if(levelFor(g.professions.mining.xp)>=5)text(b,'Скорость добычи руды +25%',center,y0+254,amber,.5);
+    const bonuses=[];
+    if(levelFor(g.professions.mining.xp)>=5)bonuses.push('Руда +25%');
+    if(practiceRate(g.professions,'woodcutting')>1)bonuses.push('Рубка +25%');
+    if(practiceRate(g.professions,'farming')>1)bonuses.push('Рост +20%');
+    if(practiceRate(g.professions,'athletics')>1)bonuses.push('Бег +10%');
+    if(bonuses.length)text(b,bonuses.join(' · '),center,y0+254,amber,.5);
   } else {
     const lines = [
       ['A D  /  < >', 'Идти влево и вправо'],
@@ -440,12 +455,13 @@ function book(b, app, g) {
   const opts = app.mode === 'quest'
     ? [['resume', 'К игре'], ['help', 'Управление']]
     : [['resume', 'К игре'], ['quest', 'Задание'], ['new', 'Заново']];
-  let w = opts.length === 3 ? 91 : 134;
+  const w = opts.length === 3 ? 91 : 134;
+  const buttonsY = y0 + (app.mode === 'quest' ? 262 : 217);
   for (let i = 0; i < opts.length; i++) {
     const [id, label] = opts[i],
       x = round(center - ((w + 5) * opts.length) / 2 + i * (w + 5) + 2);
-    const co = button(b, app, id, x, y0 + 217 + extra, w, 28);
-    text(b, label, x + w / 2, y0 + 227 + extra, id === 'resume' ? 'a5f5bf' : co, 0.5);
+    const co = button(b, app, id, x, buttonsY, w, 28);
+    text(b, label, x + w / 2, buttonsY + 10, id === 'resume' ? 'a5f5bf' : co, 0.5);
   }
   if (app.mode !== 'quest') {
     const co = button(b, app, 'worlds', center - 46, y0 + 266, 92, 20);
@@ -692,6 +708,8 @@ export function hud(b, g, cam, app, signLabelY) {
   else if (g.win > 0) {
     caption(b, 'Маяк зажжён!  ·  Изучена Искра', center, 33, amber);
     if (g.toastTime > 0) caption(b, g.toast, center, 51, cream);
+  } else if (g.fishing && app.mode==='play') {
+    caption(b,fishingHint(b,g.fishing),center,42,amber);
   } else if (g.toastTime > 0) caption(b, g.toast, center, 42, amber);
   else {
     if (ready(g) && !g.lit && abs(h.x - BEACON) > 42)
@@ -699,7 +717,7 @@ export function hud(b, g, cam, app, signLabelY) {
     else if (g.lit && !g.knowsSpark && !target) caption(b, 'Вернись к маяку за заклинанием', center, 37);
     else if (!g.lit && g.clock > 1 && g.clock < 8) caption(b, 'Зажги маяк', center, 37);
   }
-  if (g.recipeNotice > 0 && g.newRecipes.size && app.mode === 'play')
+  if (g.recipeNotice > 0 && g.newRecipes.size && app.mode === 'play' && !g.fishing)
     caption(b, 'Новые рецепты · ' + g.newRecipes.size, center, 66, amber);
   belt(b, g, app);
   if (app.mode !== 'play') {

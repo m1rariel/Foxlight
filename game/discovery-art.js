@@ -1,10 +1,13 @@
 import { ancientItem } from './ancient-items.js';
 import { drawAncientIcon } from './ancient-weapon-art.js';
+import { drawFishingItem, rodPixels } from './fishing-art.js';
+import { fishingRod } from './fishing-items.js';
 import { seriesIcons, seriesPalettes } from './series-art.js';
 import { drawStarShard } from './rare-event-art.js';
 import { paintVillagers } from './village-art.js';
 import { packIcons } from './pack-icons.js';
 import { fixtureIcons } from './fixture-icons.js';
+import { drawRelic } from './relic-art.js';
 import { workshopColors, workshopIcons, workshopSites, metalColors } from './workshop-art.js';
 import { drawStation } from './station-art.js';
 
@@ -178,8 +181,8 @@ const cache = [
 ];
 
 export function recipeSilhouette(b, x, y, item) {
-  if (!Object.hasOwn(icons, item)) return;
-  const map = icons[item];
+  if (item!==fishingRod && !Object.hasOwn(icons,item)) return;
+  const map = item===fishingRod ? rodPixels : icons[item];
   for (const [row,line] of map.entries()) {
     for (let col=0; col<line.length; col++) {
       if (line[col] !== '.') b.r(x-map[0].length+col*2,y-map.length+row*2,2,2,'493b50');
@@ -190,7 +193,8 @@ export function recipeSilhouette(b, x, y, item) {
 export function craftIcon(b, x, y, item) {
   if (ancientItem(item)) return drawAncientIcon(b,item,x,y);
   if (item === 'starShard') return drawStarShard(b,Math.round(x),Math.round(y));
-  if (!Object.hasOwn(icons, item)) return;
+  if (drawFishingItem(b,x,y,item)) return;
+  if (!Object.hasOwn(icons, item)) return drawRelic(b,x,y,item);
   const map = icons[item];
   const palette = palettes[item] ?? colors;
   b.stamp(Math.floor(x - map[0].length / 2), Math.floor(y - map.length / 2), map, palette);

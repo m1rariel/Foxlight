@@ -6,6 +6,7 @@ import { paintAbandonedWorkshop } from './abandoned-workshop.js';
 import { paintScribe } from './scribe-ruins.js';
 import { paintVillageBackdrop } from './village-art.js';
 import { combatOptions } from './combat-options.js';
+import { drawFishingLine } from './fishing-art.js';
 import { drawDisguise, drawMimic } from './desert-mimic.js';
 import { drawHunter } from './frost-hunters.js';
 import { drawHeavy } from './frost-heavy.js';
@@ -212,6 +213,7 @@ export function renderer() {
     paintVillageBackdrop(b,g,cam);
     paintAbandonedWorkshop(b,g,cam);
     drawWater(b,g,cam,drawFluid);
+    drawFishingLine(b,g,cam);
     drawFlora(b,g,cam);
     drawMarsh(b,g,cam);
     paintDiscoveries(b, g, cam);

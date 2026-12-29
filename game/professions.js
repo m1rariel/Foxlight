@@ -28,13 +28,13 @@ export function batchLimit(profs, id) {
 
 export const PROFESSIONS = Object.freeze({
   mining: Object.freeze({ name: 'Горное дело', unlocks: Object.freeze([Object.freeze({level:5,oreRate:1.25})]) }),
-  woodcutting: Object.freeze({ name: 'Лесорубство', unlocks: Object.freeze([]) }),
-  farming: Object.freeze({ name: 'Земледелие', unlocks: Object.freeze([]) }),
+  woodcutting: Object.freeze({ name: 'Лесорубство', unlocks: Object.freeze([Object.freeze({level:5,rate:1.25})]) }),
+  farming: Object.freeze({ name: 'Земледелие', unlocks: Object.freeze([Object.freeze({level:5,rate:1.2})]) }),
   fishing: Object.freeze({ name: 'Рыбалка', unlocks: Object.freeze([]) }),
   smithing: Object.freeze({ name: 'Кузнечное дело', unlocks: batchCrafting }),
   alchemy: Object.freeze({ name: 'Алхимия', unlocks: batchCrafting }),
   cooking: Object.freeze({ name: 'Кулинария', unlocks: batchCrafting }),
-  athletics: Object.freeze({ name: 'Атлетика', unlocks: Object.freeze([]) }),
+  athletics: Object.freeze({ name: 'Атлетика', unlocks: Object.freeze([Object.freeze({level:5,rate:1.1})]) }),
   combat: Object.freeze({ name: 'Боевые навыки', unlocks: Object.freeze([Object.freeze({level:5,counterSeconds:1})]) }),
   magic: Object.freeze({ name: 'Магия', unlocks: Object.freeze([Object.freeze({level:5,every:3,mana:1})]) }),
 });
@@ -46,6 +46,7 @@ export const JUMP_XP = 2;
 export const MINING_XP = 5;
 export const WOODCUT_XP = 5;
 export const HARVEST_XP = 5;
+export const FISHING_XP = 5;
 export const SMITHING_XP = 5;
 export const ALCHEMY_XP = 5;
 export const COOKING_XP = 5;
@@ -56,6 +57,11 @@ const maxKeyLength = 64;
 
 const sane = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
 const fraction = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1;
+
+export function practiceRate(profs,id) {
+  const reward=PROFESSIONS[id].unlocks[0];
+  return reward?.rate && levelFor(profs?.[id]?.xp)>=reward.level ? reward.rate : 1;
+}
 
 export function miningRate(profs) {
   const reward=PROFESSIONS.mining.unlocks[0];
@@ -136,6 +142,10 @@ export function noteCooking(profs) {
 
 export function noteWoodcut(profs) {
   return addExperience(profs, 'woodcutting', WOODCUT_XP);
+}
+
+export function noteCatch(profs) {
+  return addExperience(profs, 'fishing', FISHING_XP);
 }
 
 export function noteHarvest(profs, cropKey) {
