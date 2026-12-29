@@ -1,10 +1,10 @@
 # Лисий огонь
 
-## [Скачать Foxlight для Windows 10 и 11 (x64) · ZIP, 152 МБ](https://github.com/m1rariel/Foxlight/releases/download/windows-2026-12-29/Foxlight-Windows-x64.zip)
+## [Скачать Foxlight для Windows 10 и 11 (x64) · ZIP, 152 МБ](https://github.com/m1rariel/Foxlight/releases/download/windows-fox2-2026-12-29/Foxlight-Windows-x64.zip)
 
 Распакуйте архив целиком и запустите **Foxlight.exe** из папки **Foxlight**. Устанавливать игру не нужно. Нажмите **F11**, чтобы переключить полноэкранный режим.
 
-[Тестовая сборка от 29 декабря 2026 года](https://github.com/m1rariel/Foxlight/releases/tag/windows-2026-12-29). Запуск на Windows пока не подтверждён.
+[Тестовая сборка от 29 декабря 2026 года](https://github.com/m1rariel/Foxlight/releases/tag/windows-fox2-2026-12-29). Запуск на Windows пока не подтверждён.
 
 **Тестовый полёт.** Во время игры нажмите **N** (Т в русской раскладке) или выберите **Админ → Noclip** в меню macOS. Летайте сквозь блоки клавишами WASD или стрелками. Отпустите клавиши, чтобы зависнуть. Повторное нажатие N возвращает обычную физику. Внутри породы игра использует для выхода и сохранения последнюю свободную точку. После загрузки полёт выключен.
 
