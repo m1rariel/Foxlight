@@ -9,7 +9,7 @@ import { canWire, openCircuit, clickCircuit } from './circuit.js';
 import { stationNames } from './workshop.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
-import { chestName, nearbyChests } from './chests.js';
+import { chestName, nearbyChests, personalChest } from './chests.js';
 import { workbenchInRange } from './craft.js';
 import { bucketAt, buckets } from './buckets.js';
 import { decorAt, furnishings, plumbingParts, signText, colors, textures } from './decor.js';
@@ -148,6 +148,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     clear();
     if (previous === 'pack' && mode !== 'pack') {
       app.packSelection = null;
+      app.remoteChest = false;
       if (app.chestCraft) {
         markRecipesRead(game, app);
         save();
@@ -588,6 +589,18 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (k==='Enter' && app.mode==='play' && game.h.choices[30]) {
       start();
       fresh.ultimate=true;
+      return true;
+    }
+    if (k === 'KeyR' && app.mode === 'play' && game.h.species === 'raccoon') {
+      start();
+      const chest = personalChest(game);
+      if (chest) {
+        ui('pack');
+        app.remoteChest = app.directStorage = app.chestOpen = true;
+        app.chestId = chest.id;
+      } else if (!game.chests.some(c => c.personal)) {
+        tell(game,'Открой сундук рядом и выбери Назначить R',3);
+      }
       return true;
     }
     if (k === 'KeyR') {

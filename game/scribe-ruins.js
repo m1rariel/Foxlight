@@ -1,5 +1,6 @@
 import { CELL } from './grid.js';
 import { addStock, canAddStock } from './inventory.js';
+import { hash } from './strata.js';
 import { blocked } from './terrain.js';
 
 // Leave the old cache free and stay within the Mimic's six-cell boundary.
@@ -61,6 +62,10 @@ export function scribePrompt(g) {
   return null;
 }
 
+// Stable identity of the first scribe desk, independent of portal-driven layout.
+const SCRIBE_DESK_ID = 1;
+const SCRIBE_SALT = 0x53435249;
+
 export function useScribe(g, entity) {
   const prompt = scribePrompt(g);
   if (!prompt || prompt.entity !== entity) return 'Недоступно';
@@ -70,12 +75,15 @@ export function useScribe(g, entity) {
     return 'Песок забился даже под третью плиту';
   }
   const tile = entity === 'tile';
+  const clasp = !tile && g.h.species === 'raccoon' && hash(g.mapSpec.seed,SCRIBE_SALT,SCRIBE_DESK_ID) % 4 === 0;
   const items = tile ? {lens:1} : {plank:2,nail:1};
-  // Both stacks must fit together before either is inserted.
+  if (clasp) items.silver = 1;
+  // Reserve enough space for the entire reward before changing the desk or inventory.
   if (!canAddStock(g,items)) return 'В рюкзаке нет места';
   for (const [item,count] of Object.entries(items)) addStock(g,item,count);
   if (tile) s.opened = true;
   else s.dismantled = true;
+  if (clasp) return 'А под ящиком — серебряная застёжка!';
   return tile ? 'Тайник · Линза ×1' : 'Доска ×2 · Гвозди ×1';
 }
 
