@@ -73,6 +73,7 @@ import { drawSpirit } from './combat-spells.js';
 import { mobBarOffset, showMobBar, impactCanvas, drawImpact, drawDamageEdges } from './combat-feedback.js';
 import { drawGuard, drawParry } from './defense.js';
 import { drawHero } from './hero.js';
+import { drawSparkLights } from './common-talents.js';
 import { effect, drawProjectile, drawStun } from './effects.js';
 import { paintGrove, paintObjects, paintRunes, beacon } from './props.js';
 import { awakeningAge, awakeningNight, drawAwakening } from './magic-art.js';
@@ -393,6 +394,7 @@ export function renderer() {
     drawSpores(b,g,cam);
     drawShots(b,g,cam,options.trails);
     drawBalls(b,g,cam);
+    drawSparkLights(b,g,cam);
     for (const spark of g.sparks) drawProjectile(b, spark, cam,options.trails);
     if(options.particles!=='off') for(let i=0;i<g.particles.length;i+=options.particles==='low'?3:1) {
       const p=g.particles[i];

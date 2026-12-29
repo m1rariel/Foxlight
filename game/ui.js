@@ -1,4 +1,5 @@
-import { level, points, xp } from './progression.js';
+import { talentMenu } from './talent-menu.js';
+import { level, points, xp } from './level.js';
 import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
 import { drawGrimoire } from './grimoire.js';
 import { paintVillageTrade } from './village-trade-art.js';
@@ -437,7 +438,7 @@ function book(b, app, g) {
     );
   }
   const opts = app.mode === 'quest'
-    ? [['resume', 'К игре'], ['help', 'Управление']]
+    ? [['resume', 'К игре'], ['talents', 'Таланты'], ['help', 'Управление']]
     : [['resume', 'К игре'], ['quest', 'Задание'], ['new', 'Заново']];
   let w = opts.length === 3 ? 91 : 134;
   for (let i = 0; i < opts.length; i++) {
@@ -653,6 +654,7 @@ function decorPanel(b,g,app) {
 
 export function hud(b, g, cam, app) {
   app.hits = [];
+  if (app.mode === 'talents') return talentMenu(b,app,g,panel,button);
   if (app.difficultyOpen && ['create','worlds'].includes(app.mode)) return drawDifficulty(b,app,button,panel);
   if (app.mode === 'grimoire') return drawGrimoire(b,g,app);
   if (app.mode==='blueprint') return paintBlueprint(b,g,app);
