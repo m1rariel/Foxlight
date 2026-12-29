@@ -142,6 +142,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (previous==='village-trade') delete app.villageTrade;
     clear();
     if (previous === 'pack' && mode !== 'pack') {
+      delete app.properties;
       app.packSelection = null;
       if (app.chestCraft) {
         markRecipesRead(game, app);
@@ -537,7 +538,8 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       return true;
     }
     if (app.mode === 'pack') {
-      if (app.chestCraft && app.stationMenu && k === 'Escape') ui('recipes:stations');
+      if (app.properties && k==='Escape') ui('property:cancel');
+      else if (app.chestCraft && app.stationMenu && k === 'Escape') ui('recipes:stations');
       else if (app.chestCraft && app.recipeTrail?.length && k === 'Escape') ui('recipes:back');
       else if (app.chestCraft && !app.directCraft && k === 'Escape') ui('chestCraft');
       else if (app.directStorage && k === 'Escape') ui('pack');

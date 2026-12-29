@@ -1,3 +1,4 @@
+import { editProperties } from './property-panel.js';
 import { locateRecipe, markRecipesRead, navigateBook, recipePageEntries, resetBook } from './recipe-book.js';
 export { markRecipesRead, recipePageEntries } from './recipe-book.js';
 import { isStationKit } from './workshop.js';
@@ -97,7 +98,8 @@ function editChest(g, app, id, secondary, modifiers) {
     if (recipe && ['workbench','chest'].includes(product)) return false;
     if (!product || (id.startsWith('place:') && !isStationKit(product))) return false;
     const { current:info, entries } = recipePageEntries(g, app);
-    if (!info?.known || !entries.includes(info) || info.recipe.output.item !== product) return false;
+    if (!info?.known || !entries.includes(info) || info.recipe.output.item !== product ||
+        (recipe && recipe.id !== info.recipe.id)) return false;
     const viewed = app.recipeBag || app.stationMenu ? [info] : entries;
     const bench = product === 'workbench';
     if (app.packSelection) {
@@ -105,7 +107,7 @@ function editChest(g, app, id, secondary, modifiers) {
       return false;
     }
     if (id.startsWith('make')) {
-      const made = info.ready && makeFixture(g,product,info.batches);
+      const made = info.ready && makeFixture(g,product,info.batches,info.recipe.id);
       if (made) locateRecipe(g,app,info.recipe.id);
       if (made && app.recipeFilter === 'ready') {
         for (const entry of viewed) if (entry.known) g.newRecipes?.delete(entry.recipe.id);
@@ -178,6 +180,7 @@ function editChest(g, app, id, secondary, modifiers) {
 }
 
 export function editPack(g, app, id, secondary, modifiers = {}) {
+  if (app.properties || id.startsWith('property:')) return editProperties(g,app,id,secondary);
   if (id === 'pack') {
     markRecipesRead(g, app);
     return false;
