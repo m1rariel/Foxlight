@@ -62,7 +62,7 @@ test('invalid IDs, duplicate events and fabricated totals cannot create XP', () 
   const invalid = [
     ['beacon',1], ['biome','valley'], ['biome','sandstone'], ['biome','unknown'],
     ['enemy','elite'], ['enemy','constructor'], ['room',125], ['room',138],
-    ['room','126'], ['room',126.5], ['mini','sandstone'], ['boss','crystal'],
+    ['room','126'], ['room',126.5], ['mini','sandstone'], ['boss','sandstone'],
     ['boss',['sky']], ['boss','__proto__'], ['mini','red-valley'],
     ['recipe','R022'], ['recipe',1], ['recipe','R1'], ['recipe','R999'], ['toString'],
   ];
@@ -107,12 +107,12 @@ test('level 10 example uses distinct real species and independent crafts', () =>
   assert.deepEqual(totals(g), [900,10,9]);
 });
 
-test('v8 seed 42 provides 2930 XP without crafts or ordinary enemies, capped at 2900', () => {
+test('v8 seed 42 provides 3080 XP without crafts or ordinary enemies, capped at 2900', () => {
   const g = createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:8});
   const rooms = g.gates.filter(p => p.room);
   const arenas = g.gates.filter(isArena);
   assert.equal(rooms.length, 12);
-  assert.equal(arenas.length, 7);
+  assert.equal(arenas.length, 8);
   assert.equal(g.miniSites.length, 8);
   award(g,'beacon');
   for (const {biome} of g.miniSites) {
@@ -126,9 +126,10 @@ test('v8 seed 42 provides 2930 XP without crafts or ordinary enemies, capped at 
   }
   assert.deepEqual(totals(g), [1880,19,18]);
   for (const p of arenas) assert.ok(unlocked(g,p));
-  for (const p of arenas.slice(0,-1)) assert.equal(award(g,'boss',p.biome), 150);
+  for (const p of arenas.slice(0,-2)) assert.equal(award(g,'boss',p.biome), 150);
   assert.deepEqual(totals(g), [2780,28,27]);
-  const last = arenas.at(-1).biome;
+  const last = arenas.at(-2).biome;
+  assert.equal(award({},'boss','crystal'), 150);
   const edge = restore(progressDelta(g));
   award(edge,'enemy','slime');
   for (const {id} of RECIPES.slice(0,10)) award(edge,'recipe',id);
@@ -141,6 +142,7 @@ test('v8 seed 42 provides 2930 XP without crafts or ordinary enemies, capped at 
   const capped = restore(save);
   assert.deepEqual(totals(capped), [2900,30,29]);
   assert.equal(award(capped,'boss',last), 0);
+  assert.equal(award(capped,'boss',arenas.at(-1).biome), 0);
   assert.equal(award(capped,'enemy','slime'), 0);
   assert.equal(award(capped,'recipe','R001'), 0);
   assert.deepEqual(progressDelta(capped), save);

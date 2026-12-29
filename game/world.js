@@ -70,7 +70,7 @@ import { restoreScribe, scribeDelta, scribePrompt, useScribe } from './scribe-ru
 import { isStationKit } from './workshop.js';
 import { updateAutumnPatch, workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
 import { foxSpeed, foxStrike, foxGuard, swapDecoy, tickFoxTalents } from './fox-talents.js';
-import { wispLimit, restoreFox, saveFox, leaveDecoy, tickDecoys, lureView, saveFromDefeat } from './fox-magic.js';
+import { wispLimit, restoreFox, saveFox, leaveDecoy, tickDecoys, lureView } from './fox-magic.js';
 import { tickPumps } from './plumbing.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
 import { activeTool, furnitureTarget, workRate } from './series-tools.js';

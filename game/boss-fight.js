@@ -182,7 +182,7 @@ function hitBoss(g,s,m,damage,kind='normal') {
       }
     }else if(!g.bossWins.has(id)){
       enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);
-      award(g,x27bossx27,id);
+      award(g,'boss',id);
       wolfVictory(g,{x:bossX,y:arenaFloor(id,bossX,m.phase)});
     }
     g.sounds.push('win');

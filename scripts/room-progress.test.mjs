@@ -110,7 +110,13 @@ test('only a real boss kill pays, once per biome, before leaving the arena',()=>
     g=reload(g);
     assert.equal(points(g),balance);
     interact(g,altar);
-    assert.ok(!g.expedition.boss);
+    assert.ok(g.expedition.boss?.enhanced,id);
+    Object.assign(g.expedition.boss,{hp:1,phase:2,intro:0});
+    Object.assign(g.expedition,{x:106,y:arenaFloor(id,106,2)});
+    g.h.face=1;
+    for(let i=0;i<60 && g.expedition.boss;i++)tick(g,STEP,{slash:true});
+    assert.ok(g.bossRematchWins.has(id),id);
+    assert.equal(xp(g),before+150,'rematch '+id);
     leave(g);
     assert.equal(xp(g),before+150,'loaded victory '+id);
   }
