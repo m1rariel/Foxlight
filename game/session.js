@@ -815,6 +815,12 @@ export function session({ storage, sound, fullscreen, touch = false }) {
             break;
           }
         }
+        if (game.openTailor) {
+          delete game.openTailor;
+          ui('pack');
+          app.properties={mode:'scarf'};
+          break;
+        }
         // A depleted shortcut can switch back to the sword. A held click
         // from the previous tool must not turn into a new attack.
         if (previous !== game.quickSlot) {
