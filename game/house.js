@@ -54,6 +54,13 @@ export function toggleDoor(g, target) {
   const door = nearbyDoor(g);
   if (door?.gate || target?.gate) return toggleGate(g, door, target);
   if (!door || door.x!==target.x || door.y!==target.y || door.open!==target.open) return false;
+  return setDoorOpen(g, door, !door.open);
+}
+
+export function setDoorOpen(g, target, wanted) {
+  const door = doorAt(g,target.x,target.y);
+  if (!door) return false;
+  if (door.open===wanted) return true;
   const {x,y,open} = door;
   if (open && g.h.x+6>x && g.h.x-6<x+CELL && g.h.y>y-CELL && g.h.y-32<y+CELL) return false;
   for (const [top,half] of [[y,'Bottom'],[y-CELL,'Top']]) {

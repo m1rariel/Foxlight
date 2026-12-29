@@ -4,6 +4,8 @@ import { drawFang } from './fang-art.js';
 import { drawYardSites } from './yard-discovery.js';
 import { paintAbandonedWorkshop } from './abandoned-workshop.js';
 import { paintScribe } from './scribe-ruins.js';
+import { paintWatered } from './irrigation.js';
+import { paintCircuitWorld } from './circuit.js';
 import { paintVillageBackdrop } from './village-art.js';
 import { combatOptions } from './combat-options.js';
 import { drawFishingLine } from './fishing-art.js';
@@ -221,6 +223,8 @@ export function renderer() {
     paintDiscoveries(b, g, cam);
     drawYardSites(b,g,cam);
     paintScribe(b,g,cam);
+    paintWatered(b,g,cam);
+    if (app.mode==='play') paintCircuitWorld(b,g,cam);
     drawVillageSellers(b,g,cam);
     for (const chest of g.chests) {
       const x = round(chest.x - cam), y = round(chest.y);

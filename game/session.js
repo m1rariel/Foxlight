@@ -4,6 +4,7 @@ import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
 import { openVillageTrade, villageTradeAction } from './village-trade.js';
 import { openBlueprint, clickBlueprint } from './blueprint.js';
+import { canWire, openCircuit, clickCircuit } from './circuit.js';
 import { stationNames } from './workshop.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
@@ -16,7 +17,7 @@ import { buildingMaterials } from './materials.js';
 import { houseParts } from './house.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
-import { promptFor, furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip } from './world.js';
+import { promptFor, furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip, tell } from './world.js';
 import { renderer } from './render.js';
 import { includes } from './ui.js';
 import { characters } from './characters.js';
@@ -460,7 +461,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     ShiftLeft:'guard', ShiftRight:'guard',
   };
   function closeEditor() {
-    delete app.blueprint;
+    delete app[app.mode];
     change('play');
     save();
   }
@@ -498,10 +499,24 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       if (k==='Escape' || k==='Minus') closeEditor();
       return true;
     }
+    if (app.mode==='circuit') {
+      if (k==='Escape' || k==='Equal') closeEditor();
+      return true;
+    }
     if (app.mode==='play' && k==='Minus' && !app.movingChest && !app.stashMenu) {
       if (game.respawn>0 || game.h.hp<=0) return true;
       app.blueprint=openBlueprint(game);
       change('blueprint');
+      return true;
+    }
+    if (app.mode==='play' && k==='Equal' && !app.movingChest && !app.stashMenu) {
+      if (game.respawn>0 || game.h.hp<=0) return true;
+      if (!canWire(game)) {
+        tell(game,'Установи насос, бак, сундук или дверь',3);
+        return true;
+      }
+      app.circuit=openCircuit(game);
+      change('circuit');
       return true;
     }
     if(app.mode==='grimoire') {
@@ -662,7 +677,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (d?.item==='pump') {
       if (furnishingInRange(game,d)) {
         if (reverse) d.reverse=!d.reverse;
-        else d.enabled=!d.enabled;
+        else if (game.circuit.nodes.some(n=>n.kind==='pump' && n.x===d.x && n.y===d.y)) {
+          tell(game,'Насос управляется сигналом',2);
+          return true;
+        } else d.enabled=!d.enabled;
         d.elapsed=0;
         game.used=true;
         save();
@@ -725,6 +743,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       const before=game.blueprint;
       if (clickBlueprint(game,app,x,y,secondary,hit?.id)) closeEditor();
       else if (before!==game.blueprint) save();
+      return;
+    }
+    if (app.mode==='circuit') {
+      if (x<0 || y<0 || x>=game.viewWidth || y>=game.viewHeight) return;
+      if (clickCircuit(game,app,x,y,secondary,hit?.id)) closeEditor();
       return;
     }
     if (app.movingChest) {
@@ -820,9 +843,9 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         }
       }
     }
+    game.viewWidth = width;
+    game.viewHeight = height;
     if (app.mode === 'play') {
-      game.viewWidth = width;
-      game.viewHeight = height;
       const arena=game.expedition?.boss,boss=game.miniBoss,trip=game.expedition,claimed=game.greenPortal?.claimed;
       const alreadyLearned = game.knowsSpark;
       carry += delta;

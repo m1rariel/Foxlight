@@ -24,6 +24,12 @@ export function restorePlumbing(entry, raw) {
   }
 }
 
+export function drawWater(tank) {
+  if (!validTank(tank) || tank.liquid !== 'water') return false;
+  if (--tank.amount === 0) tank.liquid = null;
+  return true;
+}
+
 export function transferBucket(g, tank) {
   if (!g?.decor?.includes(tank) || !validTank(tank)) return false;
   if (g.bucket === null || g.bucket === undefined) {

@@ -44,6 +44,8 @@ import { armorDamage } from './jungle-armor.js';
 import { tickShots } from './jungle-shots.js';
 import { villageTradeTargets } from './village-trade.js';
 import { restoreBlueprint, blueprintDelta } from './blueprint.js';
+import { transportFloor } from './transport.js';
+import { restoreCircuit, circuitDelta, circuitPrompt, useCircuit, tickCircuit, wiredDoor } from './circuit.js';
 import { applyCondition, copyConditions, movementRate, attackRate, incomingDamage, tickConditions } from './conditions.js';
 import { forestDamage } from './valley-forest.js';
 import { startEncounters, saveEncounters, tickEncounters, recordDefeat } from './encounters.js';
@@ -78,7 +80,7 @@ import { createGrid, restore as restoreGrid, serialize as serializeGrid, CELL } 
 import { nearbyDoor, toggleDoor } from './house.js';
 import { blockTarget, valleyMap, horizontal, vertical, settleHero, solid, editBlock, blocked, walkGround, ladderAtHero } from './terrain.js';
 import { W, H, abs, min, max, sign, limit, mod, random, round, sin, cos, TAU } from './art.js';
-import { SPAWN, BEACON, ground } from './valley.js';
+import { SPAWN, BEACON, beds, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
 import { rulesFor, ruleDelta, enemyHealth, enemyDamage } from './difficulty.js';
 import { bowTool, selectedBow } from './bow.js';
@@ -99,7 +101,7 @@ export const labels = ['Меч', 'Кирка', 'Топор', 'Семена', 'Я
 export const materials = BEACON_ITEMS.map((id) => ITEMS[id].name);
 const v1ResourceSlots = 4;
 const maxResourceCount = MAX_STACK * MAX_SLOTS;
-export const beds = [179, 201, 223];
+export { beds };
 export const ledges = [
   [-520, -443, 145],
   [-386, -325, 111],
@@ -241,6 +243,7 @@ export function createGame(save, species, spec, rules) {
     slimes: makeSlimes(),
     nodes: makeObjects().concat(extraTrees(generated || valleyMap, generated && requested)),
     crops: [-1, -1, -1],
+    watered: [false,false,false],
     cropKinds:['crop','crop','crop'],
     fruit: 2,
     bag: Array(v1ResourceSlots).fill(0),
@@ -336,6 +339,7 @@ export function createGame(save, species, spec, rules) {
       g.fruit = save.fruit;
       g.bag = save.bag.slice();
       g.crops = save.crops.slice();
+      g.watered=g.crops.map((age,i)=>age>=0 && save.watered?.[i]===true);
       g.cropKinds=g.crops.map((age,i)=>age>=0 && save.cropKinds?.[i]==='mint'?'mint':'crop');
       g.professions = restoreProfessions(save.professions);
       if (Number.isInteger(save.cropSeq) && save.cropSeq >= 0 && save.cropSeq <= 1e9) g.cropSeq = save.cropSeq;
@@ -409,6 +413,7 @@ export function createGame(save, species, spec, rules) {
   loadCaveLife(g,g.used ? save : null);
   restoreScribe(g,g.used ? save : null);
   restoreBlueprint(g,g.used ? save : null);
+  restoreCircuit(g,g.used ? save : null);
   resetSelection(g);
   g.fires = fires;
   loadMaterials(g,save?.placedWood);
@@ -487,6 +492,7 @@ export function snapshot(g) {
     ...ancientRewardsDelta(g),
     ...saveFox(g),
     ...blueprintDelta(g),
+    ...circuitDelta(g),
     ...scribeDelta(g),
     ...recipeDelta(g),
     ...(g.modelLadder && {modelLadder:true}),
@@ -523,6 +529,7 @@ export function snapshot(g) {
     ...(inventory && {inventory}),
     fruit: g.fruit,
     crops: g.crops.slice(),
+    ...(g.watered.some(Boolean) && {watered:g.watered.slice()}),
     ...(g.cropKinds.includes('mint') && {cropKinds:g.cropKinds.slice()}),
     professions: serializeProfessions(g.professions),
     cropSeq: g.cropSeq,
@@ -577,7 +584,10 @@ export function promptFor(g, tool = -1) {
     candidate('workshop',site.x,site.y,18,site,rock?1:3);
   }
   if (tool === -1) {
-    const door = nearbyDoor(g);
+    const control = circuitPrompt(g);
+    if (control) return control;
+    const nearby = nearbyDoor(g);
+    const door = wiredDoor(g,nearby) ? null : nearby;
     if (door && (h.face === sign(door.x+CELL/2-h.x) || abs(door.x+CELL/2-h.x) <= 14)) {
       const type = door.open ? 'closeDoor' : 'openDoor';
       return { type, x:door.x+CELL/2, y:door.y+CELL, entity:door, slot:3, label:door.gate ? names[type].replace('дверь','калитку') : names[type] };
@@ -981,8 +991,12 @@ function interact(g, h, a) {
   const { type, x, y, entity: n } = target;
   if (abs(h.x - x) > 46 || abs(y - h.y) > 39) return;
   switch (type) {
+    case 'circuit':
+      if (useCircuit(g,n)) sound(g,'click');
+      return;
     case 'openDoor':
     case 'closeDoor':
+      if (wiredDoor(g,n)) return;
       if (toggleDoor(g,n)) sound(g,'click');
       else tell(g,'Освободи проход');
       return;
@@ -1019,6 +1033,7 @@ function interact(g, h, a) {
     case 'plant':
       if(g.crops[n]>=0 || (target.mint && !removeStock(g,'mintSeeds',1)))break;
       g.cropKinds[n]=target.mint?'mint':'crop';
+      g.watered[n]=false;
       g.crops[n] = 0;
       g.cropKeys[n] = 'crop-' + n + '-' + ++g.cropSeq;
       chips(g, x, y, ['794142', 'd89841', 'ced843']);
@@ -1031,6 +1046,7 @@ function interact(g, h, a) {
         tell(g, 'В рюкзаке нет места');
         break;
       }
+      g.watered[n]=false;
       g.crops[n] = -1;
       g.cropKinds[n]='crop';
       if(!mint)addStock(g, 'apple', 1);
@@ -1361,6 +1377,7 @@ function tickPlayer(g, dt, input) {
   if(h.vy>=0)bottom=min(bottom,lakeFloor(g,h,nextY));
   if (g.drop <= 0 && h.vy >= 0 && old < 0) bottom = min(bottom,cloudFloor(g,h,nextY));
   if (g.drop<=0 && h.vy>=0) bottom=min(bottom,landOnBridge(g,nextY));
+  if (g.drop<=0 && h.vy>=0) bottom=min(bottom,transportFloor(g,h,nextY));
   h.y = nextY;
   if (h.vy < 0 && nextY <= bottom) {
     h.y = bottom;
@@ -1888,5 +1905,6 @@ export function tick(g, dt, input = {}) {
   // A long fall must not outrun the camera.
   g.camY = limit(g.camY + (depth - g.camY) * follow,
     limit(g.h.y - 214, g.map.top, g.map.bottom - H), min(g.map.bottom - H, g.h.y - 32));
+  tickCircuit(g,dt);
   tickEncounters(g,dt,night);
 }
