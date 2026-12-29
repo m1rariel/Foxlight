@@ -1,4 +1,5 @@
 import { isFang, bonuses, fangDescription } from './fang.js';
+import { pawOptions, transferPaw } from './paws.js';
 import { workbenchInRange } from './craft.js';
 import { nearbyChests } from './chests.js';
 import { withdraw, insert } from './stock.js';
@@ -28,10 +29,30 @@ function dewPlan(g) {
   return {pack,chest,slots};
 }
 
+function targets(g,slot) {
+  return g.pack.cells.flatMap((c,i)=>c && pawOptions(g,slot,i).length?[i]:[]);
+}
+
+function choose(g,p,slot) {
+  p.target=slot;
+  p.targetId=g.pack.cells[slot]?.instanceId;
+  p.take=pawOptions(g,p.slot,slot)[0];
+  p.replace=g.pack.cells[slot]?.properties?.[0]?.id;
+}
+
 function preview(g,p) {
   const blade=g.pack.cells[p.slot];
-  const next=dewBonus(blade,p.replace);
-  return {next,...dewPlan(g)};
+  if (p.mode==='dew') {
+    const next=dewBonus(blade,p.replace);
+    return {next,...dewPlan(g)};
+  }
+  if (blade.favorite) return {error:'Сними отметку избранного с донора'};
+  if (blade.instanceId===g.equippedFangId) return {error:'Сначала сними клинок с руки'};
+  const target=g.pack.cells[p.target];
+  if (!target || target.instanceId!==p.targetId ||
+      !pawOptions(g,p.slot,p.target).includes(p.take) || !target.properties.some(v=>v.id===p.replace))
+    return {error:'Нужен другой клинок с отличающимися бонусами'};
+  return {next:p.take};
 }
 
 export function editProperties(g,app,id,secondary) {
@@ -54,16 +75,26 @@ export function editProperties(g,app,id,secondary) {
   if (group!=='property') return false;
   if (action==='dew') {
     p.mode='dew';p.replace=blade.properties[0].id;
+  } else if (action==='paws' && g.h.species==='raccoon') {
+    p.mode='paws';choose(g,p,targets(g,slot)[0]);
+  } else if (action==='cycle' && p.mode==='paws') {
+    const list=targets(g,slot);
+    choose(g,p,list[(list.indexOf(p.target)+list.length+(value==='left'?-1:1))%list.length]);
+  } else if (action==='take' && p.mode==='paws' && pawOptions(g,slot,p.target).includes(value)) {
+    p.take=value;
   } else if (action==='replace') {
-    if (blade.properties.some(v=>v.id===value)) p.replace=value;
+    const target=p.mode==='paws'?g.pack.cells[p.target]:blade;
+    if (target?.properties.some(v=>v.id===value)) p.replace=value;
   } else if (action==='apply') {
     const plan=preview(g,p);
     if (!plan.next || plan.error) return false;
-    const properties=blade.properties.map(v=>v.id===p.replace?{...v,id:plan.next}:v);
-    plan.pack.cells[slot]={...blade,properties};
-    g.pack=plan.pack;
-    if (plan.chest) plan.chest.slots=plan.slots;
-    syncInventory(g);
+    if (p.mode==='dew') {
+      const properties=blade.properties.map(v=>v.id===p.replace?{...v,id:plan.next}:v);
+      plan.pack.cells[slot]={...blade,properties};
+      g.pack=plan.pack;
+      if (plan.chest) plan.chest.slots=plan.slots;
+      syncInventory(g);
+    } else if (!transferPaw(g,slot,p.target,p.take,p.replace)) return false;
     app.packHint='Клинок · '+bonuses[p.replace]+'  >  '+bonuses[plan.next];
     delete app.properties;
     return true;
@@ -72,7 +103,7 @@ export function editProperties(g,app,id,secondary) {
 }
 
 export function drawProperties(b,g,app,button,panel) {
-  const p=app.properties, blade=g.pack.cells[p.slot];
+  const p=app.properties, blade=g.pack.cells[p.slot], paws=p.mode==='paws';
   const x=Math.floor((b.w-462)/2),y=Math.floor((b.h-254)/2);
   const amber='ffcb62',mint='a4e6cc',cream='fff1c8';
   panel(b,x,y,462,254);
@@ -82,24 +113,38 @@ export function drawProperties(b,g,app,button,panel) {
     text(b,str,x+u+w/2,y+v+6,active?mint:ink,.5);
     if(active)b.r(x+u+4,y+v+18,w-8,1,mint);
   }
-  btn('dew','Звёздная роса',12,10,139,true);
+  btn('dew','Звёздная роса',12,10,139,!paws);
+  if(g.h.species==='raccoon')btn('paws','Очумелые лапки',156,10,140,paws);
   btn('cancel','Назад',369,10,80);
   if(!isFang(blade) || blade.instanceId!==p.instanceId)return;
-  const plan=preview(g,p);
+  const plan=preview(g,p),target=g.pack.cells[p.target];
   const line=(c,i)=>'Яч. '+(i+1)+' · '+fangDescription(c)[0]+(c.instanceId===g.equippedFangId?' · в руке':'');
-  label('Зубастый клинок',16,45,amber);
+  label(paws?'Разобрать клинок':'Зубастый клинок',16,45,amber);
   label(line(blade,p.slot),16,60);
+  const choices=pawOptions(g,p.slot,p.target);
   blade.properties.forEach(({id},i)=>{
-    btn('replace:'+id,bonuses[id],16,85+i*25,195,id===p.replace);
+    if(paws && !choices.includes(id))label(bonuses[id],26,91+i*25,'b49893');
+    else btn((paws?'take:':'replace:')+id,bonuses[id],16,85+i*25,195,id===(paws?p.take:p.replace));
   });
   b.r(x+228,y+40,1,124,'876352');
-  label('Смыть один бонус',244,45,amber);
-  label('У стола зачарования',244,67);
-  label('Цена · 1 ведро звёздной росы',244,88);
-  label('Пустое ведро вернётся',244,106);
-  label('в рюкзак',244,118);
+  if(paws) {
+    label('Получатель',244,45,amber);
+    if(target && choices.length){
+      if(targets(g,p.slot).length>1){
+        btn('cycle:left','<',386,36,28);btn('cycle:right','>',420,36,28);
+      }
+      label(line(target,p.target),244,60);
+      target.properties.forEach(({id},i)=>btn('replace:'+id,bonuses[id],244,85+i*25,201,id===p.replace));
+    }
+  } else {
+    label('Смыть один бонус',244,45,amber);
+    label('У стола зачарования',244,67);
+    label('Цена · 1 ведро звёздной росы',244,88);
+    label('Пустое ведро вернётся',244,106);
+    label('в рюкзак',244,118);
+  }
   b.r(x+15,y+170,430,1,'876352');
   if(plan.next)label(bonuses[p.replace]+'  >  '+bonuses[plan.next],16,181,mint);
-  label(plan.error || 'Редкость и особые свойства сохранятся',16,199,plan.error?'ffab91':cream);
-  if(plan.next && !plan.error)btn('apply','Смыть свойство',242,222,203);
+  label(plan.error || (paws?'Первый клинок исчезнет вместе с остальными бонусами':'Редкость и особые свойства сохранятся'),16,199,paws||plan.error?'ffab91':cream);
+  if(plan.next && !plan.error)btn('apply',paws?'Разобрать и перенести':'Смыть свойство',242,222,203);
 }

@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot } from '../game/world.js';
-import { nextFang } from '../game/fang.js';
+import { nextFang, isFang } from '../game/fang.js';
 import { addStock, stockCount } from '../game/inventory.js';
 import { editPack } from '../game/pack-controls.js';
 import { session } from '../game/session.js';
 import { dewBonus } from '../game/property-panel.js';
 import { CHEST_SIZE } from '../game/chests.js';
+import { pawOptions } from '../game/paws.js';
 
 function scene(species='raccoon'){
   const g=createGame(undefined,species);
@@ -38,6 +39,26 @@ function launch(g) {
   return {click,press,read:()=>createGame(JSON.parse(files.get(key)))};
 }
 
+test('raccoon opens paws, cycles only compatible recipients, cancels, then confirms once through session',()=>{
+  const g=scene(),from=slot(g,3);
+  const targets=g.pack.cells.map((_,i)=>i).filter(i=>pawOptions(g,from,i).length);
+  assert.ok(targets.length>=2);
+  const to=targets[1],c=g.pack.cells[to];
+  const source=pawOptions(g,from,to).at(-1), replace=c.properties.at(-1).id;
+  const {click,press,read}=launch(g);
+  function select(){
+    click('cell:'+from);click('property:open');click('property:paws');
+    click('property:cycle:right');click('property:take:'+source);click('property:replace:'+replace);
+  }
+  select();press('Escape');
+  assert.deepEqual(read().pack.cells,g.pack.cells);
+  select();click('property:apply',5);
+  const restored=read();
+  assert.equal(restored.pack.cells[from],null);
+  assert.deepEqual(restored.pack.cells[to],{...c,properties:c.properties.map(v=>v.id===replace?{...v,id:source}:v)});
+  assert.equal(restored.pack.cells.filter(isFang).length,6);
+});
+
 test('enchanting preview changes one stat exactly once, returns bucket, updates wearer and survives save',()=>{
   const g=scene('fox'),i=slot(g,6),c=g.pack.cells[i];
   const before=c.properties.at(-1).id, after=dewBonus(c,before);
@@ -62,7 +83,7 @@ test('wrong item, no station, insufficient dew, no room, distant chest or stale 
     assert.equal(app.properties,undefined);cmd('cell:'+i);
   }
   const i=slot(g,2);
-  cmd('cell:'+i);cmd('property:open');
+  cmd('cell:'+i);cmd('property:open');cmd('property:paws');
   assert.equal(app.properties.mode,'dew');
   function reject(){
     const before=save(g);

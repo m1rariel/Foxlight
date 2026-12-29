@@ -296,7 +296,7 @@ export function backpackWindow(b, g, app, button) {
     const ink=button(b,app,'property:open',x+350,beltY-25,111,22);
     text(b,'Свойства',x+405,beltY-18,ink,.5);
     text(b,'Клинок · '+fangDescription(selected)[0],x+18,beltY-22,cream);
-    text(b,'Обработка звёздной росой',x+18,beltY-12,mint);
+    text(b,g.h.species==='raccoon'?'Очумелые лапки или звёздная роса':'Обработка звёздной росой',x+18,beltY-12,mint);
     heldStack(b,g,app);
     return;
   }
