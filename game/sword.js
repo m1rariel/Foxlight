@@ -32,6 +32,16 @@ export function swing(g,heavy=false) {
     poise:(heavy?3:1)+(critical?1:0),strong:heavy || index===3};
 }
 
+export function startBite(g) {
+  const h=g.h;
+  if (h.fangTier!==5 || h.biteCooldown || h.guarding || h.action || h.dash || h.charge ||
+      h.hurt>=.16 || h.stun || h.grab || h.hp<=0) return false;
+  h.queue=0;
+  h.biteCooldown=12;
+  h.action={tool:0,face:h.face,t:0,index:1,fangMove:'bite',power:attackPower(h),poise:1};
+  return true;
+}
+
 // HP and armour use integral units. Preserve the remainder per target.
 export function swordDamage(m,power,h) {
   if(h?.fangBlade && m.hp<m.maxHp)power*=1.25;

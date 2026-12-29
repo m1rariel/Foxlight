@@ -1,3 +1,4 @@
+import { nextFang } from '../game/fang.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, tick, STEP } from '../game/world.js';
@@ -221,4 +222,24 @@ test('30b Enter starts one job and rechecks reservations after launch',()=>{
   assert.equal(stockCount(next,'stone'),3);
   assert.equal(stockCount(next,'wood'),3);
   assert.ok(next.courier.left<=8);
+});
+
+test('30b leaves the worn Fang in hand and delivers the spare instance',()=>{
+  const g=hero(30,'b');
+  bind(g);
+  const blade=Array.from({length:7},()=>nextFang(g)).find(c=>c.rarity===6);
+  const slot=g.pack.cells.indexOf(null);
+  g.pack.cells[slot]=blade;
+  const app={packFilter:'equipment'};
+  editPack(g,app,'cell:'+slot);
+  assert.ok(editPack(g,app,'wear:mainHand'));
+  assert.equal(g.equippedFangId,blade.instanceId);
+  const spare=nextFang(g);
+  g.pack.cells[g.pack.cells.indexOf(null)]=spare;
+  tick(g,STEP,{ultimate:true});
+  wait(g,2);
+  const loaded=reload(g);
+  assert.equal(loaded.equippedFangId,blade.instanceId);
+  assert.equal(loaded.h.fang.instanceId,blade.instanceId);
+  assert.equal(personalChest(loaded).slots[0].instanceId,spare.instanceId);
 });

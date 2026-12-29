@@ -55,11 +55,14 @@ function editGear(g, app, id, secondary) {
   }
   const next = changeGear(g.gear, slot, item);
   const bow=item==='bow'?g.pack.cells[held.slot]:null;
-  if (next === g.gear && !(bow && old==='bow' && bow.bowId!==g.equippedBowId)) {
+  const fangId=item==='fangBlade'?g.pack.cells[held.slot].instanceId:undefined;
+  const swapFang=old==='fangBlade' && item===old && g.equippedFangId!==fangId;
+  if (next === g.gear && !swapFang && !(bow && old==='bow' && bow.bowId!==g.equippedBowId)) {
     app.packHint = item ? (item === old ? 'Уже надето' : 'Не подходит для этого слота') : 'Слот пуст';
     return false;
   }
   g.gear = next;
+  if(item==='fangBlade') g.equippedFangId=fangId;
   if(bow)g.equippedBowId=identifyBow(g,bow);
   syncBow(g);
   syncRingBonuses(g);

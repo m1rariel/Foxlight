@@ -4,6 +4,7 @@ import { ultimate as foxFinal } from './fox-talents.js';
 import { ultimate as wolfFinal } from './wolf-talents.js';
 import { loadTalents, talentDelta } from './talents.js';
 import { activeWeapon } from './series.js';
+import { restoreFang, fangDelta, tickFang } from './fang.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hearingCells } from './desert-weather.js';
@@ -11,7 +12,7 @@ import { award, loadProgress, progressDelta } from './progression.js';
 import { combatNumber, heroNumber, advanceTexts } from './combat-numbers.js';
 import { mobBarOffset, mobImpact, parryImpact } from './combat-feedback.js';
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
-import { coinReward, mimicDrop, savedTreasure, enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
+import { coinReward, mimicDrop, savedTreasure, enemyCoins, hungerHeal, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { cloudFloor } from './flora.js';
 import { airCapacity, submerged, tickBreath } from './breath.js';
 import { lakeFloor, fluidAt, filled, contactFluid, flow, loadWater, wet } from './water.js';
@@ -28,7 +29,7 @@ import { noteForestWin } from './gates.js';
 import { restorePortal, portalDelta, nearbyPortal, portalPrompt, enterPortal, tickExpedition } from './portal.js';
 import { payForSpell, restoreSpells, spellDelta, useSpell, tickSpirit } from './combat-spells.js';
 import { updateGuard, defend, guardCost } from './defense.js';
-import { swing, swingDuration, swordTime, reachBonus, swordDamage, canCancelSwing, chargeWeapon } from './sword.js';
+import { swing, startBite, swingDuration, swordTime, reachBonus, swordDamage, canCancelSwing, chargeWeapon } from './sword.js';
 import { heavyDamage } from './frost-heavy.js';
 import { snailDamage, tickTrail } from './fungal-canopy.js';
 import { lostHound } from './desert-hound.js';
@@ -292,6 +293,7 @@ export function createGame(save, species, spec, rules) {
     ) {
       g.rules=rulesFor(save.rules);
       g.gear = restoreGear(save.gear);
+      restoreFang(g,save);
       if(Number.isSafeInteger(save.equippedBowId) && save.equippedBowId>0)g.equippedBowId=save.equippedBowId;
       if (Number.isInteger(save.workbenchKits) && sane(save.workbenchKits,0,maxResourceCount))
         g.workbenchKits = save.workbenchKits;
@@ -466,6 +468,7 @@ export function snapshot(g) {
     ...(h.hp>0 && h.airSeconds<airCapacity && {airSeconds:h.airSeconds}),
     ...(g.water && {water:Array.from(g.water.cells.values(), p=>[...p])}),
     combatSeed: g.combatSeed,
+    ...fangDelta(g),
     x: h.hp > 0 ? (g.noclip?.x ?? h.x) : (spawn?.x ?? SPAWN),
     y: h.hp > 0 ? (g.noclip?.y ?? h.y) : (spawn?.y ?? ground(SPAWN)),
     grid: serializeGrid(g.grid),
@@ -706,11 +709,11 @@ function canFinish(g,m) {
   return m!==g.miniBoss && !m.elite && m.hp>0 && m.hp*5<=m.maxHp;
 }
 
-function inSwordReach(g,h,m,down,bonus=reachBonus(activeWeapon(h))) {
+function inSwordReach(g,h,m,down,bite=false,bonus=reachBonus(activeWeapon(h))) {
   const d=(m.x-h.x)*h.face, y=m.y-hop(m);
   const extra=eliteSize(m)-1;
   const close=down ? abs(d)<=20+13*extra && y>h.y && y-h.y<=59+bonus :
-    d>=-13-13*extra && d<=(59+bonus)+13*extra && abs(y-10-(h.y-17))<=31+23*extra;
+    d>=(bite?0:-13-13*extra) && d<=(bite?118:59+bonus)+13*extra && abs(y-10-(h.y-17))<=31+23*extra;
   return close && !(m.respawn>0 || m.ai?.buried || mobProtected(g,h.x) || mobProtected(g,m.x)) &&
     mobLineOfSight(g,h.x,h.y-16,m.x,y-10);
 }
@@ -731,8 +734,22 @@ function specialSword(g) {
 }
 
 function hurtMobs(g, h, swingHit) {
+  const move=swingHit.fangMove;
+  if (move==='pull') {
+    if (h.fangTier!==6) return;
+    const target=combatTargets(g).filter(m=>m!==g.miniBoss && !m.elite && m.hp>0 &&
+      (m.x-h.x)*h.face>16 && inSwordReach(g,h,m,false))
+      .sort((a,b)=>abs(a.x-h.x)-abs(b.x-h.x))[0];
+    if (target) {
+      target.x=horizontal(g,target,h.x+16*h.face,slimeWidth,slimeHeight);
+      target.knock=0;
+      target.hurt=.23;
+    }
+    return;
+  }
+  if (move==='bite' && h.fangTier!==5) return;
   for (const m of combatTargets(g)) {
-    if(!inSwordReach(g,h,m,swingHit.down,swingHit.reach) || (swingHit.finish && !canFinish(g,m)))continue;
+    if(!inSwordReach(g,h,m,swingHit.down,move==='bite',swingHit.reach) || (swingHit.finish && !canFinish(g,m)))continue;
     const y=m.y-hop(m);
     if (parrySword(m)) {
       parryImpact(g,m,-h.face);
@@ -750,6 +767,9 @@ function hurtMobs(g, h, swingHit) {
     damageMob(g,m,y,h.face,damage,hit);
     if(ambush)h.sneaking=false;
     if(m.hp<previousHP){
+      const healed=m.hp<=0 && hungerHeal(h);
+      if(healed)heroNumber(g,healed,'heal');
+      if (h.fangTier===6 && previousHP<m.maxHp && !h.pullCooldown) h.maw=2;
       wolfHit(g,m);
       noteCombat(g.professions);
       if(swingHit.counter || swingHit.finish)tell(g,swingHit.counter?'Контратака':'Добивание');
@@ -1108,6 +1128,11 @@ function begin(g, input) {
     h.action.seriesTool=activeTool(g);
     h.action.rate=workRate(h.action.seriesTool,target);
   }
+  if (active===0 && h.fangTier===6 && h.maw>0 && !input.down) {
+    h.action.fangMove='pull';
+    h.maw=0;
+    h.pullCooldown=8;
+  }
   if(input.slash && input.down && !h.grounded && h.vy>0 && !h.climbing)h.action.down=true;
   h.queue = 0;
 }
@@ -1207,6 +1232,10 @@ function tickPlayer(g, dt, input) {
   }
   if(input.dash && h.charge) { h.charge=0;h.chargeBlocked=true; }
   if(h.guarding) input={...input,charge:false,press:false,attack:false,slash:false,use:false,block:null};
+  if(input.bite && h.fangTier===5) {
+    if (h.biteCooldown) tell(g,'Оскал · ещё '+Math.ceil(h.biteCooldown)+' с');
+    else startBite(g);
+  }
   if(input.special)specialSword(g);
   if(chargeWeapon(g,input.charge,dt)){
     const aim=input.bowAim??{x:h.x+h.face*96,y:h.y-16};
@@ -1390,7 +1419,17 @@ function tickDrops(g, dt) {
       sound(g,'loot');
     }
     if (drop.spark && stockRoom(g, 'spark') && gain(g, 'spark', drop.x, drop.y)) delete drop.spark;
-    if(drop.treasure && stockRoom(g,drop.treasure) && gain(g,drop.treasure,drop.x,drop.y)) delete drop.treasure;
+    if(drop.fang) {
+      const slot=g.pack.cells.indexOf(null);
+      if(slot>=0) {
+        g.pack.cells[slot]=drop.fang;
+        number(g,drop.x,drop.y-37,'+1 '+itemName(drop.treasure));
+        sound(g,'loot');
+        fx(g,'loot',drop.x,drop.y+8);
+        delete drop.fang;
+        delete drop.treasure;
+      }
+    } else if(drop.treasure && stockRoom(g,drop.treasure) && gain(g,drop.treasure,drop.x,drop.y)) delete drop.treasure;
     return drop.coin !== false || drop.spark === true || !!drop.treasure;
   });
 }
@@ -1673,6 +1712,7 @@ export function tick(g, dt, input = {}) {
     tell(g,'Теневая походка');
   }
   if(g.stop<=0) tickRaccoon(g,dt);
+  if(g.stop<=0)tickFang(g.h,dt);
   if(g.stop<=0 && g.h.barrier>0) g.h.barrier=g.h.barrier<=dt+1e-9?0:g.h.barrier-dt;
   if(g.expedition) {
     const h=g.h;
