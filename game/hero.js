@@ -1,5 +1,7 @@
 import { surface, round, abs, floor, cos, sin, TAU, max, min, mod, limit, lerp } from './art.js';
 import { characterFor } from './characters.js';
+import { drawBow } from './arrow-art.js';
+import { submerged, tintUnderwater } from './breath.js';
 
 const fur = {
   '#': '241a34',
@@ -96,6 +98,30 @@ const swing = [
   [0.34, 12, -11, 0.38, 3, 3, 3],
   [0.455, 8, -14, -0.43, 0, 0, 0],
 ];
+const reverseSwing = [
+  [0, 8,-14,-.43,0,0,0],
+  [.09, 6,-6,.71,-3,5,2],
+  [.12, 10,-6,.86,-2,6,3],
+  [.18, 19,-18,-.52,5,1,5],
+  [.25, 14,-27,-1.16,4,-1,5],
+  [.455, 8,-14,-.43,0,0,0],
+];
+const fallingStrike = [
+  [0, 8,-14,-.43,0,0,0],
+  [.11,14,-12,.36,2,1,2],
+  [.18,6,0,1.49,3,3,4],
+  [.26,5,-1,1.56,3,2,4],
+  [.455,8,-14,-.43,0,0,0],
+];
+const overheadSwing = [
+  [0, 8,-14,-.43,0,0,0],
+  [.11,-5,-32,-2.18,-5,3,2],
+  [.15, 9,-33,-1.43,0,-1,4],
+  [.18, 20,-14,.12,6,6,7],
+  [.25, 18,-7,.7,6,7,7],
+  [.42, 15,-9,.43,3,6,5],
+  [.635, 8,-14,-.43,0,0,0],
+];
 const chop = [
   [0, 8, -14, -0.65, 0, 0, 0],
   [0.11, -9, -28, -2.1, -3, 1, 1],
@@ -109,7 +135,7 @@ function limb(b, x, y, u, v, thick, c, edge = dark) {
   b.line(x, y, u, v, edge, thick + 2);
   b.line(x, y, u, v, c, thick);
 }
-export function equipment(b, x, y, a, tool, k = 1) {
+export function equipment(b, x, y, a, tool, k = 1, fangBlade = false) {
   const tip = (d, side = 0) => [x + k * (cos(a) * d - sin(a) * side), y + k * (sin(a) * d + cos(a) * side)];
   const line = (i, j, s, col) => b.line(...tip(i), ...tip(j), col, max(1, round(s * k)));
   const edge = (i, j, h, col, s = 1) => b.line(...tip(i, h), ...tip(j, h), col, s);
@@ -122,7 +148,11 @@ export function equipment(b, x, y, a, tool, k = 1) {
     blade(dark, [20, -3], [31, 0], [20, 4]);
     blade('679cc0', [6, -2], [21, -2], [28, 0], [21, 2], [6, 2]);
     blade('efffff', [6, -2], [21, -2], [28, 0], [6, 0]);
-    edge(10, 21, 0, '75e8ed');
+    edge(10, 21, 0, fangBlade ? 'ffbd4a' : '75e8ed');
+    if(fangBlade)for(const d of [11,17,23]) {
+      blade(dark,[d-3,1],[d+2,1],[d-3,6]);
+      blade('fff0bf',[d-2,1],[d+1,1],[d-2,4]);
+    }
     for (let i of [5, 6]) {
       b.line(...tip(i, -5), ...tip(i, 5), dark, 3);
       b.line(...tip(i, -4), ...tip(i, 4), 'f8b937', 2);
@@ -253,14 +283,16 @@ function drawTail(b, id, u, v, tail, ax, ay) {
 }
 
 
-const sprite = surface(121, 85);
-export function drawHero(b, h, x, y, t) {
+// Leave room below the feet for the falling strike's 31 px blade.
+const sprite = surface(121, 109);
+export function drawHero(b, h, x, y, t, world, flashes=true) {
   const id = characterFor(h.species).id;
   const { height, width, coat, sleeve, scarf } = outfits[id];
   const q = sprite;
   q.data.fill(0);
-  const a = h.action,
-    ground = h.grounded,
+  const a = h.charge ? {tool:h.tool===6?6:0,t:.11,strong:true} : h.action,
+    swimming = world && submerged(world,h),
+    ground = h.grounded && !swimming,
     run = ground && abs(h.vx) > 8;
   const phase = round(h.stride * 10) / 10,
     step = run ? sin(phase * TAU) : 0;
@@ -269,7 +301,8 @@ export function drawHero(b, h, x, y, t) {
   let pose = [0, 9, -14 + bob, h.tool === 0 ? -0.44 : -0.87, run ? 2 : 0, bob, 0];
   const held = a ? a.tool : h.tool;
   if (a) {
-    if (held <= 2) pose = frame(held === 0 ? swing : chop, a.t);
+    if(held===6)pose=[0,15,-16,0,-2,1,1];
+    else if (held <= 2) pose = frame(held!==0 ? chop : a.down ? fallingStrike : a.strong ? overheadSwing : a.index===2 ? reverseSwing : swing, a.t);
     else
       pose = frame(
         [
@@ -291,6 +324,14 @@ export function drawHero(b, h, x, y, t) {
     hy = -19 - air * 5;
     ang += air * 0.32;
     lean = 1;
+  }
+  if (swimming && !a) {
+    const stroke=sin(phase*TAU);
+    lean=2;
+    squat=round(stroke);
+    hx=10+3*stroke;
+    hy=-15+3*cos(phase*TAU);
+    ang+=stroke*.2;
   }
   if (h.hurt > 0.15) {
     lean = -3;
@@ -325,6 +366,10 @@ export function drawHero(b, h, x, y, t) {
       dy = 0;
     if (run) dy = -max(0, round(s * cos(phase * TAU) * 6));
     if (!ground) dy = front ? -round(3 - 2 * air) : -round(5 + 3 * air);
+    if (swimming) {
+      dx=round(s*5*sin(phase*TAU))-3;
+      dy=-round(4+s*2*cos(phase*TAU));
+    }
     const fx = X + dx,
       fy = Y + dy;
     const kneeX = round((u + fx) * 0.5 + 1 + abs(dy) * 0.8 + squat * 0.33),
@@ -333,8 +378,8 @@ export function drawHero(b, h, x, y, t) {
     limb(q, kneeX, kneeY, fx, fy - 3, 3, '32546c');
     q.r(fx - 3, fy - 5, 6, 5, dark);
     q.r(fx - 2, fy - 4, 7, 4, dark);
-    q.r(fx - 2, fy - 4, 4, 3, front ? 'a95339' : '7c3640');
-    q.r(fx, fy - 3, 4, 2, front ? 'd88540' : 'a45338');
+    q.r(fx - 2, fy - 4, 4, 3, h.springBoots ? '296787' : front ? 'a95339' : '7c3640');
+    q.r(fx, fy - 3, 4, 2, h.springBoots ? '65d8d1' : front ? 'd88540' : 'a45338');
     q.r(fx - 2, fy - 5, 5, 1, 'f6a449');
   }
   foot(false);
@@ -356,7 +401,14 @@ export function drawHero(b, h, x, y, t) {
     q.line(u - 4, shoulder, elbowX, elbowY, sleeve[1], 2);
     limb(q, elbowX, elbowY, handX, handY, 4, '81363b');
     q.line(elbowX, elbowY - 1, handX, handY - 1, 'de7335', 2);
-    if (held < 3) equipment(q, handX, handY, ang, held);
+    if (held < 3) equipment(q, handX, handY, ang, held, 1, h.fangBlade);
+    if(h.goldGlove)q.oval(handX,handY,2,2,'ffcd53');
+    if (held === 6) drawBow(q, handX, handY, (h.charge || 0) / .7);
+    if (h.charge) {
+      q.r(X-10,Y-48,21,4,dark);
+      q.r(X-9,Y-47,round(19*h.charge/.7),2,h.charge>=.7?'fff59d':'ec962f');
+      if(h.charge>=.7) q.star(handX-5,handY-7,3,'fff5bd');
+    }
     q.oval(handX, handY, 3, 3, dark);
     q.oval(handX, handY, 2, 2, 'a15738');
     q.r(handX - 1, handY - 2, 3, 2, 'fbc468');
@@ -386,5 +438,6 @@ export function drawHero(b, h, x, y, t) {
   q.r(u - 9 - width, collar + 1, 4, 4, id === 'fox' ? 'b0263a' : scarf[2]);
   q.r(u - 8 - width, collar, 3, 2, 'ffe363');
   if (hx >= 0) arm();
-  b.blit(q, x - X, y - Y, h.face < 0, h.hurt > 0.21);
+  if (world) tintUnderwater(q,world,h,X,Y);
+  b.blit(q, x - X, y - Y, h.face < 0, flashes && h.hurt > 0.21);
 }

@@ -1,8 +1,10 @@
-import { workshopRecipes, workshopNames } from './workshop.js';
+import { workshopRecipes, workshopNames, workshopPlans } from './workshop.js';
 const sources = {
-  stone: ['R003'], iron: ['R004', 'R035'], wood: ['R030'],
+  stone: ['R003'], iron: ['R004', 'R035'], wood: ['R030'], plank:['R168','R169','R170'],
 };
 const hints = {
+  R120:'Изучи линзу у горящего маяка',
+  R168:'Найди материал · Доска', R169:'Найди материал · Доска', R170:'Найди материал · Доска',
   R003: 'Добудь камень',
   R004: 'Выплавь железный слиток',
   R010:'Исследуй алтарь в пещерах', R011:'Осмотри кузницу в глубинах',
@@ -10,10 +12,14 @@ const hints = {
   R129:'Собери урожай и найди фермера',
   R030: 'Сруби дерево',
   R035: 'Выплавь железный слиток',
+  R038:'Осмотри полотна красильщика',
+  R154:'Исправь указатель у старика',
   R150: 'Плотник у дома ждёт верстак',
   R153: 'Обыщи руины в пустыне',
+  R163: 'Изучи алтарь в пещерах',
   R157: 'Изучи огонь зажжённого маяка',
 };
+for (const id of workshopPlans) hints[id] = 'Чертёж · Домик в старой мастерской';
 for (const {id,inputs} of workshopRecipes) {
   if (hints[id]) continue;
   const item = inputs[0].item;
@@ -44,6 +50,7 @@ export function restoreRecipes(g, save) {
     for (const id of save.knownRecipes) if (typeof id === 'string') learnRecipe(g, id, false);
   if (Array.isArray(save?.newRecipes))
     for (const id of save.newRecipes) if (g.knownRecipes.has(id)) g.newRecipes.add(id);
+  if (g.knownRecipes.has('R010')) learnRecipe(g,'R163',false);
   // Pre-discovery worlds may have already moved every ingredient into storage.
   for (const cell of g.pack.cells) if (cell) discoverMaterial(g, cell.item, false);
   for (const chest of g.chests)

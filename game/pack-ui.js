@@ -2,9 +2,10 @@ import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
 import { MAX_SLOTS } from './backpack.js';
-import { inventoryView, itemName, itemSection } from './inventory.js';
+import { inventoryView, stackName, packSection } from './inventory.js';
 import { RARITIES, rarityFor } from './rarity.js';
 import { text } from './type.js';
+import { durability } from './bow.js';
 import { gearPanel } from './gear-ui.js';
 import { chestWindow, stashWindow } from './chest-ui.js';
 
@@ -127,18 +128,22 @@ function filterButtons(b, app, button, filter, x, y) {
 
 const stackRarity = stack => rarityFor(stack.rarity ?? 0) ?? RARITIES[0];
 
-function rarityMark(b, stack, x, y) {
+function rarityMark(b, stack, x, y, vertical = false) {
   const { color } = stackRarity(stack);
   if (color === 'rainbow') {
-    for (const [i, stripe] of rainbow.entries()) b.r(x + i, y, 1, 2, stripe);
+    for (const [i, stripe] of rainbow.entries()) {
+      if (vertical) b.r(x, y + i, 2, 1, stripe);
+      else b.r(x + i, y, 1, 2, stripe);
+    }
   } else {
-    b.r(x, y, 6, 2, rarityColors[color]);
+    b.r(x, y, vertical ? 2 : 6, vertical ? 6 : 2, rarityColors[color]);
   }
 }
 
 function description(stack) {
+  if(stack.item==='bow')return 'Лук · прочность '+durability(stack)+'/100';
   const count = stack.count > 1 ? ` · ${stack.count} шт.` : '';
-  return `${itemName(stack.item)}${count} · ${stackRarity(stack).name}`;
+  return `${stackName(stack)}${count} · ${stackRarity(stack).name}`;
 }
 
 function packGrid(b, pack, app, button, filter, x, y) {
@@ -146,7 +151,7 @@ function packGrid(b, pack, app, button, filter, x, y) {
   for (const [slot, source] of pack.cells.entries()) {
     const cx = x + (slot % columns) * columnPitch;
     const cy = y + floor(slot / columns) * rowPitch;
-    if (source && filter !== 'all' && itemSection(source.item) !== filter) {
+    if (source && filter !== 'all' && packSection(source.item) !== filter) {
       b.shade(cx, cy, cellWidth, cellHeight, '181222', 0.68);
       b.r(cx + 1, cy + cellHeight - 1, cellWidth - 2, 1, '4c3548');
       continue;
@@ -161,7 +166,9 @@ function packGrid(b, pack, app, button, filter, x, y) {
     if (stack.count > 1) text(b, stack.count, cx + 23, cy + 13, cream, 1);
     if (stack.favorite) favoriteMark(b, cx + 18, cy + 2);
     if (pack.quick.some(ref => ref?.slot === slot)) b.star(cx + 4, cy + 4, 2, mint);
-    rarityMark(b, stack, cx + 3, cy + 18);
+    // Three digits leave room for the full six-pixel stripe on the left.
+    if (stack.count >= 100) rarityMark(b, stack, cx + 2, cy + 14, true);
+    else rarityMark(b, stack, cx + 3, cy + 18);
   }
   return hovered;
 }
@@ -259,7 +266,20 @@ export function backpackWindow(b, g, app, button) {
   }
 
   const target = hoverStash || hoverQuick || hoverCell || hoverGear;
-  const message = app.packHint || (selected ? `Выбрано  ·  ${description(selected)}` : target);
+  const meal = selected?.item === 'soup', potion = selected?.item === 'healingPotion';
+  const charm = selected?.item === 'catCharm';
+  const repair=selected?.item==='bow' && durability(selected)<100;
+  if(repair){
+    const ink=button(b,app,'repairBow',x+365,beltY-25,96,22);
+    text(b,'Починить',x+413,beltY-18,ink,.5);
+  }
+  if (meal || potion || charm) {
+    const ink = button(b, app, 'consume', x + 365, beltY - 25, 96, 22);
+    text(b, charm ? 'Применить' : meal ? 'Съесть' : 'Выпить', x + 413, beltY - 18, ink, 0.5);
+  }
+  const effect = repair ? 'Лук '+durability(selected)+'/100 · Верстак · 1 доска и 1 волокно' : meal ? 'Суп · +10 к максимуму здоровья на 180 с' : potion ? 'Зелье · +20 здоровья'
+    : charm ? 'Кошачий оберег · +1 жизнь Коту, до 9' : '';
+  const message = app.packHint || effect || (selected ? `Выбрано  ·  ${description(selected)}` : target);
   if (message) text(b, message, x + 18, beltY - 22, cream);
   if (target && (selected || app.packHint)) text(b, target, x + 18, beltY - 12, mint);
   heldStack(b, g, app);

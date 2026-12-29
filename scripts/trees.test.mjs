@@ -31,6 +31,7 @@ test('Every valley tree, both forest palettes, every crown and legacy woodland y
       swing(play);
       assert.equal(play.bag[2],1,key);
       const next=reload(play);
+      assert.equal(next.pack.cells.find(c=>c?.item==='wood').species,n.style??'valley',key);
       assert.ok(next.nodes.find(t=>t.x===n.x).respawn>51,key);
       swing(next);
       assert.equal(next.bag[2],1,key);

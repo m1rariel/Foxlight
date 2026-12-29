@@ -1,0 +1,245 @@
+import { surface } from './art.js';
+import { packItem } from './item-art.js';
+import { supportsDisplay } from './display-type.js';
+import { text, width } from './type.js';
+
+// The dark walnut frame also outlines the light fabric, brass and enamel.
+const edge = '282133';
+const colors = {
+  '#':edge, d:'513140', w:'895042', h:'bd7448', l:'e9a765', e:'ffd798',
+  a:'9a603d', g:'e7aa48', G:'ffe9a0', t:'163645', b:'1e616b', c:'309594',
+  C:'69d2b2', I:'c9ffe3', u:'a5857a', p:'e2c09a', P:'fff2cb',
+  s:'435065', m:'738699', L:'c2ced0', r:'ad4652', R:'e98568',
+};
+const sprites = {
+  table: [
+    '................................',
+    '................................',
+    '..############################..',
+    '.#elllllllhhlleelllllllllhhhlh#.',
+    '#llhhhhhhhhhhhhhhhhhhhhhllhhlhh#',
+    '#hwwwwdhwwhhhhwwwdhwwwwwdwwwhww#',
+    '.#ddwwwwwwwwddggddwwwwwwwwddd##.',
+    '..#hGhwddddd#gCCg#ddddddwhGh#...',
+    '..#wgw######d#gg#d######dwgw#...',
+    '...#hlw#....d####d....#whlw#....',
+    '...#hwd#..............#dhww#....',
+    '...#hw##################dhw#....',
+    '...#lw#hwwwwwwwwwwwwwwh#dhw#....',
+    '...#hw##################dhw#....',
+    '..#lgwd#..............#dhgww#...',
+    '..######..............#######...',
+  ],
+  shelf: [
+    '..############..',
+    '.#elllllllllhh#.',
+    '#hwwwwwddwwwwww#',
+    '.#h#ddddd#dddwd#',
+    '.#l#RCdPg#bbcwd#',
+    '.#h#rcdph#CCbwd#',
+    '.#h#gcduh#bbtwd#',
+    '#llhhhhhhhhhhhw#',
+    '#wwwwwwwwwwwwwd#',
+    '.#h#dddddddddwd#',
+    '.#h#dppp##g#dwd#',
+    '.#l#dRRr#bCc#wd#',
+    '.#h#pppu#cbt#wd#',
+    '#llhhhhhhhllhhw#',
+    '#wwwwwwddwwwwwd#',
+    '.###........###.',
+  ],
+  sign: [
+    '..############..',
+    '.#elllllllllle#.',
+    '#gppppppppppppg#',
+    '#hpppppppppppph#',
+    '#hpppppppppppph#',
+    '#wppppppppppppw#',
+    '#hpppppppppppph#',
+    '#hpppppppppppph#',
+    '#gppppppppppppg#',
+    '.#hwwwwwwwwwwh#.',
+    '..############..',
+    '.....#dwwd#.....',
+    '......#lw#......',
+    '......#hw#......',
+    '......#hw#......',
+    '......#wd#......',
+  ],
+  rack: [
+    '................',
+    '...##......##...',
+    '..#gl#....#gl#..',
+    '..#hw#....#hw#..',
+    '.##############.',
+    '#elhhlhgglhhhhw#',
+    '#wGwwwwddwwwwGw#',
+    '.##############.',
+    '..#hw#....#hw#..',
+    '..#hw#....#hw#..',
+    '..#lw#g..g#lw#..',
+    '..#hw#g..g#hw#..',
+    '..#wd##..##wd#..',
+    '..#hw#....#hw#..',
+    '..#hw#....#hw#..',
+    '..#hw#....#hw#..',
+    '..#lw#....#lw#..',
+    '..#hw#....#hw#..',
+    '..#hw#g..g#hw#..',
+    '..#wd#g..g#wd#..',
+    '.##############.',
+    '.#hGhhwwwwhhGh#.',
+    '.#wwwwddwwwwww#.',
+    '..############..',
+    '..#hw#....#hw#..',
+    '..#lw#....#lw#..',
+    '..#hw#....#hw#..',
+    '.#hwwd#..#hwwd#.',
+    '.#gwdd####gwdd#.',
+    '#ellhhhhhhhhhhw#',
+    '#hwwwwwddwwwwwd#',
+    '################',
+  ],
+  mannequin: [
+    '......####......',
+    '.....#elhh#.....',
+    '....#lppulh#....',
+    '....#lppulw#....',
+    '....#lppuhw#....',
+    '.....#huhw#.....',
+    '......#ww#......',
+    '.....#gGGg#.....',
+    '...###wggw###...',
+    '..#elh#hh#hhw#..',
+    '.#lphhhllhhwww#.',
+    '.#Gupllhhhhuwg#.',
+    '.#gwppplllhuwa#.',
+    '..##lpppllhw##..',
+    '...#hpllllhw#...',
+    '....#hpllhw#....',
+    '....#hpllhw#....',
+    '....#hllhhw#....',
+    '....#wggggw#....',
+    '...#hlhhhhww#...',
+    '...#hllhhlww#...',
+    '...#whhhwwwd#...',
+    '....########....',
+    '......#gw#......',
+    '......#lw#......',
+    '......#hw#......',
+    '......#hw#......',
+    '.....#wggw#.....',
+    '....##hwwd##....',
+    '..##lhhwwwhh##..',
+    '.#hwwwwwddwwwd#.',
+    '.##############.',
+  ],
+  bed: [
+    '.##.............................',
+    '#Gl#............................',
+    '#gw#............................',
+    '#lh#..#####.....................',
+    '#hw###PPPPP##################...',
+    '#hw#PPPPPPpp#GlCCCCCCCCCCcccb#..',
+    '#hw#pppppppu#gccccccccccccccb###',
+    '#hw#uuuuuuub#gbccbcbCcbccbcbb#G#',
+    '#hw#pppppppb#gbcbbcgGcbbcbbbb#h#',
+    '#hw#uuuuuuut#gcbcbcgGcbbcbtbt#w#',
+    '#hw########t#gbbbbccCbbbbtttt#w#',
+    '#llhhhhhhhhw#abbtttbbtttttttt#h#',
+    '#wwwwwwdwwww##################w#',
+    '#hgwdwwwwwwwwwwwwwwwwwwwwwwdggw#',
+    '#hw##########################dw#',
+    '####........................####',
+  ],
+  teleporter: [
+    '......####......',
+    '....##gCCg##....',
+    '...#LgCIICgm#...',
+    '..#Lm#gCCg#ms#..',
+    '.#Lmss####ssms#.',
+    '.#ms#......#ms#.',
+    '.#gc#......#cg#.',
+    '.#Cb#......#bC#.',
+    '.#ms#......#ms#.',
+    '.#Ls#......#ms#.',
+    '.#mc#......#cs#.',
+    '.#gb#......#bg#.',
+    '#Lmm#......#mms#',
+    '#sgs########sgs#',
+    '#mLLmcCCCCcmLms#',
+    '################',
+  ],
+};
+const tiles = new Map(), displays = new Map();
+
+function tile(item) {
+  if (!tiles.has(item)) {
+    const rows = sprites[item];
+    const image = surface(rows[0].length, rows.length, b => b.stamp(0, 0, rows, colors));
+    image.freezeLayer();
+    tiles.set(item, image);
+  }
+  return tiles.get(item);
+}
+function displayedGear(item) {
+  if (!displays.has(item)) {
+    const image = surface(16, 32, b => packItem(b, 7, 15, item));
+    image.freezeLayer();
+    displays.set(item, image);
+  }
+  return displays.get(item);
+}
+
+export function drawDecor(b, g, cam) {
+  for (const entry of g.decor ?? []) {
+    if (!entry || !Object.hasOwn(sprites, entry.item) || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) continue;
+    const image = tile(entry.item), {w, h} = image;
+    const x = entry.x - cam, y = entry.y + 16 - h;
+    if (x + w <= 0 || x >= b.w || y + b.offsetY + h <= 0 || y + b.offsetY >= b.h) continue;
+    b.blit(image, x, y);
+    if (entry.item === 'teleporter') {
+      // Light catches the inlay only. The opening stays clear even with no destination.
+      const time = Number.isFinite(g.t) ? g.t : (g.clock ?? 0);
+      const glint = [1,2,3,3,2,1,0,0][Math.floor(time * 4) & 7];
+      b.p(x + 6 + glint, y + 14, colors.I);
+      b.p(x + 6 + glint, y + 2, colors.I);
+      b.p(x + 2, y + 7, glint < 2 ? colors.C : colors.c);
+      b.p(x + 13, y + 7, glint < 2 ? colors.c : colors.C);
+    }
+    if (entry.item === 'sign' && typeof entry.text === 'string' && entry.text) {
+      // The sign carries a compact inscription; the interaction UI shows its full text.
+      let inscription = '';
+      for (const char of entry.text.trim()) {
+        if (width(inscription + char) > 12) break;
+        inscription += char;
+      }
+      const label = surface(16, 16, glyphs => text(glyphs, inscription, 2, 2, edge, 0, 1, 0));
+      b.blit(label, x, y);
+    }
+    if (entry.display?.count > 0 && supportsDisplay(entry.item, entry.display.item))
+      b.blit(displayedGear(entry.display.item), x, y);
+  }
+}
+
+const finishes = {teal:['438b89','b8e1c6','24505d'], red:['ad5854','f1b28c','683d4d'], gold:['bb904b','f5d69a','74533f']};
+export function drawFinish(b, x, y, finish) {
+  if (!finish || !Object.hasOwn(finishes, finish.color) || !['brick','boards'].includes(finish.texture)) return;
+  const [base, highlight, dark] = finishes[finish.color];
+  b.shade(x, y, 16, 16, base, .48);
+  if (finish.texture === 'boards') {
+    for (const dx of [0,5,10,15]) {
+      b.shade(x + dx, y, 1, 16, dark, .45);
+      if (dx < 15) b.shade(x + dx + 1, y, 1, 16, highlight, .28);
+    }
+    b.shade(x + 3, y + 5, 1, 4, dark, .22);
+    b.shade(x + 8, y + 9, 1, 3, dark, .22);
+  } else {
+    for (let row = 0; row < 4; row++) {
+      b.shade(x, y + row * 4 + 3, 16, 1, dark, .5);
+      b.shade(x, y + row * 4, 16, 1, highlight, .24);
+      for (let dx = row % 2 ? 3 : 7; dx < 16; dx += 8)
+        b.shade(x + dx, y + row * 4, 1, 3, dark, .5);
+    }
+  }
+}

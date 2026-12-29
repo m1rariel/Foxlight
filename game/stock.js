@@ -1,7 +1,7 @@
 import { workshopNames } from './workshop.js';
 // Fixed cells are authoritative. A plan uses a private draft until every cost
 // and output fits, including space freed by the last unit of an ingredient.
-import { MAX_STACK } from './backpack.js';
+import { MAX_STACK, remainderStack, woodSpecies } from './backpack.js';
 
 export const materials = ['dirt','stone','wood','crop','spark','ore','rareOre','apple','workbench','chest',
   'plank','furnace','anvil','ironOre','iron','nail','fence','paving','campfire'];
@@ -12,20 +12,22 @@ export function stockCount(g,item) {
   return g.pack.cells.reduce((sum,c)=>sum+(c?.item===item ? c.count : 0),0);
 }
 
-export function stockRoom(g,item) {
+export function stockRoom(g,item,species) {
+  species=woodSpecies({item,species});
   if (!materials.includes(item)) return 0;
-  return g.pack.cells.reduce((sum,c)=>sum+(!c ? MAX_STACK : c.item===item ? MAX_STACK-c.count : 0),0);
+  return g.pack.cells.reduce((sum,c)=>sum+(!c ? (item==='bow'?1:MAX_STACK) : c.item===item && woodSpecies(c)===species && item!=='bow' ? MAX_STACK-c.count : 0),0);
 }
 
-export function insert(pack,item,n) {
+export function insert(pack,item,n,species) {
+  species=woodSpecies({item,species});
   if (!valid(item,n)) return 0;
   let left=n;
   for (const empty of [false,true]) {
     for (let i=0;i<pack.cells.length && left;i++) {
       const c=pack.cells[i];
-      if (empty ? c!==null : c?.item!==item) continue;
-      const count=Math.min(left,MAX_STACK-(c?.count??0));
-      if (count) pack.cells[i]={...c,item,count:(c?.count??0)+count};
+      if (empty ? c!==null : c?.item!==item || woodSpecies(c)!==species || item==='bow') continue;
+      const count=Math.min(left,(item==='bow'?1:MAX_STACK)-(c?.count??0));
+      if (count) pack.cells[i]={...c,item,...(species && {species}),count:(c?.count??0)+count};
       left-=count;
     }
   }
@@ -41,7 +43,7 @@ export function withdraw(pack,item,n,slot,selected) {
     if (cell?.item!==item) return;
     const count=Math.min(left,cell.count);
     left-=count;
-    if (count<cell.count) cells[i]={...cell,count:cell.count-count};
+    if (count<cell.count) cells[i]=remainderStack(cell,cell.count-count);
     else {
       cells[i]=null;
       pack.quick=pack.quick.map(r=>r?.slot===i ? null : r);

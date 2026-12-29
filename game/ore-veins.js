@@ -20,7 +20,22 @@ export function oreZone(biomeAt, ground, x, y) {
 // A separated, bent four-connected seam in each ten-cell sector. Cavities
 // split seams into runs; discard singletons and pairs rather than filling air.
 // Bounded caching keeps looking around large worlds independent of save size.
-export function oreVeins(seed, biomeAt, ground, rockAt) {
+export function oreVeins(seed, biomeAt, ground, rockAt, {generatorVersion=7,dryAt=()=>true}={}) {
+  function eligible(id,cx,cy) {
+    if (generatorVersion<9) return true;
+    if (id==='copperOre') {
+      // A slope column has a surface step at either immediate neighbour.
+      const x=cx*CELL;
+      return ground(x-CELL)!==ground(x) || ground(x+CELL)!==ground(x);
+    }
+    if (id==='titaniumOre') {
+      // The ore itself is a natural ledge: 16px support under a 12x32px
+      // hero, with two untouched air cells overhead, both free of sources.
+      return !rockAt(cx,cy-1) && !rockAt(cx,cy-2) &&
+        dryAt(cx,cy-1) && dryAt(cx,cy-2);
+    }
+    return true;
+  }
   const cache = new Map();
   return (x, y) => {
     const sx = Math.floor(x / 10), sy = Math.floor(y / 10), key = `${sx},${sy}`;
@@ -34,7 +49,8 @@ export function oreVeins(seed, biomeAt, ground, rockAt) {
         run.length = 0;
       };
       for (let i = 0; i < 13 && px < sx * 10 + 9 && py < sy * 10 + 9; i++) {
-        const id = oreZone(biomeAt, ground, px * CELL, py * CELL);
+        const zone = oreZone(biomeAt, ground, px * CELL, py * CELL);
+        const id = eligible(zone,px,py) ? zone : null;
         if (!id || id !== previous || !rockAt(px, py)) flush();
         if (id && rockAt(px, py)) run.push([px, py]);
         previous = id;

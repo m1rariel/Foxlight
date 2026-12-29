@@ -23,14 +23,19 @@ function interact(g,item) {
   wait(g,0.75);
 }
 
-test('All nine workshop sites can be targeted on each map size',()=>{
+test('All eleven workshop sites can be targeted on each map size',()=>{
   for(const size of ['small','medium','large']) for(const seed of [0,1,42,999999]) {
     const g=world(seed,size);
-    assert.equal(new Set(g.workshopSites.map(s=>s.item)).size,9);
+    assert.equal(new Set(g.workshopSites.map(s=>s.item)).size,11);
     for(const site of g.workshopSites) {
       stand(g,site);
       assert.equal(promptFor(g)?.entity,site);
-      const zone={crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
+      if(site.item==='mintSeeds'){
+        assert.ok([...g.water.cells.values()].some(([u,v,type='water'])=>type==='water' &&
+          Math.abs(u+8-site.x)===16 && Math.abs(v-site.y)<=16));
+        continue;
+      }
+      const zone={mushroom:'mushroom',crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
       assert.equal(g.map.biomeAt(site.x,site.y),zone[site.item]??'valley');
     }
   }
@@ -91,7 +96,15 @@ test('Craft and install seven kits by a workbench, reload and use only their own
     assert.deepEqual(g.stations,[{item,x:248,y:208}]);
     const app={chestOpen:true,chestCraft:true,selectedStation: stationNames[item]};
     const {entries}=recipePageEntries(g,app);
-    assert.equal(entries.length,1);
+    if (item === 'sawmill') {
+      assert.deepEqual(entries.map(e=>e.recipe.id), ['R134','R136','R137','R138','R139','R140']);
+      assert.ok(entries.slice(1).every(e=>!e.known));
+      assert.deepEqual(recipePageEntries(g,{...app,recipePage:1}).entries.map(e=>e.recipe.id),['R141','R144','R161','R162','R171']);
+    } else if (item==='enchanting') {
+      assert.deepEqual(entries.map(e=>e.recipe.id),['R160','R163']);
+    } else if(item==='jeweler'){
+      assert.deepEqual(entries.map(e=>e.recipe.id).sort(),['R037','R109','R111','R120','R123']);
+    } else assert.equal(entries.length,1);
     const {recipe}=entries[0];
     g.knownRecipes.add(recipe.id);
     for(const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));

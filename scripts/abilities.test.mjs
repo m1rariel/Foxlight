@@ -12,7 +12,7 @@ function run(g,n,input={}) {
 }
 function enemy(g,dx=0) {
   const x=g.h.x+dx;
-  const m={...g.slimes[0],x,home:x,y:g.h.y,phase:0,hp:3,respawn:0,freeze:0,hurt:0,knock:0,vy:0,grounded:true};
+  const m={...g.slimes[0],perception:null,x,home:x,y:g.h.y,phase:0,hp:3,respawn:0,freeze:0,hurt:0,knock:0,vy:0,grounded:true};
   g.slimes=[m];
   return m;
 }
@@ -42,12 +42,13 @@ test('Cat holds a wall and reaches a ledge higher than a normal jump',()=>{
     assert.equal(g.h.y,floor-80);
     assert.ok(!blocked(g,g.h.x,g.h.y));
     run(g,120,{left:true});
-    assert.equal(g.h.hp,5);
+    assert.equal(g.h.hp,100);
   }
 });
 
 test('Shadow hides for four seconds, does not refresh, and only the opening swing triples',()=>{
   const g=createGame(undefined,'cat');
+  g.h.x=320;
   const first=enemy(g,24);
   tick(g,STEP,{ability:true,slash:true});
   run(g,65);
@@ -56,21 +57,23 @@ test('Shadow hides for four seconds, does not refresh, and only the opening swin
   tick(g,STEP,{ability:true,slash:true});
   run(g,60);
   assert.equal(next.hp,2);
-  assert.ok(Math.abs(g.h.shadow + g.t - 4 - STEP) < 1e-8);
+  assert.equal(g.h.shadow,0);
+  assert.ok(Math.abs(g.h.shadowCooldown + g.t - 12 - STEP) < 1e-8);
   const timed=createGame(undefined,'cat');
   tick(timed,STEP,{ability:true});
   run(timed,479);
   timed.h.x=320; enemy(timed).phase=0.9;
-  assert.equal(timed.h.hp,5);
+  assert.equal(timed.h.hp,100);
   assert.ok(timed.h.shadow>0);
   tick(timed,STEP);
   assert.equal(timed.h.shadow,0);
-  assert.equal(timed.h.hp,4);
+  assert.equal(timed.h.hp,80);
 });
 
 test('Missed attacks consume the ambush, a refused spell does not',()=>{
   for (const miss of [true,false]) {
     const g=createGame(undefined,'cat');
+    g.h.x=320;
     tick(g,STEP,{ability:true});
     tick(g,STEP,miss?{slash:true}:{cast:{x:330,y:190}});
     run(g,60);
@@ -99,7 +102,7 @@ test('Nine lethal hits survive reloads, then normal respawn never refills the co
     assert.ok(g.respawn>0);
     assert.equal(snapshot(g).lives,0);
     run(g,152);
-    assert.equal(g.h.hp,5);
+    assert.equal(g.h.hp,100);
     assert.equal(g.lives,0);
   }
   const old=snapshot(createGame(undefined,'cat'));

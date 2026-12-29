@@ -1,0 +1,103 @@
+import { CELL } from './grid.js';
+
+// Keep the light compositor (including nativeLight) unchanged. Restore only
+// shadowed patches after each additive glow. World-aligned four-pixel patches
+// preserve pixel-art edges and remain identical when the camera is cropped.
+const PATCH = 4;
+const transparent = new Set(['window','openDoorTop','openDoorBottom','ladder','platform']);
+let pixels = new Uint32Array(0), spans = new Uint32Array(0);
+function reserve(size) {
+  if(pixels.length<size) pixels=new Uint32Array(size);
+  if(spans.length<size*2) spans=new Uint32Array(size*2);
+}
+
+function trace(sx,sy,tx,ty,opaque) {
+  const originX=Math.floor(sx/CELL),originY=Math.floor(sy/CELL);
+  let x=originX,y=originY;
+  const endX=Math.floor(tx/CELL),endY=Math.floor(ty/CELL);
+  const dx=tx-sx,dy=ty-sy,stepX=Math.sign(dx),stepY=Math.sign(dy);
+  const deltaX=dx?CELL/Math.abs(dx):Infinity,deltaY=dy?CELL/Math.abs(dy):Infinity;
+  let edgeX=dx?((x+(stepX>0?1:0))*CELL-sx)/dx:Infinity;
+  let edgeY=dy?((y+(stepY>0?1:0))*CELL-sy)/dy:Infinity;
+  while(x!==endX || y!==endY) {
+    if(Math.abs(edgeX-edgeY)<1e-12) {
+      if(opaque(x+stepX,y) && opaque(x,y+stepY)) return false;
+      x+=stepX;y+=stepY;edgeX+=deltaX;edgeY+=deltaY;
+    } else if(edgeX<edgeY) {x+=stepX;edgeX+=deltaX;}
+    else {y+=stepY;edgeY+=deltaY;}
+    // Light the first opaque face; it blocks every cell beyond that face.
+    if(x===endX && y===endY) return true;
+    if(opaque(x,y)) return false;
+  }
+  return true;
+}
+
+export function lightReaches(sx,sy,tx,ty,at) {
+  return trace(sx,sy,Math.floor(tx/PATCH)*PATCH+PATCH/2,Math.floor(ty/PATCH)*PATCH+PATCH/2,(x,y)=>{
+    const tile=at(x*CELL,y*CELL);
+    return tile && !transparent.has(tile);
+  });
+}
+
+function visibility(sx,sy,r,at) {
+  const west=Math.floor((sx-r-CELL)/CELL),north=Math.floor((sy-r-CELL)/CELL);
+  const width=Math.ceil((2*r+2*CELL)/CELL)+2;
+  const cells=new Uint8Array(width*width);
+  const opaque=(x,y)=>{
+    const i=(y-north)*width+x-west;
+    if(!cells[i]) {
+      const material=at(x*CELL,y*CELL);
+      cells[i]=material && !transparent.has(material) ? 2 : 1;
+    }
+    return cells[i]===2;
+  };
+  const left=Math.floor((sx-r-PATCH)/PATCH),top=Math.floor((sy-r-PATCH)/PATCH);
+  const stride=Math.ceil((2*r+2*PATCH)/PATCH)+2;
+  const mask=new Uint8Array(stride*stride);
+  return (x,y)=>{
+    const mx=Math.floor(x/PATCH),my=Math.floor(y/PATCH),i=(my-top)*stride+mx-left;
+    if(!mask[i]) mask[i]=trace(sx,sy,mx*PATCH+PATCH/2,my*PATCH+PATCH/2,opaque)?1:2;
+    return mask[i]===1;
+  };
+}
+
+export function caveLights(b,lights,at,cam=0) {
+  const sources=new Map();
+  for(const [sx,y,r] of lights) {
+    const x=sx+cam,key=`${x},${y}`;
+    const previous=sources.get(key);
+    if(!previous || r>previous.r) sources.set(key,{x,y,r});
+  }
+  for(const source of sources.values()) source.visible=visibility(source.x,source.y,source.r,at);
+  for(const light of lights) {
+    const [sx,y,r]=light,cx=Math.round(sx),cy=Math.round(y)+b.offsetY;
+    const left=Math.max(0,cx-r),right=Math.min(b.w,cx+r+1);
+    const top=Math.max(0,cy-r),bottom=Math.min(b.h,cy+r+1);
+    if(left>=right || top>=bottom) continue;
+    reserve(Math.ceil(right-left)*Math.ceil(bottom-top));
+    const visible=sources.get(`${sx+cam},${y}`).visible;
+    let count=0,spanCount=0;
+    const worldLeft=Math.floor((left+cam)/PATCH)*PATCH;
+    const worldTop=Math.floor((top-b.offsetY)/PATCH)*PATCH;
+    for(let wy=worldTop;wy<bottom-b.offsetY;wy+=PATCH) {
+      const py=Math.round(wy)+b.offsetY,firstY=Math.max(top,py),lastY=Math.min(bottom,py+PATCH);
+      for(let wx=worldLeft;wx<right+cam;wx+=PATCH) {
+        if(visible(wx,wy)) continue;
+        const px=Math.round(wx-cam),firstX=Math.max(left,px),lastX=Math.min(right,px+PATCH);
+        const length=lastX-firstX;
+        if(length<=0) continue;
+        for(let row=firstY;row<lastY;row++) {
+          const start=row*b.w+firstX;
+          spans[spanCount++]=start;spans[spanCount++]=length;
+          pixels.set(b.data.subarray(start,start+length),count);count+=length;
+        }
+      }
+    }
+    b.glow(...light);
+    let saved=0;
+    for(let i=0;i<spanCount;i+=2) {
+      const start=spans[i],length=spans[i+1];
+      b.data.set(pixels.subarray(saved,saved+length),start);saved+=length;
+    }
+  }
+}

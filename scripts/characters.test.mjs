@@ -10,7 +10,7 @@ function saveStore(saved) {
   const data = new Map();
   if (saved) data.set(saveKey, JSON.stringify(saved));
   return {
-    raw: () => data.get(saveKey),
+    raw: () => data.get('foxlight.world.v2') ?? data.get(saveKey),
     storage: {
       probe() {},
       getItem: key => data.get(key),
@@ -43,7 +43,12 @@ test('Each selected hero starts in the valley, renders a distinct sprite and loa
     play.keyDown('Enter');
     assert.equal(play.status().mode, 'play');
     assert.equal(play.status().species, id);
-    assert.equal(JSON.parse(store.raw()).species, id);
+    const saved = JSON.parse(store.raw());
+    assert.equal(saved.species, id);
+    assert.equal(saved.version, 2);
+    assert.equal(saved.mapSpec.generatorVersion, 9);
+    assert.equal(saved.mapSpec.size, 'small');
+    assert.equal(store.storage.getItem(saveKey), undefined);
 
     const loaded = launch(store);
     assert.equal(loaded.status().mode, 'play');
@@ -98,7 +103,7 @@ test('The resized picker allows preview and cancellation before replacing a save
   assert.equal(launch(store).status().species, 'wolf');
 });
 
-test('Rapid repeat clicks cannot attack on confirmation or immediately toggle the demo back', () => {
+test('Rapid repeat clicks cannot attack on confirmation and V cannot start a demo', () => {
   const { storage } = saveStore();
   const sounds = [];
   const play = session({ storage, sound: { enable() {}, play: id => sounds.push(id) } });
@@ -109,10 +114,10 @@ test('Rapid repeat clicks cannot attack on confirmation or immediately toggle th
   for (let i = 1; i <= 8; i++) play.frame(i * 35);
   assert.equal(sounds.includes('swing'), false);
 
-  click(play, 'demo', 438, 262);
-  play.pointerDown(0, 438, 262, false, false);
-  play.release(0);
-  assert.equal(play.status().demo, true);
+  assert.notEqual(play.point(438,262)?.id,'demo');
+  assert.equal(play.keyDown('KeyV'),undefined);
+  assert.equal(play.status().mode,'play');
+  assert.equal('demo' in play.status(),false);
 });
 
 test('An older valley save keeps its progress and continues as the fox', () => {
@@ -124,7 +129,7 @@ test('An older valley save keeps its progress and continues as the fox', () => {
     assert.equal(play.status().mode, 'play');
     assert.equal(play.status().species, 'fox');
     play.save();
-    assert.deepEqual(JSON.parse(store.raw()), { ...saved, species: 'fox', knownRecipes: ['R003','R007','R030','R005','R006','R029'] });
+    assert.deepEqual(JSON.parse(store.raw()), { ...saved, species: 'fox', knownRecipes: ['R003','R007','R034','R030','R005','R006','R029','R149'] });
   }
 });
 

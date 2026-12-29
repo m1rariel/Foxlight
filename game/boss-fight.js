@@ -1,0 +1,235 @@
+import { combatNumber, heroNumber } from './combat-numbers.js';
+import { enemyCoins, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
+import { noteCombat } from './professions.js';
+import { bossNames } from './gates.js';
+import { swing, swordDamage, chargeWeapon, canCancelSwing } from './sword.js';
+import { attackPower } from './abilities.js';
+import { bowTool, selectedBow, durability } from './bow.js';
+import { onDisplay, spendArrow } from './inventory.js';
+import { updateGuard, defend } from './defense.js';
+import { walkingRate, dashCost, dashProtected, dashTime, shielded, spend } from './vitals.js';
+import { rageRate, tickWolves, wolfHit, wolfHurt, wolfVictory } from './wolf-pack.js';
+import { attackRate, movementRate, incomingDamage } from './conditions.js';
+import { enemyHealth, enemyDamage } from './difficulty.js';
+
+export const altar=-96, bossX=130, bossMax=18;
+export const copies=[-24,62], plantX=26;
+export const isArena=p=>!!bossNames[p?.biome];
+const near=(s,x)=>Math.abs(s.x-x)<24 && !s.y;
+const timer=(v,dt)=>v>dt+1e-8?v-dt:0;
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+export function arenaPrompt(g,s) {
+  if(g.bossWins.has(s.portal.biome))return 'Победа · выход слева';
+  const m=s.boss;
+  if(!m)return near(s,altar)?'E · Начать бой':'Подойди к алтарю · E';
+  if(m.intro>0)return bossNames[s.portal.biome];
+  if(m.flash>0)return m.message;
+  if(s.portal.biome==='frost' && m.phase===2)return 'Лёд сохраняет инерцию · тормози заранее или прыгай';
+  if(s.portal.biome==='jungle' && m.plant)return 'Разруши цветок мечом, чтобы прервать лечение';
+  if(g.h.tool===bowTool)return 'J / Z · стрела   V · яд   G · заряд   Лук '+durability(selectedBow(g))+'/100';
+  return 'J / X · удар мечом   Space · прыжок';
+}
+
+export function restoreFight(s,raw,g) {
+  const maxHp=enemyHealth(g,bossMax);
+  if(!isArena(s.portal) || !Number.isInteger(raw?.hp) || raw.hp<1 || raw.hp>maxHp)return;
+  const number=(v,lo,hi)=>Number.isFinite(v)?clamp(v,lo,hi):lo;
+  s.boss={hp:raw.hp,maxHp,phase:raw.phase===2 || raw.hp<=maxHp/2?2:1,
+    intro:number(raw.intro,0,1.4),time:number(raw.time,0,10),target:number(raw.target,-224,224),
+    inv:number(raw.inv,0,1),hurt:0,flash:0,hit:raw.hit===true,mask:Number.isInteger(raw.mask)?raw.mask&3:0,
+    poison:number(raw.poison,0,1),
+    plant:raw.plant===true,heal:number(raw.heal,0,3),change:number(raw.change,0,1),
+    swordRemainder:number(raw.swordRemainder??0,-500,499)};
+}
+export function arenaFloor(id,x,phase){
+  if(id==='valley' && phase===2 && x>=27 && x<=61)return -34;
+  if(id==='depths'){
+    if(x>=78)return -56;
+    if(x>=-6 && x<=46)return -28;
+  }
+  return 0;
+}
+export const period=m=>m.phase===2?2.25:3;
+export const danger=m=>m.time>=period(m)-.6;
+export const warning=m=>m.time>=period(m)-1.5;
+export const lavaY=m=>m.phase===2?16-48*Math.min(1,m.change):16;
+export const frostPatch=m=>m?.phase===2?{left:180-220*clamp(m.change??0,0,1),right:180}:null;
+function move(s,input,dt,g){
+  const m=s.boss,id=s.portal.biome,phase=m?.phase??1;
+  const dir=Number(!!input.right)-Number(!!input.left),h=g.h;
+  if(dir && !h.dash && !h.action)h.face=dir;
+  const desired=dir*(h.guarding?70:140)*movementRate(h)*walkingRate(h,s.grounded);
+  let speed=h.dash?h.face*64/dashTime*Math.min(1,h.dash/dt):desired;
+  const ice=id==='frost'?frostPatch(m):null;
+  if(ice && s.grounded && s.x>=ice.left && s.x<=ice.right && !h.dash) {
+    const previous=Number.isFinite(s.iceVx)?s.iceVx:0;
+    const step=(dir?240:50)*dt;
+    speed=previous+clamp(desired-previous,-step,step);
+  }
+  if(id==='frost')s.iceVx=h.dash?0:speed;
+  if(s.grounded && input.jump) {s.vy=jumpVelocity(h,-290);s.grounded=false;g.sounds.push('jump');}
+  const x=clamp(s.x+speed*dt,-218,218);
+  const floor=arenaFloor(id,x,phase);
+  const prev=arenaFloor(id,s.x,phase);
+  if(s.y<=floor || prev===floor)s.x=x;
+  const ground=arenaFloor(id,s.x,phase);
+  s.vy+=dt*(id==='sky' && phase===2?435:780);
+  s.y=Math.min(ground,s.y+s.vy*dt);
+  s.grounded=s.y===ground;
+  if(s.grounded)s.vy=0;
+  h.vx=speed;
+  if(dir && s.grounded)h.stride+=dt*140/41;
+}
+function message(m,label) {
+  m.message=label;m.flash=.75;
+}
+function strike(g,s,m) {
+  const id=s.portal.biome;
+  const reach=x=>Math.abs(x-s.x)<=60 && (x-s.x)*g.h.action.face>=-12;
+  if(id==='mushroom' && m.phase===2){
+    for(const [i,x] of copies.entries())if(m.mask&(1<<i) && reach(x)){
+      m.mask&=~(1<<i);
+      message(m,'Иллюзия рассеялась');
+      return;
+    }
+  }
+  if(id==='jungle' && m.plant && reach(plantX)){
+    m.plant=false;message(m,'Лечение прервано');return;
+  }
+  if(!reach(bossX) || Math.abs(s.y-arenaFloor(id,bossX,m.phase))>70)return;
+  wolfHit(g);
+  noteCombat(g.professions);
+  const action=g.h.action;
+  if(action.strong)s.shakeUntil=g.t+.115;
+  if(action.critical)s.criticalHit={at:g.t,x:bossX,y:arenaFloor(id,bossX,m.phase)-24,dir:g.h.face};
+  hitBoss(g,s,m,swordDamage(m,action.power,g.h),action.critical?'critical':'normal');
+}
+function hitBoss(g,s,m,damage,kind='normal') {
+  const id=s.portal.biome;
+  if(!m.hp)return;
+  combatNumber(g,bossX,arenaFloor(id,bossX,m.phase)-44,damage,kind);
+  m.hp=Math.max(0,m.hp-damage);
+  m.hurt=.16;
+  g.sounds.push('hit');
+  if(!m.hp){
+    if(!g.bossWins.has(id)){enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);g.sounds.push('win');}
+    wolfVictory(g,{x:bossX,y:arenaFloor(id,bossX,m.phase)});
+    s.boss=null;g.h.action=null;g.h.charge=0;return;
+  }
+  if(m.hp<=(m.maxHp??bossMax)/2 && m.phase===1){
+    m.phase=2;m.time=0;m.change=0;m.hit=false;
+    if(id==='mushroom')m.mask=3;
+    if(id==='valley' && arenaFloor(id,s.x,2)<s.y)s.y=-34;
+    message(m,id==='frost'?'Пожиратель замораживает пол':'Вторая фаза');
+  }
+}
+function arrows(g,s,m,input,dt,charged){
+  if(m.poison>0){
+    m.poison=timer(m.poison,dt);
+    if(!m.poison)hitBoss(g,s,m,1,'periodic');
+    if(!s.boss)return;
+  }
+  const h=g.h;
+  const cast=input.cast;
+  const special=cast?.kind==='arrow'||cast?.kind==='poisonArrow';
+  if(charged || (special && !h.charge) || h.tool===bowTool && input.attack && input.press && !input.slash &&
+      !h.action && !h.dash && !h.guarding && !h.charge){
+    const aim=special && !charged?cast:input.bowAim;
+    const kind=special && !charged?cast.kind:'arrow';
+    const dx=aim?aim.x-Math.floor((g.viewWidth??512)/2)-s.x:h.face;
+    const dy=aim?aim.y-Math.floor((g.viewHeight??288)/2)-64-s.y+16:0;
+    if(Number.isFinite(dx) && Number.isFinite(dy)){
+      const error=spendArrow(g,kind,charged);
+      if(error)message(m,error);
+      else {
+        if(h.bowSeries===3)message(m,'Z Z V · Две стрелы и яд');
+        const len=Math.hypot(dx,dy);
+        (s.arrows??=[]).push({x:s.x,y:s.y-16,dx:len?dx/len:h.face,dy:len?dy/len:0,
+          remaining:charged?1.6:.8,kind,charged,power:attackPower(h)*(charged?2:1)});
+      }
+    }
+  }
+  if(!s.arrows)return;
+  const id=s.portal.biome;
+  s.arrows=s.arrows.filter(a=>{
+    if(!s.boss)return false;
+    a.x+=a.dx*300*dt;a.y+=a.dy*300*dt;a.remaining-=dt;
+    if(a.y>=arenaFloor(id,a.x,m.phase))return false;
+    if(Math.abs(a.x-bossX)<=16 && a.y>=arenaFloor(id,bossX,m.phase)-48){
+      noteCombat(g.professions);
+      wolfHit(g);hitBoss(g,s,m,a.power);
+      if(a.kind==='poisonArrow')m.poison=1;
+      return false;
+    }
+    return a.remaining>0 && Math.abs(a.x)<224;
+  });
+}
+function attacks(g,s,m,dt) {
+  const id=s.portal.biome;
+  m.time+=dt;
+  if(m.time>=period(m)){m.time=0;m.hit=false;}
+  if(!warning(m) && !g.h.shadow)m.target=s.x;
+  if(id==='jungle' && m.plant){
+    m.heal+=dt;
+    if(m.heal>=2 && m.hp<(m.maxHp??bossMax)){
+      combatNumber(g,bossX,arenaFloor(id,bossX,m.phase)-44,1,'heal');
+      m.hp++;m.heal=0;message(m,'Сердце чащи +1');
+    }
+  }
+  const lava=id==='depths' && s.y>lavaY(m);
+  const storm=id==='desert';
+  const area=Math.abs(m.target-s.x)<(storm?50:30) && (storm || s.y>arenaFloor(id,s.x,m.phase)-32);
+  if(!m.inv && (lava || !m.hit && danger(m) && area)){
+    if(!lava)m.hit=true;
+    const h=g.h;
+    if(h.inv || !lava && dashProtected(h))return;
+    if(h.charge){h.charge=0;h.chargeBlocked=true;}
+    const damage=incomingDamage(h,lava?5:enemyDamage(g,12));
+    const loss=shielded(h,lava?damage:defend(g,null,null,false,s.x-bossX,damage));
+    h.hp=Math.max(0,h.hp-loss);
+    if(loss>0){g.heroHitAt=g.t;heroNumber(g,loss,lava?'periodic':'hero');}
+    wolfHurt(g,loss);
+    m.inv= 0.5;
+    g.sounds.push('hurt');
+  }
+}
+export function tickArena(g,s,input,dt) {
+  const id=s.portal.biome;
+  const h=g.h;
+  h.comboLeft=timer(h.comboLeft,dt);
+  updateGuard(h,input,dt);
+  if(input.dash && !h.dash && (!h.action || canCancelSwing(h.action)) && spend(h,'stamina',dashCost)){
+    h.action=null;h.combo=0;h.charge=0;h.dash=dashTime;
+  }
+  move(s,input,dt,g);
+  h.dash=timer(h.dash,dt);
+  if(!s.boss && input.press && input.use && near(s,altar) && !g.bossWins.has(id)){
+    restoreFight(s,{hp:enemyHealth(g,bossMax),intro:1.4,plant:id==='jungle',target:s.x},g);
+    g.sounds.push('rattle');
+  }
+  const m=s.boss;
+  const target=m && !m.intro?{x:bossX,y:arenaFloor(id,bossX,m.phase),hp:m.hp,id:'arenaBoss'}:null;
+  tickWolves(g,dt,input.ability,()=>{
+    hitBoss(g,s,m,1);
+    target.hp=m.hp;
+  },{x:s.x,y:s.y,target});
+  if(!s.boss)return;
+  if(m.intro>0){m.intro=timer(m.intro,dt);return;}
+  m.inv=timer(m.inv,dt);m.flash=timer(m.flash,dt);m.hurt=timer(m.hurt,dt);
+  m.change=Math.min(1,m.change+dt*.6);
+  const charged=chargeWeapon(g,!h.guarding && input.charge,dt);
+  arrows(g,s,m,input,dt,charged);
+  if(!s.boss)return;
+  if(!charged && !h.action && !h.dash && !h.charge && !h.guarding && (input.attack && h.tool!==bowTool || input.slash) && !onDisplay(g,'sword')){
+    h.action=swing(g);
+  }
+  if(h.action){
+    const a=h.action;
+    if(!a.t)g.sounds.push('swing');
+    a.t+=dt*attackRate(h)*gloveRate(h)*rageRate(g);
+    if(a.t>=.18 && !a.hit){a.hit=true;strike(g,s,m);}
+    if(a.t>=.455+(a.strong?.18:0)){h.action=null;h.comboLeft=.8;}
+    if(!s.boss)return;
+  }
+  attacks(g,s,m,dt);
+}

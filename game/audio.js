@@ -1,10 +1,12 @@
+import { arenaTracks, arenaScore } from './boss-score.js';
 // The same small synthesizer scores both live play and the captured walkthrough.
 const rate = 44100,
   pi = Math.PI * 2;
 const clips = new Map();
 export function sample(name) {
   if (clips.has(name)) return clips.get(name);
-  const buffer = new Float32Array(Math.ceil((name === 'music' ? 24 : name === 'win' ? 2.4 : 1.04) * rate));
+  const arena=arenaTracks.includes(name);
+  const buffer = new Float32Array(Math.ceil((arena ? arenaScore(name) : name === 'music' ? 24 : name === 'win' ? 2.4 : 1.04) * rate));
   let seed = 4318;
   function play(start, len, hz, end, vol, mode = 'bell', attack = 0.003) {
     let phase = 0,
@@ -23,7 +25,8 @@ export function sample(name) {
       buffer[(i + base) % buffer.length] += v * envelope * vol;
     }
   }
-  if (name === 'music') {
+  if(arena)arenaScore(name,play);
+  else if (name === 'music') {
     const keys = [50, 45, 47, 43, 50, 45, 43, 45],
       hz = (n) => 440 * 2 ** ((n - 69) / 12);
     const top = [
@@ -45,6 +48,21 @@ export function sample(name) {
         play(t + j * 0.75 + 0.285, 1.45, f, f, 0.011, 'bell', 0.03);
       }
     }
+  } else if (name === 'rattle') {
+    for(const start of [0,.085,.21]) play(start,.13,630,115,.23,'noise');
+  } else if (name === 'parry') {
+    play(0,.28,1560,1490,.18);
+    play(.012,.18,3240,3070,.09);
+    play(0,.05,870,300,.15,'noise');
+  } else if (name === 'snap') {
+    play(0,.11,160,45,.3,'chip');play(.028,.14,970,160,.24,'noise');
+  } else if (name === 'spore') {
+    play(0,.75,110,660,.18,'noise',.12);
+    for (const start of [0,.31,.59]) play(start,.29,750,230,.17,'sine',.01);
+  } else if (name === 'howl') {
+    play(0, .52, 238, 454, .18, 'sine', .12);
+    play(.18, .84, 406, 281, .15, 'sine', .13);
+    play(.2, .73, 810, 560, .052, 'sine', .13);
   } else if (name === 'jump') play(0, 0.24, 310, 840, 0.113, 'chip');
   else if (name === 'swing') {
     play(0, 0.2, 600, 100, 0.32, 'noise', 0.04);

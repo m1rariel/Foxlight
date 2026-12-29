@@ -1,4 +1,4 @@
-import { MAX_STACK } from './backpack.js';
+import { MAX_STACK, copyStack } from './backpack.js';
 import { materials } from './inventory.js';
 import { CELL } from './grid.js';
 
@@ -11,6 +11,8 @@ const distance = (g, chest) => Math.hypot(g.h.x - chest.x, g.h.y - chest.y);
 
 export function validChestStack(stack) {
   return materials.includes(stack?.item) && Number.isInteger(stack.count) &&
+    (stack.item !== 'bow' || ((stack.durability === undefined || Number.isInteger(stack.durability) && stack.durability >= 0 && stack.durability <= 100) &&
+      (stack.bowId === undefined || Number.isSafeInteger(stack.bowId) && stack.bowId > 0))) &&
     stack.count > 0 && stack.count <= MAX_STACK;
 }
 
@@ -22,14 +24,14 @@ export function nearbyChests(g) {
 function restoreSlots(raw) {
   return Array.from({length:CHEST_SIZE}, (_,i) => {
     const stack = Array.isArray(raw) && raw[i];
-    return validChestStack(stack) ? {item:stack.item, count:stack.count, ...(stack.favorite === true ? {favorite:true} : {})} : null;
+    return validChestStack(stack) ? copyStack(stack) : null;
   });
 }
 
 export function chestDelta(g) {
   if (!g.chests.length) return {};
   return {chests:g.chests.map(({id,x,y,slots,name}) => ({
-    id, x, y, ...(name ? {name} : {}), slots:slots.map(s => s && {...s}),
+    id, x, y, ...(name ? {name} : {}), slots:slots.map(s => s && copyStack(s)),
   }))};
 }
 

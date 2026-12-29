@@ -36,9 +36,9 @@ test('Spending mana changes only that reserve and rejects a cost above the curre
   const g = createGame();
   g.h.mana = 1;
   assert.equal(spend(g.h, 'mana', 1), true);
-  assert.deepEqual(reserves(g), [5, 0, 5]);
+  assert.deepEqual(reserves(g), [100, 0, 5]);
   assert.equal(spend(g.h, 'mana', 1), false);
-  assert.deepEqual(reserves(g), [5, 0, 5]);
+  assert.deepEqual(reserves(g), [100, 0, 5]);
 });
 
 test('A dash moves through contact range, avoids damage and spends only stamina', () => {
@@ -49,7 +49,7 @@ test('A dash moves through contact range, avoids damage and spends only stamina'
   const initialX = g.h.x;
   advance(g, 0.15, { dash: true, right: true });
   assert.ok(g.h.x > initialX + 40);
-  assert.deepEqual(reserves(g), [5, 5, 4]);
+  assert.deepEqual(reserves(g), [100, 5, 4]);
   assert.equal(slime.hp, 3);
 });
 
@@ -61,20 +61,20 @@ test('A depleted dash produces feedback without movement, effects or charges', (
   tick(g, STEP, { dash: true });
   assert.match(g.toast, /выносливости/);
   assert.equal(g.h.x, initialX);
-  assert.deepEqual(reserves(g), [5, 3, 0]);
+  assert.deepEqual(reserves(g), [100, 3, 0]);
   assert.equal(g.particles.length, 0);
 });
 
 test('Apples replenish health, while rest at home or a fire replenishes all three reserves', () => {
   const g = createGame();
-  Object.assign(g.h, { hp: 2, mana: 0, stamina: 1, tool: 4 });
+  Object.assign(g.h, { hp: 40, mana: 0, stamina: 1, tool: 4 });
   advance(g, 0.55, { press: true, attack: true });
-  assert.deepEqual(reserves(g), [4, 0, 1]);
+  assert.deepEqual(reserves(g), [80, 0, 1]);
   for (const x of [109, fires[0]]) {
     place(g, x);
     Object.assign(g.h, { hp: 3, mana: 1, stamina: 2 });
     advance(g, 0.55, { press: true, use: true });
-    assert.deepEqual(reserves(g), [5, 5, 5]);
+    assert.deepEqual(reserves(g), [100, 5, 5]);
   }
 });
 
@@ -129,7 +129,7 @@ test('Keyboard and touch each trigger one dash per press, and K is inactive befo
   }
   function saved() {
     play.save();
-    return JSON.parse(data.get('foxlight.valley.v1'));
+    return JSON.parse(data.get('foxlight.world.v2'));
   }
 
   frames(1);
@@ -168,4 +168,55 @@ test('Keyboard and touch each trigger one dash per press, and K is inactive befo
   play.release('KeyA');
   assert.ok(saved().x < beforeWalk);
   assert.deepEqual([saved().mana, saved().stamina], [5, 3]);
+});
+
+test('Five heroes migrate hearts once in valley and generated worlds, including saves at 1 HP', () => {
+  for (const species of ['fox','cat','wolf','rabbit','raccoon']) {
+    for (const spec of [undefined, {generatorVersion:7,size:'small',seed:209}]) {
+      const fresh = createGame(undefined,species,spec);
+      assert.deepEqual(reserves(fresh),[100,5,5]);
+      const old = snapshot(fresh);
+      delete old.hpUnit;
+      Object.assign(old,{hp:3,mana:1,stamina:2,coins:19});
+      const migrated = createGame(old);
+      assert.equal(migrated.h.species,species);
+      assert.deepEqual(reserves(migrated),[60,1,2]);
+      for (const hp of [60,1,3,5,99,100]) {
+        migrated.h.hp=hp;
+        const restored=createGame(JSON.parse(JSON.stringify(snapshot(migrated))));
+        assert.deepEqual(reserves(restored),[hp,1,2]);
+        assert.equal(restored.coins,19);
+        assert.equal(restored.h.species,species);
+      }
+    }
+  }
+});
+
+test('Apple healing stops at 100 and full health keeps the next apple',()=>{
+  const g=createGame();
+  Object.assign(g.h,{hp:82,tool:4,mana:2,stamina:3,staminaRecovery:-.8});
+  const fruit=g.fruit;
+  for(let i=0;i<2;i++){
+    advance(g,0.65,{press:true,attack:true});
+    assert.deepEqual(reserves(g),[100,2,3]);
+    assert.equal(g.fruit,fruit-1);
+  }
+});
+
+test('HUD fills five separate hearts in 20 HP steps and shows a partial heart',()=>{
+  const g=createGame(), draw=renderer();
+  function hearts(hp) {
+    g.h.hp=hp;
+    const frame=draw(g,{mode:'play',px:-1,py:-1});
+    return Array.from({length:5},(_,i)=>Array.from({length:11},(_,row)=>
+      frame.data[(17+row)*frame.w+39+i*16+5]));
+  }
+  const empty=hearts(0)[0], full=hearts(100)[0];
+  assert.notDeepEqual(full,empty);
+  for(let i=0;i<=5;i++)
+    assert.deepEqual(hearts(i*20),Array.from({length:5},(_,j)=>j<i?full:empty));
+  const half=hearts(50);
+  assert.notDeepEqual(half[2],full);
+  assert.notDeepEqual(half[2],empty);
+  assert.deepEqual(half[3],empty);
 });

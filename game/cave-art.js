@@ -1,3 +1,4 @@
+import { caveLights } from './cave-light.js';
 import { layers } from './assets/rock-layers.js';
 import { landscapeAt } from './biomes.js';
 import { sandstoneWall } from './sandstone.js';
@@ -267,7 +268,8 @@ export function paintStrata(b,g,biome,sx,x,y,front,back,at,lights,posts,cover=0)
   }
 }
 
-export function finishStrata(b,lights,posts) {
+export function finishStrata(b,lights,posts,at,cam=0) {
   for (const post of posts) timber(b,...post);
-  for (const light of lights) b.glow(...light);
+  if (at) caveLights(b,lights,at,cam);
+  else for (const light of lights) b.glow(...light);
 }

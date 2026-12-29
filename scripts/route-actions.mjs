@@ -8,6 +8,12 @@ export function walkToColumn(g, x) {
   for (let i = 0; i < 4000 && g.h.x < x - CELL; i++)
     tick(g, STEP, { right: true, jump: g.h.grounded });
   for (let i = 0; i < 130; i++) tick(g, STEP);
+  // Contact on the run changes the landing frame and coasting distance.
+  for (let i=0; i<4 && Math.abs(g.h.x-x)>2; i++) {
+    const input={left:g.h.x>x,right:g.h.x<x};
+    for (let j=0;j<4;j++) tick(g,STEP,input);
+    for (let j=0;j<4;j++) tick(g,STEP);
+  }
   assert.ok(Math.abs(g.h.x - x) <= 2 && g.h.grounded && g.h.hp > 0);
 }
 export function reload(g) {
@@ -25,6 +31,10 @@ export function act(g, x, y, material, jump = false) {
 export function climb(g, x) {
   const next = g.h.y - CELL;
   act(g, x, next, g.bag[1] ? 'stone' : 'dirt', true);
+  // A slime at the shaft mouth can knock the climber off the tower.
+  // Steer back onto the placed block while the hero is still airborne.
+  for(let i=0;i<48 && !g.h.grounded && g.h.inv>0;i++)
+    tick(g,STEP,{left:g.h.x>x+2,right:g.h.x<x-2});
   assert.ok(g.h.y === next, "Each block must lift the hero one cell");
 }
 

@@ -15,22 +15,24 @@ function run(g,n) {
   for(let i=0;i<n;i++) tick(g,STEP);
 }
 
-test('Contact is harmless during idle and warning, then hits once even without immunity',()=>{
+test('Idle and warning deal half damage without spending the attacking jump',()=>{
+  for(const phase of [0,.5]) {
+    const {g,m}=setup();
+    m.phase=phase;
+    tick(g,STEP);
+    assert.equal(slimePose(m,g.t).state,phase?'tell':'idle');
+    assert.equal(g.h.hp,90);
+    assert.ok(!m.didHit);
+  }
   const {g,m}=setup();
-  assert.equal(slimePose(m,0).state,'idle');
-  run(g,60);
-  assert.equal(slimePose(m,g.t).state,'tell');
-  assert.equal(g.h.hp,5);
-  while(m.phase+STEP<=0.9) tick(g,STEP);
-  assert.equal(g.h.hp,5);
+  m.phase=.9;
   tick(g,STEP);
   assert.equal(slimePose(m,g.t).state,'attack');
-  assert.ok(m.attacking && !m.grounded);
-  assert.equal(g.h.hp,4);
-  Object.assign(g.h,{inv:0,knock:0,hurt:0,vx:0,vy:0,y:208});
+  assert.ok(m.attacking && m.didHit && !m.grounded);
+  assert.equal(g.h.hp,80);
   run(g,70);
   assert.ok(m.grounded && !m.attacking);
-  assert.equal(g.h.hp,4);
+  assert.equal(g.h.hp,80);
 });
 
 test('A peaceful hop cannot turn into an attack mid-air',()=>{
@@ -40,18 +42,19 @@ test('A peaceful hop cannot turn into an attack mid-air',()=>{
   assert.ok(!m.grounded);
   g.h.x=m.x;
   run(g,65);
-  assert.equal(g.h.hp,5);
+  assert.ok(!m.didHit);
+  assert.equal(g.h.hp,90);
 });
 
-test('A late collision before landing hits, contact after landing does not',()=>{
+test('A late attacking jump deals full damage, after landing only body damage',()=>{
   for(const steps of [167,176]) {
     const {g,m}=setup(434);
     run(g,steps);
-    assert.equal(g.h.hp,5);
+    assert.equal(g.h.hp,100);
     assert.equal(m.grounded,steps===176);
     Object.assign(g.h,{x:m.x,y:208});
     tick(g,STEP);
-    assert.equal(g.h.hp,steps===167?4:5);
+    assert.equal(g.h.hp,steps===167?80:90);
   }
 });
 

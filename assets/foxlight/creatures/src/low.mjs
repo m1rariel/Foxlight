@@ -356,6 +356,7 @@ function hermit(p,s) {
     p.eye(d+2,y-8,gold,blink)
   }
   for(const d of [-1,1]) {
+    if(d>0 && s.attackLayer==='claw') continue
     const u=d<0?-5:19+9*h-3*w, t=y+(d<0?3:-12*w+2*h)+sin(a+d)*2
     twig(p,[[7,y],[u-4,t+2],[u,t]],red,5)
     p.orb(u,t,5,5,red)

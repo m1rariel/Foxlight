@@ -28,6 +28,12 @@ function savedSession(initial) {
         advance(count);
         play.release(key);
       },
+      toggleLayer() {
+        assert.equal(play.point(183, 132)?.id, 'wallLayer');
+        play.pointerDown(0,183,132,false,false);
+        play.release(0);
+        frame();
+      },
       select(material) {
         const id = 'block-' + material;
         for (let y = 94; y < 120; y += 8) for (let x = 14; x < 145; x += 8) {
@@ -108,3 +114,30 @@ for (const version of [1, 2]) for (const order of [['dirt', 'stone'], ['stone', 
     assert.ok(restored.nodes.find(n => n.x === -96).respawn > 0);
   });
 }
+
+test('pickaxe layer switch builds and removes a passable wall without mining the foreground',()=>{
+  const launch=savedSession({...snapshot(createGame()),x:-96});
+  const p=launch();
+  p.press('Digit2');
+  p.block(-112,192);p.block(-128,192);
+  p.toggleLayer();
+  p.block(-80,176,true);
+  const wall=g=>materialAt(g.grid,-80,176,'back',g.map.baseAt);
+  assert.equal(wall(p.game()),'dirt');
+  assert.equal(at(p.game(),-80,176),null);
+  p.toggleLayer();p.block(-80,176,true);
+  assert.equal(p.read().dirt,0);
+  const q=launch();
+  assert.equal(q.read().dirt,0);
+  assert.equal(wall(q.game()),'dirt');
+  assert.equal(at(q.game(),-80,176),'dirt');
+  q.press('Digit2');q.toggleLayer();q.block(-80,176);
+  assert.equal(wall(q.game()),null);
+  assert.equal(at(q.game(),-80,176),'dirt');
+  assert.equal(q.read().dirt,1);
+  q.block(-80,176,true);q.toggleLayer();q.block(-80,176);
+  assert.equal(at(q.game(),-80,176),null);
+  assert.equal(wall(q.game()),'dirt');
+  q.press('KeyD',6);
+  assert.ok(q.game().h.x>-64);
+});
