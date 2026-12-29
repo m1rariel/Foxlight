@@ -1,4 +1,6 @@
 import { beaconAction, beaconKey, enterBeacon } from './rare-event-beacon.js';
+import { buyTalent, choose } from './talents.js';
+import { level } from './level.js';
 import { presets, rulesFor, changeRule } from './difficulty.js';
 import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
@@ -8,7 +10,7 @@ import { canWire, openCircuit, clickCircuit } from './circuit.js';
 import { stationNames } from './workshop.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
-import { chestName, nearbyChests } from './chests.js';
+import { chestName, nearbyChests, personalChest } from './chests.js';
 import { workbenchInRange } from './craft.js';
 import { bucketAt, buckets } from './buckets.js';
 import { decorAt, furnishings, plumbingParts, signText, colors, textures } from './decor.js';
@@ -150,11 +152,13 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (previous === 'pack' && mode !== 'pack') {
       delete app.properties;
       app.packSelection = null;
+      app.remoteChest = false;
       if (app.chestCraft) {
         markRecipesRead(game, app);
         save();
       }
     }
+    app.talentPick = null;
     app.mode = mode;
     app.hits = [];
     pointerReady = false;
@@ -224,6 +228,18 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function ui(id, secondary = false, modifiers = {}) {
+    if (app.mode==='quest' && id==='talents') return change('talents');
+    if (app.mode==='talents') {
+      if (secondary) return;
+      if (id==='quest') return change('quest');
+      if (id==='learn-confirm' && app.talentPick) {
+        const [kind,key,side]=app.talentPick.split(':');
+        const ok=kind==='learn' ? buyTalent(game,key) : choose(game,Number(key),side);
+        app.talentPick=null;
+        if (ok) save();
+      } else if (id.startsWith('learn:') || id.startsWith('path:')) app.talentPick=id;
+      return;
+    }
     if (app.mode==='beacon') {
       if (secondary) return;
       const result=beaconAction(game,app,id,()=>promptFor(game)?.type==='beaconMenu');
@@ -595,6 +611,23 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       ui('pack');
       return true;
     }
+    if (k==='Enter' && app.mode==='play' && game.h.choices[30]) {
+      start();
+      fresh.ultimate=true;
+      return true;
+    }
+    if (k === 'KeyR' && app.mode === 'play' && game.h.species === 'raccoon') {
+      start();
+      const chest = personalChest(game);
+      if (chest) {
+        ui('pack');
+        app.remoteChest = app.directStorage = app.chestOpen = true;
+        app.chestId = chest.id;
+      } else if (!game.chests.some(c => c.personal)) {
+        tell(game,'Открой сундук рядом и выбери Назначить R',3);
+      }
+      return true;
+    }
     if (k === 'KeyR') {
       if (app.mode !== 'play' || !['cat','rabbit','wolf'].includes(game.h.species)) return;
       start();
@@ -847,6 +880,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     game.viewHeight = height;
     if (app.mode === 'play') {
       const arena=game.expedition?.boss,boss=game.miniBoss,trip=game.expedition,claimed=game.greenPortal?.claimed;
+      const priorLevel = level(game), priorCooldown=game.ultimateCooldown;
       const alreadyLearned = game.knowsSpark;
       carry += delta;
       timer += delta;
@@ -878,7 +912,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           for (const [id, input] of held) if (input.key === 'attack') held.delete(id);
         }
       }
-      if (timer >= 2 || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
+      if (timer >= 2 || game.ultimateCooldown>priorCooldown || level(game)!==priorLevel || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
         timer = 0;
         save();
       }

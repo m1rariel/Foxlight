@@ -1,3 +1,4 @@
+import { hasTalent } from './talents.js';
 import { fangBonus, savedFang, syncFang } from './fang.js';
 import { mealBonus, potionBonus, saveEffects, tickEffects, soupDuration } from './consumables.js';
 import { max, min } from './art.js';
@@ -93,6 +94,12 @@ export function loadAbilityReserves(hero, save) {
   const elapsed = save.manaRecovery;
   hero.manaRecovery = hero.mana < manaLimit(hero) && Number.isFinite(elapsed) &&
     elapsed >= 0 && elapsed < manaInterval ? elapsed : 0;
+}
+
+export function spendDash(h) {
+  if (!spend(h,'stamina',dashCost)) return false;
+  if (hasTalent(h,'breath')) h.staminaRecovery=-.65;
+  return true;
 }
 
 export function spend(hero, pool, cost) {

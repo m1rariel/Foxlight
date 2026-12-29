@@ -1,5 +1,7 @@
 import { drawBeaconMenu } from './rare-event-beacon.js';
 import { effectLabels } from './consumables.js';
+import { talentMenu } from './talent-menu.js';
+import { level, points, xp } from './level.js';
 import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
 import { drawGrimoire } from './grimoire.js';
 import { paintVillageTrade } from './village-trade-art.js';
@@ -376,8 +378,10 @@ function book(b, app, g) {
     y0 = floor((b.h - H - extra) / 2);
   b.shade(0, 0, b.w, b.h, '150f25', 0.62);
   panel(b, x0 + 99, y0 + 26, 314, 235 + extra);
-  const title = app.mode === 'quest' ? 'Маяк на перевале' : 'Лисий огонь';
-  text(b, title, center, y0 + 40, amber, 0.5, 2);
+  if (app.mode === 'quest') {
+    text(b, 'Уровень '+level(g)+'  ·  Очки талантов '+points(g), center, y0 + 34, amber, 0.5);
+    text(b, level(g)===30 ? 'Максимальный уровень' : 'Опыт '+xp(g)%100+' / 100', center, y0 + 45, cream, 0.5);
+  } else text(b, 'Лисий огонь', center, y0 + 40, amber, 0.5, 2);
   if (app.mode==='quest') text(b,'Рыбалка · '+fishingRequirements,center,y0+55,cream,.5);
   b.r(x0 + 116, y0 + 62, 281, 1, '93604d');
   if (app.mode === 'quest') {
@@ -424,7 +428,7 @@ function book(b, app, g) {
       ['ALT / C', 'Тихий шаг сзади / рывок за ' + dashCost + ' ед.'],
       ...(stockCount(g,'bow') ? [['Z Z V / G','Две стрелы и яд / дальний выстрел']] : []),
       ...(g.knowsSpark ? [[g.grimoire?'K / L':'K',g.grimoire?'Искра / гримуар'+(g.knowsIce?'  ·  I копьё':''):'Искра · Ищи гримуар в руинах']] : []),
-      ...(g.h.species==='cat' ? [['R','Тень 4 с / 12 с  ·  Отскок от стены']] : []),
+      ...(g.h.species==='cat' ? [['R',`Тень ${g.h.choices?.[20]==='a'?5:4} с / 12 с  ·  Отскок от стены`]] : []),
       ...(g.wolves ? [['R','Зов стаи 8 с · перезарядка 20 с']] : []),
       ...(g.h.species==='rabbit' ? [['R','Подкоп  ·  S при посадке для удара']] : []),
       ['S + X / F', 'Удар вниз / добивание до 20%'],
@@ -454,7 +458,7 @@ function book(b, app, g) {
     );
   }
   const opts = app.mode === 'quest'
-    ? [['resume', 'К игре'], ['help', 'Управление']]
+    ? [['resume', 'К игре'], ['talents', 'Таланты'], ['help', 'Управление']]
     : [['resume', 'К игре'], ['quest', 'Задание'], ['new', 'Заново']];
   const w = opts.length === 3 ? 91 : 134;
   const buttonsY = y0 + (app.mode === 'quest' ? 262 : 217);
@@ -671,6 +675,7 @@ function decorPanel(b,g,app) {
 
 export function hud(b, g, cam, app, signLabelY) {
   app.hits = [];
+  if (app.mode === 'talents') return talentMenu(b,app,g,panel,button);
   if (app.difficultyOpen && ['create','worlds'].includes(app.mode)) return drawDifficulty(b,app,button,panel);
   if (app.mode === 'grimoire') return drawGrimoire(b,g,app);
   if (app.mode==='blueprint') return paintBlueprint(b,g,app);

@@ -1,3 +1,4 @@
+import { award } from './progression.js';
 import { durability } from './bow.js';
 import { rarityFor } from './rarity.js';
 import { stationNames, workshopRecipes } from './workshop.js';
@@ -214,6 +215,7 @@ export function makeFixture(g, product, batches = 1, recipeId) {
   const plan = fixturePlan(g, product, batches, {recipeId});
   if (!plan?.info.ready) return false;
   commitPlan(g,plan);
+  award(g,'recipe',plan.info.recipe.id);
   const skill = practice.get(plan.info.recipe.id);
   if (skill) for (let i=0; i<batches; i++) skill[1](g.professions);
   return true;

@@ -1,7 +1,9 @@
 import { wispSources } from './light-sources.js';
+import { chosen } from './talents.js';
+import { effect } from './effects.js';
 import { surface } from './art.js';
 import { drawHero } from './hero.js';
-import { materialAt } from './grid.js';
+import { CELL, materialAt } from './grid.js';
 import { caveLights } from './cave-light.js';
 
 const ghosts = new Map();
@@ -39,6 +41,7 @@ export function drawFoxMagic(b,g,cam) {
   if(h?.species!=='fox')return;
   const t=Number.isFinite(g.t)?g.t:0;
   const points=wispSources(g);
+  if(g.foxTimers && h.hp>0)drawTalents(b,g,cam,t);
   if(points.length) {
     const lights=points.map(([x,y])=>[x-cam,y,58,'79d9d0',.22]);
     const at=(x,y)=>g.grid?materialAt(g.grid,x,y,'front',g.map?.baseAt):null;
@@ -52,4 +55,55 @@ export function drawFoxMagic(b,g,cam) {
     b.blit(ghost(decoy.face<0?-1:1,decoy.remaining<.25),x-60,y-75);
   }
   points.forEach(([x,y],i)=>flame(b,x-cam,y,t,i));
+}
+
+// Half of the giant's mask, mirrored around the muzzle.
+const mask=[
+  '          r','         rf','        rff','       rfpf',
+  '      rfppf','    rfffpfr','rrrfffffff','fffgffffff',
+  'fffgfffffr','ffffffrrfff','fffrpppffffr','pfffrggpppp',
+  'ppfffppppp','pppppppp','rrpppp','rrpp','pp',
+];
+const fire={r:'ab3945',f:'f57232',p:'ffe8ac',g:'ffba44'};
+
+function drawTalents(b,g,cam,t) {
+  const {h,foxTimers:f}=g;
+  const x=Math.round(h.x-cam),y=Math.round(h.y);
+  if(f.guard>2.7 || f.attack>1.8) {
+    const r=f.guard>2.7?21:14;
+    b.glow(x,y-16,r+8,'84ffe8',.53);
+    for(let i=0;i<10;i++) {
+      const a=t*6+i*Math.PI/5;
+      b.r(x+Math.round(r*Math.cos(a)),y-16+Math.round(r*Math.sin(a)),2,2,'b9fff6');
+    }
+  }
+  if(!f.spirit)return;
+  if(chosen(h,30,'a')) {
+    b.glow(x,y-17,39,'ff681e',.65);
+    effect(b,'torch',x-h.face*9,y-5,t,h.face);
+    effect(b,'burningWood',x+h.face*9,y-2,t+.3,h.face);
+    for(let i=0;i<10;i++) {
+      const age=(t*1.8+i*.31)%1;
+      const u=x+(i%2?1:-1)*(8+Math.round(6*Math.sin(i+t*5)));
+      const v=y-3-Math.round(age*41);
+      b.r(u,v,2,age<.6?6:2,age<.65?fire.f:fire.g);
+      if(age<.5)b.r(u+1,v+3,2,4,fire.p);
+    }
+  } else if(chosen(h,30,'b')) {
+    const top=y-82+Math.round(3*Math.sin(t*4));
+    const phase=(8-f.spirit+2+1e-9)%3;
+    if(phase<1)effect(b,'falseTrail',x,y-15,phase);
+    b.glow(x,top+23,47,'ff752d',phase<.3 ? .9 : .48);
+    for(const side of [-1,1]) {
+      for(let j=0;j<mask.length;j++)for(let i=0;i<mask[j].length;i++) {
+        const color=fire[mask[j][i]];
+        if(color)b.r(x+side*i*3-1,top+j*3,3,3,color);
+      }
+      if(phase<.32)for(let i=0;i<20;i++) {
+        const a=(i+.5)*Math.PI/20;
+        const r=5*CELL*Math.sqrt(phase/.32);
+        b.r(x+Math.round(side*r*Math.sin(a)),y-12+Math.round(r*.4*Math.cos(a)),3,2,fire.g);
+      }
+    }
+  }
 }

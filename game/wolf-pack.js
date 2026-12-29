@@ -1,4 +1,7 @@
-import { attackSpeedFactor, noteCompanionPractice, noteDamage, noteHit, restore, serialize, tickRage } from './rage.js';
+import { chosen } from './talents.js';
+import { seriesWindow, callDuration, ordinaryRate, onWolfHit, tickWolfTalents, bitePower,
+  saveWolfTalents, restoreWolfTalents, drawWolfTalents } from './wolf-talents.js';
+import { attackSpeedFactor, noteCompanionPractice, noteDamage, noteHit, restore, serialize } from './rage.js';
 import { mobLineOfSight, mobProtected } from './mob-perception.js';
 import { combatTargets } from './mini-sites.js';
 import { hop } from './slime-motion.js';
@@ -9,24 +12,35 @@ const bounded=(v,limit)=>Number.isFinite(v)?Math.max(0,Math.min(limit,v)):0;
 export function restoreWolves(g,save) {
   if(g.h.species!=='wolf')return;
   const data=save?.wolves;
-  const {rage,companion}=restore(data);
+  const {rage,companion}=restore(data,seriesWindow(g.h));
   rage.lastHit=g.t;
   const cooldown=bounded(data?.cooldown,20);
-  const remaining=Math.min(bounded(data?.remaining,8),cooldown);
+  const remaining=Math.min(bounded(data?.remaining,callDuration(g.h)),cooldown);
   g.wolves={rage,companion,alpha:friend(g.h),cooldown,remaining,
-    ghosts:remaining?[friend(g.h),friend(g.h)]:[]};
+    ghosts:[]};
+  restoreWolfTalents(g,data);
+  if(remaining)g.wolves.ghosts=Array.from({length:g.wolves.large?4:2},(_,i)=>({
+    ...friend(g.h),wait:bounded(data.waits?.[i],.9),
+  }));
 }
 export function wolfDelta(g) {
   if(!g.wolves)return {};
-  const {cooldown,remaining}=g.wolves;
-  return {wolves:{...serialize(g.wolves),cooldown,remaining}};
+  const {cooldown,remaining,ghosts}=g.wolves;
+  return {wolves:{
+    ...serialize(g.wolves,seriesWindow(g.h)),...saveWolfTalents(g),cooldown,remaining,
+    ...(remaining?{waits:ghosts.map(w=>w.wait)}:{}),
+  }};
 }
-export const rageRate=g=>g.wolves?attackSpeedFactor(g.wolves.rage):1;
-export function wolfHit(g) {
-  if(g.wolves)noteHit(g.wolves.rage,g.t);
+export const rageRate=g=>g.wolves?attackSpeedFactor(g.wolves.rage)*ordinaryRate(g):1;
+export function wolfHit(g,target) {
+  if(!g.wolves)return;
+  noteHit(g.wolves.rage,g.t,seriesWindow(g.h));
+  onWolfHit(g,target);
 }
 export function wolfHurt(g,amount) {
-  if(g.wolves)noteDamage(g.wolves.rage,amount);
+  if(!g.wolves || !(amount>0) || !Number.isFinite(amount))return;
+  noteDamage(g.wolves.rage,amount);
+  if(g.h.hp>0 && chosen(g.h,10,'b'))g.wolves.reply=2;
 }
 export function wolfVictory(g,m) {
   const pack=g.wolves;
@@ -56,14 +70,16 @@ export function tickWolves(g,dt,ability,damageMob,arena) {
   }
   pack.arena=arena?{x:arena.x,y:arena.y}:null;
   const hero=arena?{...h,x:arena.x,y:arena.y}:h;
-  tickRage(pack.rage,dt);
+  tickWolfTalents(g,dt);
   pack.cooldown=pack.cooldown<=dt+1e-8?0:pack.cooldown-dt;
   pack.remaining=pack.remaining<=dt+1e-8?0:pack.remaining-dt;
-  if(!pack.remaining || h.hp<=0){pack.ghosts=[];pack.remaining=0;}
+  if(!pack.remaining || h.hp<=0){pack.ghosts=[];pack.remaining=0;pack.large=false;pack.carry=0;}
   if(h.hp<=0 || g.noclip || g.respawn>0)return;
   if(ability && !pack.cooldown && !h.stun && !h.grab && !h.hurt) {
-    pack.cooldown=20;pack.remaining=8;
-    pack.ghosts=[friend(hero),friend(hero)];
+    pack.cooldown=20;pack.remaining=callDuration(h);
+    pack.large=pack.nextCall>0;
+    pack.nextCall=0;
+    pack.ghosts=Array.from({length:pack.large?4:2},()=>friend(hero));
     g.used=true;
   }
   follow(g,pack.alpha,hero.x-h.face*23,hero.y,dt,false,arena);
@@ -77,28 +93,33 @@ export function tickWolves(g,dt,ability,damageMob,arena) {
     } else if(!mobProtected(g,h.x))for(const m of combatTargets(g)){
       if(m.hp<=0 || m.respawn>0 || m.ai?.buried || mobProtected(g,m.x))continue;
       const y=m.y-hop(m),d=Math.hypot(h.x-m.x,h.y-y);
-      if(d<range && mobLineOfSight(g,h.x,h.y-16,m.x,y-10)){
+      if(d<160 && (d<range || m===pack.focusTarget) && mobLineOfSight(g,h.x,h.y-16,m.x,y-10)){
         range=d;target=m;
+        if(m===pack.focusTarget)break;
       }
     }
-    const side=index?1:-1;
-    const x=target?target.x+side*12:hero.x+side*42;
+    const side=index%2?1:-1;
+    const x=target?target.x+side*12:hero.x+side*(index<2?42:66);
     const y=target?target.y-(arena?0:hop(target)):hero.y;
     follow(g,w,x,y,dt,true,arena);
     if(!target || Math.hypot(w.x-x,w.y-y)>4)continue;
     w.face=-side;
     if(!w.wait && target.hp>0 && (arena || mobLineOfSight(g,w.x,w.y-8,target.x,y-10))){
-      damageMob(g,target,y,w.face,1,null,w.x);
+      const power=bitePower(pack);
+      if(power)damageMob(g,target,y,w.face,power,null,w.x);
       w.wait=.9;w.bite=.18;
     }
   }
 }
 export function drawWolves(b,g,cam,offsetY=0) {
   if(!g.wolves || g.h.hp<=0 || g.noclip)return;
+  drawWolfTalents(b,g,cam,offsetY);
   const {alpha,ghosts}=g.wolves;
-  for(const w of [alpha,...ghosts]){
+  for(const [index,w] of [alpha,...ghosts].entries()){
     const ghost=w!==alpha,d=w.face;
-    const x=Math.round(w.x-cam),y=Math.round(w.y+offsetY+(ghost?-6+Math.sin(g.t*5+x*.05)*2:0));
+    const x=Math.round(w.x-cam);
+    const lift=ghost?(index>2?21:6)-Math.sin(g.t*5+x*.05)*2:0;
+    const y=Math.round(w.y+offsetY-lift);
     const coat=ghost?'79dbff':'697c9d',light=ghost?'ddffff':'c8d9e4',dark=ghost?'376595':'263453';
     if(ghost)b.glow(x,y-7,18,coat,.35);
     b.line(x-d*5,y-6,x-d*14,y-11,coat,3);

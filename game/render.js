@@ -46,6 +46,7 @@ import { craftIcon, paintDiscoveries } from './discovery-art.js';
 import { slimePose, drawHop } from './slime-motion.js';
 import { chestTarget } from './chest-placement.js';
 import { drawDrop } from './station-art.js';
+import { drawRaccoon } from './raccoon-talents.js';
 import { drawSenses } from './sense-art.js';
 import { drawFlora } from './flora.js';
 import { itemName } from './inventory.js';
@@ -72,6 +73,7 @@ import { drawAncient } from './ancient-art.js';
 import { drawArena, drawBossHealth } from './boss-arena.js';
 import { isArena } from './boss-fight.js';
 import { drawFortress } from './ice-fortress.js';
+import { drawMine, drawMineFront } from './mine-art.js';
 import { drawTrailRoom } from './trail-rooms.js';
 import { drawPlatformRoom, platformWater } from './platform-rooms.js';
 import { isPlatformRoom, portalPrompt } from './portal.js';
@@ -81,7 +83,9 @@ import { drawSpikes } from './elements.js';
 import { drawSpirit } from './combat-spells.js';
 import { mobBarOffset, showMobBar, impactCanvas, drawImpact, drawDamageEdges } from './combat-feedback.js';
 import { drawGuard, drawParry } from './defense.js';
+import { drawCatTalents } from './cat-talents.js';
 import { drawHero } from './hero.js';
+import { drawSparkLights } from './common-talents.js';
 import { effect, drawProjectile, drawStun } from './effects.js';
 import { paintGrove, paintObjects, paintRunes, beacon } from './props.js';
 import { awakeningAge, awakeningNight, drawAwakening } from './magic-art.js';
@@ -167,7 +171,8 @@ export function renderer() {
         drawWolves(b,g,-center,floor);
         drawGreenPortal(b,center-176,floor,g.t,'red');
       } else if(s.portal.room) {
-        if(s.portal.room===132)drawFortress(b,g.t);
+        if(s.portal.room===126)drawMine(b,s,g.t);
+        else if(s.portal.room===132)drawFortress(b,g.t);
         else if(isPlatformRoom(s.portal))drawPlatformRoom(b,s,g.t);
         else drawTrailRoom(b,s,g.t);
         drawGreenPortal(b,center-176,floor,g.t);
@@ -177,6 +182,7 @@ export function renderer() {
       if(options.trails)drawDashTrail(b,hero,round(center+s.x),round(floor+s.y));
       drawHero(b,hero,center+s.x,floor+s.y,g.t,water,options.flashes);
       drawFang(b,hero,center+s.x,floor+s.y,g.t);
+      if(s.portal.room===126)drawMineFront(b,s,g.t);
       if(water)drawBreath(b,water,center+s.x,floor+s.y);
       if(isArena(s.portal))drawBossHealth(b,s.boss,options.bars);
       if(options.numbers)for(const n of s.combatTexts??[])text(b,n.str,center+n.x,floor+n.y,n.col,.5,1,2);
@@ -389,10 +395,12 @@ export function renderer() {
     drawSpirit(b,g,cam);
     drawFoxMagic(b,g,cam);
     if (h.species==='rabbit') drawSenses(b,g,cam,hop);
+    if (h.species==='raccoon') drawRaccoon(b,g,cam);
     const x = round(h.x - cam),
       y = round(h.y);
     const shadow = h.grounded ? y : vertical(g, h, h.y + 80);
     if (Number.isFinite(shadow)) b.oval(x, shadow, h.grounded ? 13 : 8, 2, '392635');
+    if(h.species==='cat')drawCatTalents(b,g,cam,drawHero,effect,options);
     if(options.trails)drawDashTrail(b,h,x,y);
     if (h.shadow>0) {
       for (let i=0;i<5;i++) {
@@ -414,6 +422,7 @@ export function renderer() {
     drawSpores(b,g,cam);
     drawShots(b,g,cam,options.trails);
     drawBalls(b,g,cam);
+    drawSparkLights(b,g,cam);
     for (const spark of g.sparks) drawProjectile(b, spark, cam,options.trails);
     if(options.particles!=='off') for(let i=0;i<g.particles.length;i+=options.particles==='low'?3:1) {
       const p=g.particles[i];

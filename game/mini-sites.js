@@ -1,3 +1,4 @@
+import { award } from './progression.js';
 import { createMiniBoss } from './mini-boss.js';
 import { rememberDefeat } from './boss-exit.js';
 import { enemyCoins } from './mimic-loot.js';
@@ -102,6 +103,7 @@ export function damageMini(g,m,power) {
     rememberDefeat(g,m,g.t);
     g.miniHealth.delete(m.biome);
     g.miniWins.add(m.biome);
+    award(g,'mini',m.biome);
     enemyCoins(g,10);
     g.miniBoss=null;
   }

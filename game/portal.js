@@ -1,8 +1,10 @@
+import { award } from './progression.js';
+import { restoreMine, tickMine, minePrompt } from './abandoned-mine.js';
 import { tickFortress, fortressPrompt } from './ice-fortress.js';
 import { walkingRate } from './vitals.js';
 import { jumpVelocity } from './mimic-loot.js';
 import { practiceRate } from './professions.js';
-import { tickTrailRoom, trailPrompt } from './trail-rooms.js';
+import { tickTrailRoom, trailPrompt, trailCompleted } from './trail-rooms.js';
 import { tickPlatformRoom, platformPrompt } from './platform-rooms.js';
 import { isArena, tickArena, arenaPrompt, restoreFight } from './boss-fight.js';
 import { gateId, bossNames, restoreGates, gateLabel, unlocked } from './gates.js';
@@ -14,6 +16,11 @@ import { runSpeed, strideLength } from './mob-tactics.js';
 
 export const isPlatformRoom=p=>[130,134,135,137].includes(p.room);
 const entry=-176, chest=168, edge=224;
+function roomCompleted(s) {
+  const p=s.portal;
+  if(p.room===126 || p.room===132 || isPlatformRoom(p))return s.roomSeen===true;
+  return trailCompleted(s);
+}
 function safe(g,x,y) {
   return x>=g.map.west+6 && x<=g.map.east-6 && y>=g.map.top+32 && y<g.map.bottom &&
     !blocked(g,x,y) && vertical(g,{x,y},y)===y &&
@@ -69,6 +76,7 @@ export function restorePortal(g,save) {
       }
       if(portal?.biome==='frost' && Number.isFinite(data.inside.iceVx))
         g.expedition.iceVx=Math.max(-400,Math.min(400,data.inside.iceVx));
+      if(portal?.room===126)restoreMine(g.expedition,data.inside);
       if(portal && !g.bossWins.has(portal.biome))restoreFight(g.expedition,data.inside.boss,g);
     }
 }
@@ -76,7 +84,9 @@ export function restorePortal(g,save) {
 export function portalDelta(g) {
   if(!g.greenPortal) return {};
   const s=g.expedition;
-  const inside=s && {x:s.x,...(s.portal.room===132 && {slide:s.slide??0}),
+  const inside=s && {x:s.x,
+    ...(s.portal.room===126 && {cart:s.cart,riding:s.riding,speed:s.speed,direction:s.direction}),
+    ...(s.portal.room===132 && {slide:s.slide??0}),
     ...(s.portal.biome==='frost' && {iceVx:s.iceVx??0}),y:s.y,vy:s.vy,progress:s.progress,roomSeen:s.roomSeen,
     grounded:s.grounded,dropTime:s.dropTime,contactType:s.contactType,fluidDelay:s.fluidDelay,
     ...(s.relicTaken && {relicTaken:s.relicTaken}),
@@ -97,6 +107,7 @@ export function portalPrompt(g) {
     const x=g.expedition.x;
     if(Math.abs(x-entry)<=24 && !g.expedition.y) return g.expedition.portal===p?'E · Вернуться к руинам':'E · Вернуться к порталу';
     if(isArena(g.expedition.portal))return arenaPrompt(g,g.expedition);
+    if(g.expedition.portal.room===126)return minePrompt(g.expedition);
     if(g.expedition.portal.room===132)return fortressPrompt(g.expedition);
     if(g.expedition.portal.room)return isPlatformRoom(g.expedition.portal)?platformPrompt(g.expedition):trailPrompt(g.expedition);
     if(g.expedition.portal===p && Math.abs(x-chest)<=24) return p.claimed?'Сундук пуст':'E · Открыть сундук';
@@ -112,6 +123,7 @@ export function enterPortal(g) {
   const portal=nearbyPortal(g);
   if(!unlocked(g,portal))return true;
   g.expedition={x:entry,y:0,vy:0,grounded:true,progress:0,portal};
+  if(portal.room===126)restoreMine(g.expedition);
   g.used=true;
   if(g.ancient) {
     delete g.ancient.strokes;
@@ -130,6 +142,14 @@ export function tickExpedition(g,input,dt) {
   g.t+=dt;
   const dir=Number(!!input.right)-Number(!!input.left);
   if(isArena(p))tickArena(g,s,input,dt);
+  else if(p.room===126){
+    const old=s.x;
+    tickMine(s,input,dt,h,practiceRate(g.professions,'athletics'));
+    h.vx=s.riding?0:(s.x-old)/dt;
+    if(s.riding)h.face=s.direction;
+    else if(dir)h.face=dir;
+    if(!s.riding && !s.vy)h.stride+=Math.abs(s.x-old)/strideLength;
+  }
   else if(p.room){
     const old=s.x;
     const runRate=practiceRate(g.professions,'athletics');
@@ -164,11 +184,12 @@ export function tickExpedition(g,input,dt) {
     g.sounds.push('loot');
   } else if(Math.abs(s.x-entry)<=24) {
     const point=returnLanding(g,p) ?? returnLanding(g,{x:g.h.x,y:g.h.y});
-    if(!point) return;
+    if(!point || h.hp<=0) return;
     Object.assign(h,point,{vx:0,vy:0,grounded:true,action:null,dash:0,charge:0,guarding:false,guardHeld:false,comboLeft:0});
     g.expedition=null;
     g.cam=Math.min(g.map.east-512,Math.max(g.map.west,h.x-256));
     g.camY=Math.max(g.map.top,h.y-208);
     g.toastTime=0;
+    if(p.room && roomCompleted(s))award(g,'room',p.room);
   }
 }

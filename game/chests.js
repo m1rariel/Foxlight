@@ -27,6 +27,13 @@ export function nearbyChests(g) {
     .sort((a,b) => distance(g,a) - distance(g,b) || a.id - b.id);
 }
 
+export function personalChest(g) {
+  const h = g.h;
+  if (h.species !== 'raccoon' || g.expedition || g.noclip || g.respawn > 0 || h.hp <= 0 || h.grab) return;
+  return g.chests.find(c => c.personal === true && c.id === g.personalId) ??
+    g.chests.find(c => c.personal === true);
+}
+
 function restoreSlots(raw) {
   return Array.from({length:CHEST_SIZE}, (_,i) => {
     const stack = Array.isArray(raw) && raw[i];
@@ -36,8 +43,8 @@ function restoreSlots(raw) {
 
 export function chestDelta(g) {
   if (!g.chests.length) return {};
-  return {chests:g.chests.map(({id,x,y,slots,name}) => ({
-    id, x, y, ...(name ? {name} : {}), slots:slots.map(s => s && copyStack(s)),
+  return {chests:g.chests.map(({id,x,y,slots,name,personal}) => ({
+    id, x, y, ...(personal ? {personal:true} : {}), ...(name ? {name} : {}), slots:slots.map(s => s && copyStack(s)),
   }))};
 }
 
@@ -45,13 +52,16 @@ export function restoreChests(map, raw) {
   const chests = [];
   if (!Array.isArray(raw)) return chests;
   const seen = new Set();
+  let assigned = false;
   for (const chest of raw) {
     if (!Number.isSafeInteger(chest?.id) || chest.id < 1 || seen.has(chest.id) ||
         !Number.isFinite(chest.x) || chest.x < map.west || chest.x >= map.east ||
         !Number.isFinite(chest.y) || chest.y < map.top || chest.y > map.bottom) continue;
     seen.add(chest.id);
     const name = chestName(chest.name).trim();
-    chests.push({...(name ? {name} : {}),id:chest.id,x:chest.x,y:chest.y,slots:restoreSlots(chest.slots)});
+    const personal = !assigned && chest.personal === true;
+    if (personal) assigned = true;
+    chests.push({...(personal ? {personal:true} : {}),...(name ? {name} : {}),id:chest.id,x:chest.x,y:chest.y,slots:restoreSlots(chest.slots)});
   }
   return chests;
 }

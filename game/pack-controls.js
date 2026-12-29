@@ -12,7 +12,8 @@ import { identifyBow, syncBow, durability } from './bow.js';
 import { makeFixture, RECIPES, repairBow, nearWorkbench } from './craft.js';
 import { placeChest, placeWorkbench, placeStation } from './chest-placement.js';
 import { chestBulk } from './chest-bulk.js';
-import { chestName, nearbyChests } from './chests.js';
+import { assignPersonal, remoteAction } from './raccoon-talents.js';
+import { chestName, nearbyChests, personalChest } from './chests.js';
 import { cursorClick } from './stack-cursor.js';
 import { stash } from './chest-transfer.js';
 import { changeGear, gearItems } from './gear.js';
@@ -163,6 +164,12 @@ function editChest(g, app, id, secondary, modifiers) {
   if (!chest) return false;
   if (app.chestId != null && chest.id !== app.chestId &&
       ['moveChest','renameChest','lootAll','depositAll','restock','sortChest'].includes(id)) return false;
+  if (id === 'assignChest') {
+    if (g.h.species !== 'raccoon' || chest.id !== app.chestId || chest.personal || secondary) return false;
+    assignPersonal(g,chest);
+    app.packHint = '';
+    return true;
+  }
   if (id === 'moveChest') {
     if (!chest.slots.some(Boolean)) {
       app.movingChest = chest.id;
@@ -178,6 +185,10 @@ function editChest(g, app, id, secondary, modifiers) {
     app.packHint = '';
     return false;
   }
+  return editContents(g,app,chest,id,secondary,modifiers);
+}
+
+function editContents(g,app,chest,id,secondary,modifiers) {
   if (['lootAll','depositAll','restock','sortChest'].includes(id)) {
     app.packSelection = null;
     const moved = chestBulk(g,chest,id);
@@ -208,6 +219,12 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
   if (id === 'pack') {
     markRecipesRead(g, app);
     return false;
+  }
+  if (app.remoteChest && id !== 'chests') {
+    const chest = personalChest(g);
+    if (!app.chestOpen || !chest || chest.id !== app.chestId) return false;
+    if (id==='matchChest' || id.startsWith('personal:')) return remoteAction(g,app,chest,id,secondary);
+    return editContents(g,app,chest,id,secondary,modifiers);
   }
   if (app.chestNameDraft != null) {
     if (id !== 'saveName' && id !== 'cancelName') return false;
@@ -244,7 +261,7 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
   if (id === 'chests' || id === 'craft') {
     markRecipesRead(g, app);
     resetBook(app);
-    app.directStorage = false;
+    app.remoteChest = app.directStorage = false;
     app.directCraft = app.chestCraft = id === 'craft';
     app.chestOpen = app.chestCraft || !app.chestOpen;
     app.chestId = nearbyChests(g)[0]?.id;

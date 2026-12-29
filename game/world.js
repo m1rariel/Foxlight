@@ -8,10 +8,17 @@ import { activeWeapon } from './series.js';
 import { eclipseActive, underOpenSky, rareManaTime, bloodMoonPower, loadRareCall, rareCallDelta } from './rare-event.js';
 import { beaconMenuTarget } from './rare-event-call.js';
 import { loadRareShower, rareShowerDelta, tickRareShower } from './rare-event-shards.js';
+import { ultimate as rabbitFinal, rabbitBurrow, rabbitGravity, rabbitQuake, tickRabbit } from './rabbit-talents.js';
+import { ultimate as raccoonFinal } from './raccoon-talents.js';
+import { ultimate as foxFinal } from './fox-talents.js';
+import { ultimate as wolfFinal } from './wolf-talents.js';
+import { loadTalents, talentDelta } from './talents.js';
+import { activeWeapon } from './series.js';
 import { restoreFang, fangDelta, tickFang } from './fang.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
 import { hearingCells } from './desert-weather.js';
+import { award, loadProgress, progressDelta } from './progression.js';
 import { combatNumber, heroNumber, advanceTexts } from './combat-numbers.js';
 import { mobBarOffset, mobImpact, parryImpact } from './combat-feedback.js';
 import { eliteIncoming, eliteDamage, eliteSize, eliteTempo, eliteSpeed, eliteDodge } from './elite.js';
@@ -61,11 +68,13 @@ import { hop, takeoff, flight, planHop } from './slime-motion.js';
 import { restoreScribe, scribeDelta, scribePrompt, useScribe } from './scribe-ruins.js';
 import { isStationKit } from './workshop.js';
 import { updateAutumnPatch, workshopSites, workshopDelta, useWorkshopSite } from './workshop-sites.js';
+import { foxSpeed, foxStrike, foxGuard, swapDecoy, tickFoxTalents } from './fox-talents.js';
 import { wispLimit, restoreFox, saveFox, leaveDecoy, tickDecoys, lureView, saveFromDefeat } from './fox-magic.js';
 import { tickPumps } from './plumbing.js';
 import { loadMaterials, tickMaterials, icyFloor } from './materials.js';
 import { activeTool, furnitureTarget, workRate } from './series-tools.js';
 import { decorAt, decorDelta, restoreDecor } from './decor.js';
+import { rememberSlime, tickRaccoon, restoreRaccoon, raccoonDelta } from './raccoon-talents.js';
 import { chestDelta, restoreChests } from './chests.js';
 import { landmarks } from './landmarks.js';
 import { learnRecipe, restoreRecipes, recipeDelta } from './recipe-discovery.js';
@@ -74,6 +83,7 @@ import { MAX_STACK, MAX_SLOTS } from './backpack.js';
 import { growthFor } from './seeds.js';
 import { spendArrow, onDisplay, quickItem, itemName, stockCount, stockRoom, canAddStock, addStock, removeStock, readableInventory, restoreInventory, inventoryDelta, resetSelection } from './inventory.js';
 import { extraTrees } from './trees.js';
+import * as catSkills from './cat-talents.js';
 import { remainingLives, attackPower, burrow, quake } from './abilities.js';
 import { generateMap } from './generator.js';
 import { createGrid, restore as restoreGrid, serialize as serializeGrid, CELL } from './grid.js';
@@ -84,7 +94,8 @@ import { SPAWN, BEACON, beds, ground } from './valley.js';
 import { BEACON_ITEMS, ITEMS, itemCount } from './catalog.js';
 import { rulesFor, ruleDelta, enemyHealth, enemyDamage } from './difficulty.js';
 import { bowTool, selectedBow } from './bow.js';
-import { walkingRate, manaLimit, staminaLimit, shielded, dashTime, dashProtected, dashCost, healthLimit, tickSoup, heartHP, loadAbilityReserves, maxVitals, recoverMana, recoverStamina, restoreVitals, savedHealth, spend } from './vitals.js';
+import { leaveSparkLight, tickSparkLights } from './common-talents.js';
+import { spendDash, walkingRate, manaLimit, staminaLimit, shielded, dashTime, dashProtected, dashCost, healthLimit, tickSoup, heartHP, loadAbilityReserves, maxVitals, recoverMana, recoverStamina, restoreVitals, savedHealth, spend } from './vitals.js';
 import { characterFor } from './characters.js';
 import {
   createProfessions, miningRate, practiceRate,
@@ -406,7 +417,6 @@ export function createGame(save, species, spec, rules) {
   restoreAncientRewards(g, g.used ? save?.ancientRewards : null);
   restoreFox(g, g.used ? save : null);
   restoreMiniSites(g,g.used ? save : null);
-  restoreWolves(g,g.used ? save : null);
   g.pendingCharm=!!(g.used && save.pendingCharm===true && g.h.species==='cat' && g.miniWins.has('mushroom'));
   restoreTrials(g,g.used ? save : null);
   restorePortal(g,g.used ? save : null);
@@ -414,6 +424,9 @@ export function createGame(save, species, spec, rules) {
   restoreScribe(g,g.used ? save : null);
   restoreBlueprint(g,g.used ? save : null);
   restoreCircuit(g,g.used ? save : null);
+  loadProgress(g,g.used ? save : null);
+  loadTalents(g,g.used ? save : null);
+  restoreRaccoon(g,g.used ? save : null);
   resetSelection(g);
   g.fires = fires;
   loadMaterials(g,save?.placedWood);
@@ -424,6 +437,7 @@ export function createGame(save, species, spec, rules) {
     m.hp=m.maxHp;
     settleSlime(g,m);
   }
+  restoreWolves(g,g.used ? save : null);
   return g;
 }
 function savedDrop(drop) {
@@ -470,6 +484,8 @@ export function snapshot(g) {
   return {
     ...(g.mapSpec ? { version: 2, mapSpec: { ...g.mapSpec } } : { version: 1 }),
     species: h.species,
+    ...progressDelta(g),
+    ...talentDelta(g),
     ...(h.species==='cat' ? {lives:g.lives,shadowCooldown:h.shadowCooldown} : {}),
     clock: g.clock,
     ...rareCallDelta(g),
@@ -493,6 +509,7 @@ export function snapshot(g) {
     ...saveFox(g),
     ...blueprintDelta(g),
     ...circuitDelta(g),
+    ...raccoonDelta(g),
     ...scribeDelta(g),
     ...recipeDelta(g),
     ...(g.modelLadder && {modelLadder:true}),
@@ -713,6 +730,8 @@ function damageMob(g, m, y, dir, power, swingHit, impactX=g.h.x, periodic=false)
     wolfVictory(g,m);
     noteForestWin(g,m,y);
     recordDefeat(g,m,y);
+    rememberSlime(g,m);
+    award(g,'enemy',m.id ?? 'slime');
     if (g.h.species==='fox' && g.wisps<wispLimit) g.wisps++;
     const spark = (!m.id || m.id==='slime') && !gain(g, 'spark', m.x, y);
     victoryHeal(g);
@@ -787,16 +806,17 @@ function hurtMobs(g, h, swingHit) {
     }
     g.stop = 0.061;
     const previousHP=m.hp;
-    const damage=swingHit.finish ? m.hp : swordDamage(m,hit.power,h);
+    const damage=swingHit.finish ? m.hp : foxStrike(g,m,hit,swordDamage);
     damageMob(g,m,y,h.face,damage,hit);
     if(swingHit.ancient===dawnThread && previousHP>0 && (!mark || abs(m.x-h.x)<abs(mark.x-h.x)))
       mark={x:m.x,y:y-10};
     if(ambush)h.sneaking=false;
+    if(m.hp<previousHP)catSkills.refund(h,swingHit);
     if(m.hp<previousHP){
       const healed=m.hp<=0 && hungerHeal(h);
       if(healed)heroNumber(g,healed,'heal');
       if (h.fangTier===6 && previousHP<m.maxHp && !h.pullCooldown) h.maw=2;
-      wolfHit(g);
+      wolfHit(g,m);
       noteCombat(g.professions);
       if(swingHit.counter || swingHit.finish)tell(g,swingHit.counter?'Контратака':'Добивание');
       if(swingHit.finish)break;
@@ -858,6 +878,7 @@ function castSpark(g, { x: aimX, y: aimY, kind='spark' },charged=false,{origin=g
   const length = Math.hypot(dx, dy);
   const multiplier=charged || kind==='ice' ? 2 : kind==='spark' && g.trials.spark?.learned ? 1.25 : 1;
   g.sparks.push({x,y,...(kind!=='spark' && {kind}),protectedOrigin:mobProtected(g,x),
+    ...(h.ambush && h.shadow>0 && {fromShadow:true}),
     ...(charged && {charged:true}),power:attackPower(h)*multiplier,
     dx:length?dx/length:origin.face,dy:length?dy/length:0,age:0});
   g.used = true;
@@ -882,11 +903,15 @@ function slimeContact(spark, x, y, distance, size) {
   }
   return near <= far ? near : Infinity;
 }
-function crossesGround(g, { x, y, dx, dy }, distance) {
+function crossesGround(g, spark, distance) {
+  const { x, y, dx, dy } = spark;
   const steps = Math.max(1, Math.ceil(distance));
   for (let i = 0; i <= steps; i++) {
     const d = distance * i / steps;
-    if ((g.mapSpec || y + dy * d >= 0) && solid(g, x + dx * d, y + dy * d)) return true;
+    if ((g.mapSpec || y + dy * d >= 0) && solid(g, x + dx * d, y + dy * d)) {
+      leaveSparkLight(g,spark,d);
+      return true;
+    }
   }
   return false;
 }
@@ -908,6 +933,7 @@ function tickSparks(g, dt) {
     }
     if (crossesGround(g, spark, impact)) return false;
     if (hit) {
+      leaveSparkLight(g,spark,impact);
       if (!spark.protectedOrigin && !mobProtected(g,hit.x)) {
         if(spark.kind==='wind') {
           pushWind(g,hit,spark.dx);
@@ -922,8 +948,9 @@ function tickSparks(g, dt) {
           power=Math.floor(power);
         }
         damageMob(g,hit,hitY,sign(spark.dx)||1,power,null,spark.x+spark.dx*impact);
+        if(hit.hp<before)catSkills.refund(g.h,spark);
         if(hit.hp<before) {
-          wolfHit(g);
+          wolfHit(g,hit);
           if(spark.kind==='arrow' || spark.kind==='poisonArrow')noteCombat(g.professions);
           if(spark.kind==='ice') {hit.chill=1.5;hit.chillRate=g.trials.ice?.learned ? .5 : .6;}
           if(spark.kind==='poisonArrow' && hit.hp>0) hit.arrowPoison=1;
@@ -942,7 +969,7 @@ function tickSparks(g, dt) {
   });
 }
 function dash(g, h) {
-  if (!spend(h, 'stamina', dashCost)) {
+  if (!spendDash(h)) {
     tell(g, 'Не хватает выносливости');
     return;
   }
@@ -971,6 +998,7 @@ function interact(g, h, a) {
     if(a.ancient && a.ancient!==activeAncient(h))return;
     if(a.heavy && a.ancient)releaseAncientCharge(g,a);
     hurtMobs(g, h, a);
+    if(g.catCopies)catSkills.repeatSwing(g,a,combatTargets(g),inSwordReach,damageMob);
     return;
   }
   if (!target) {
@@ -1129,6 +1157,7 @@ function interact(g, h, a) {
       if (ready(g)) {
         for (const id of BEACON_ITEMS) removeStock(g, id, 1);
         g.lit = true;
+        award(g,'beacon');
         g.knowsSpark = true;
         g.win = awakeningDuration;
         fx(g, 'loot', x, y - 30);
@@ -1144,7 +1173,7 @@ function begin(g, input) {
   const h = g.h;
   if (input.dash) {
     h.queue = 0;
-    dash(g, h);
+    if (!swapDecoy(g)) dash(g, h);
     return;
   }
   if (input.shovel && input.shovel!==activeTool(g)) { h.queue=0; return; }
@@ -1238,7 +1267,9 @@ function tickPlayer(g, dt, input) {
   const dir = +!!input.right - +!!input.left;
   if (input.ability && h.species==='rabbit' && !h.action && !h.dash && h.hurt<=0) {
     if (dir) h.face=dir;
-    if (burrow(g,input.down)) {
+    const result = rabbitBurrow(g, !!input.down, burrow);
+    if (result === 'preview') tell(g,'Подкоп · R ещё раз для подтверждения');
+    else if (result) {
       sound(g,'mine');
       fx(g,'chip',h.x+(input.down?0:h.face*CELL),h.y);
     } else tell(g,'Здесь подкоп невозможен');
@@ -1253,6 +1284,8 @@ function tickPlayer(g, dt, input) {
   const onLadder = ladderAtHero(g, h, !!input.down || h.climbing);
   if (!onLadder) h.climbing = false;
   if (onLadder && climbDirection && !h.dash && h.hurt < .16) h.climbing = true;
+  const copiedJump = !!g.raccoonJump;
+  if (copiedJump) { delete g.raccoonJump; h.climbing=false; h.buffer=.14; }
   if (input.jump && !(input.up && onLadder)) {
     if (h.climbing) h.coyote = .09;
     h.buffer = 0.14; h.climbing = false;
@@ -1261,13 +1294,14 @@ function tickPlayer(g, dt, input) {
   if (h.grounded) h.coyote = 0.09;
   h.coyote = max(0, h.coyote - dt);
   const wall = h.wall && !h.grounded && horizontal(g,h,h.x+h.wall)!==h.x+h.wall ? h.wall : 0;
-  if (h.buffer > 0 && (h.coyote > 0 || wall || swimming) && h.hurt < 0.16) {
+  if (copiedJump || (h.buffer > 0 && (h.coyote > 0 || wall || swimming) && h.hurt < 0.16)) {
     if (wall) {
+      catSkills.rebound(h,wall);
       h.vx=-wall*180;
       h.face=-wall;
     }
     if (h.species==='rabbit') h.leap=h.y;
-    h.vy = swimming ? -190 : jumpVelocity(h,-282);
+    h.vy = copiedJump ? -Math.sqrt(2*696*3*CELL) : swimming ? -190 : jumpVelocity(h,-282);
     jumped = true;
     jumpGrab(g);
     h.grounded = false;
@@ -1334,16 +1368,16 @@ function tickPlayer(g, dt, input) {
   const waterRate = fluidAt(g,h.x,h.y-6)==='honey' ? .45 : submerged(g,h) ? .48 : swimming ? .62 : 1;
   const running = h.grounded && !h.guarding && !h.sneaking && !h.climbing && !h.dash &&
     waterRate===1 && !fluidAt(g,h.x,h.y-1) && !icyFloor(g) && lakeFloor(g,h,h.y)!==h.y;
-  const speed = dir * (h.guarding || h.sneaking ? .5 : 1) * waterRate * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed*walkingRate(h,h.grounded)*(running?practiceRate(g.professions,'athletics'):1));
+  const speed = dir * (h.guarding || h.sneaking ? .5 : 1) * waterRate * movementRate(h) * (a ? (a.tool === 0 ? 78 : 39) : runSpeed*walkingRate(h,h.grounded)*foxSpeed(g)*(running?practiceRate(g.professions,'athletics'):1));
   if (h.dash > 0) h.vx = h.face * dashSpeed * min(1,h.dash/dt);
   else {
     h.vx += limit(speed - h.vx, -accel * dt, accel * dt);
     if (h.hurt > 0.14) h.vx = 0;
   }
-  let nx = limit(h.x + (h.vx + h.knock) * dt, g.map.west + 12, g.map.east - 12);
+  let nx = limit(h.x + (h.vx + h.knock) * dt + catSkills.extraTravel(h,dt), g.map.west + 12, g.map.east - 12);
   h.knock *= Math.exp(-dt * 9.5);
   const freeX = walkGround(g, h, nx);
-  h.wall=0;
+  h.wall=catSkills.holdWall(h,wall,dir,input,dt,jumped,freeX);
   if (freeX !== nx) {
     if (h.species==='cat' && !h.grounded && !h.dash && dir===sign(nx-h.x) && h.vy>=0 && !input.down)
       h.wall=dir;
@@ -1370,7 +1404,7 @@ function tickPlayer(g, dt, input) {
     if(h.dash<1e-9) { h.dash=0; h.vx=0; }
   }
   if (h.climbing && !ladderAtHero(g, h, true)) h.climbing = false;
-  h.vy = h.climbing ? climbDirection * 76 : h.wall ? 0 : swimming ? min(54,h.vy+390*dt) : h.vy+696*dt;
+  h.vy = h.climbing ? climbDirection * 76 : h.wall ? 0 : swimming ? min(54,h.vy+390*dt*rabbitGravity(g)) : h.vy+696*dt*rabbitGravity(g);
   let old = h.y;
   const nextY = old + h.vy * dt;
   let bottom = vertical(g, h, nextY, 6, 32, g.drop > 0);
@@ -1401,6 +1435,7 @@ function tickPlayer(g, dt, input) {
     h.grounded = true;
     if (h.highJump && input.down && vertical(g,h,h.y)===h.y) {
       quake(g,hop);
+      rabbitQuake(g);
       sound(g,'mine');
       g.shake=0.15;
       fx(g,'chip',h.x,h.y);
@@ -1673,7 +1708,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   }
   // A parry returned above. A failed guard spends less than the full cost.
   const blockedWithShield=h.seriesShield && staminaBefore-h.stamina===guardCost;
-  const taken=shielded(h,loss);
+  const taken=foxGuard(g,shielded(h,loss));
   h.hp=max(0,h.hp-taken);
   if(taken){g.heroHitAt=g.t;heroNumber(g,taken);}
   if (attack) {
@@ -1742,10 +1777,17 @@ function resolveDefeat(g) {
     tell(g, 'Возвращение домой', 1.25);
   }
 }
+const finales={wolf:wolfFinal,rabbit:rabbitFinal,fox:foxFinal,raccoon:raccoonFinal,cat:catSkills.ultimate};
+
 export function tick(g, dt, input = {}) {
+  if (g.stop<=0 && g.ultimateCooldown>0) {
+    g.ultimateCooldown-=dt;
+    if (g.ultimateCooldown<1e-8) g.ultimateCooldown=0;
+  }
   if(!g.expedition && g.stop<=0 && !(g.h.stun>0) && !g.h.action && !g.h.dash && input.press && input.use && (enterPortal(g) || summonMini(g))) return;
   if (g.stop<=0 && g.respawn<=0) tickStun(g.h,dt);
   if (g.h.stun>0 && !g.noclip) input={};
+  if (g.stop<=0 && g.h.species==='cat') catSkills.tickCat(g,dt);
   if (g.stop<=0 && g.h.shadowCooldown>0) {
     g.h.shadowCooldown-=dt;
     if(g.h.shadowCooldown<1e-8) g.h.shadowCooldown=0;
@@ -1756,12 +1798,13 @@ export function tick(g, dt, input = {}) {
   }
   if (!g.noclip && input.ability && g.h.species==='cat' && g.h.hp>0 && g.respawn<=0 &&
       !g.h.shadowCooldown && !g.h.shadow && !g.h.action && !g.h.dash && g.h.hurt<=0) {
-    g.h.shadow=4;
+    g.h.shadow=catSkills.shadowDuration(g.h);
     g.h.shadowCooldown=12;
     g.h.ambush=true;
     g.used=true;
     tell(g,'Теневая походка');
   }
+  if(g.stop<=0) tickRaccoon(g,dt);
   if(g.stop<=0)tickFang(g.h,dt);
   if(g.stop<=0 && g.h.barrier>0) g.h.barrier=g.h.barrier<=dt+1e-9?0:g.h.barrier-dt;
   if(g.expedition) {
@@ -1847,14 +1890,27 @@ export function tick(g, dt, input = {}) {
   const hpBefore=g.h.hp;
   tickGrab(g,dt,drainHero);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
+  if (g.h.species==='rabbit') tickRabbit(g,dt,damageMob,fx);
   if (g.respawn>0) return;
   if (g.noclip) {
     g.fishing=null;
     fly(g,dt,input);
   }
   else {
+    if (input.ultimate && g.h.choices[30] && g.h.hp>0) {
+      if (g.ultimateCooldown>0) tell(g,'До готовности '+Math.ceil(g.ultimateCooldown)+' с');
+      else if (finales[g.h.species](g)) {
+        g.ultimateCooldown=30;
+        g.used=true;
+      } else if (g.h.species==='rabbit') tell(g,'Сначала выполни Сейсмический удар');
+      else if (g.h.species==='cat' && g.h.choices[30]==='a') tell(g,'Нужна Теневая походка и свободный путь');
+      else if (g.h.species==='raccoon') tell(g,g.h.choices[30]==='a'
+        ? 'Нужна недавняя победа над слизнем' : 'Проверь личный сундук и стопки в рюкзаке');
+    }
     tickPlayer(g,dt,fishingInput(g,dt,input,message=>tell(g,message,2)));
+    if(g.h.hp>0 && g.map.biomeAt) award(g,'biome',g.map.biomeAt(g.h.x,g.h.y-1));
     tickDecoys(g,dt);
+    tickFoxTalents(g,dt,damageMob);
     tickBreath(g,dt);
     const damage = shielded(g.h,contactFluid(g,dt) + tickConditions(g.h, dt));
     if (damage) {
@@ -1867,6 +1923,7 @@ export function tick(g, dt, input = {}) {
   tickWolves(g,dt,input.ability,damageMob);
   tickSpirit(g,dt,damageMob);
   tickAncientCombat(g,damageMob,echoStrike);
+  tickSparkLights(g,dt);
   if (g.sparks.length) tickSparks(g, dt);
   const night = eclipseActive(g) || dark(g) >= 0.5;
   tickTrail(g,dt);

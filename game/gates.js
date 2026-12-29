@@ -14,6 +14,7 @@ const gates={
 
   gold:['desert','Сокровищница','ключ из зелёной пещеры',g=>g.greenPortal.claimed],
   black:['sky','Секретная аномалия','8 мини-боссов',g=>g.miniWins.size===8],
+  126:['crystal','Заброшенная шахта'],
   127:['crystal','Подземная деревня'],
   128:['desert','Древняя библиотека'],
   129:['desert','Гробница'],
@@ -60,8 +61,8 @@ export function restoreGates(g,save){
   g.forestWins=0;
   if(!g.greenPortal)return;
   if(!save){
-    // Preserve existing positions when adding the fortress to the route.
-    for(const id of [...Object.keys(gates).filter(k=>k!=='132'),'132']){
+    // Append new sites last so established entrances keep their coordinates.
+    for(const id of [...Object.keys(gates).filter(k=>k!=='132' && k!=='126'),'132','126']){
       const p=findGate(g,id);
       if(p)g.gates.push(p);
     }

@@ -1,3 +1,4 @@
+import { hasTalent } from './talents.js';
 import { buildingMaterials, wakeMaterial } from './materials.js';
 import { decorSupported, decorAt, clearFinish, decorTarget, finishTarget, editDecor } from './decor.js';
 import { doorAt, houseItem, houseParts } from './house.js';
@@ -170,8 +171,13 @@ export function blockTarget(g, request) {
   if (!request || !Number.isFinite(request.x) || !Number.isFinite(request.y)) return null;
   const x = origin(request.x), y = origin(request.y);
   const h = g.h;
-  if (x + CELL <= g.map.west || x >= g.map.east || y < g.map.top + height || y >= g.map.bottom ||
-      Math.hypot(x + CELL / 2 - h.x, y + CELL / 2 - (h.y - height / 2)) > 3 * CELL) return null;
+  if (x + CELL <= g.map.west || x >= g.map.east || y < g.map.top + height || y >= g.map.bottom) return null;
+  const distance = Math.hypot(x + CELL / 2 - h.x, y + CELL / 2 - (h.y - height / 2));
+  if (distance > 3 * CELL) {
+    const block = request.material==='stone' || request.material==='dirt' ||
+      buildingMaterials.includes(request.material) || (request.layer==='back' && request.material==='wall');
+    if (distance > 4 * CELL + 1e-9 || !request.place || !block || !hasTalent(h,'build') || !clearPath(g,x,y)) return null;
+  }
   const layer = request.layer ?? 'front';
   if (layer !== 'front' && layer !== 'back') return null;
   const current = materialAt(g.grid, x, y, layer, g.map.baseAt);

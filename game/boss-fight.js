@@ -1,3 +1,5 @@
+import { refund as catRefund } from './cat-talents.js';
+import { award } from './progression.js';
 import { combatNumber, heroNumber } from './combat-numbers.js';
 import { activeAncient, dawnThread, hollowStar, yesterdayLight } from './ancient-items.js';
 import { bridgeFloor, formDawnBridge, recordAncientStrike, releaseAncientCharge, threadSlows, tickAncientCombat } from './ancient-combat.js';
@@ -11,7 +13,7 @@ import { attackPower } from './abilities.js';
 import { bowTool, selectedBow, durability } from './bow.js';
 import { onDisplay, spendArrow } from './inventory.js';
 import { updateGuard, defend } from './defense.js';
-import { walkingRate, dashCost, dashProtected, dashTime, shielded, spend } from './vitals.js';
+import { walkingRate, spendDash, dashProtected, dashTime, shielded } from './vitals.js';
 import { castAtMirror, mirrorLedge, restoreIceLances, restoreMirror, tickMirror } from './boss-mirror.js';
 import { rageRate, tickWolves, wolfHit, wolfHurt, wolfVictory } from './wolf-pack.js';
 import { attackRate, movementRate, incomingDamage } from './conditions.js';
@@ -132,6 +134,7 @@ function strike(g,s,m,a,origin=s) {
   const direct=origin===s;
   if(direct) {
     wolfHit(g);
+    catRefund(g.h,a);
     noteCombat(g.professions);
     if(a.strong)s.shakeUntil=g.t+.115;
     if(a.critical)s.criticalHit={at:g.t,x:bossX,y:feet-24,dir:a.face};
@@ -156,7 +159,11 @@ function hitBoss(g,s,m,damage,kind='normal') {
   g.sounds.push('hit');
   if(!m.hp){
     rememberDefeat(s,m,g.t);
-    if(!g.bossWins.has(id)){enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);g.sounds.push('win');}
+    if(!g.bossWins.has(id)){
+      enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);
+      award(g,'boss',id);
+      g.sounds.push('win');
+    }
     wolfVictory(g,{x:bossX,y:arenaFloor(id,bossX,m.phase)});
     if(s.ancient?.bridge)s.ancient={bridge:s.ancient.bridge};
     else delete s.ancient;
@@ -238,6 +245,7 @@ function arrows(g,s,m,input,dt,charged){
         if(h.bowSeries===3)message(m,'Z Z V · Две стрелы и яд');
         const len=Math.hypot(dx,dy);
         (s.arrows??=[]).push({x:s.x,y:s.y-16,dx:len?dx/len:h.face,dy:len?dy/len:0,
+          ...(h.ambush && h.shadow>0 && {fromShadow:true}),
           remaining:charged?1.6:.8,kind,charged,power:attackPower(h)*(charged?2:1)});
       }
     }
@@ -250,6 +258,7 @@ function arrows(g,s,m,input,dt,charged){
     if(a.y>=arenaFloor(id,a.x,m.phase))return false;
     if(Math.abs(a.x-bossX)<=16 && a.y>=arenaFloor(id,bossX,m.phase)-48){
       noteCombat(g.professions);
+      catRefund(h,a);
       wolfHit(g);hitBoss(g,s,m,a.power);
       if(a.kind==='poisonArrow')m.poison=1;
       return false;
@@ -295,7 +304,7 @@ export function tickArena(g,s,input,dt) {
   const h=g.h;
   h.comboLeft=timer(h.comboLeft,dt);
   updateGuard(h,input,dt);
-  if(input.dash && !h.dash && (!h.action || canCancelSwing(h.action)) && spend(h,'stamina',dashCost)){
+  if(input.dash && !h.dash && (!h.action || canCancelSwing(h.action)) && spendDash(h)){
     h.action=null;h.combo=0;h.charge=0;h.dash=dashTime;
   }
   move(s,input,dt,g);
@@ -306,8 +315,8 @@ export function tickArena(g,s,input,dt) {
   }
   const m=s.boss;
   const target=m && !m.intro?{x:bossX,y:arenaFloor(id,bossX,m.phase),hp:m.hp,id:'arenaBoss'}:null;
-  tickWolves(g,dt,input.ability,()=>{
-    hitBoss(g,s,m,1);
+  tickWolves(g,dt,input.ability,(_game,_target,_y,_dir,power)=>{
+    hitBoss(g,s,m,power);
     target.hp=m.hp;
   },{x:s.x,y:s.y,target});
   if(!s.boss)return;
