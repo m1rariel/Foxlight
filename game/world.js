@@ -1,3 +1,6 @@
+import { eclipseActive, underOpenSky, rareManaTime, bloodMoonPower, loadRareCall, rareCallDelta } from './rare-event.js';
+import { beaconMenuTarget } from './rare-event-call.js';
+import { loadRareShower, rareShowerDelta, tickRareShower } from './rare-event-shards.js';
 import { restoreFang, fangDelta, tickFang } from './fang.js';
 import { abandonedWorkshop } from './abandoned-workshop.js';
 import { visitVillage, villageTargets, modelComplete } from './village.js';
@@ -375,6 +378,8 @@ export function createGame(save, species, spec, rules) {
   g.recipeSites.abandoned = abandonedWorkshop(g);
   g.modelLadder = !!(g.recipeSites.abandoned && g.used && save.modelLadder===true && !modelComplete(g));
   loadWater(g, g.used ? save : null);
+  loadRareCall(g,g.used ? save : null);
+  loadRareShower(g,g.used ? save : null);
   restoreDecor(g, g.used ? save : null);
   restoreFox(g, g.used ? save : null);
   restoreMiniSites(g,g.used ? save : null);
@@ -443,6 +448,8 @@ export function snapshot(g) {
     species: h.species,
     ...(h.species==='cat' ? {lives:g.lives,shadowCooldown:h.shadowCooldown} : {}),
     clock: g.clock,
+    ...rareCallDelta(g),
+    ...rareShowerDelta(g),
     ...(h.hp>0 && h.airSeconds<airCapacity && {airSeconds:h.airSeconds}),
     ...(g.water && {water:Array.from(g.water.cells.values(), p=>[...p])}),
     combatSeed: g.combatSeed,
@@ -509,6 +516,7 @@ export const ready = (g) =>
   });
 export const time = (g) => minutesAt(g.clock);
 export const dark = (g) => {
+  if(eclipseActive(g) && underOpenSky(g))return .92;
   const m = mod(time(g), 1440);
   return m < 500 ? limit((500 - m) / 155) : limit((m - 1100) / 165);
 };
@@ -566,6 +574,7 @@ export function promptFor(g, tool = -1) {
     for (const x of fires) candidate('fire', x, ground(x), 25, null, 4);
     const scribe=scribePrompt(g);
     if (scribe && abs(h.x-scribe.x)<=dist) return scribe;
+    return beaconMenuTarget(g,best) ?? best;
   }
   return best;
 }
@@ -999,6 +1008,9 @@ function interact(g, h, a) {
       if (!g.workbenches.length) tell(g,'Плотник · Поставь верстак и вернись',3);
       else if (learnRecipe(g,'R150')) tell(g,'Плотник научил делать забор',3);
       else tell(g,'Плотник · На забор нужны доски и гвозди',3);
+      break;
+    case 'beaconMenu':
+      if (promptFor(g)?.type==='beaconMenu')g.openBeaconMenu=true;
       break;
     case 'studyLens':
       if(g.lit && stockCount(g,'lens') && learnRecipe(g,'R120'))tell(g,'Изучена линза-маяк',3);
@@ -1534,7 +1546,7 @@ function applyHit(g,m,attack,dx,shotPower=1) {
   const enragedBite=attack && m?.id==='mimic' && m.hp<(m.maxHp??15)*.3 && m.ai?.mimicMove==='bite';
   const damage=(stats?.damage ?? shotPower)*heartHP*eliteDamage(g,m)*sporeRate(m)*(heavySting || enragedBite?1.5:1);
   if(h.charge) {h.charge=0;h.chargeBlocked=true;}
-  const loss=defend(g,m,stats,attack,dx,incomingDamage(h, enemyDamage(g,attack?damage:max(1,round(damage/2)))));
+  const loss=defend(g,m,stats,attack,dx,incomingDamage(h, enemyDamage(g,(attack?damage:max(1,round(damage/2)))*bloodMoonPower(g))));
   if(!loss) {
     if(m && h.parrySpark && g.knowsSpark) {
       h.parrySpark=false;
@@ -1705,7 +1717,7 @@ export function tick(g, dt, input = {}) {
     g.crops[i]=next>=ripe-1e-9?ripe:next;
   }
   tickSoup(g.h, dt);
-  recoverMana(g.h, dt);
+  recoverMana(g.h,rareManaTime(g,dt));
   updateGuard(g.h,g.noclip?{}:input,dt);
   if(input.special && g.h.counterUntil>=g.t-1e-9 && !onDisplay(g,'sword'))g.h.guarding=false;
   recoverStamina(g.h,dt);
@@ -1729,7 +1741,7 @@ export function tick(g, dt, input = {}) {
   tickWolves(g,dt,input.ability,damageMob);
   tickSpirit(g,dt,damageMob);
   if (g.sparks.length) tickSparks(g, dt);
-  const night = dark(g) >= 0.5;
+  const night = eclipseActive(g) || dark(g) >= 0.5;
   tickTrail(g,dt);
   tickSpores(g,dt);
   if (g.enemyShots.length) tickShots(g,dt,shotHit);
@@ -1750,6 +1762,7 @@ export function tick(g, dt, input = {}) {
   for(const m of g.slimes)
     if(Number.isFinite(m.damagedAt) && (m.perception?.engaged || m.attacking || m.warning))m.lastCombatAt=g.t;
   tickDrops(g, dt);
+  tickRareShower(g,gain);
   for (let p of g.particles) {
     p.life -= dt;
     p.x += p.vx * dt;

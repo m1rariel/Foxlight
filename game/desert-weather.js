@@ -1,5 +1,6 @@
 import { minutesAt } from './calendar.js';
 import { weatherAt } from './weather.js';
+import { eclipseActive } from './rare-event.js';
 
 // Follow the weather renderer's surface boundary. A chase can cross biomes.
 function exposed(g,m) {
@@ -12,7 +13,7 @@ export const inStorm=(g,m)=>exposed(g,m) && weatherAt(g.clock)==='storm';
 export const hearingCells=(g,m)=>m.id==='hound' && inStorm(g,m)?9:8;
 
 export function inSun(g,m) {
-  if(!exposed(g,m) || weatherAt(g.clock))return false;
+  if(!exposed(g,m) || eclipseActive(g) || weatherAt(g.clock))return false;
   // The full daylight interval of dark(g), excluding dawn and dusk.
   const minute=minutesAt(g.clock)%1440;
   return minute>=500 && minute<=1100;

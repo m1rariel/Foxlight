@@ -266,7 +266,7 @@ export function makeSky() {
   const rng = random(0x1213);
   const ripples = Array.from({ length: 325 }, () => [rng(0, W), rng(159, 205), rng(0.1, 6), rng(1, 10)]);
   for (const layer of [sky, ...ridges, ...pines]) layer.freezeLayer();
-  return function skyDraw(b, cam, t, night, islands = false) {
+  return function skyDraw(b, cam, t, night, islands = false, showOrb = true) {
     const sx = round(295 - cam * 0.037),
       sy = 87 + round(sin(t * 0.011) * 7);
     for (let y = -b.offsetY; y < 0; y++)
@@ -286,7 +286,7 @@ export function makeSky() {
       }
     }
     for (let x = 0; x < b.w; x += W) b.blit(sky, x);
-    b.glow(sx, sy, 97, 'ffb437', 0.52);
+    if(showOrb)b.glow(sx, sy, 97, 'ffb437', 0.52);
     for (let [x, y, a] of clouds) {
       let dx = mod(x - t * 0.78 - cam * 0.076 + 160, 730) - 160;
       for (let x = dx; x < b.w; x += 730) b.blit(a, x, y);
@@ -296,10 +296,12 @@ export function makeSky() {
         y = 93 + round(23 * sin(i * 8));
       for (; x < b.w; x += 562) b.r(x, y, 8 + (i % 6) * 4, 1, 'ffd59a');
     }
-    b.glow(sx, sy, 49, 'ffc132', 0.68);
-    b.oval(sx, sy, 20, 20, 'fff9cd');
-    for (let i = 0; i < 4; i++)
-      b.r(sx - 28 + i * 3, sy + 7 + i * 4, 46 + 5 * cos(i), i === 3 ? 2 : 1, 'ffe2a1');
+    if(showOrb) {
+      b.glow(sx, sy, 49, 'ffc132', 0.68);
+      b.oval(sx, sy, 20, 20, 'fff9cd');
+      for (let i = 0; i < 4; i++)
+        b.r(sx - 28 + i * 3, sy + 7 + i * 4, 46 + 5 * cos(i), i === 3 ? 2 : 1, 'ffe2a1');
+    }
     if (night > 0) {
       b.shade(0, -b.offsetY, b.w, 157 + b.offsetY, '181848', night * 0.89);
       for (let [x, y, p] of stars) {
@@ -312,9 +314,11 @@ export function makeSky() {
           }
         }
       }
-      b.oval(sx, sy, 18, 18, mix('f8d489', 'fff6cb', night));
-      if (night > 0.45)
-        b.oval(sx + 7, sy - 5, 16, 16, mix('f2ce88', '362853', limit((night - 0.45) / 0.55)));
+      if(showOrb) {
+        b.oval(sx, sy, 18, 18, mix('f8d489', 'fff6cb', night));
+        if (night > 0.45)
+          b.oval(sx + 7, sy - 5, 16, 16, mix('f2ce88', '362853', limit((night - 0.45) / 0.55)));
+      }
     }
     for (let i = 0; i < 3; i++) repeatScenery(b, ridges[i], -cam * (0.063 + 0.046 * i));
     repeatScenery(b, pines[0], -370 - cam * 0.235);
