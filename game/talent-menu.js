@@ -4,6 +4,11 @@ import { characterFor } from './characters.js';
 import { text } from './type.js';
 
 export const paths = {
+  wolf:[
+    ['Ярость держится на 0,5 с дольше','Ответ за 2 с даёт ещё 1 ярость'],
+    ['Призраки остаются на 10 с','Стая бьёт последнюю цель 3 с'],
+    ['8 с · атаки +20%, ярость не убывает','Зов за 10 с · четыре духа по 65%'],
+  ],
 };
 
 export function talentMenu(b,app,g,panel,button) {
@@ -26,6 +31,16 @@ export function talentMenu(b,app,g,panel,button) {
     const cost=owned?'изучено':locked?'1 очко · нужна Искра':'1 очко';
     option('learn:'+id,x-235+i%2*238,y+32+Math.floor(i/2)*35,name+' · '+cost,desc,!owned&&!locked&&points(g)>0,owned);
   });
+  if (paths[hero.id]) {
+    text(b,'Способности героя  ·  Один выбор навсегда на каждом рубеже',x,y+108,gold,.5);
+    ranks.forEach((rank,i)=>paths[hero.id][i].forEach((desc,j)=>{
+      const side=j?'b':'a', pick=g.h.choices[rank], owned=pick===side;
+      const state=owned?'выбрано':pick?'закрыто':level(g)<rank?'пока закрыто':'бесплатно';
+      option('path:'+rank+':'+side,x-235+j*238,y+122+i*35,'Ур. '+rank+' · '+state,desc,!pick&&level(g)>=rank,owned);
+    }));
+    const wait=Math.ceil(g.ultimateCooldown);
+    text(b,'Ур. 30  ·  Enter в мире  ·  '+(wait?'Осталось '+wait+' с':'Восстановление 30 с'),x,y+231,dim,.5);
+  }
   const back=button(b,app,'quest',x-166,y+245,130,26);
   text(b,'Назад  Q',x-101,y+254,back,.5);
   if (app.talentPick) {

@@ -214,8 +214,8 @@ export function tickArena(g,s,input,dt) {
   }
   const m=s.boss;
   const target=m && !m.intro?{x:bossX,y:arenaFloor(id,bossX,m.phase),hp:m.hp,id:'arenaBoss'}:null;
-  tickWolves(g,dt,input.ability,()=>{
-    hitBoss(g,s,m,1);
+  tickWolves(g,dt,input.ability,(_game,_target,_y,_dir,power)=>{
+    hitBoss(g,s,m,power);
     target.hp=m.hp;
   },{x:s.x,y:s.y,target});
   if(!s.boss)return;
