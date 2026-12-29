@@ -1,4 +1,7 @@
+import { bloodMoonBladeChance } from './rare-event.js';
 import { heroNumber } from './combat-numbers.js';
+import { nextFang, isFang, fangBonus } from './fang.js';
+import { copyStack } from './backpack.js';
 import { healthLimit } from './vitals.js';
 import { mimicItems } from './gear.js';
 
@@ -12,7 +15,17 @@ export function combatRoll(g) {
 
 export function mimicDrop(g,x,y) {
   const treasure=treasures[Math.floor(combatRoll(g)*treasures.length)];
-  return {x,y,vy:0,treasure,amount:15+Math.floor(combatRoll(g)*16)};
+  const amount=15+Math.floor(combatRoll(g)*16);
+  if(treasure==='fangBlade')return {x,y,vy:0,treasure,fang:nextFang(g),amount};
+  if(bloodMoonBladeChance(g,treasures.length)){
+    const preview={mapSpec:g.mapSpec,fangCount:g.fangCount};
+    const fang=nextFang(preview);
+    if(fang.rarity>=2){
+      g.fangCount=preview.fangCount;
+      return {x,y,vy:0,treasure:'fangBlade',fang,amount};
+    }
+  }
+  return {x,y,vy:0,treasure,amount};
 }
 
 const rewards={
@@ -28,9 +41,10 @@ export function coinReward(g,m,heavy) {
 }
 
 // The item and the coins may have been collected separately.
-export function savedTreasure({treasure,amount,coin}) {
+export function savedTreasure({treasure,amount,coin,fang}) {
   return {
     ...(treasures.includes(treasure) && {treasure}),
+    ...(treasure==='fangBlade' && isFang(fang) && {fang:copyStack(fang)}),
     ...(coin!==false && Number.isInteger(amount) && (treasure===undefined ? amount>=1 && amount<=80 : amount>=15 && amount<=30) && {amount}),
   };
 }
@@ -47,6 +61,14 @@ export function enemyCoins(g,base) {
   return paid;
 }
 
+export function hungerHeal(h) {
+  if(h.fangTier!==4 || h.hp<=0 || h.hungerCooldown || h.hp>=healthLimit(h))return 0;
+  const gain=Math.min(5,healthLimit(h)-h.hp);
+  h.hp+=gain;
+  h.hungerCooldown=3;
+  return gain;
+}
+
 export function victoryHeal(g) {
   const h=g.h;
   if(!h.mimicNecklace || h.hp<=0 || combatRoll(g)>=.1)return 0;
@@ -58,4 +80,4 @@ export function victoryHeal(g) {
 
 // The apex height is proportional to the square of the launch speed.
 export const jumpVelocity=(h,vy)=>h?.springBoots ? vy*Math.sqrt(1.15) : vy;
-export const gloveRate=h=>h?.goldGlove ? 1.1 : 1;
+export const gloveRate=h=>(h?.goldGlove ? 1.1 : 1)*(fangBonus(h,'attack')?1.05:1);

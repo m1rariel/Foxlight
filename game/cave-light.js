@@ -4,7 +4,7 @@ import { CELL } from './grid.js';
 // shadowed patches after each additive glow. World-aligned four-pixel patches
 // preserve pixel-art edges and remain identical when the camera is cropped.
 const PATCH = 4;
-const transparent = new Set(['window','openDoorTop','openDoorBottom','ladder','platform']);
+const transparent = new Set(['window','openDoorTop','openDoorBottom','openGate','ladder','platform']);
 let pixels = new Uint32Array(0), spans = new Uint32Array(0);
 function reserve(size) {
   if(pixels.length<size) pixels=new Uint32Array(size);

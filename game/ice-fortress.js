@@ -5,9 +5,9 @@ import { runSpeed } from './mob-tactics.js';
 const left=-208,right=120;
 const ice=x=>x>=left && x<right;
 
-export function tickFortress(s,input,dt,h) {
+export function tickFortress(s,input,dt,h,runRate=1) {
   const dir=Number(!!input.right)-Number(!!input.left);
-  const speed=dir*runSpeed*walkingRate(h,s.grounded);
+  const speed=dir*runSpeed*walkingRate(h,s.grounded)*(s.grounded && !input.jump && !ice(s.x)?runRate:1);
   const delta=dt*(!s.grounded?602:!dir && ice(s.x)?160:960);
   s.slide=(s.slide??0)+Math.max(-delta,Math.min(delta,speed-(s.slide??0)));
   const x=s.x+s.slide*dt;

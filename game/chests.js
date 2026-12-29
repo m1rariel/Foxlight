@@ -1,3 +1,6 @@
+import { ancientItem, isAncient } from './ancient-items.js';
+import { isRelic, relicNames } from './relics.js';
+import { isFang } from './fang.js';
 import { MAX_STACK, copyStack } from './backpack.js';
 import { materials } from './inventory.js';
 import { CELL } from './grid.js';
@@ -10,7 +13,10 @@ export const CHEST_SIZE = 40;
 const distance = (g, chest) => Math.hypot(g.h.x - chest.x, g.h.y - chest.y);
 
 export function validChestStack(stack) {
-  return materials.includes(stack?.item) && Number.isInteger(stack.count) &&
+  if(typeof stack?.item!=='string')return false;
+  if(Object.hasOwn(relicNames,stack.item))return isRelic(stack);
+  if(ancientItem(stack?.item))return isAncient(stack);
+  return (stack?.item!=='fangBlade' || stack.instanceId===undefined || isFang(stack)) && materials.includes(stack?.item) && Number.isInteger(stack.count) &&
     (stack.item !== 'bow' || ((stack.durability === undefined || Number.isInteger(stack.durability) && stack.durability >= 0 && stack.durability <= 100) &&
       (stack.bowId === undefined || Number.isSafeInteger(stack.bowId) && stack.bowId > 0))) &&
     stack.count > 0 && stack.count <= MAX_STACK;

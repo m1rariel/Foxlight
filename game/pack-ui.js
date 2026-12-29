@@ -1,7 +1,13 @@
+import { activeEffect, consumable, descriptionOfEffect } from './consumables.js';
+import { series } from './series.js';
+import { ancientItem } from './ancient-items.js';
+import { drawProperties } from './property-panel.js';
+import { isFang, fangDescription } from './fang.js';
 import { floor } from './art.js';
 import { hammerIcon, packItem } from './item-art.js';
 export { packItem } from './item-art.js';
 import { MAX_SLOTS } from './backpack.js';
+import { isRelic, relicDescription } from './relics.js';
 import { inventoryView, stackName, packSection } from './inventory.js';
 import { RARITIES, rarityFor } from './rarity.js';
 import { text } from './type.js';
@@ -141,6 +147,8 @@ function rarityMark(b, stack, x, y, vertical = false) {
 }
 
 function description(stack) {
+  if(ancientItem(stack.item))return stackName(stack)+' · '+stackRarity(stack).name;
+  if(series[stack.item])return stackName(stack)+' · '+series[stack.item].effect;
   if(stack.item==='bow')return 'Лук · прочность '+durability(stack)+'/100';
   const count = stack.count > 1 ? ` · ${stack.count} шт.` : '';
   return `${stackName(stack)}${count} · ${stackRarity(stack).name}`;
@@ -160,7 +168,7 @@ function packGrid(b, pack, app, button, filter, x, y) {
     const active = app.packSelection?.chestId === undefined && app.packSelection?.slot === slot;
     const stack = remainingStack(source, active ? app.packSelection : null);
     packCell(b, cx, cy, cellWidth, cellHeight, { active, hover, filled: !!stack, translucent: true });
-    if (hover) hovered = stack ? description(stack) : 'Пустая ячейка';
+    if (hover) hovered = isFang(stack) || isRelic(stack) ? stack : stack ? description(stack) : 'Пустая ячейка';
     if (!stack) continue;
     packItem(b, cx + 11, cy + (stack.count > 1 ? 8 : 11), stack.item);
     if (stack.count > 1) text(b, stack.count, cx + 23, cy + 13, cream, 1);
@@ -208,6 +216,10 @@ function storagePanel(b, x, y, w, h) {
 }
 
 export function backpackWindow(b, g, app, button) {
+  if (app.properties) {
+    drawProperties(b,g,app,button,storagePanel);
+    return;
+  }
   if (app.stashMenu) {
     stashWindow(b, app, storagePanel, button);
     return;
@@ -261,26 +273,75 @@ export function backpackWindow(b, g, app, button) {
       rarityMark(b, stack, sx + 3, beltY + 20);
     }
     if (hover) {
-      hoverQuick = stack ? description(stack) : 'Свободный слот';
+      hoverQuick = isFang(stack) || isRelic(stack) ? stack : stack ? description(stack) : 'Свободный слот';
     }
   }
 
   const target = hoverStash || hoverQuick || hoverCell || hoverGear;
-  const meal = selected?.item === 'soup', potion = selected?.item === 'healingPotion';
+  const relic=isRelic(target)?target:!target && isRelic(selected)?selected:null;
+  if (relic) {
+    text(b,'Реликвия · '+description(relic),x+18,beltY-22,cream);
+    text(b,relicDescription(relic),x+18,beltY-12,mint);
+    heldStack(b,g,app);
+    return;
+  }
+  const blade=isFang(target)?target:hoverGear?.includes('Зубастый клинок')?g.h.fang:null;
+  if (blade) {
+    // While inspecting, use the header for the reference blade. Moving back to
+    // the toolbar restores its buttons without hiding any inventory cells.
+    const reference=isFang(selected)?selected:g.h.fang;
+    const compare=reference && reference.instanceId!==blade.instanceId;
+    b.r(x+10,y+8,456,30,'241e36');
+    function line(c,label,dy) {
+      const [name,bonuses,power]=fangDescription(c);
+      const color=rarityColors[stackRarity(c).color] ?? mint;
+      rarityMark(b,c,x+15,dy+3);
+      text(b,label+' · '+name+' · '+bonuses,x+25,dy,color);
+      text(b,power || 'Зубастый клинок · +25% по раненым',x+25,dy+10,cream);
+    }
+    if(compare) line(reference,isFang(selected)?'Выбрано':'Надето',y+13);
+    else text(b,'Зубастый клинок · +25% урона по раненым',x+22,y+18,cream);
+    line(blade,g.equippedFangId===blade.instanceId?'Надето':'Клинок',beltY-22);
+    heldStack(b,g,app);
+    return;
+  }
+  if (isFang(selected) && selected.properties.length) {
+    const ink=button(b,app,'property:open',x+350,beltY-25,111,22);
+    text(b,'Свойства',x+405,beltY-18,ink,.5);
+    text(b,'Клинок · '+fangDescription(selected)[0],x+18,beltY-22,cream);
+    text(b,'Обработка звёздной росой',x+18,beltY-12,mint);
+    heldStack(b,g,app);
+    return;
+  }
+  const serving = consumable(selected?.item);
+  if (serving && app.packSelection.replace) {
+    const old = activeEffect(g.h,serving.group);
+    if (old?.item===app.packSelection.replace) {
+      text(b,'Заменить? Пропадёт '+Math.ceil(old.time)+' с · '+consumable(old.item).label,x+18,beltY-22,cream);
+      text(b,descriptionOfEffect(serving),x+18,beltY-12,mint);
+      const yes=button(b,app,'confirmConsume',x+324,beltY-25,70,22);
+      const no=button(b,app,'cancelConsume',x+398,beltY-25,63,22);
+      text(b,'Заменить',x+359,beltY-18,yes,.5);
+      text(b,'Отмена',x+429,beltY-18,no,.5);
+      heldStack(b,g,app);
+      return;
+    }
+  }
   const charm = selected?.item === 'catCharm';
   const repair=selected?.item==='bow' && durability(selected)<100;
   if(repair){
     const ink=button(b,app,'repairBow',x+365,beltY-25,96,22);
     text(b,'Починить',x+413,beltY-18,ink,.5);
   }
-  if (meal || potion || charm) {
+  if (serving || charm) {
     const ink = button(b, app, 'consume', x + 365, beltY - 25, 96, 22);
-    text(b, charm ? 'Применить' : meal ? 'Съесть' : 'Выпить', x + 413, beltY - 18, ink, 0.5);
+    text(b, charm ? 'Применить' : serving.group==='meal' ? 'Съесть' : 'Выпить', x + 413, beltY - 18, ink, 0.5);
   }
-  const effect = repair ? 'Лук '+durability(selected)+'/100 · Верстак · 1 доска и 1 волокно' : meal ? 'Суп · +10 к максимуму здоровья на 180 с' : potion ? 'Зелье · +20 здоровья'
+  const effect = repair ? 'Лук '+durability(selected)+'/100 · Верстак · 1 доска и 1 волокно' : serving ? descriptionOfEffect(serving)
     : charm ? 'Кошачий оберег · +1 жизнь Коту, до 9' : '';
   const message = app.packHint || effect || (selected ? `Выбрано  ·  ${description(selected)}` : target);
   if (message) text(b, message, x + 18, beltY - 22, cream);
   if (target && (selected || app.packHint)) text(b, target, x + 18, beltY - 12, mint);
+  else if (selected && ancientItem(selected.item)) text(b,ancientItem(selected.item).effect,x+18,beltY-12,mint);
   heldStack(b, g, app);
 }

@@ -1,6 +1,6 @@
 import { workshopCategories } from './workshop.js';
 import { MAX_STACK, copyStack, remainderStack, woodSpecies } from './backpack.js';
-import { addStock, inventoryView, materials, removeStock, syncInventory } from './inventory.js';
+import { addStock, inventoryView, canStore, removeStock, syncInventory } from './inventory.js';
 import { CHEST_SIZE, nearbyChests, validChestStack } from './chests.js';
 
 function validChest(chest) {
@@ -14,7 +14,7 @@ function room(chests, item, protect, source) {
     for (const cell of chest.slots) {
       if (protect && cell?.favorite) continue;
       if (cell === null) capacity += MAX_STACK;
-      else if (cell?.item === item && item !== 'bow' && woodSpecies(cell) === woodSpecies(source)) capacity += MAX_STACK - cell.count;
+      else if (cell?.item === item && !cell.instanceId && !source.instanceId && item !== 'bow' && woodSpecies(cell) === woodSpecies(source)) capacity += MAX_STACK - cell.count;
     }
   }
   return capacity;
@@ -27,11 +27,11 @@ function fill(chests, item, amount, protect, source) {
       for (let i = 0; i < chest.slots.length && amount > 0; i++) {
         const cell = chest.slots[i];
         if (protect && cell?.favorite) continue;
-        if (empty ? cell !== null : cell?.item !== item || item === 'bow' || woodSpecies(cell) !== woodSpecies(source)) continue;
+        if (empty ? cell !== null : cell?.item !== item || cell.instanceId || source.instanceId || item === 'bow' || woodSpecies(cell) !== woodSpecies(source)) continue;
         const n = Math.min(amount, MAX_STACK - (cell?.count ?? 0));
         if (!n) continue;
         if (cell) cell.count += n;
-        else chest.slots[i] = { ...(item === 'bow' ? copyStack(source) : {}), ...(woodSpecies(source) && {species:woodSpecies(source)}), item, count: n };
+        else chest.slots[i] = { ...(item === 'bow' || source.instanceId ? copyStack(source) : {}), ...(woodSpecies(source) && {species:woodSpecies(source)}), item, count: n };
         amount -= n;
       }
     }
@@ -48,7 +48,7 @@ function store(g, chests, item, amount, slot, protect = false) {
 }
 
 export function deposit(g, chest, item, one = false, slot) {
-  if (!materials.includes(item) || !validChest(chest)) return 0;
+  if (!canStore(item) || !validChest(chest)) return 0;
   const cells = inventoryView(g).cells;
   const source = slot === undefined ? cells.findIndex(cell => cell?.item === item) : slot;
   if (!Number.isInteger(source) || cells[source]?.item !== item) return 0;
@@ -60,6 +60,14 @@ export function take(g, chest, slot, one = false) {
   const cell = chest.slots[slot];
   if (!cell) return 0;
   if (!g.pack) syncInventory(g);
+  if (cell.instanceId) {
+    const target=g.pack.cells.indexOf(null);
+    if (target<0 || g.pack.cells.some(c=>c?.instanceId===cell.instanceId)) return 0;
+    g.pack.cells[target]=copyStack(cell);
+    chest.slots[slot]=null;
+    syncInventory(g);
+    return 1;
+  }
   if (cell.item === 'bow') {
     const target=g.pack.cells.indexOf(null),amount=one?1:cell.count;
     if (target<0 || !addStock(g,'bow',1)) return 0;
@@ -106,7 +114,7 @@ export function stash(g, chests, mode = 'all') {
   const protectedSlots = new Set(quick.map(ref => ref?.slot));
   let moved = 0;
   for (const [slot, cell] of cells.entries()) {
-    if (!cell || cell.favorite || protectedSlots.has(slot) || !materials.includes(cell.item)) continue;
+    if (!cell || cell.favorite || protectedSlots.has(slot) || !canStore(cell.item)) continue;
     const targets = destinations(available, cell.item, mode);
     moved += store(g, targets, cell.item, cell.count, slot, true);
   }

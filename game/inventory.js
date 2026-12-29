@@ -1,22 +1,27 @@
+import { series } from './series.js';
+import { ancientItem, isAncient } from './ancient-items.js';
+import { isRelic, relicNames } from './relics.js';
+import { isFang } from './fang.js';
 import { syncBow, bowTool, selectedBow, durability, wearBow } from './bow.js';
 import { spend, syncRingBonuses } from './vitals.js';
 import { gearItems } from './gear.js';
 import { workshopNames } from './workshop.js';
+import { fishingItems, fishingRod, fishingTool } from './fishing-items.js';
 import { discoverMaterial } from './recipe-discovery.js';
 import { ITEMS } from './catalog.js';
 import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
-import { materials, stockCount, insert, withdraw } from './stock.js';
-export { materials, stockCount, stockRoom, canAddStock } from './stock.js';
+import { materials, canStore, stockCount, insert, withdraw } from './stock.js';
+export { materials, canStore, stockCount, stockRoom, canAddStock } from './stock.js';
 
 const equipment = ['sword','pickaxe','axe','seeds'];
 const defaults = [...equipment,'apple'];
 const sections = ['materials','equipment'];
 const pendingApple = new WeakSet();
-const names = { ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
+const names = { ...fishingItems, ...relicNames, ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
   plank:'Доска', furnace:'Печь', anvil:'Наковальня', ironOre:'Железная руда', iron:'Железо', nail:'Гвозди',
   fence:'Забор', paving:'Мощение', campfire:'Костёр', apple:'Яблоко', dirt:'Земля', ore:'Руда', rareOre:'Редкая руда', chest:'Сундук', workbench:'Верстак' };
-const tools = { bow:bowTool, fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, mintSeeds:3, apple:4, dirt:1, stone:1 };
-export const itemSection = id => equipment.includes(id) ? 'equipment' : materials.includes(id) ? 'materials' : null;
+const tools = { [fishingRod]:fishingTool, bow:bowTool, fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, mintSeeds:3, apple:4, dirt:1, stone:1 };
+export const itemSection = id => equipment.includes(id) ? 'equipment' : canStore(id) ? 'materials' : null;
 export const packSection = id => Object.hasOwn(gearItems,id)?'equipment':itemSection(id);
 const fields = {dirt:'dirt',ore:'ore',rareOre:'rareOre',apple:'fruit',chest:'chestKits',workbench:'workbenchKits'};
 const starter = item => ({item,count:1,instanceId:'starter:'+item});
@@ -75,7 +80,13 @@ export function readableInventory(save) {
     if (cell===null) return true;
     const type=itemSection(cell?.item);
     if (!type || (section && type!==section) || !Number.isInteger(cell.count) || cell.count<1 || cell.count>MAX_STACK) return false;
-    if (type==='materials') return cell.instanceId===undefined;
+    if (type==='materials') {
+      if (ancientItem(cell.item) && !isAncient(cell)) return false;
+      if (Object.hasOwn(relicNames,cell.item) && !isRelic(cell)) return false;
+      if (cell.instanceId===undefined) return true;
+      if (cell.item==='fangBlade' ? !isFang(cell) :
+          !Number.isInteger(cell.rarity) || cell.rarity<0 || cell.rarity>6) return false;
+    }
     if (cell.count!==1 || typeof cell.instanceId!=='string' || !cell.instanceId || cell.instanceId.length>96 ||
         ids.has(cell.instanceId)) return false;
     ids.add(cell.instanceId);
@@ -104,7 +115,7 @@ export function restoreInventory(g, saved) {
     const type=itemSection(item);
     if (!type || (split && type!==(i<capacity/2 ? 'materials' : 'equipment'))) continue;
     if (!markers) {
-      pack.cells[i]=copyStack(cell);
+      if(!ancientItem(item) || isAncient(cell))pack.cells[i]=copyStack(cell);
       continue;
     }
     if (seen.has(item)) continue;
@@ -185,17 +196,22 @@ export function spendArrow(g,kind,charged=false){
 
 export function activateTool(g, item) {
   g.h.tool = toolFor(item);
+  if ((series[g.gear?.mainHand] || ancientItem(g.gear?.mainHand)) && item===g.gear.offHand) g.h.offHandTool=item;
+  else delete g.h.offHandTool;
   g.quickSlot = g.pack.quick.findIndex((ref,i)=>quickItem(g,i)===item &&
-    (item!=='bow' || g.pack.cells[ref.slot].bowId===g.equippedBowId));
+    (item!=='bow' || g.pack.cells[ref.slot].bowId===g.equippedBowId) &&
+    (item!=='fangBlade' || g.pack.cells[ref.slot].instanceId===g.equippedFangId) &&
+    (!ancientItem(item) || g.pack.cells[ref.slot].instanceId===g.equippedAncientId));
 }
 
 export function onDisplay(g,item) {
-  if(item==='sword' && g.h?.fangBlade)return false;
+  if(item==='sword' && (g.h?.fangBlade || g.h?.seriesWeapon))return false;
+  if(g.h?.seriesTool?.tool===toolFor(item) && (item==='pickaxe'||item==='axe'))return false;
   return !!g.decor?.some(d=>d.display?.item===item) && !g.pack.cells.some(c=>c?.item===item);
 }
 
 export function resetSelection(g) {
-  const preferred=g.gear?.mainHand ?? g.gear?.offHand ?? 'sword';
+  const preferred=[g.gear?.mainHand,g.gear?.offHand].find(item=>toolFor(item)!==null) ?? 'sword';
   activateTool(g,onDisplay(g,preferred) ? 'seeds' : preferred);
 }
 
@@ -232,8 +248,8 @@ export function stackName(stack) {
   const name=itemName(stack.item);
   return Object.hasOwn(woodNames,stack.species) ? name+' · '+woodNames[stack.species] : name;
 }
-export function itemName(id) { return Object.hasOwn(ITEMS, id) ? ITEMS[id].name : Object.hasOwn(names, id) ? names[id] : String(id ?? ''); }
-export function toolFor(id) { return Object.hasOwn(tools, id) ? tools[id] : null; }
+export function itemName(id) { return Object.hasOwn(ITEMS, id) ? ITEMS[id].name : Object.hasOwn(names, id) ? names[id] : ancientItem(id)?.name ?? String(id ?? ''); }
+export function toolFor(id) { return Object.hasOwn(tools, id) ? tools[id] : series[id]?.tool ?? ancientItem(id)?.tool ?? null; }
 
 // A hot-path read: do not normalize or change layout here.
 export function quickItem(g, index) {

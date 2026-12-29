@@ -1,7 +1,12 @@
+import { heroNumber } from './combat-numbers.js';
+import { series } from './series.js';
+import { ancientItem, isAncient } from './ancient-items.js';
+import { editProperties } from './property-panel.js';
 import { locateRecipe, markRecipesRead, navigateBook, recipePageEntries, resetBook } from './recipe-book.js';
 export { markRecipesRead, recipePageEntries } from './recipe-book.js';
 import { isStationKit } from './workshop.js';
-import { healthLimit, soupDuration, syncRingBonuses } from './vitals.js';
+import { activeEffect, consumable, descriptionOfEffect, startEffect } from './consumables.js';
+import { clampVitals, vitalLimit, syncRingBonuses } from './vitals.js';
 import { removeStock } from './inventory.js';
 import { identifyBow, syncBow, durability } from './bow.js';
 import { makeFixture, RECIPES, repairBow, nearWorkbench } from './craft.js';
@@ -18,6 +23,18 @@ import { activateTool, packSection, itemName, bindQuick, quickItem, resetSelecti
 export function selectSlot(g, app, index) {
   const id = quickItem(g, index);
   if (!id) return false;
+  const starter=['sword','pickaxe','axe'].includes(id);
+  const ancient=ancientItem(id) && g.pack.cells[g.pack.quick[index].slot];
+  if (ancientItem(id) && !isAncient(ancient)) return false;
+  const swapAncient=ancient && g.equippedAncientId!==ancient.instanceId;
+  const equip=series[id]?.tool!=null || ancient || (starter && (series[g.gear?.mainHand] || ancientItem(g.gear?.mainHand)));
+  if (equip && (g.gear.mainHand!==id || swapAncient)) {
+    g.gear=changeGear(g.gear,'mainHand',id);
+    if (ancient) g.equippedAncientId=ancient.instanceId;
+    syncBow(g);
+    syncRingBonuses(g);
+  }
+  delete g.h.offHandTool;
   g.quickSlot = index;
   g.h.tool = toolFor(id);
   if (id === 'stone' || id === 'dirt') app.blockMaterial = id;
@@ -29,7 +46,7 @@ function editGear(g, app, id, secondary) {
   const old = g.gear[slot];
   const hand = slot === 'mainHand' || slot === 'offHand';
   if (secondary) {
-    if (hand && old) {
+    if (hand && old && toolFor(old)!==null) {
       activateTool(g, old);
       app.packSelection = null;
       app.packHint = 'В руке · ' + itemName(old);
@@ -40,21 +57,28 @@ function editGear(g, app, id, secondary) {
   const item = held?.item ?? null;
   if (held && (held.chestId !== undefined || !Object.hasOwn(gearItems, item) ||
       !Number.isInteger(held.slot) || held.slot < 0 || !Object.hasOwn(g.pack.cells, held.slot) ||
-      g.pack.cells[held.slot]?.item !== item || !(g.pack.cells[held.slot].count >= 1))) {
+      g.pack.cells[held.slot]?.item !== item || !(g.pack.cells[held.slot].count >= 1) ||
+      (ancientItem(item) && !isAncient(g.pack.cells[held.slot])))) {
     app.packHint = 'Не подходит для этого слота';
     return false;
   }
   const next = changeGear(g.gear, slot, item);
   const bow=item==='bow'?g.pack.cells[held.slot]:null;
-  if (next === g.gear && !(bow && old==='bow' && bow.bowId!==g.equippedBowId)) {
+  const fangId=item==='fangBlade'?g.pack.cells[held.slot].instanceId:undefined;
+  const swapFang=old==='fangBlade' && item===old && g.equippedFangId!==fangId;
+  const ancient=slot==='mainHand' && ancientItem(item) && g.pack.cells[held.slot];
+  const swapAncient=ancient && item===old && g.equippedAncientId!==ancient.instanceId;
+  if (next === g.gear && !swapFang && !swapAncient && !(bow && old==='bow' && bow.bowId!==g.equippedBowId)) {
     app.packHint = item ? (item === old ? 'Уже надето' : 'Не подходит для этого слота') : 'Слот пуст';
     return false;
   }
   g.gear = next;
+  if (ancient) g.equippedAncientId=ancient.instanceId;
+  if(item==='fangBlade') g.equippedFangId=fangId;
   if(bow)g.equippedBowId=identifyBow(g,bow);
   syncBow(g);
   syncRingBonuses(g);
-  if (hand && item) activateTool(g, item);
+  if (hand && item && toolFor(item)!==null) activateTool(g, item);
   else if (hand && g.h.tool === toolFor(old)) resetSelection(g);
   app.packSelection = null;
   app.packHint = item ? itemName(item) + ' · ' + gearItems[item].effect : 'Снято · ' + itemName(old);
@@ -94,7 +118,8 @@ function editChest(g, app, id, secondary, modifiers) {
     if (recipe && ['workbench','chest'].includes(product)) return false;
     if (!product || (id.startsWith('place:') && !isStationKit(product))) return false;
     const { current:info, entries } = recipePageEntries(g, app);
-    if (!info?.known || !entries.includes(info) || info.recipe.output.item !== product) return false;
+    if (!info?.known || !entries.includes(info) || info.recipe.output.item !== product ||
+        (recipe && recipe.id !== info.recipe.id)) return false;
     const viewed = app.recipeBag || app.stationMenu ? [info] : entries;
     const bench = product === 'workbench';
     if (app.packSelection) {
@@ -102,7 +127,7 @@ function editChest(g, app, id, secondary, modifiers) {
       return false;
     }
     if (id.startsWith('make')) {
-      const made = info.ready && makeFixture(g,product,info.batches);
+      const made = info.ready && makeFixture(g,product,info.batches,info.recipe.id);
       if (made) locateRecipe(g,app,info.recipe.id);
       if (made && app.recipeFilter === 'ready') {
         for (const entry of viewed) if (entry.known) g.newRecipes?.delete(entry.recipe.id);
@@ -175,6 +200,11 @@ function editChest(g, app, id, secondary, modifiers) {
 }
 
 export function editPack(g, app, id, secondary, modifiers = {}) {
+  if (app.packSelection?.replace && id!=='confirmConsume') {
+    delete app.packSelection.replace;
+    if (id==='cancelConsume') return false;
+  }
+  if (app.properties || id.startsWith('property:')) return editProperties(g,app,id,secondary);
   if (id === 'pack') {
     markRecipesRead(g, app);
     return false;
@@ -243,7 +273,8 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
     if(!repairBow(g,from.slot)){app.packHint='Нужно по 1 доске и волокну';return false;}
     return done('Лук отремонтирован · 100/100');
   }
-  if (id === 'consume') {
+  if (id === 'consume' || id === 'confirmConsume') {
+    if (id==='confirmConsume' && !from?.replace) return false;
     if (secondary || !from || from.chestId !== undefined || g.h.hp <= 0 || g.respawn ||
         g.pack.cells[from.slot]?.item !== from.item) return false;
     if (from.item === 'catCharm') {
@@ -255,20 +286,36 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
       g.lives++;
       return done('Кошачий оберег · +1 жизнь · ' + g.lives + '/9');
     }
-    const soup = from.item === 'soup';
-    if (!soup && from.item !== 'healingPotion') return false;
-    if (soup ? g.h.soupTime > 0 : g.h.hp >= healthLimit(g.h)) {
-      app.packHint = soup ? 'Бонус супа уже действует' : 'Здоровье полное';
+    const effect = consumable(from.item);
+    if (!effect) return false;
+    const {pool,group} = effect;
+    if (pool) {
+      const gain = Math.min(effect.gain, vitalLimit(g.h,pool) - g.h[pool]);
+      if (gain<=0) {
+        app.packHint = effect.full;
+        return false;
+      }
+      if (!removeStock(g, from.item, 1, from.slot)) return false;
+      g.h[pool] += gain;
+      if(pool==='hp')heroNumber(g,gain,'heal');
+      clampVitals(g.h);
+      return done('Зелье · +' + Math.round(gain * 10) / 10 + ' ' + effect.unit);
+    }
+    const current = activeEffect(g.h,group);
+    if (current?.item===from.item) {
+      app.packHint = from.item==='soup' ? 'Бонус супа уже действует' : 'Эффект уже действует';
+      return false;
+    }
+    if (id==='confirmConsume') {
+      if (current?.item!==from.replace) return false;
+    } else if (current) {
+      from.replace=current.item;
       return false;
     }
     if (!removeStock(g, from.item, 1, from.slot)) return false;
-    if (soup) {
-      g.h.soupTime = soupDuration;
-      return done('Суп · +10 к максимуму здоровья на 180 с');
-    }
-    const gain = Math.min(20, healthLimit(g.h) - g.h.hp);
-    g.h.hp += gain;
-    return done('Зелье · +' + Math.round(gain * 10) / 10 + ' здоровья');
+    startEffect(g.h,from.item);
+    clampVitals(g.h);
+    return done(descriptionOfEffect(effect));
   }
   if (id === 'sort') {
     g.pack = sortBackpack(g.pack, itemName);

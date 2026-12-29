@@ -7,6 +7,7 @@ import { toolFor } from './inventory.js';
 import { vitalLimit } from './vitals.js';
 import { mix, surface, TAU } from './art.js';
 import { text } from './type.js';
+import { armorLimit, armorPoints } from './armor.js';
 
 const amber = 'ffcb62', mint = 'a4e6cc', cream = 'fff1c8', bronze = 'b68b65';
 const labels = new Map(gearSlots.map(slot => [slot.id,slot.label]));
@@ -72,10 +73,12 @@ function handMedallion(b,g,app,button,id,x,y,choice) {
   else symbol(b,cx,y+9,'hand',rim);
   if (compatible) b.r(x+2,y+3,2,2,mint);
   text(b,main?'Основная':'Вторая',tx,y+1,compatible?mint:cream,0.5);
-  text(b,item==='fangBlade'?'Клинок':gear?.name ?? 'Пусто',tx,y+10,gear?amber:'c4a59e',0.5);
+  const seriesItem=gear?.id?.startsWith('R');
+  const name=seriesItem?gear.name.split(' · ')[0]:item==='fangBlade'?'Клинок':gear?.name ?? 'Пусто';
+  text(b,name,tx,y+10,gear?amber:'c4a59e',0.5);
   const bow=item==='bow' && equippedBow(g);
   if (gear) text(b,bow?durability(bow)+'/100':gear.effect,x+44,y+20,mint,0.5);
-  if (hover) return labels.get(id)+(gear?' · '+(item==='fangBlade'?gear.name+' · ':'')+gear.effect:' · Пусто');
+  if (hover) return labels.get(id)+(gear?' · '+(seriesItem || item==='fangBlade'?gear.name+' · ':'')+gear.effect:' · Пусто');
 }
 
 const meters = [
@@ -90,6 +93,13 @@ export function gearPanel(b,g,app,button,x,y) {
   const tool = equipped.find(item=>toolFor(item)===g.h.tool) ?? equipped[0];
   b.r(x,y,178,170,'241e36');
   b.blit(sky,x+29,y);
+  const armor=armorPoints(g);
+  text(b,'Защита',x+22,y+1,cream,0.5);
+  text(b,Math.min(armor,armorLimit)+'%',x+22,y+10,mint,0.5);
+  if (armor>armorLimit) {
+    text(b,'Избыток',x+155,y+1,cream,0.5);
+    text(b,'+'+(armor-armorLimit)+'%',x+155,y+10,amber,0.5);
+  }
   drawHero(b,{species:hero.id,grounded:true,vx:0,stride:0,face:1,tool:tool?toolFor(tool):5,
     fangBlade:g.h.fangBlade,springBoots:g.h.springBoots,goldGlove:g.h.goldGlove},x+87,y+80,0);
   text(b,hero.name,x+89,y+89,cream,0.5);

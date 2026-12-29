@@ -1,3 +1,4 @@
+import { beaconAction, beaconKey, enterBeacon } from './rare-event-beacon.js';
 import { presets, rulesFor, changeRule } from './difficulty.js';
 import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
@@ -15,7 +16,7 @@ import { buildingMaterials } from './materials.js';
 import { houseParts } from './house.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
-import { furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip } from './world.js';
+import { promptFor, furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip } from './world.js';
 import { renderer } from './render.js';
 import { includes } from './ui.js';
 import { characters } from './characters.js';
@@ -25,8 +26,10 @@ import { quickItem, stockCount, syncInventory } from './inventory.js';
 import { editPack, markRecipesRead, selectSlot } from './pack-controls.js';
 import { resetBook, searchBook } from './recipe-book.js';
 import { gearItems } from './gear.js';
+import { activeTool, furnitureTarget } from './series-tools.js';
 import { miningHold } from './mining-hold.js';
 import { combatOptions, combatRows } from './combat-options.js';
+import { cycleFishingMode, hasSelectedRod } from './fishing.js';
 
 // Advance the simulation in fixed steps. Input coordinates are in game pixels.
 export function session({ storage, sound, fullscreen, touch = false }) {
@@ -117,15 +120,17 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   }
   function stopMining() {
     mining.stop();
+    delete fresh.shovel;
     app.miningTarget = null;
     if (game.h.action?.block && !game.h.action.block.place) game.h.action = null;
-    if (game.h.waiting?.block && !game.h.waiting.block.place) {
+    if (game.h.waiting?.shovel || (game.h.waiting?.block && !game.h.waiting.block.place)) {
       game.h.queue = 0;
       game.h.waiting = null;
     }
     for (let i = blocks.length - 1; i >= 0; i--) if (!blocks[i].place) blocks.splice(i, 1);
   }
   function clear() {
+    game.fishing=null;
     game.h.guarding=game.h.guardHeld=false;game.h.parryTime=0;
     game.h.charge=0;game.h.chargeBlocked=false;
     stopMining();
@@ -142,6 +147,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (previous==='village-trade') delete app.villageTrade;
     clear();
     if (previous === 'pack' && mode !== 'pack') {
+      delete app.properties;
       app.packSelection = null;
       if (app.chestCraft) {
         markRecipesRead(game, app);
@@ -217,6 +223,18 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function ui(id, secondary = false, modifiers = {}) {
+    if (app.mode==='beacon') {
+      if (secondary) return;
+      const result=beaconAction(game,app,id,()=>promptFor(game)?.type==='beaconMenu');
+      if(result==='close' || result==='started')change('play');
+      if(result==='started' || result==='save')save();
+      return;
+    }
+    if (app.mode==='play' && (id==='fishing-prev' || id==='fishing-next')) {
+      if (!secondary && !fresh.attack && cycleFishingMode(game,id==='fishing-next'?1:-1) && !app.mute)
+        sound.play('click');
+      return;
+    }
     if(app.mode==='create' || app.mode==='worlds'){
       if(id==='difficulty' || app.difficultyOpen){
         if(id==='difficulty')app.difficultyOpen=true;
@@ -375,12 +393,13 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       app.decorList=!app.decorList;
     } else if (id === 'wallLayer') {
       stopMining();
-      if (Object.hasOwn(houseParts,app.blockMaterial) || buildingMaterials.includes(app.blockMaterial) || plumbingParts.includes(app.blockMaterial) || buckets.includes(app.blockMaterial) || furnishings.includes(app.blockMaterial)) app.blockMaterial = 'dirt';
+      if (app.blockMaterial==='wall' || Object.hasOwn(houseParts,app.blockMaterial) || buildingMaterials.includes(app.blockMaterial) || plumbingParts.includes(app.blockMaterial) || buckets.includes(app.blockMaterial) || furnishings.includes(app.blockMaterial)) app.blockMaterial = 'dirt';
       app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
-    } else if (id === 'block-dirt' || id === 'block-stone' || buildingMaterials.includes(id.slice(6)) ||
+    } else if (id === 'block-dirt' || id === 'block-stone' || id === 'block-wall' || buildingMaterials.includes(id.slice(6)) ||
                (id.startsWith('block-') && Object.hasOwn(houseParts,id.slice(6)))) {
       stopMining();
-      if (Object.hasOwn(houseParts,id.slice(6)) || buildingMaterials.includes(id.slice(6))) app.blockLayer = 'front';
+      if (id==='block-wall') app.blockLayer='back';
+      else if (Object.hasOwn(houseParts,id.slice(6)) || buildingMaterials.includes(id.slice(6))) app.blockLayer = 'front';
       app.blockMaterial = id.slice(6);
       const current = quickItem(game, game.quickSlot);
       if (current !== 'pickaxe' && current !== app.blockMaterial)
@@ -390,7 +409,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   }
   function press(id, key, aim) {
     if (app.mode !== 'play') return;
-    if ((key === 'jump' && !game.noclip) || key === 'dash' || key==='special') {
+    if ((key === 'jump' && !game.noclip) || key === 'dash' || key==='special' || key==='bite') {
       fresh[key] = true;
       if (id === 'KeyW' || id === 'ArrowUp') held.set(id, { key:'up' });
       return;
@@ -405,6 +424,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   function controls() {
     let input = fresh;
     fresh = {};
+    if (input.shovel && input.shovel===activeTool(game)) input.press=input.attack=true;
     if (casts.length) input.cast = casts.shift();
     if (blocks.length) input.block = blocks.shift();
     if (!input.block && !app.movingChest && !app.stashMenu && app.px >= 0 && app.py >= 0) {
@@ -431,6 +451,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     ArrowDown: 'down',
     KeyJ: 'attack',
     KeyX: 'slash',
+    Comma: 'bite',
     KeyF: 'special',
     AltLeft:'sneak', AltRight:'sneak',
     KeyG: 'charge',
@@ -460,11 +481,17 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if(game.expedition && app.mode==='play' &&
        !['left','right','jump','use','down'].includes(binds[k]) &&
-       !(game.expedition.boss && (['attack','slash','charge','dash','guard'].includes(binds[k]) || k==='KeyZ' || k==='KeyV' || k==='KeyR' && game.h.species!=='rabbit')) &&
+       !(game.expedition.boss && (['attack','slash','charge','dash','guard','bite','special'].includes(binds[k]) || k==='KeyZ' || k==='KeyV' || k==='KeyR' && game.h.species!=='rabbit')) &&
+       !(game.expedition.boss && game.expedition.portal.biome==='crystal' && ['KeyI','KeyU'].includes(k)) &&
        !['Escape','KeyP','KeyM','KeyH','Slash'].includes(k)) return true;
     if (app.mode==='village-trade') {
       if (k==='Escape') ui('trade-close');
       if (k==='Enter' && app.villageTrade.quote) ui('trade-confirm:'+app.villageTrade.quote.id);
+      return true;
+    }
+    if(app.mode==='beacon') {
+      const id=beaconKey(game,app,k);
+      if(id)ui(id);
       return true;
     }
     if (app.mode==='blueprint') {
@@ -536,7 +563,8 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       return true;
     }
     if (app.mode === 'pack') {
-      if (app.chestCraft && app.stationMenu && k === 'Escape') ui('recipes:stations');
+      if (app.properties && k==='Escape') ui('property:cancel');
+      else if (app.chestCraft && app.stationMenu && k === 'Escape') ui('recipes:stations');
       else if (app.chestCraft && app.recipeTrail?.length && k === 'Escape') ui('recipes:back');
       else if (app.chestCraft && !app.directCraft && k === 'Escape') ui('chestCraft');
       else if (app.directStorage && k === 'Escape') ui('pack');
@@ -725,6 +753,14 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         }
       }
     } else if (app.mode === 'play') {
+      const kind=activeTool(game)?.kind;
+      if (kind==='hammer' || kind==='shovel') {
+        const request={x:x+app.cam,y:y-app.viewTop};
+        if (secondary) interactAt(request.x,request.y,modifiers.shiftKey);
+        else if (kind==='shovel') fresh.shovel=game.h.seriesTool;
+        else if (furnitureTarget(blockTarget(game,request))) blocks.push(request);
+        return;
+      }
       const wall = game.h.tool === 1 && app.blockLayer === 'back';
       if (!wall && secondary && game.h.tool===1 && buckets.includes(app.blockMaterial) &&
           decorAt(game,x+app.cam,y-app.viewTop)?.item!=='pump') {
@@ -741,7 +777,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, layer: app.blockLayer, material: app.blockMaterial, finish: app.finish };
         if (secondary || blockTarget(game, request)?.ok) blocks.push(request);
         if (!wall && !secondary && !isTouch) mining.start(idKey, game.quickSlot);
-      } else press(idKey, secondary ? 'use' : 'attack', x + app.cam);
+      } else {
+        press(idKey,secondary?'use':'attack',x+app.cam);
+        if (!secondary && hasSelectedRod(game)) fresh.fishingAim={x:x+app.cam,y:y-app.viewTop};
+      }
     }
   }
   function wheel(delta) {
@@ -798,6 +837,14 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           if (menu) {
             app.villageTrade=menu;
             change('village-trade');
+            break;
+          }
+        }
+        if (game.openBeaconMenu) {
+          delete game.openBeaconMenu;
+          if (promptFor(game)?.type==='beaconMenu') {
+            enterBeacon(app);
+            change('beacon');
             break;
           }
         }

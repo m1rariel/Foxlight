@@ -1,10 +1,10 @@
 import { MAX_STACK, remainderStack, woodSpecies } from './backpack.js';
-import { materials, syncInventory } from './inventory.js';
+import { canStore, syncInventory } from './inventory.js';
 
 // Only the UI reserves units. A save always contains exactly one copy in storage.
 function transfer(g, source, from, target, to, count) {
   const stack = source[from], other = target[to];
-  if (!stack || (target !== g.pack.cells && !materials.includes(stack.item))) return 0;
+  if (!stack || (target !== g.pack.cells && !canStore(stack.item))) return 0;
   if (other && (stack.item==='bow' || other.item !== stack.item || woodSpecies(other) !== woodSpecies(stack) || other.instanceId || stack.instanceId ||
       !!other.favorite !== !!stack.favorite)) return 0;
   const amount = Math.min(count, stack.count, MAX_STACK - (other?.count ?? 0));
@@ -62,10 +62,10 @@ export function cursorClick(g, app, chest, inChest, slot, secondary, modifiers) 
     else if (held.count < original.count) held.count++;
     return false;
   }
-  if (!secondary && stack && (stack.item !== original.item || original.item === 'bow')) {
+  if (!secondary && stack && (stack.item !== original.item || original.item === 'bow' || stack.instanceId || original.instanceId)) {
     if (held.count !== original.count ||
-        (inChest && !materials.includes(original.item)) ||
-        (held.chestId !== undefined && !materials.includes(stack.item))) return false;
+        (inChest && !canStore(original.item)) ||
+        (held.chestId !== undefined && !canStore(stack.item))) return false;
     source[held.slot] = stack;
     cells[slot] = original;
     g.pack.quick = g.pack.quick.map(ref => {

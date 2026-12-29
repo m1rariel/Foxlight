@@ -1,4 +1,5 @@
 import { durability } from './bow.js';
+import { rarityFor } from './rarity.js';
 import { stationNames, workshopRecipes } from './workshop.js';
 import { nearbyChests } from './chests.js';
 import { insert, materials, stockCount, withdraw } from './stock.js';
@@ -41,6 +42,13 @@ const amountAt = (source, slot) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
+function craftable(part) {
+  if (part.flags?.noCraft) return false;
+  if (part.rarity === undefined) return true;
+  const rarity = rarityFor(part.rarity);
+  return !!rarity && !rarity.flags.noCraft;
+}
+
 function validRecipe(recipe, product) {
   return (
     recipe !== null &&
@@ -54,10 +62,11 @@ function validRecipe(recipe, product) {
       (product ? materials.includes(input.item) : slotOf(input.item) !== undefined) && validAmount(input.count)) &&
     recipe.output !== null &&
     typeof recipe.output === 'object' &&
+    craftable(recipe.output) &&
     (product ? recipe.output.item === product : slotOf(recipe.output.item) !== undefined) &&
     validAmount(recipe.output.count) &&
     (recipe.returns === undefined || (Array.isArray(recipe.returns) && recipe.returns.every(part =>
-      part !== null && typeof part === 'object' &&
+      part !== null && typeof part === 'object' && craftable(part) &&
       (product ? materials.includes(part.item) : slotOf(part.item) !== undefined) && validAmount(part.count))))
   );
 }
@@ -115,13 +124,15 @@ export function applyCraft(sources, recipe) {
 // slots reference represents one stock, including while collecting costs.
 const practice = new Map([
   ...RECIPES.filter(r=>r.station===stationNames.anvil).map(r=>[r.id,['smithing',noteSmithing]]),
-  ['R124', ['alchemy', noteAlchemy]],
-  ['R129', ['cooking', noteCooking]],
+  ...RECIPES.filter(r=>r.id>='R124' && r.id<='R128').map(r=>[r.id,['alchemy',noteAlchemy]]),
+  ...RECIPES.filter(r=>r.id>='R129' && r.id<='R133').map(r=>[r.id,['cooking',noteCooking]]),
 ]);
 
 const bowRepair={id:'repairBow',station:'верстак',inputs:[{item:'plank',count:1},{item:'fiber',count:1}],output:{item:'bow',count:1}};
-function fixturePlan(g, product, batches = 1, repair=false) {
-  const base = repair ? bowRepair : RECIPES.find(r => r.output.item === product);
+function fixturePlan(g, product, batches, {recipeId,repair=false}) {
+  // Product-only callers keep the original route. An explicit ID must match both fields.
+  const base = repair ? bowRepair : RECIPES.find(r => r.output.item === product &&
+    (recipeId === undefined || r.id === recipeId));
   if (!base || !validRecipe(base, product)) return null;
   const skill = practice.get(base.id);
   const maxBatch = skill ? batchLimit(g.professions,skill[0]) : 1;
@@ -171,8 +182,8 @@ function fixturePlan(g, product, batches = 1, repair=false) {
   return {info,pack,changes};
 }
 
-export function fixtureInfo(g, product, batches = 1) {
-  return fixturePlan(g,product,batches)?.info;
+export function fixtureInfo(g, product, batches = 1, recipeId) {
+  return fixturePlan(g,product,batches,{recipeId})?.info;
 }
 
 export function recipeVisible(info, filter = 'all') {
@@ -186,7 +197,7 @@ export function recipeVisible(info, filter = 'all') {
 export function repairBow(g,slot) {
   const bow=g.pack.cells[slot];
   if(bow?.item!=='bow' || durability(bow)>=100)return false;
-  const plan=fixturePlan(g,'bow',1,true);
+  const plan=fixturePlan(g,'bow',1,{repair:true});
   if(!plan?.info.ready)return false;
   plan.pack.cells[slot]={...bow,durability:100};
   delete plan.pack.cells[slot].wearQuarter;
@@ -199,8 +210,8 @@ function commitPlan(g,plan){
   g.pack = plan.pack;
   syncInventory(g);
 }
-export function makeFixture(g, product, batches = 1) {
-  const plan = fixturePlan(g, product, batches);
+export function makeFixture(g, product, batches = 1, recipeId) {
+  const plan = fixturePlan(g, product, batches, {recipeId});
   if (!plan?.info.ready) return false;
   commitPlan(g,plan);
   const skill = practice.get(plan.info.recipe.id);

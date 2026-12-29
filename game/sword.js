@@ -1,11 +1,18 @@
+import { activeAncient } from './ancient-items.js';
+import { activeWeapon } from './series.js';
 import { bowTool, selectedBow } from './bow.js';
 import { onDisplay } from './inventory.js';
 import { attackPower } from './abilities.js';
 import { spend } from './vitals.js';
 import { combatRoll, gloveRate } from './mimic-loot.js';
+import { CELL } from './grid.js';
 
 export const chargeTime=.7;
 export const canCancelSwing=a=>a?.tool===0 && !a.heavy && (a.t<.12 || a.t>=.26);
+export const swordTime=.455;
+export const reachBonus=weapon=>weapon?.kind==='spear' ? CELL : weapon?.kind==='dagger' ? -CELL/2 : 0;
+// Only recovery changes. Contact, cancellation windows and charge use the base clock.
+export const swingDuration=a=>(swordTime+(a.strong ? .18 : 0))*(a.interval??1);
 
 // One roll per swing, independent of particles and world generation.
 export function swing(g,heavy=false) {
@@ -16,9 +23,25 @@ export function swing(g,heavy=false) {
   h.comboLeft=0;
   const critical=combatRoll(g)<.05;
   const scale=heavy?2.2:[1,1.1,1.5][index-1];
+  const weapon=activeWeapon(h);
+  const ancient=activeAncient(h);
+  const dagger=weapon?.kind==='dagger';
+  const strength=(1+(weapon?.tier??0)/10)*(dagger ? .8 : 1);
   return {tool:0,face:h.face,t:0,index,heavy,critical,
-    power:attackPower(h)*scale*(critical?1.75:1),
+    ...(ancient && {ancient}),
+    reach:reachBonus(weapon),interval:dagger ? .8 : weapon?.kind==='spear' ? 1.25 : 1,
+    power:attackPower(h)*scale*(critical?1.75:1)*strength,
     poise:(heavy?3:1)+(critical?1:0),strong:heavy || index===3};
+}
+
+export function startBite(g) {
+  const h=g.h;
+  if (h.fangTier!==5 || h.biteCooldown || h.guarding || h.action || h.dash || h.charge ||
+      h.hurt>=.16 || h.stun || h.grab || h.hp<=0) return false;
+  h.queue=0;
+  h.biteCooldown=12;
+  h.action={tool:0,face:h.face,t:0,index:1,fangMove:'bite',power:attackPower(h),poise:1};
+  return true;
 }
 
 // HP and armour use integral units. Preserve the remainder per target.
