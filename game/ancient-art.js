@@ -32,6 +32,13 @@ function beads(b,a,z,cam,t,col,big=false) {
     b.r(a.x-cam+(z.x-a.x)*f,a.y+(z.y-a.y)*f,big?3:2,big?3:1,col);
   }
 }
+function sigil(b,mark,cam,t,large=false) {
+  const x=mark.x-cam,y=mark.y-16,r=(large?9:6)+Math.round(2*Math.sin(t*8));
+  b.glow(x,y,18,'bf92ee',.28);
+  b.star(x,y,r,'d6a8f7');
+  b.oval(x,y,3,3,'403563');
+  b.p(x+1,y-1,'fff0ce');
+}
 export function drawAncient(b,g,cam,scene=g,yOffset=0) {
   const state=scene.ancient;
   if(!state)return;
@@ -76,5 +83,14 @@ function drawRelics(b,state,cam,t) {
     const flare=9*progress;
     beads(b,{x:a.x,y:a.y-flare},{x:z.x,y:z.y-flare},cam,t,'ffd295',true);
     beads(b,{x:a.x,y:a.y+flare},{x:z.x,y:z.y+flare},cam,t,'f9a472');
+  }
+  if(state.imprint)sigil(b,state.imprint,cam,t);
+  if(state.swap) {
+    const {from,to,at}=state.swap;
+    const a={x:from.x,y:from.y-16},z={x:to.x,y:to.y-16};
+    if(t-at<.2)line(b,a,z,cam,'a78cda',2);
+    beads(b,a,z,cam,t,'f2ceff',true);
+    sigil(b,from,cam,t,true);
+    sigil(b,to,cam,t);
   }
 }

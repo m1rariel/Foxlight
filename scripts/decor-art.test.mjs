@@ -54,7 +54,7 @@ for (const item of ['rack','mannequin']) {
   test(`${item} matches storage rules for all equipment, including previews without IDs`,()=>{
     const base={item,x:32,y:40},blank=render([base]);
     const ids=Object.keys(gearItems);
-    assert.equal(ids.length,97);
+    assert.equal(ids.length,98);
     const images=new Set();
     for(const id of ids) {
       const stack={item:id,count:1,instanceId:'test-'+id};
@@ -69,7 +69,7 @@ for (const item of ['rack','mannequin']) {
       }
       if(supported) images.add(expected.data.join(','));
     }
-    assert.equal(images.size,item==='rack'?3:97);
+    assert.equal(images.size,item==='rack'?3:98);
   });
   test(`${item} exhibits each supported tool using the existing packItem art, without changing the stack`, () => {
     const base = {item,x:32,y:40};

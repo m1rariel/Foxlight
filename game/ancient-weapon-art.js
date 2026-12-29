@@ -1,4 +1,4 @@
-import { dawnThread, yesterdayLight } from './ancient-items.js';
+import { dawnThread, hollowStar, yesterdayLight } from './ancient-items.js';
 
 export function drawAncientIcon(b,item,x,y) {
   drawAncientWeapon(b,item,x-3,y+3,-Math.PI/4,.54);
@@ -37,5 +37,12 @@ export function drawAncientWeapon(b,item,x,y,angle,scale=1) {
     line(point(18,-2),point(21),'fff5ba',1);
     b.p(...point(8,-2),'fff4b7');
     b.p(...point(16,-2),'fff4b7');
+  } else if(item===hollowStar) {
+    line(point(-9),point(17),dark,4);
+    line(point(-7),point(15),'ab87e2',2);
+    const p=point(19), r=Math.max(2,Math.round(5*scale));
+    star(p,r,'dfa9ff');
+    b.r(p[0]-1,p[1]-1,3,3,'3a285b');
+    b.p(...point(20,-1),'fff4cc');
   }
 }

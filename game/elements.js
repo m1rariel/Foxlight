@@ -10,9 +10,9 @@ import { payForSpell } from './combat-spells.js';
 export const elements=Object.freeze({spark:'Огонь',ice:'Вода',wind:'Воздух',earth:'Земля'});
 const origin=x=>Math.floor(x/CELL)*CELL;
 
-export function raiseSpikes(g,x,y) {
+export function raiseSpikes(g,x,y,originPoint=g.h,onCast,destination=g.h) {
   if(!g.knowsEarth || !Number.isFinite(x) || !Number.isFinite(y)) return '';
-  const h=g.h;
+  const h=originPoint;
   const left=origin(x),cx=left+8;
   const at=top=>materialAt(g.grid,left,top,'front',g.map.baseAt);
   let floor=origin(y);
@@ -20,11 +20,12 @@ export function raiseSpikes(g,x,y) {
   const top=floor-2*CELL;
   const fail='Выбери свободное место на земле';
   if(!at(floor) || top<g.map.top || floor>=g.map.bottom || Math.hypot(cx-h.x,top+16-h.y+16)>160 ||
-     !mobLineOfSight(g,h.x,h.y-16,cx,top+16) || Math.abs(cx-h.x)<14 && h.y>top && h.y-32<floor ||
+     !mobLineOfSight(g,h.x,h.y-16,cx,top+16) || [h,destination].some(p=>Math.abs(cx-p.x)<14 && p.y>top && p.y-32<floor) ||
      combatTargets(g).some(m=>m.hp>0 && Math.abs(m.x-cx)<20 && m.y-hop(m)>top && m.y-hop(m)-17<floor) ||
      [...g.chests,...g.workbenches,...g.stations].some(d=>Math.abs(d.x-cx)<16 && d.y>top && d.y<=floor))return fail;
   for(const v of [top,top+CELL]) if(at(v)||filled(g,left,v)||decorAt(g,left,v))return fail;
   if(!payForSpell(g,2)) return 'Не хватает маны';
+  onCast?.();
   observeSpell(g,'earth');
   g.spikes={x:left,y:top,remaining:g.trials?.earth?.learned?3.75:3};
   return 'Каменные шипы';

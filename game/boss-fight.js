@@ -1,6 +1,7 @@
 import { combatNumber, heroNumber } from './combat-numbers.js';
-import { activeAncient, dawnThread, yesterdayLight } from './ancient-items.js';
+import { activeAncient, dawnThread, hollowStar, yesterdayLight } from './ancient-items.js';
 import { bridgeFloor, formDawnBridge, recordAncientStrike, releaseAncientCharge, threadSlows, tickAncientCombat } from './ancient-combat.js';
+import { recordAncientSpell, swapAncientSpell } from './ancient-spell.js';
 import { rememberDefeat } from './boss-exit.js';
 import { enemyCoins, hungerHeal, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { noteCombat } from './professions.js';
@@ -19,6 +20,7 @@ import { enemyHealth } from './difficulty.js';
 export const altar=-96, bossX=130, bossMax=18;
 export const copies=[-24,62], plantX=26;
 export const isArena=p=>!!bossNames[p?.biome];
+const arenaEdge=218;
 const near=(s,x)=>Math.abs(s.x-x)<24 && !s.y;
 const timer=(v,dt)=>v>dt+1e-8?v-dt:0;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
@@ -32,6 +34,8 @@ export function arenaPrompt(g,s) {
   if(s.portal.biome==='jungle' && m.plant)return 'Разруши цветок мечом, чтобы прервать лечение';
   if(activeAncient(g.h)===yesterdayLight)return 'X · Три удара   G · Повтор силуэта';
   if(activeAncient(g.h)===dawnThread)return 'X · Два попадания   F · Дорожка   G · Взрыв';
+  if(activeAncient(g.h)===hollowStar && s.portal.biome==='crystal' && (g.knowsIce || g.knowsBarrier))
+    return [g.knowsIce && 'I · Копьё',g.knowsBarrier && 'U · Барьер','F · Обмен'].filter(Boolean).join('   ');
   if(s.portal.biome==='crystal' && (g.knowsIce || g.knowsBarrier))
     return ['J / X · Удар',g.knowsIce && 'I · Ледяное копьё',g.knowsBarrier && 'U · Барьер'].filter(Boolean).join('   ');
   if(g.h.tool===bowTool)return 'J / Z · стрела   V · яд   G · заряд   Лук '+durability(selectedBow(g))+'/100';
@@ -82,7 +86,7 @@ function move(s,input,dt,g){
   }
   if(id==='frost')s.iceVx=h.dash?0:speed;
   if(s.grounded && input.jump) {s.vy=jumpVelocity(h,-290);s.grounded=false;g.sounds.push('jump');}
-  const x=clamp(s.x+speed*dt,-218,218);
+  const x=clamp(s.x+speed*dt,-arenaEdge,arenaEdge);
   const floor=arenaFloor(id,x,phase);
   const prev=arenaFloor(id,s.x,phase);
   if(s.y<=floor || prev===floor) {
@@ -161,6 +165,37 @@ function hitBoss(g,s,m,damage,kind='normal') {
     message(m,id==='frost'?'Пожиратель замораживает пол':id==='crystal'?'На полу выросли кристаллы':'Вторая фаза');
   }
 }
+function mirrorAim(g,cast,sign) {
+  return {...cast,x:cast.x+sign*Math.floor((g.viewWidth??512)/2),
+    y:cast.y+sign*(Math.floor((g.viewHeight??288)/2)+64)};
+}
+
+function arenaCast(g,s,m,cast,origin=s) {
+  const mana=g.h.mana;
+  castAtMirror(g,origin,m,cast,label=>message(m,label));
+  if(g.h.mana>=mana)return false;
+  if(origin===s) {
+    const aim=mirrorAim(g,cast,-1);
+    if(aim.kind==='ice' && aim.x===s.x && aim.y===s.y-16)aim.x+=g.h.face;
+    recordAncientSpell(g,aim,s);
+  }
+  return true;
+}
+
+function arenaSpecial(g,s,m) {
+  const h=g.h;
+  if(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab)return;
+  const ancient=activeAncient(h);
+  if(ancient===dawnThread)message(m,formDawnBridge(g,s));
+  if(ancient!==hollowStar || !m.mirror)return;
+  const floor=x=>arenaFloor(s.portal.biome,x,m.phase);
+  const occupied=(_game,mark)=>Math.abs(mark.x)>arenaEdge ||
+    mark.y>Math.min(floor(mark.x-6),floor(mark.x),floor(mark.x+6)) ||
+    Math.abs(mark.x-bossX)<22 && mark.y>floor(bossX)-48 && mark.y-32<floor(bossX);
+  const label=swapAncientSpell(g,(cast,origin)=>arenaCast(g,s,m,mirrorAim(g,cast,1),origin),s,occupied);
+  if(label)message(m,label);
+}
+
 function arenaAncientCombat(g,s,m) {
   if(!s.ancient)return false;
   const floor=x=>arenaFloor(s.portal.biome,x,m.phase);
@@ -282,11 +317,9 @@ export function tickArena(g,s,input,dt) {
       hitBoss(g,s,m,shot.power);
     },(base,x)=>hurtHero(g,s,base,false,x),label=>message(m,label));
     if (!s.boss || h.hp<=0) return;
-    if(input.cast)castAtMirror(g,s,m,input.cast,label=>message(m,label));
+    if(input.cast)arenaCast(g,s,m,input.cast);
   }
-  if(input.special && activeAncient(h)===dawnThread &&
-      !(h.guarding || h.action || h.dash || h.charge || h.hurt>=.16 || h.stun || h.grab))
-    message(m,formDawnBridge(g,s));
+  if(input.special)arenaSpecial(g,s,m);
   if(input.bite)startBite(g);
   const charged=chargeWeapon(g,!h.guarding && input.charge,dt);
   arrows(g,s,m,input,dt,charged);
