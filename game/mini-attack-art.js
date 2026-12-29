@@ -258,13 +258,11 @@ function rush(dot,m,a,sky,live,t) {
 }
 
 export function paintMiniAttack(b,m,a,cam,live,t,f) {
-  // The encounter renders after the sprite. Reserve its face and exact HP
-  // panel, while allowing an airborne shard to cross the release point.
+  // Reserve the face, allowing an airborne shard to cross the release point.
   const cx=round(m.x-cam),cy=round(m.y);
   function dot(x,y,col,front=false) {
     x=round(x-cam);y=round(y);
     const dx=abs(x-cx),dy=cy-y;
-    if(dx<=16 && dy>=38 && dy<=41) return;
     if(!front && dx<=10 && dy>=4 && dy<=26) return;
     b.p(x,y,col);
   }

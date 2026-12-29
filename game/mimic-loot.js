@@ -1,3 +1,4 @@
+import { bloodMoonBladeChance } from './rare-event.js';
 import { heroNumber } from './combat-numbers.js';
 import { nextFang, isFang, fangBonus } from './fang.js';
 import { copyStack } from './backpack.js';
@@ -14,7 +15,17 @@ export function combatRoll(g) {
 
 export function mimicDrop(g,x,y) {
   const treasure=treasures[Math.floor(combatRoll(g)*treasures.length)];
-  return {x,y,vy:0,treasure,...(treasure==='fangBlade' && {fang:nextFang(g)}),amount:15+Math.floor(combatRoll(g)*16)};
+  const amount=15+Math.floor(combatRoll(g)*16);
+  if(treasure==='fangBlade')return {x,y,vy:0,treasure,fang:nextFang(g),amount};
+  if(bloodMoonBladeChance(g,treasures.length)){
+    const preview={mapSpec:g.mapSpec,fangCount:g.fangCount};
+    const fang=nextFang(preview);
+    if(fang.rarity>=2){
+      g.fangCount=preview.fangCount;
+      return {x,y,vy:0,treasure:'fangBlade',fang,amount};
+    }
+  }
+  return {x,y,vy:0,treasure,amount};
 }
 
 const rewards={

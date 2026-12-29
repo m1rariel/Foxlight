@@ -1,10 +1,13 @@
+import { drawMirrorLedge, drawMirrorMagic } from './boss-mirror-art.js';
 import { drawBoss, drawRealm } from './boss-art.js';
+import { drawBossExit } from './boss-exit-art.js';
+import { drawBossLight } from './boss-portrait-light.js';
 import { drawArrow } from './arrow-art.js';
 import { altar, bossX, bossMax, copies, plantX, arenaFloor, lavaY, frostPatch } from './boss-fight.js';
 import { drawBossAttack, drawHealingPlant } from './boss-attack-art.js';
 import { text } from './type.js';
 
-export function drawArena(b,g,s,options={},cx=Math.floor(b.w/2)) {
+export function drawArena(b,g,s,withHealth=true,flashes=true,cx=Math.floor(b.w/2)) {
   const id=s.portal.biome,m=s.boss,phase=m?.phase??1,t=g.t;
   const floor=Math.floor(b.h/2)+64;
   drawRealm(b,id,t,phase);
@@ -23,7 +26,7 @@ export function drawArena(b,g,s,options={},cx=Math.floor(b.w/2)) {
       for(let i=2;i<w;i+=14)b.r(cx+x+i,floor-h+5,3,h-5,'352338');
     }
   }
-  if(!m)return;
+  if(!m)return drawBossExit(b,g,s,cx,floor);
   const x=cx+bossX,y=floor+arenaFloor(id,bossX,phase);
   const ice=id==='frost'?frostPatch(m):null;
   if(ice && ice.right>ice.left) {
@@ -44,11 +47,14 @@ export function drawArena(b,g,s,options={},cx=Math.floor(b.w/2)) {
       b.line(u+1,floor-34,u+6,floor-34,'c8df62',2);
     }
   }
+  if(id==='crystal' && phase===2)drawMirrorLedge(b,cx,floor);
+  drawBossLight(b,id,x,y,t,m);
   if(id==='jungle')drawHealingPlant(b,m,cx+plantX,floor,x,y,t);
   if(id==='mushroom')for(const [i,u] of copies.entries())
-    if(m.mask&(1<<i))drawBoss(b,id,cx+u,y,t,phase,1,false,true);
-  drawBoss(b,id,x,y,t,phase,1-m.intro/1.4,options.flashes!==false && m.hurt>0);
-  drawBossAttack(b,id,m,cx,floor);
+    if(m.mask&(1<<i))drawBoss(b,id,cx+u,y,t,phase,1,false,true,m);
+  drawBoss(b,id,x,y,t,phase,1-m.intro/1.4,m.hurt>0,false,m,flashes);
+  if(!m.mirror?.copy)drawBossAttack(b,id,m,cx,floor);
+  if(m.mirror)drawMirrorMagic(b,s,cx,floor,bossX,t);
   if(id==='depths'){
     const level=floor+lavaY(m);
     b.r(0,level,b.w,b.h-level,'be3329');
@@ -59,9 +65,14 @@ export function drawArena(b,g,s,options={},cx=Math.floor(b.w/2)) {
   for(const a of s.arrows??[]){
     drawArrow(b, cx + a.x, floor + a.y, a.dx, a.dy, a.kind, a.charged);
   }
-  cx=Math.floor(b.w/2);
-  if(options.bars!==false)b.r(cx-92,48,184,7,'251729');
+  if(withHealth)drawBossHealth(b,m);
+}
+
+export function drawBossHealth(b,m,bars=true) {
+  if(!m)return;
+  const cx=Math.floor(b.w/2),phase=m.phase;
+  if(bars)b.r(cx-92,48,184,7,'251729');
   const maxHp=m.maxHp??bossMax;
-  if(options.bars!==false)b.r(cx-90,50,Math.round(180*Math.min(1,m.hp/maxHp)),3,phase===2?'ff8756':'ec6474');
+  if(bars)b.r(cx-90,50,Math.round(180*Math.min(1,m.hp/maxHp)),3,phase===2?'ff8756':'ec6474');
   text(b,'Фаза '+phase+' · '+m.hp+'/'+maxHp,cx,59,'fff1c8',.5,1,2);
 }

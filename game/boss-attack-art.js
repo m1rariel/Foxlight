@@ -146,7 +146,18 @@ function eclipse(b,t,lift,phase) {
   }
 }
 
-const attacks={valley:roots,mushroom:spores,desert:sand,frost,jungle:vines,depths:fire,sky:eclipse};
+function crystal(b,t,lift,phase) {
+  const color=phase===2?'b0a3ef':'81dce9';
+  for (let i=0;i<5;i++) {
+    const x=8+i*11,h=4+lift*(14+8*sin(i+t*4)**2);
+    b.poly('34324f',x-5,30,x-1,29-h,x+4,30);
+    b.poly('625b8d',x-4,30,x-1,29-h,x+2,30);
+    b.poly(color,x-2,30,x-1,29-h,x+3,30);
+    b.line(x-1,29-h,x+1,26,'eff6ff');
+  }
+}
+
+const attacks={crystal,valley:roots,mushroom:spores,desert:sand,frost,jungle:vines,depths:fire,sky:eclipse};
 
 // Keep the whole damage interval marked, including the dissipating final beat.
 // The scratch surface clips each effect to the signalled width and height.
@@ -170,7 +181,7 @@ export function drawBossAttack(b,id,m,cx,floor) {
     tile.r(edge?edge-3:edge,mark,4,3,'fff4c4');
   }
   const start=round(m.target)-w/2;
-  if(id!=='depths' && !(id==='valley' && m.phase===2)) {
+  if(id!=='depths' && !(['valley','crystal'].includes(id) && m.phase===2)) {
     b.blit(tile,cx+start,floor-h);
     return;
   }

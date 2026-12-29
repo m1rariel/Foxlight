@@ -1,3 +1,5 @@
+import { drawRareSky, drawRareShards, drawRareForeground } from './rare-event-art.js';
+import { rareEventAt, underOpenSky } from './rare-event.js';
 import { drawFang } from './fang-art.js';
 import { paintAbandonedWorkshop } from './abandoned-workshop.js';
 import { paintScribe } from './scribe-ruins.js';
@@ -55,11 +57,12 @@ import { ground, makeSky, makeLand } from './valley.js';
 import { drawPlantLights } from './biome-surface.js';
 import { drawWolves } from './wolf-pack.js';
 import { drawTrials } from './spirit-trials.js';
-import { drawMiniBoss } from './mini-boss-art.js';
+import { drawMiniExit } from './boss-exit-art.js';
+import { drawMiniBoss, drawMiniHealth } from './mini-boss-art.js';
 import { drawMiniAttack } from './mini-boss.js';
 import { drawGreenPortal, drawStoneCave } from './portal-art.js';
 import { title as gateTitle } from './gates.js';
-import { drawArena } from './boss-arena.js';
+import { drawArena, drawBossHealth } from './boss-arena.js';
 import { isArena } from './boss-fight.js';
 import { drawFortress } from './ice-fortress.js';
 import { drawTrailRoom } from './trail-rooms.js';
@@ -150,7 +153,7 @@ export function renderer() {
       app.hits=[];
       const floor=Math.floor(height/2)+64;
       if(isArena(s.portal)){
-        drawArena(b,g,s,options,center);
+        drawArena(b,g,s,false,options.flashes,center);
         const hit=s.criticalHit;
         if(hit && g.t-hit.at<.32)drawImpact(b,{...hit,critical:true,t:g.t-hit.at,y:floor+hit.y},-center,options.particles);
         drawWolves(b,g,-center,floor);
@@ -167,6 +170,7 @@ export function renderer() {
       drawHero(b,hero,center+s.x,floor+s.y,g.t,water,options.flashes);
       drawFang(b,hero,center+s.x,floor+s.y,g.t);
       if(water)drawBreath(b,water,center+s.x,floor+s.y);
+      if(isArena(s.portal))drawBossHealth(b,s.boss,options.bars);
       if(options.numbers)for(const n of s.combatTexts??[])text(b,n.str,center+n.x,floor+n.y,n.col,.5,1,2);
       if(options.edges)drawDamageEdges(b,g);
       text(b,gateTitle(s.portal),mid,16,'fff2c5',.5,1,2);
@@ -186,10 +190,13 @@ export function renderer() {
       dayNight = dark(g),
       night = dayNight + (1 - dayNight) * magicNight;
     app.cam = cam;
-    sky(b, cam, t, night, !!g.map.biomeAt);
+    const worldEvent=rareEventAt(g)?.id;
+    const replacedOrb=(worldEvent==='eclipse' || worldEvent==='bloodMoon') && underOpenSky(g);
+    sky(b, cam, t, night, !!g.map.biomeAt,!replacedOrb);
     paintGrove(b,g,cam);
     land(b, t, cam, !!g.mapSpec);
     drawWeather(b,g,cam);
+    drawRareSky(b,g,cam);
     paintObjects(b, g, cam);
     drawTerrain(b, g, cam);
     for (const f of g.finishes.values()) {
@@ -242,6 +249,7 @@ export function renderer() {
     if(g.spikes) drawSpikes(b,g,cam);
     drawAwakening(b, cam, age);
     paintRunes(b, g, cam, age);
+    drawRareShards(b,g,cam);
     for (const drop of g.coinDrops) {
       const x = round(drop.x - cam), y = round(drop.y) - 5;
       if (x < -7 || x >= width + 7) continue;
@@ -258,7 +266,8 @@ export function renderer() {
       }else if(a.id==='hit' && options.flashes)effect(b,a.id,a.x-cam,a.y,a.t,a.dir);
     }
     for(const a of g.effects)if(a.id==='impact')drawImpact(b,a,cam,options.particles);
-    drawMiniBoss(options.flashes?impactCanvas(b,g.miniBoss,g.t):b,g,cam,options.bars);
+    drawMiniExit(b,g,cam);
+    drawMiniBoss(options.flashes?impactCanvas(b,g.miniBoss,g.t):b,g,cam,false);
     drawMiniAttack(b,g.miniBoss,cam,t,g);
     for (let m of g.slimes)
       if (abs(m.x - cam - width / 2) < width / 2 + (m.id==='scorpion' ? 90 : 54)) {
@@ -431,9 +440,11 @@ export function renderer() {
       }
     }
     drawAfflictions(b,h,x,y,t);
+    drawRareForeground(b,g,cam);
     drawBreath(b,g,x,y);
     b.offsetY = 0;
     if(options.edges)drawDamageEdges(b,g);
+    if(options.bars && app.mode==='play')drawMiniHealth(b,g.miniBoss,Math.floor(width/2),7);
     if (g.respawn > 0) b.shade(0, 0, width, height, '301c40', 0.42);
     hud(b, g, cam, app);
     return b;
