@@ -1,6 +1,7 @@
 import { drawRareSky, drawRareShards, drawRareForeground } from './rare-event-art.js';
 import { rareEventAt, underOpenSky } from './rare-event.js';
 import { drawFang } from './fang-art.js';
+import { drawYardSites } from './yard-discovery.js';
 import { paintAbandonedWorkshop } from './abandoned-workshop.js';
 import { paintScribe } from './scribe-ruins.js';
 import { paintVillageBackdrop } from './village-art.js';
@@ -212,6 +213,7 @@ export function renderer() {
     drawFlora(b,g,cam);
     drawMarsh(b,g,cam);
     paintDiscoveries(b, g, cam);
+    drawYardSites(b,g,cam);
     paintScribe(b,g,cam);
     drawVillageSellers(b,g,cam);
     for (const chest of g.chests) {
@@ -415,6 +417,7 @@ export function renderer() {
         : app.blockMaterial==='paint' ? blockTarget(g,{...cursor,place:true})
         : target?.material ? target : blockTarget(g, { ...cursor, place: true }));
     }
+    let signLabelY;
     if (app.px >= 0 && app.py >= 0) {
       const px = app.px + cam, py = app.py - b.offsetY;
       if (app.movingChest) {
@@ -434,7 +437,11 @@ export function renderer() {
           text(b,label,limit(fixture.x+8-cam,110,width-110),max(fixture.y-15,3-b.offsetY),'fff2c5',.5,1,2);
         }
         const sign = g.decor.find(d => d.item==='sign' && d.text && px>=d.x && px<d.x+16 && py>=d.y && py<d.y+16);
-        if (sign) text(b,sign.text,limit(sign.x+8-cam,100,width-100),max(sign.y-15,3-b.offsetY),'fff2c5',.5,1,2);
+        if (sign) {
+          const labelY=max(sign.y-15,3-b.offsetY);
+          signLabelY=labelY+b.offsetY;
+          text(b,sign.text,limit(sign.x+8-cam,100,width-100),labelY,'fff2c5',.5,1,2);
+        }
         const chest = g.chests.find(c => c.name && px >= c.x-8 && px < c.x+8 && py >= c.y-16 && py < c.y);
         if (chest) text(b,chest.name,limit(chest.x-cam,60,width-60),max(chest.y-30,3-b.offsetY),'fff2c5',0.5,1,2);
       }
@@ -446,7 +453,7 @@ export function renderer() {
     if(options.edges)drawDamageEdges(b,g);
     if(options.bars && app.mode==='play')drawMiniHealth(b,g.miniBoss,Math.floor(width/2),7);
     if (g.respawn > 0) b.shade(0, 0, width, height, '301c40', 0.42);
-    hud(b, g, cam, app);
+    hud(b, g, cam, app, signLabelY);
     return b;
   };
 }

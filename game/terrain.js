@@ -1,5 +1,5 @@
 import { buildingMaterials, wakeMaterial } from './materials.js';
-import { decorAt, clearFinish, decorTarget, finishTarget, editDecor } from './decor.js';
+import { decorSupported, decorAt, clearFinish, decorTarget, finishTarget, editDecor } from './decor.js';
 import { doorAt, houseItem, houseParts } from './house.js';
 import { filled } from './water.js';
 import { addStock, removeStock, stockCount, stockRoom } from './inventory.js';
@@ -22,7 +22,7 @@ export function baseAt(x, y, layer) {
 
 export const valleyMap = { west: WEST, east: EAST, top: 0, bottom: WORLD_BOTTOM, ground, baseAt };
 
-const passable = new Set(['openDoorBottom', 'openDoorTop', 'ladder', 'platform']);
+const passable = new Set(['openDoorBottom', 'openDoorTop', 'openGate', 'ladder', 'platform']);
 const slope = material => material === 'slopeRight' || material === 'slopeLeft';
 const front = (g,x,y) => g.spikes && origin(x)===g.spikes.x && y>=g.spikes.y && y<g.spikes.y+2*CELL
   ? 'earthSpike' : materialAt(g.grid,x,y,'front',g.map.baseAt);
@@ -189,10 +189,20 @@ export function blockTarget(g, request) {
     }
     if (request.place && decorAt(g,x,y)) return null;
   }
+  // Removing the last attachment point must not strand a furnishing. Older
+  // saves can already contain unsupported shelves, which remain removable.
+  if (!request.place && current && g.decor?.length) {
+    const at=(u,v,side)=>materialAt(g.grid,u,v,side,g.map.baseAt);
+    const after=(u,v,side)=>u===x && v===y && side===layer ? null : at(u,v,side);
+    for (const d of g.decor) {
+      if (Math.abs(d.x-x)+Math.abs(d.y-y)>CELL) continue;
+      if (decorSupported(d.item,d.x,d.y,at) && !decorSupported(d.item,d.x,d.y,after)) return null;
+    }
+  }
   const known = buildingMaterials.includes(material) || material === 'stone' || material === 'dirt' || (!request.place && (material === 'ore' || material === 'rareOre' || ORES.includes(material)));
   if (layer === 'back') {
     const refund = !request.place && hasPlacedWall(g.grid, x, y);
-    const ok = (material === 'stone' || material === 'dirt') && clearPath(g, x, y) &&
+    const ok = (material === 'stone' || material === 'dirt' || material === 'wall') && clearPath(g, x, y) &&
       (request.place ? !current && stockCount(g, material) > 0 : !refund || stockRoom(g, material) > 0);
     return { x, y, material, layer, place: !!request.place, refund, ok };
   }

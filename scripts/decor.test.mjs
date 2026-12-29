@@ -14,7 +14,11 @@ function game(spec) {
   return g;
 }
 function near(g, x, y) { g.h.x = x - 24; g.h.y = y + 16; }
+function wall(g,x,y) {
+  assert.ok(place(g.grid,x,y,'stone','back',g.map.baseAt).ok);
+}
 function furnish(g, item, x = -80, y = 80) {
+  if (item==='shelf') wall(g,x,y);
   assert.equal(addStock(g, item, 1), 1);
   near(g, x, y);
   assert.ok(editBlock(g, {x,y,material:item,place:true}), item);
@@ -116,11 +120,11 @@ test('placement checks every cell of wide and tall decor, map bounds, grid align
   const wet=game(); wet.water={cells:new Map([['-64,80',[-64,80]]])};
   assert.equal(decorFits(wet,'table',-80,80),false);
   for (const field of ['chests','stations','workbenches']) {
-    const h=game(); h[field].push({x:-72,y:96});
+    const h=game(); wall(h,-80,80); h[field].push({x:-72,y:96});
     assert.equal(decorFits(h,'shelf',-80,80),false,field);
   }
   const table=furnish(game(),'table');
-  const h=game(); h.decor=[table];
+  const h=game(); wall(h,-64,80); h.decor=[table];
   assert.equal(decorFits(h,'shelf',-64,80),false);
   assert.equal(decorAt(h,-49,95),table);
   assert.equal(decorAt(h,-48,80),undefined);
@@ -139,7 +143,7 @@ test('unavailable, distant, obstructed and overlapping placements preserve resou
   place(g.grid,-96,80,'stone','front',g.map.baseAt);
   assert.equal(blockTarget(g,{x:-80,y:80,place:true,material:'table'}).ok,false);
   assert.equal(stockCount(g,'table'),2);
-  const h=game(); furnish(h,'table'); addStock(h,'shelf',1); near(h,-64,80);
+  const h=game(); furnish(h,'table'); wall(h,-64,80); addStock(h,'shelf',1); near(h,-64,80);
   assert.equal(editBlock(h,{x:-64,y:80,place:true,material:'shelf'}),null);
   assert.equal(stockCount(h,'shelf'),1);
 });
@@ -198,6 +202,7 @@ test('painting without paint, painting a structural fixture and placing furnitur
   assert.equal(paint(g,x+CELL,y),null);
   assert.equal(savedState(g),funded);
   near(g,-48,80);
+  wall(g,-48,80);
   addStock(g,'shelf',1);
   const stocked=savedState(g);
   assert.equal(editBlock(g,{x:-48,y:80,place:true,material:'shelf',layer:'back'}),null);

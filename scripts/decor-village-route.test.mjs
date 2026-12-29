@@ -100,7 +100,7 @@ test('v7 small/42: dye bush and waypost to a painted wall, signed home and recov
     assert.deepEqual(adjacent,neighbor);
     previous=current;
   }
-  const furniture=[['rack',304,192],['mannequin',320,192],['table',352,192],['shelf',352,160],['sign',368,160]];
+  const furniture=[['rack',304,192],['mannequin',320,192],['table',352,192],['shelf',336,160],['sign',368,160]];
   for(const entry of furniture) p.place(...entry);
   p.right(368,160);
   const title='Лисий дом 42!';

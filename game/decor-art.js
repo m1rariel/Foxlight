@@ -1,3 +1,5 @@
+import { weatherAt } from './weather.js';
+import { effect } from './effects.js';
 import { surface } from './art.js';
 import { packItem } from './item-art.js';
 import { supportsDisplay } from './display-type.js';
@@ -12,6 +14,165 @@ const colors = {
   s:'435065', m:'738699', L:'c2ced0', r:'ad4652', R:'e98568',
 };
 const sprites = {
+  chair: [
+    '..##########....',
+    '..#elllllhw#....',
+    '..#h######w#....',
+    '..#l#....#w#....',
+    '..#h######w#....',
+    '..#lwwwwwwd#....',
+    '..#h#######.....',
+    '..##Rrrrrrrr#...',
+    '..#Rrrrrrrrrr#..',
+    '..#lhhhhhhhww#..',
+    '..#w########d#..',
+    '..#h#......#w#..',
+    '..#w#......#d#..',
+    '..###......###..',
+  ],
+  wardrobe: [
+    '..############..',
+    '.#elllllllllhw#.',
+    '.#hwwwwwwwwwwd#.',
+    '..#lhhhdhhhhh#..',
+    '..#hwddhdwwdw#..',
+    '..#hwhdhdwhdw#..',
+    '..#hwhdhdwhdw#..',
+    '..#hwgGdgGwdw#..',
+    '..#hwhdhdwhdw#..',
+    '..#hwddhdwwdw#..',
+    '..#hwwwdwwwww#..',
+    '..#dddddddddd#..',
+    '..#lhhhgghhww#..',
+    '.#hwwwwwwwwwwd#.',
+    '..#wd######dw#..',
+    '..###......###..',
+  ],
+  frame: [
+    '.......##.......',
+    '......#gG#......',
+    '.....#d..d#.....',
+    '..############..',
+    '..#Ggggggggge#..',
+    '..#gddddddddw#..',
+    '..#gd......dw#..',
+    '..#gd......dw#..',
+    '..#gd......dw#..',
+    '..#gd......dw#..',
+    '..#gd......dw#..',
+    '..#gdwwwwwwdw#..',
+    '..#ewwwwwwwwg#..',
+    '..############..',
+  ],
+  carpet: [
+    '..############..',
+    '.p#RggRrrRggR#p.',
+    '.e#rrrregerrr#e.',
+    '.p#rggRrrRggr#p.',
+    '..############..',
+  ],
+  curtains: [
+    'g##############g',
+    'GhhhhhhhhhhhhhhG',
+    '.#RrRrr##rrRrR#.',
+    '.#RrRrd..drRrR#.',
+    '.#Rrrd....drrR#.',
+    '.#Rrrd....drrR#.',
+    '.#Rrd......drR#.',
+    '.#Rrd......drR#.',
+    '.#gg#......#gg#.',
+    '.#Ge#......#eG#.',
+    '.#Rrd......drR#.',
+    '.#Rrrd....drrR#.',
+    '.#RrRd....dRrR#.',
+    '.#RrRr#..#rRrR#.',
+    '.#gggg#..#gggg#.',
+    '..####....####..',
+  ],
+  lamp: [
+    '.......##.......',
+    '......#Gg#......',
+    '.....######.....',
+    '....#ePPPeg#....',
+    '....#PPPPeg#....',
+    '...#ePPPPeeg#...',
+    '...#Gggggggg#...',
+    '....########....',
+    '......#gw#......',
+    '......#gw#......',
+    '.....#Ccbt#.....',
+    '....#ICccbt#....',
+    '....#Cccbbt#....',
+    '.....#bbtt#.....',
+    '....#ggggww#....',
+    '....########....',
+  ],
+  bench: [
+    '.##############.',
+    '.#elllllhhlhhw#.',
+    '.#wwwwwwwwwwwd#.',
+    '..#s#......#s#..',
+    '.#lhhhhhhhhhhwd#',
+    '.#wwwwwwwwwwwdd#',
+    '################',
+    '#ellhlhhhhhhhhh#',
+    '#hwwwwwwwwwwwwd#',
+    '.##s########s##.',
+    '..#m#......#s#..',
+    '.#ms#......#ms#.',
+    '.####......####.',
+  ],
+  lantern: [
+    '.......##.......',
+    '......#Gg#......',
+    '.....#Lmms#.....',
+    '....#msssss#....',
+    '...##########...',
+    '....#gePPeg#....',
+    '....#gPPPPg#....',
+    '....#gePPeg#....',
+    '....#mggggs#....',
+    '.....######.....',
+    '......#ms#......',
+    '......#ms#......',
+    '......#ms#......',
+    '.....#Lmss#.....',
+    '....#mmssss#....',
+    '....########....',
+  ],
+  flowerBox: [
+    '.........R......',
+    '...P....RgR..C..',
+    '..PgP.C..R..Cb..',
+    '...P.Cb..b.RRR..',
+    '.C.b..b.Cb.RgR..',
+    '..cb.Ccbcb..r.C.',
+    '...bbbcbbccbbt..',
+    '.##############.',
+    '.#elllllllllhw#.',
+    '.#hwwwwwwwwwwd#.',
+    '..#lhhhwhhhhw#..',
+    '..#gwwwdwwwwg#..',
+    '...##########...',
+    '...#s#....#s#...',
+  ],
+  vane: [
+    '.......##.......',
+    '......#Gg#......',
+    '.##....##..#....',
+    '.#R##..##..#g#..',
+    '..#rr######Ggg#.',
+    '..#eeggGggggggg#',
+    '..#rr######Ggg#.',
+    '.#r##..##..#g#..',
+    '.##...#ms#.#....',
+    '......#ms#......',
+    '......#ms#......',
+    '......#ms#......',
+    '.....#ggww#.....',
+    '....#mmssss#....',
+    '....########....',
+  ],
   table: [
     '................................',
     '................................',
@@ -191,13 +352,44 @@ function displayedGear(item) {
   return displays.get(item);
 }
 
+// Fit the existing PixelFX logs and flame inside one cell. Only caveLights
+// may illuminate adjacent cells, so the baked halo cannot leak through walls.
+const hearth = surface(16,16);
+const fire = {
+  w:32,
+  blit(sprite,x,y) {
+    for (let j=0;j<16;j++) for (let i=0;i<16;i++) {
+      const u=2*i-x, v=2*j-y;
+      const pixel=u>=0 && u<sprite.w && v>=0 && v<sprite.h ? sprite.data[v*sprite.w+u] : 0;
+      // Keep solid coals and flames, discard the translucent baked light.
+      hearth.data[j*16+i]=(pixel>>>24)>=180 ? pixel : 0;
+    }
+  },
+};
+function drawHearth(b,x,y,time) {
+  effect(fire,'camp',16,26,time);
+  b.blit(hearth,x,y);
+}
+
+// Valley clouds, rain and fog drift left. Storm and blizzard travel right.
+function blowsLeft(g) {
+  const weather=weatherAt(g.clock);
+  return weather!=='storm' && weather!=='blizzard';
+}
+
 export function drawDecor(b, g, cam) {
   for (const entry of g.decor ?? []) {
-    if (!entry || !Object.hasOwn(sprites, entry.item) || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) continue;
+    if (!entry || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) continue;
+    if (entry.item==='campfire') {
+      const x=entry.x-cam, y=entry.y+b.offsetY;
+      if (x+16>0 && x<b.w && y+16>0 && y<b.h) drawHearth(b,x,entry.y,Number.isFinite(g.t) && g.t>0 ? g.t : 0);
+      continue;
+    }
+    if (!Object.hasOwn(sprites, entry.item)) continue;
     const image = tile(entry.item), {w, h} = image;
     const x = entry.x - cam, y = entry.y + 16 - h;
     if (x + w <= 0 || x >= b.w || y + b.offsetY + h <= 0 || y + b.offsetY >= b.h) continue;
-    b.blit(image, x, y);
+    b.blit(image, x, y, entry.item==='vane' && blowsLeft(g));
     if (entry.item === 'teleporter') {
       // Light catches the inlay only. The opening stays clear even with no destination.
       const time = Number.isFinite(g.t) ? g.t : (g.clock ?? 0);

@@ -1,9 +1,11 @@
+import { heroNumber } from './combat-numbers.js';
 import { series } from './series.js';
 import { editProperties } from './property-panel.js';
 import { locateRecipe, markRecipesRead, navigateBook, recipePageEntries, resetBook } from './recipe-book.js';
 export { markRecipesRead, recipePageEntries } from './recipe-book.js';
 import { isStationKit } from './workshop.js';
-import { healthLimit, soupDuration, syncRingBonuses } from './vitals.js';
+import { activeEffect, consumable, descriptionOfEffect, startEffect } from './consumables.js';
+import { clampVitals, vitalLimit, syncRingBonuses } from './vitals.js';
 import { removeStock } from './inventory.js';
 import { identifyBow, syncBow, durability } from './bow.js';
 import { makeFixture, RECIPES, repairBow, nearWorkbench } from './craft.js';
@@ -188,6 +190,10 @@ function editChest(g, app, id, secondary, modifiers) {
 }
 
 export function editPack(g, app, id, secondary, modifiers = {}) {
+  if (app.packSelection?.replace && id!=='confirmConsume') {
+    delete app.packSelection.replace;
+    if (id==='cancelConsume') return false;
+  }
   if (app.properties || id.startsWith('property:')) return editProperties(g,app,id,secondary);
   if (id === 'pack') {
     markRecipesRead(g, app);
@@ -257,7 +263,8 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
     if(!repairBow(g,from.slot)){app.packHint='Нужно по 1 доске и волокну';return false;}
     return done('Лук отремонтирован · 100/100');
   }
-  if (id === 'consume') {
+  if (id === 'consume' || id === 'confirmConsume') {
+    if (id==='confirmConsume' && !from?.replace) return false;
     if (secondary || !from || from.chestId !== undefined || g.h.hp <= 0 || g.respawn ||
         g.pack.cells[from.slot]?.item !== from.item) return false;
     if (from.item === 'catCharm') {
@@ -269,20 +276,36 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
       g.lives++;
       return done('Кошачий оберег · +1 жизнь · ' + g.lives + '/9');
     }
-    const soup = from.item === 'soup';
-    if (!soup && from.item !== 'healingPotion') return false;
-    if (soup ? g.h.soupTime > 0 : g.h.hp >= healthLimit(g.h)) {
-      app.packHint = soup ? 'Бонус супа уже действует' : 'Здоровье полное';
+    const effect = consumable(from.item);
+    if (!effect) return false;
+    const {pool,group} = effect;
+    if (pool) {
+      const gain = Math.min(effect.gain, vitalLimit(g.h,pool) - g.h[pool]);
+      if (gain<=0) {
+        app.packHint = effect.full;
+        return false;
+      }
+      if (!removeStock(g, from.item, 1, from.slot)) return false;
+      g.h[pool] += gain;
+      if(pool==='hp')heroNumber(g,gain,'heal');
+      clampVitals(g.h);
+      return done('Зелье · +' + Math.round(gain * 10) / 10 + ' ' + effect.unit);
+    }
+    const current = activeEffect(g.h,group);
+    if (current?.item===from.item) {
+      app.packHint = from.item==='soup' ? 'Бонус супа уже действует' : 'Эффект уже действует';
+      return false;
+    }
+    if (id==='confirmConsume') {
+      if (current?.item!==from.replace) return false;
+    } else if (current) {
+      from.replace=current.item;
       return false;
     }
     if (!removeStock(g, from.item, 1, from.slot)) return false;
-    if (soup) {
-      g.h.soupTime = soupDuration;
-      return done('Суп · +10 к максимуму здоровья на 180 с');
-    }
-    const gain = Math.min(20, healthLimit(g.h) - g.h.hp);
-    g.h.hp += gain;
-    return done('Зелье · +' + Math.round(gain * 10) / 10 + ' здоровья');
+    startEffect(g.h,from.item);
+    clampVitals(g.h);
+    return done(descriptionOfEffect(effect));
   }
   if (id === 'sort') {
     g.pack = sortBackpack(g.pack, itemName);

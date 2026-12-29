@@ -1,4 +1,5 @@
 import { CELL, materialAt } from './grid.js';
+import { houseItem } from './house.js';
 import { stockCount, stockRoom, addStock, removeStock } from './inventory.js';
 import { filled } from './water.js';
 import { restorePlumbing } from './plumbing.js';
@@ -6,7 +7,8 @@ import { restoreDisplay } from './display.js';
 import { copyStack } from './backpack.js';
 
 export const plumbingParts = ['tank','pipe','pump'];
-export const furnishings = ['torch','table','shelf','sign','rack','mannequin','bed','teleporter'];
+export const furnishings = ['torch','table','shelf','sign','rack','mannequin','bed','teleporter',
+  'chair','wardrobe','frame','carpet','curtains','lamp','bench','lantern','campfire','flowerBox','vane'];
 export const colors = ['teal','red','gold'];
 export const textures = ['brick','boards'];
 export const signText = s => typeof s==='string' ? s.replace(/[^а-яёa-z0-9 .,!?-]/gi,'').slice(0,32) : '';
@@ -22,6 +24,19 @@ export function decorAt(g,x,y) {
     y>=d.y-(tall(d.item)?CELL:0) && y<d.y+CELL);
 }
 
+export function decorSupported(item,x,y,at) {
+  if (item==='shelf' || item==='frame') return ['stone','dirt','wall'].includes(at(x,y,'back'));
+  if (item==='carpet') {
+    const below=at(x,y+CELL,'front');
+    return !!below && (!houseItem(below) || below==='floor' || below==='paving');
+  }
+  if (item==='curtains' || item==='flowerBox')
+    return at(x-CELL,y,'front')==='window' || at(x+CELL,y,'front')==='window' ||
+      at(x,y-CELL,'front')==='window' || at(x,y+CELL,'front')==='window';
+  if (item==='vane') return at(x,y+CELL,'front')==='roof';
+  return true;
+}
+
 export function decorFits(g,item,x,y,loading=false) {
   if (!furnishings.includes(item) && !plumbingParts.includes(item)) return false;
   for (const u of wide(item)?[x,x+CELL]:[x]) {
@@ -31,7 +46,7 @@ export function decorFits(g,item,x,y,loading=false) {
       if (g.chests.some(here) || g.stations.some(here) || g.workbenches.some(here)) return false;
     }
   }
-  return true;
+  return loading || decorSupported(item,x,y,(u,v,layer)=>materialAt(g.grid,u,v,layer,g.map.baseAt));
 }
 
 export function decorTarget(g,x,y,request) {

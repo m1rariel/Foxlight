@@ -1,4 +1,5 @@
 import { drawBeaconMenu } from './rare-event-beacon.js';
+import { effectLabels } from './consumables.js';
 import { drawDifficulty, drawDifficultySummary } from './difficulty-ui.js';
 import { drawGrimoire } from './grimoire.js';
 import { paintVillageTrade } from './village-trade-art.js';
@@ -165,7 +166,7 @@ function top(b, g, app) {
   }
   if (!g.h.shadow && g.h.shadowCooldown>0) caption(b,'Тень '+Math.ceil(g.h.shadowCooldown)+' с',edge+446,43,'b0abc3');
   if (g.h.shadow>0) caption(b,'Тень '+Math.ceil(g.h.shadow)+(g.h.ambush?'  x3':''),edge+446,43,'dfbbff');
-  if (g.h.soupTime > 0) text(b, 'Суп +10 HP · ' + Math.ceil(g.h.soupTime) + ' с', x + 67, 81, '8bdd83', 0.5);
+  effectLabels(g.h).forEach((label,i)=>text(b,label,x+67+i*148,85,'8bdd83',0.5));
   const a = button(b, app, 'quest', x, y + 51, 134, 18, 'thin');
   for (const [i, id] of BEACON_ITEMS.entries())
     counter(b, x + 9 + i * 32, y + 60, id, itemCount(g.bag, id));
@@ -240,33 +241,36 @@ function blockMaterials(b, g, app) {
     text(b,app.decorList?'К блокам':(selected==='paint' || furnishings.includes(selected))?itemName(selected)+' >':'Оформление >',78,128,color,.5);
   }
   if (app.decorList && (paint || furniture.length)) {
+    const cols=furniture.length>12 ? 6 : 3;
     for (const [i,item] of furniture.entries()) {
-      const x=11+(i%3)*76,y=145+floor(i/3)*19;
-      const color=button(b,app,'decor:'+item,x,y,74,18);
-      text(b,itemName(item)+' '+stockCount(g,item),x+37,y+6,color,.5);
+      const x=11+(i%cols)*82,y=145+floor(i/cols)*18;
+      const color=button(b,app,'decor:'+item,x,y,80,17);
+      const short={flowerBox:'Ящик цветов',lantern:'Фонарь',teleporter:'Телепорт'};
+      text(b,(short[item]??itemName(item))+' '+stockCount(g,item),x+40,y+5,color,.5);
     }
     if (paint) {
-      const y=145+Math.ceil(furniture.length/3)*19;
+      const y=145+Math.ceil(furniture.length/cols)*18;
       for (const [i,texture] of textures.entries()) for (const [j,color] of colors.entries()) {
         const x=11+(i*3+j)*32;
         button(b,app,'decor:paint:'+color+':'+texture,x,y,29,22);
         drawFinish(b,x+6,y+3,{color,texture});
       }
-      text(b,'Кирпич       Доски',105,y+25,tan,.5);
+      text(b,'Кирпич       Доски',286,y+7,tan,.5);
     }
   }
   let index = 0;
-  const options=[...Object.entries(houseParts),...buildingMaterials.map(id=>[id,id])]
+  const options=[['wall','wall'],...Object.entries(houseParts),...buildingMaterials.map(id=>[id,id])]
     .filter(([part,item])=>selected===part || stockCount(g,item)>0);
-  const columns=options.length>12 ? 4 : 3;
+  const columns=Math.max(3,Math.ceil(options.length/4));
+  const pitch=Math.min(86,floor((W-16)/columns));
   for (const [part,item] of options) {
     if (plumbing || app.decorList && (paint || furniture.length)) break;
     const count = stockCount(g,item);
-    const x = 11 + (index % columns) * 86, y = 162 + floor(index / columns) * 19;
-    const color = button(b,app,'block-'+part,x,y,84,18);
+    const x = 11 + (index % columns) * pitch, y = 162 + floor(index / columns) * 19;
+    const color = button(b,app,'block-'+part,x,y,pitch-2,18);
     const label = part === 'slopeLeft' ? 'Скос <' : part === 'slopeRight' ? 'Скос >' : itemName(item);
     const short={amberBlock:'Янтарь',astralGlass:'Астр. стек.',healingResin:'Смола'}[part];
-    text(b,(short??label)+' '+count,x+42,y+6,selected === part ? amber : color,0.5);
+    text(b,(short??label)+' '+count,x+floor(pitch/2),y+6,selected === part ? amber : color,0.5);
     index++;
   }
   // Ore is a resource, not a selectable placement material.
@@ -310,7 +314,7 @@ function quickBelt(b, g, app, y) {
 function belt(b, g, app) {
   const edge = b.w - W;
   // Keep the bottom row playable when the camera reaches the world floor.
-  const bottom = g.h.y + app.viewTop > b.h - 62 ? -90 : b.h - H;
+  const bottom = g.h.tool!==1 && g.h.y + app.viewTop > b.h - 62 ? -90 : b.h - H;
   quickBelt(b, g, app, bottom + 243);
   if (app.touch) {
     const dash = button(b, app, 'dash', edge + 458, bottom + 193, 42, 40);
@@ -648,7 +652,7 @@ function decorPanel(b,g,app) {
   action('decor-cancel','Назад · Esc',45);
 }
 
-export function hud(b, g, cam, app) {
+export function hud(b, g, cam, app, signLabelY) {
   app.hits = [];
   if (app.difficultyOpen && ['create','worlds'].includes(app.mode)) return drawDifficulty(b,app,button,panel);
   if (app.mode === 'grimoire') return drawGrimoire(b,g,app);
@@ -679,7 +683,10 @@ export function hud(b, g, cam, app) {
     target = promptFor(g);
   if (target && h.grounded && !h.action && g.respawn <= 0 && g.toastTime <= 0 &&
       app.mode === 'play') {
-    caption(b, target.label, h.x - cam, h.y + app.viewTop - 65, cream);
+    const y=h.y+app.viewTop-65;
+    // Keep the nearby interaction prompt clear of the inscription under the cursor.
+    const overlap=signLabelY!==undefined && abs(y-signLabelY)<20;
+    caption(b,target.label,h.x-cam,overlap?signLabelY+(signLabelY<48?24:-24):y,cream);
   }
   if (g.noclip) caption(b, 'Noclip', center, 42, amber);
   else if (g.win > 0) {
