@@ -24,7 +24,8 @@ export function nearbyChests(g) {
 export function personalChest(g) {
   const h = g.h;
   if (h.species !== 'raccoon' || g.expedition || g.noclip || g.respawn > 0 || h.hp <= 0 || h.grab) return;
-  return g.chests.find(c => c.personal === true);
+  return g.chests.find(c => c.personal === true && c.id === g.personalId) ??
+    g.chests.find(c => c.personal === true);
 }
 
 function restoreSlots(raw) {

@@ -38,6 +38,7 @@ import { craftIcon, paintDiscoveries } from './discovery-art.js';
 import { slimePose, drawHop } from './slime-motion.js';
 import { chestTarget } from './chest-placement.js';
 import { drawDrop } from './station-art.js';
+import { drawRaccoon } from './raccoon-talents.js';
 import { drawSenses } from './sense-art.js';
 import { drawFlora } from './flora.js';
 import { itemName } from './inventory.js';
@@ -370,6 +371,7 @@ export function renderer() {
     drawSpirit(b,g,cam);
     drawFoxMagic(b,g,cam);
     if (h.species==='rabbit') drawSenses(b,g,cam,hop);
+    if (h.species==='raccoon') drawRaccoon(b,g,cam);
     const x = round(h.x - cam),
       y = round(h.y);
     const shadow = h.grounded ? y : vertical(g, h, h.y + 80);
