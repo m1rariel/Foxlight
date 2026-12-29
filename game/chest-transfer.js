@@ -1,6 +1,6 @@
 import { workshopCategories } from './workshop.js';
 import { MAX_STACK, copyStack, remainderStack, woodSpecies } from './backpack.js';
-import { addStock, inventoryView, materials, removeStock, syncInventory } from './inventory.js';
+import { addStock, inventoryView, canStore, removeStock, syncInventory } from './inventory.js';
 import { CHEST_SIZE, nearbyChests, validChestStack } from './chests.js';
 
 function validChest(chest) {
@@ -48,7 +48,7 @@ function store(g, chests, item, amount, slot, protect = false) {
 }
 
 export function deposit(g, chest, item, one = false, slot) {
-  if (!materials.includes(item) || !validChest(chest)) return 0;
+  if (!canStore(item) || !validChest(chest)) return 0;
   const cells = inventoryView(g).cells;
   const source = slot === undefined ? cells.findIndex(cell => cell?.item === item) : slot;
   if (!Number.isInteger(source) || cells[source]?.item !== item) return 0;
@@ -114,7 +114,7 @@ export function stash(g, chests, mode = 'all') {
   const protectedSlots = new Set(quick.map(ref => ref?.slot));
   let moved = 0;
   for (const [slot, cell] of cells.entries()) {
-    if (!cell || cell.favorite || protectedSlots.has(slot) || !materials.includes(cell.item)) continue;
+    if (!cell || cell.favorite || protectedSlots.has(slot) || !canStore(cell.item)) continue;
     const targets = destinations(available, cell.item, mode);
     moved += store(g, targets, cell.item, cell.count, slot, true);
   }

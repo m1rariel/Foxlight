@@ -5,6 +5,7 @@ import { tickTrailRoom, trailPrompt } from './trail-rooms.js';
 import { tickPlatformRoom, platformPrompt } from './platform-rooms.js';
 import { isArena, tickArena, arenaPrompt, restoreFight } from './boss-fight.js';
 import { gateId, bossNames, restoreGates, gateLabel, unlocked } from './gates.js';
+import { collectRelic, restoreRelics } from './relics.js';
 import { CELL } from './grid.js';
 import { blocked, vertical } from './terrain.js';
 import { filled } from './water.js';
@@ -43,6 +44,7 @@ export function restorePortal(g,save) {
   const x=Math.floor(cache.x/CELL)*CELL+72;
   const y=g.map.ground(x);
   const data=save?.greenPortal;
+  g.relics=restoreRelics(data?.relics);
   g.greenPortal={x,y,claimed:data?.claimed===true};
   restoreGates(g,save);
   if(data?.inside && Number.isFinite(data.inside.x) && Math.abs(data.inside.x)<=edge)
@@ -56,6 +58,8 @@ export function restorePortal(g,save) {
         y:(portal.room || portal.biome) && Number.isFinite(y) && y>=-192 && y<=64?y:0,
         roomSeen:data.inside.roomSeen===true,grounded:data.inside.grounded===true,
         progress:Number.isSafeInteger(progress)?progress:0,portal};
+      if(portal?.room && Number.isInteger(data.inside.relicTaken))
+        g.expedition.relicTaken=data.inside.relicTaken & 10;
       if(portal?.room===132 && Number.isFinite(data.inside.slide))
         g.expedition.slide=Math.max(-147,Math.min(147,data.inside.slide));
       if(portal?.biome==='frost' && Number.isFinite(data.inside.iceVx))
@@ -70,9 +74,11 @@ export function portalDelta(g) {
   const inside=s && {x:s.x,...(s.portal.room===132 && {slide:s.slide??0}),
     ...(s.portal.biome==='frost' && {iceVx:s.iceVx??0}),y:s.y,vy:s.vy,progress:s.progress,roomSeen:s.roomSeen,
     grounded:s.grounded,dropTime:s.dropTime,contactType:s.contactType,fluidDelay:s.fluidDelay,
+    ...(s.relicTaken && {relicTaken:s.relicTaken}),
     id:gateId(s.portal),boss:s.boss?{...s.boss}:undefined};
   return {...(g.bossWins.size && {bossWins:[...g.bossWins]}),...(g.gates.length && {gates:g.gates.map(p=>({...p})),forestWins:g.forestWins}),
-    greenPortal:{claimed:g.greenPortal.claimed,...(s && {inside})}};
+    greenPortal:{claimed:g.greenPortal.claimed,
+      ...(Object.keys(g.relics).length && {relics:restoreRelics(g.relics)}),...(s && {inside})}};
 }
 
 export function nearbyPortal(g) {
@@ -116,7 +122,13 @@ export function tickExpedition(g,input,dt) {
     const old=s.x;
     if(p.room===132)tickFortress(s,input,dt,h);
     else if(isPlatformRoom(p))tickPlatformRoom(s,input,dt,g);
-    else tickTrailRoom(s,input,dt,h);
+    else {
+      const i=tickTrailRoom(s,input,dt,h);
+      if(i!==undefined){
+        const message=collectRelic(g,s,i);
+        if(message)s.relicNotice={message,until:g.t+3};
+      }
+    }
     h.vx=(s.x-old)/dt;
     if(dir)h.face=dir;
     if(!s.vy)h.stride+=Math.abs(s.x-old)/strideLength;
