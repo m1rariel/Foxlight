@@ -1,3 +1,4 @@
+import { ultimate as rabbitFinal, rabbitBurrow, rabbitGravity, rabbitQuake, tickRabbit } from './rabbit-talents.js';
 import { ultimate as wolfFinal } from './wolf-talents.js';
 import { loadTalents, talentDelta } from './talents.js';
 import { activeWeapon } from './series.js';
@@ -1149,7 +1150,9 @@ function tickPlayer(g, dt, input) {
   const dir = +!!input.right - +!!input.left;
   if (input.ability && h.species==='rabbit' && !h.action && !h.dash && h.hurt<=0) {
     if (dir) h.face=dir;
-    if (burrow(g,input.down)) {
+    const result = rabbitBurrow(g, !!input.down, burrow);
+    if (result === 'preview') tell(g,'Подкоп · R ещё раз для подтверждения');
+    else if (result) {
       sound(g,'mine');
       fx(g,'chip',h.x+(input.down?0:h.face*CELL),h.y);
     } else tell(g,'Здесь подкоп невозможен');
@@ -1274,7 +1277,7 @@ function tickPlayer(g, dt, input) {
     if(h.dash<1e-9) { h.dash=0; h.vx=0; }
   }
   if (h.climbing && !ladderAtHero(g, h, true)) h.climbing = false;
-  h.vy = h.climbing ? climbDirection * 76 : h.wall ? 0 : swimming ? min(54,h.vy+390*dt) : h.vy+696*dt;
+  h.vy = h.climbing ? climbDirection * 76 : h.wall ? 0 : swimming ? min(54,h.vy+390*dt*rabbitGravity(g)) : h.vy+696*dt*rabbitGravity(g);
   let old = h.y;
   const nextY = old + h.vy * dt;
   let bottom = vertical(g, h, nextY, 6, 32, g.drop > 0);
@@ -1304,6 +1307,7 @@ function tickPlayer(g, dt, input) {
     h.grounded = true;
     if (h.highJump && input.down && vertical(g,h,h.y)===h.y) {
       quake(g,hop);
+      rabbitQuake(g);
       sound(g,'mine');
       g.shake=0.15;
       fx(g,'chip',h.x,h.y);
@@ -1633,7 +1637,7 @@ function resolveDefeat(g) {
     tell(g, 'Возвращение домой', 1.25);
   }
 }
-const finales={wolf:wolfFinal};
+const finales={wolf:wolfFinal,rabbit:rabbitFinal};
 
 export function tick(g, dt, input = {}) {
   if (g.stop<=0 && g.ultimateCooldown>0) {
@@ -1741,6 +1745,7 @@ export function tick(g, dt, input = {}) {
   const hpBefore=g.h.hp;
   tickGrab(g,dt,drainHero);
   for (const m of g.slimes) if (m.respawn<=0) tickPoise(m,dt,g.t);
+  if (g.h.species==='rabbit') tickRabbit(g,dt,damageMob,fx);
   if (g.respawn>0) return;
   if (g.noclip) fly(g, dt, input);
   else {
@@ -1749,7 +1754,7 @@ export function tick(g, dt, input = {}) {
       else if (finales[g.h.species](g)) {
         g.ultimateCooldown=30;
         g.used=true;
-      }
+      } else if (g.h.species==='rabbit') tell(g,'Сначала выполни Сейсмический удар');
     }
     tickPlayer(g, dt, input);
     if(g.h.hp>0 && g.map.biomeAt) award(g,'biome',g.map.biomeAt(g.h.x,g.h.y-1));
