@@ -1,4 +1,6 @@
 import { combatNumber, heroNumber } from './combat-numbers.js';
+import { activeAncient, yesterdayLight } from './ancient-items.js';
+import { recordAncientStrike, releaseAncientCharge, tickAncientCombat } from './ancient-combat.js';
 import { rememberDefeat } from './boss-exit.js';
 import { enemyCoins, hungerHeal, victoryHeal, jumpVelocity, gloveRate } from './mimic-loot.js';
 import { noteCombat } from './professions.js';
@@ -28,6 +30,7 @@ export function arenaPrompt(g,s) {
   if(m.flash>0)return m.message;
   if(s.portal.biome==='frost' && m.phase===2)return 'Лёд сохраняет инерцию · тормози заранее или прыгай';
   if(s.portal.biome==='jungle' && m.plant)return 'Разруши цветок мечом, чтобы прервать лечение';
+  if(activeAncient(g.h)===yesterdayLight)return 'X · Три удара   G · Повтор силуэта';
   if(s.portal.biome==='crystal' && (g.knowsIce || g.knowsBarrier))
     return ['J / X · Удар',g.knowsIce && 'I · Ледяное копьё',g.knowsBarrier && 'U · Барьер'].filter(Boolean).join('   ');
   if(g.h.tool===bowTool)return 'J / Z · стрела   V · яд   G · заряд   Лук '+durability(selectedBow(g))+'/100';
@@ -93,29 +96,34 @@ function move(s,input,dt,g){
 function message(m,label) {
   m.message=label;m.flash=.75;
 }
-function strike(g,s,m) {
+function strike(g,s,m,a,origin=s) {
   const id=s.portal.biome;
-  const reach=x=>g.h.action.fangMove==='bite'
-    ? (x-s.x)*g.h.action.face>=0 && Math.abs(x-s.x)<=118
-    : Math.abs(x-s.x)<=60+(g.h.action.reach??0) && (x-s.x)*g.h.action.face>=-12;
+  const reach=x=>a.fangMove==='bite'
+    ? (x-origin.x)*a.face>=0 && Math.abs(x-origin.x)<=118
+    : Math.abs(x-origin.x)<=60+(a.reach??0) && (x-origin.x)*a.face>=-12;
   if(id==='mushroom' && m.phase===2){
     for(const [i,x] of copies.entries())if(m.mask&(1<<i) && reach(x)){
       m.mask&=~(1<<i);
       message(m,'Иллюзия рассеялась');
-      return;
+      return {x,y:arenaFloor(id,x,m.phase)-10};
     }
   }
   if(id==='jungle' && m.plant && reach(plantX)){
-    m.plant=false;message(m,'Лечение прервано');return;
+    m.plant=false;message(m,'Лечение прервано');
+    return {x:plantX,y:arenaFloor(id,plantX,m.phase)-10};
   }
-  if(!reach(bossX) || Math.abs(s.y-arenaFloor(id,bossX,m.phase))>70)return;
-  wolfHit(g);
-  noteCombat(g.professions);
-  const action=g.h.action;
-  if(action.strong)s.shakeUntil=g.t+.115;
-  if(action.critical)s.criticalHit={at:g.t,x:bossX,y:arenaFloor(id,bossX,m.phase)-24,dir:g.h.face};
-  hitBoss(g,s,m,swordDamage(m,action.power,g.h),action.critical?'critical':'normal');
-  if(!m.hp)heroNumber(g,hungerHeal(g.h),'heal');
+  const feet=arenaFloor(id,bossX,m.phase);
+  if(!reach(bossX) || Math.abs(origin.y-feet)>70)return;
+  const direct=origin===s;
+  if(direct) {
+    wolfHit(g);
+    noteCombat(g.professions);
+    if(a.strong)s.shakeUntil=g.t+.115;
+    if(a.critical)s.criticalHit={at:g.t,x:bossX,y:feet-24,dir:a.face};
+  }
+  hitBoss(g,s,m,swordDamage(m,a.power,direct?g.h:undefined),a.critical?'critical':'normal');
+  if(direct && !m.hp)heroNumber(g,hungerHeal(g.h),'heal');
+  return {x:clamp(origin.x,bossX-12,bossX+12),y:feet-10};
 }
 function hitBoss(g,s,m,damage,kind='normal') {
   const id=s.portal.biome;
@@ -135,6 +143,7 @@ function hitBoss(g,s,m,damage,kind='normal') {
     rememberDefeat(s,m,g.t);
     if(!g.bossWins.has(id)){enemyCoins(g,30);victoryHeal(g);g.bossWins.add(id);g.sounds.push('win');}
     wolfVictory(g,{x:bossX,y:arenaFloor(id,bossX,m.phase)});
+    delete s.ancient;
     s.boss=null;g.h.action=null;g.h.charge=0;return;
   }
   if(m.hp<=(m.maxHp??bossMax)/2 && m.phase===1){
@@ -262,9 +271,17 @@ export function tickArena(g,s,input,dt) {
     const a=h.action;
     if(!a.t)g.sounds.push('swing');
     a.t+=dt*attackRate(h)*gloveRate(h)*rageRate(g);
-    if(a.t>=.18 && !a.hit){a.hit=true;strike(g,s,m);}
+    if(a.t>=.18 && !a.hit) {
+      a.hit=true;
+      if(!a.ancient || a.ancient===activeAncient(h)) {
+        if(a.heavy && a.ancient)releaseAncientCharge(g,a,s);
+        strike(g,s,m,a);
+        if(s.boss)recordAncientStrike(g,a,s);
+      }
+    }
     if(a.t>=swingDuration(a)){h.action=null;h.comboLeft=.8;}
     if(!s.boss)return;
   }
-  if(!m.mirror?.copy)attacks(g,s,m,dt);
+  tickAncientCombat(g,(_game,anchor,stroke)=>strike(g,s,m,stroke,anchor),s);
+  if(s.boss && !m.mirror?.copy)attacks(g,s,m,dt);
 }

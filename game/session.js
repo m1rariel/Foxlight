@@ -225,7 +225,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       if (secondary) return;
       const result=beaconAction(game,app,id,()=>promptFor(game)?.type==='beaconMenu');
       if(result==='close' || result==='started')change('play');
-      if(result==='started')save();
+      if(result==='started' || result==='save')save();
       return;
     }
     if(app.mode==='create' || app.mode==='worlds'){

@@ -1,3 +1,4 @@
+import { activeAncient } from './ancient-items.js';
 import { activeWeapon } from './series.js';
 import { bowTool, selectedBow } from './bow.js';
 import { onDisplay } from './inventory.js';
@@ -23,9 +24,11 @@ export function swing(g,heavy=false) {
   const critical=combatRoll(g)<.05;
   const scale=heavy?2.2:[1,1.1,1.5][index-1];
   const weapon=activeWeapon(h);
+  const ancient=activeAncient(h);
   const dagger=weapon?.kind==='dagger';
   const strength=(1+(weapon?.tier??0)/10)*(dagger ? .8 : 1);
   return {tool:0,face:h.face,t:0,index,heavy,critical,
+    ...(ancient && {ancient}),
     reach:reachBonus(weapon),interval:dagger ? .8 : weapon?.kind==='spear' ? 1.25 : 1,
     power:attackPower(h)*scale*(critical?1.75:1)*strength,
     poise:(heavy?3:1)+(critical?1:0),strong:heavy || index===3};

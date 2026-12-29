@@ -106,7 +106,11 @@ export function enterPortal(g) {
   if(!unlocked(g,portal))return true;
   g.expedition={x:entry,y:0,vy:0,grounded:true,progress:0,portal};
   g.used=true;
-  Object.assign(g.h,{action:null,queue:0,charge:0,dash:0,knock:0,vx:0,vy:0,guarding:false});
+  if(g.ancient) {
+    delete g.ancient.strokes;
+    delete g.ancient.replay;
+  }
+  Object.assign(g.h,{action:null,queue:0,charge:0,dash:0,knock:0,vx:0,vy:0,guarding:false,comboLeft:0});
   return true;
 }
 

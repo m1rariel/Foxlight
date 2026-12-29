@@ -1,5 +1,8 @@
 import { yardTargets, visitYard } from './yard-discovery.js';
 import { saveEffects, clearEffects } from './consumables.js';
+import { activeAncient } from './ancient-items.js';
+import { ancientRewardsDelta, restoreAncientRewards } from './ancient-rewards.js';
+import { recordAncientStrike, releaseAncientCharge, tickAncientCombat } from './ancient-combat.js';
 import { activeWeapon } from './series.js';
 import { eclipseActive, underOpenSky, rareManaTime, bloodMoonPower, loadRareCall, rareCallDelta } from './rare-event.js';
 import { beaconMenuTarget } from './rare-event-call.js';
@@ -289,6 +292,7 @@ export function createGame(save, species, spec, rules) {
       g.rules=rulesFor(save.rules);
       g.gear = restoreGear(save.gear);
       restoreFang(g,save);
+      if (typeof save.equippedAncientId==='string') g.equippedAncientId=save.equippedAncientId;
       if(Number.isSafeInteger(save.equippedBowId) && save.equippedBowId>0)g.equippedBowId=save.equippedBowId;
       if (Number.isInteger(save.workbenchKits) && sane(save.workbenchKits,0,maxResourceCount))
         g.workbenchKits = save.workbenchKits;
@@ -393,6 +397,7 @@ export function createGame(save, species, spec, rules) {
   loadRareCall(g,g.used ? save : null);
   loadRareShower(g,g.used ? save : null);
   restoreDecor(g, g.used ? save : null);
+  restoreAncientRewards(g, g.used ? save?.ancientRewards : null);
   restoreFox(g, g.used ? save : null);
   restoreMiniSites(g,g.used ? save : null);
   restoreWolves(g,g.used ? save : null);
@@ -466,6 +471,7 @@ export function snapshot(g) {
     ...(g.water && {water:Array.from(g.water.cells.values(), p=>[...p])}),
     combatSeed: g.combatSeed,
     ...fangDelta(g),
+    ...(g.equippedAncientId && {equippedAncientId:g.equippedAncientId}),
     x: h.hp > 0 ? (g.noclip?.x ?? h.x) : (spawn?.x ?? SPAWN),
     y: h.hp > 0 ? (g.noclip?.y ?? h.y) : (spawn?.y ?? ground(SPAWN)),
     grid: serializeGrid(g.grid),
@@ -476,6 +482,7 @@ export function snapshot(g) {
     ...ruleDelta(g),
     ...chestDelta(g),
     ...decorDelta(g),
+    ...ancientRewardsDelta(g),
     ...saveFox(g),
     ...blueprintDelta(g),
     ...scribeDelta(g),
@@ -775,6 +782,14 @@ function hurtMobs(g, h, swingHit) {
     if(swingHit.strong && m.hp>0) m.knock=h.face*270;
   }
 }
+function echoStrike(g,origin,stroke) {
+  const anchor={...origin,face:stroke.face};
+  for(const m of combatTargets(g)) {
+    if(m.hp<=0 || !inSwordReach(g,anchor,m,stroke.down,false,stroke.reach))continue;
+    if(parrySword(m)) {parryImpact(g,m,-stroke.face);continue;}
+    damageMob(g,m,m.y-hop(m),stroke.face,swordDamage(m,stroke.power),null,origin.x);
+  }
+}
 function castSpark(g, { x: aimX, y: aimY, kind='spark' },charged=false) {
   const {h}=g;
   if(kind==='earth') {
@@ -921,7 +936,10 @@ function interact(g, h, a) {
     return;
   }
   if (a.tool === 0) {
+    if(a.ancient && a.ancient!==activeAncient(h))return;
+    if(a.heavy && a.ancient)releaseAncientCharge(g,a);
     hurtMobs(g, h, a);
+    recordAncientStrike(g,a);
     return;
   }
   if (!target) {
@@ -1674,6 +1692,7 @@ function resolveDefeat(g) {
     for (const enemy of g.slimes) enemy.observation=null;
     g.spirit=null;
     g.decoys.length=0;
+    delete g.ancient;
     g.respawn = 1.25;
     h.vx = 0;
     tell(g, 'Возвращение домой', 1.25);
@@ -1798,6 +1817,7 @@ export function tick(g, dt, input = {}) {
   }
   tickWolves(g,dt,input.ability,damageMob);
   tickSpirit(g,dt,damageMob);
+  tickAncientCombat(g,echoStrike);
   if (g.sparks.length) tickSparks(g, dt);
   const night = eclipseActive(g) || dark(g) >= 0.5;
   tickTrail(g,dt);

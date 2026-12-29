@@ -35,7 +35,8 @@ test('every stock item, starting tool and accessory has a distinct, opaque inven
 
 test('every painted symbol has a palette entry and missing IDs draw nothing', () => {
   for (const item of items) {
-    packItem({stamp(x,y,rows,colors) {
+    const checkColor = color => assert.match(color, /^[0-9a-f]{6}$/i, item);
+    packItem({p(x,y,color) { checkColor(color); }, r(x,y,w,h,color) { checkColor(color); }, stamp(x,y,rows,colors) {
       for (const row of rows) {
         assert.equal(row.length,rows[0].length,item);
         for (const symbol of row) {

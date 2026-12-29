@@ -1,5 +1,6 @@
 import { heroNumber } from './combat-numbers.js';
 import { series } from './series.js';
+import { ancientItem, isAncient } from './ancient-items.js';
 import { editProperties } from './property-panel.js';
 import { locateRecipe, markRecipesRead, navigateBook, recipePageEntries, resetBook } from './recipe-book.js';
 export { markRecipesRead, recipePageEntries } from './recipe-book.js';
@@ -23,8 +24,13 @@ export function selectSlot(g, app, index) {
   const id = quickItem(g, index);
   if (!id) return false;
   const starter=['sword','pickaxe','axe'].includes(id);
-  if ((series[id]?.tool!=null || (starter && series[g.gear?.mainHand])) && g.gear.mainHand!==id) {
+  const ancient=ancientItem(id) && g.pack.cells[g.pack.quick[index].slot];
+  if (ancientItem(id) && !isAncient(ancient)) return false;
+  const swapAncient=ancient && g.equippedAncientId!==ancient.instanceId;
+  const equip=series[id]?.tool!=null || ancient || (starter && (series[g.gear?.mainHand] || ancientItem(g.gear?.mainHand)));
+  if (equip && (g.gear.mainHand!==id || swapAncient)) {
     g.gear=changeGear(g.gear,'mainHand',id);
+    if (ancient) g.equippedAncientId=ancient.instanceId;
     syncBow(g);
     syncRingBonuses(g);
   }
@@ -51,7 +57,8 @@ function editGear(g, app, id, secondary) {
   const item = held?.item ?? null;
   if (held && (held.chestId !== undefined || !Object.hasOwn(gearItems, item) ||
       !Number.isInteger(held.slot) || held.slot < 0 || !Object.hasOwn(g.pack.cells, held.slot) ||
-      g.pack.cells[held.slot]?.item !== item || !(g.pack.cells[held.slot].count >= 1))) {
+      g.pack.cells[held.slot]?.item !== item || !(g.pack.cells[held.slot].count >= 1) ||
+      (ancientItem(item) && !isAncient(g.pack.cells[held.slot])))) {
     app.packHint = 'Не подходит для этого слота';
     return false;
   }
@@ -59,11 +66,14 @@ function editGear(g, app, id, secondary) {
   const bow=item==='bow'?g.pack.cells[held.slot]:null;
   const fangId=item==='fangBlade'?g.pack.cells[held.slot].instanceId:undefined;
   const swapFang=old==='fangBlade' && item===old && g.equippedFangId!==fangId;
-  if (next === g.gear && !swapFang && !(bow && old==='bow' && bow.bowId!==g.equippedBowId)) {
+  const ancient=slot==='mainHand' && ancientItem(item) && g.pack.cells[held.slot];
+  const swapAncient=ancient && item===old && g.equippedAncientId!==ancient.instanceId;
+  if (next === g.gear && !swapFang && !swapAncient && !(bow && old==='bow' && bow.bowId!==g.equippedBowId)) {
     app.packHint = item ? (item === old ? 'Уже надето' : 'Не подходит для этого слота') : 'Слот пуст';
     return false;
   }
   g.gear = next;
+  if (ancient) g.equippedAncientId=ancient.instanceId;
   if(item==='fangBlade') g.equippedFangId=fangId;
   if(bow)g.equippedBowId=identifyBow(g,bow);
   syncBow(g);
