@@ -1,3 +1,4 @@
+import {biomeMobStats} from '../game/biome-creatures.js';
 import {rates} from '../game/encounter-rates.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,7 +79,7 @@ test('A living tutorial slime stays available. A distant ordinary actor expires 
 });
 
 test('Real sword kills award coins by weight, only slimes supply the Spark, no respawn on reload',()=>{
-  for (const id of ['slime',...Object.keys(mobStats)]) {
+  for (const id of ['slime',...Object.keys(mobStats)].filter(id=>!Object.hasOwn(biomeMobStats,id))) {
     const g=fresh();
     const zone=Object.keys(rates).find(key=>Object.hasOwn(rates[key].weights,id));
     const m=creature(id,576,208,zone);
@@ -230,7 +231,7 @@ test('Blocked biomes stay empty even on supported floors and the timer crosses b
   const g=fresh();
   g.slimes=[];
   const baseAt=(_,y)=>y>=208?'stone':null;
-  for(const zone of ['sky','depths','crystal']){
+  for(const zone of ['sky','depths','crystal'].filter(zone=>!Object.hasOwn(rates,zone)).concat('sandstone','unknown')){
     g.map={...g.map,biomeAt:()=>zone,baseAt,ground:()=>208};
     tickEncounters(g,STEP);
     assert.equal(g.encounters.remaining,STEP);
@@ -267,7 +268,7 @@ test('On real v7 floors the marsh, mushroom forest and ice caves admit their spe
 });
 
 test('All 29 new species warn before first real damage and respect their damage tier',()=>{
-  for(const [id,stats] of Object.entries(mobStats)){
+  for(const [id,stats] of Object.entries(mobStats).filter(([id])=>!Object.hasOwn(biomeMobStats,id))){
     const g=createGame();
     g.map={...g.map,ground:()=>208,baseAt:(x,y)=>y>=208?'stone':null};
     const m=creature(id,500,stats.fly?160:208,'valley');

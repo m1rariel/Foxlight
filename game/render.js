@@ -35,6 +35,8 @@ import { drawThorn } from './valley-thorn.js';
 import { swampBounds, swampHabitat } from './encounter-sites.js';
 import { solid } from './terrain.js';
 import { mobPose, mobStats } from './mob-ai.js';
+import { biomeOpacity, isBiomeMob } from './mob-biomes.js';
+import { drawBiomeMob } from './mob-biome-art.js';
 import { health } from './encounters.js';
 import { viewport } from './viewport.js';
 import { drawEliteCreature, drawEliteFrame } from './elite-art.js';
@@ -277,7 +279,7 @@ export function renderer() {
     drawMiniBoss(options.flashes?impactCanvas(b,g.miniBoss,g.t):b,g,cam,false);
     drawMiniAttack(b,g.miniBoss,cam,t,g);
     for (let m of g.slimes)
-      if (abs(m.x - cam - width / 2) < width / 2 + (m.id==='scorpion' ? 90 : 54)) {
+      if (abs(m.x - cam - width / 2) < width / 2 + (isBiomeMob(m)?160:m.id==='scorpion'?90:54)) {
         const x = round(m.x - cam);
         const pose = mobStats[m.id] && m.respawn<=0 && m.hurt<=0 ? mobPose(m,g.t) : slimePose(m,g.t);
         if (!pose) continue;
@@ -293,8 +295,9 @@ export function renderer() {
           const dim=m.ai?.state==='recover' && m.ai.canopyMove==='pulse';
           b.glow(x,feet-13,dim?12:31,'9ad7fa',dim?.12:.44);
         }
-        if(!hidden) drawEliteCreature(options.flashes?impactCanvas(b,m,g.t):b,m,pose,x,feet,g.t,attackLayer(m,h.grab?.mob),mantisCamouflage(m),options);
+        if(!hidden) drawEliteCreature(options.flashes?impactCanvas(b,m,g.t):b,m,pose,x,feet,g.t,attackLayer(m,h.grab?.mob),mantisCamouflage(m)*biomeOpacity(m),options);
         if (m.respawn > 0) continue;
+        drawBiomeMob(b,g,m,cam);
         if(m.id==='ibex'||m.id==='golem') drawHeavy(b,m,x,feet,cam,g);
         if(!m.stun && !m.freeze) {
           if(m.id==='leopard'||m.id==='centipede') drawHunter(b,m,x,feet,cam,g);

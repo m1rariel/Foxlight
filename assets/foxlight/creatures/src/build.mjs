@@ -4,11 +4,19 @@ import assert from 'node:assert/strict';
 import {frame,width,height,anchor,count,clips} from './frame.mjs';
 import {stridePixels} from './stride.mjs';
 import {artists,ids,profile} from './motion.mjs';
+import { biomeCreatures } from '../../../../game/biome-creatures.js';
+import { names as biomeNames } from '../../../../game/biomes.js';
 const root=new URL('../',import.meta.url);
 const atlas=readFileSync(new URL('../../../docs/creatures/index.html',root),'utf8');
 const titles=[...atlas.matchAll(/<h2>(.*?)<\/h2>/g)].map(m=>m[1]);
 const names=[...atlas.matchAll(/<li><b>(.*?)<\/b>/g)].map(m=>m[1]);
-assert.deepEqual([artists.length,ids.length,titles.length,names.length],[30,30,5,30]);
+assert.deepEqual([titles.length,names.length],[5,30]);
+for(const [zone,rows] of Object.entries(biomeCreatures)){
+  titles.push(biomeNames[zone]);
+  names.push(...rows.map(([,name])=>name));
+}
+assert.equal(artists.length,ids.length);
+assert.equal(ids.length,names.length);
 const manifest={width,height,anchor,count,stridePixels,facing:'right',clips,biomes:titles,creatures:[]};
 function uint(n) {
   const b=Buffer.alloc(4);
