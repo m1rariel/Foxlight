@@ -133,3 +133,43 @@ for (const capacity of [30,60]) test('Split inventory v2 migrates both halves an
     assert.equal(loaded.coins,77);
   }
 });
+
+test('#345 · compact counters restore in catalog order and retain all quick links',()=>{
+  const base=snapshot(createGame());
+  const source={...base,bag:[4,2,3,5],dirt:1,ore:6,rareOre:7,fruit:8,workbenchKits:9,chestKits:10};
+  const items=['dirt','stone','wood','crop','spark','ore','rareOre','apple','workbench','chest'];
+  for(const count of [1,999]){
+    const g=createGame({...source,dirt:count});
+    assert.deepEqual(g.pack.cells.slice(0,10),items.map((item,i)=>({item,count:i?i+1:count})));
+    assert.equal(snapshot(g).inventory,undefined);
+    assert.deepEqual(saveInventory(reload(g)),saveInventory(g));
+    addStock(g,'plank',1);
+    assert(snapshot(g).inventory);
+    assert.deepEqual(saveInventory(reload(g)),saveInventory(g));
+  }
+});
+
+test('#445 · legacy counts must be whole, newer packs use their own cells',()=>{
+  const base=snapshot(createGame());
+  for(const inventory of [undefined,{version:1,materials:[],equipment:[]}]){
+    for(let i=0;i<4;i++){
+      const bag=[0,0,0,0];
+      bag[i]=.25;
+      assert.equal(createGame({...base,inventory,bag}).used,false);
+    }
+    const source={...base,inventory,bag:[0,0,0,0],fruit:0,ore:56*999};
+    const g=createGame(source);
+    assert.equal(g.used,true);
+    assert.equal(stockCount(g,'ore'),56*999);
+    assert.equal(createGame({...source,dirt:1}).used,false);
+  }
+  const materials=Array(15).fill(null),equipment=Array(15).fill(null);
+  materials[0]={item:'ore',count:12};
+  for(const inventory of [{version:2,capacity:30,materials,equipment},
+    {version:3,capacity:30,cells:materials.concat(equipment)}]){
+    const g=createGame({...base,inventory,ore:'9'});
+    assert.equal(g.used,true);
+    assert.equal(stockCount(g,'ore'),12);
+    assert.equal(stockCount(reload(g),'ore'),12);
+  }
+});

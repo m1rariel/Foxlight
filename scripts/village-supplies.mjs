@@ -2,25 +2,27 @@ import assert from 'node:assert/strict';
 import {createGame, promptFor, snapshot} from '../game/world.js';
 import {stockCount} from '../game/inventory.js';
 import {makeFixture} from '../game/craft.js';
-import {act, craft, logs} from './material-route.mjs';
-import {run, walk} from './village-route.mjs';
+import {run, walk, act, craft, logs} from './material-route.mjs';
 
 // Play from spawn using ordinary controls. No granted items, station kits or recipes.
 export function villageSupplies() {
-  const g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:7});
+  const g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:9});
   const counts=(...items)=>items.map(item=>stockCount(g,item));
   function use(x,type) {
+    for(let i=0;i<9500 && Math.abs(g.h.x-x)>12;i++)
+      run(g,1,{left:g.h.x>x,right:g.h.x<x,jump:g.h.grounded,slash:true});
+    run(g,100,{slash:true});
     walk(g,x);
     assert.equal(promptFor(g)?.type,type);
     run(g,1,{press:true,use:true});
     run(g,90);
   }
-  walk(g,-96);
-  for(let i=0;i<900;i++)run(g,1,{left:g.h.x>-231,slash:true,aim:-260});
+  walk(g,-145);
+  for(let i=0;i<600;i++)run(g,1,{left:g.h.x>-236,slash:true});
   run(g,90);
   assert.ok(!g.knownRecipes.has('R038') && !g.knownRecipes.has('R154'));
-  use(-236,'dyeBush');
-  use(-194,'waypost');
+  use(g.recipeSites.dyer.x+14,'dyeBush');
+  use(g.recipeSites.villager.x-10,'waypost');
   assert.ok(g.newRecipes.has('R038') && g.newRecipes.has('R154'));
   use(-136,'workshop');
   logs(g,9);

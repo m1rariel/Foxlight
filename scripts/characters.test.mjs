@@ -129,7 +129,7 @@ test('An older valley save keeps its progress and continues as the fox', () => {
     assert.equal(play.status().mode, 'play');
     assert.equal(play.status().species, 'fox');
     play.save();
-    assert.deepEqual(JSON.parse(store.raw()), { ...saved, species: 'fox', knownRecipes: ['R003','R007','R034','R030','R005','R006','R029','R149'] });
+    assert.deepEqual(JSON.parse(store.raw()), { ...saved, species: 'fox', knownRecipes: ['R003','R007','R034','R243','R030','R005','R006','R029','R149'] });
   }
 });
 

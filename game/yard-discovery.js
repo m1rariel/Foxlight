@@ -1,3 +1,5 @@
+import { yardPeople, residentName } from './resident-journal.js';
+import { gateAt } from './residents.js';
 import { stockCount } from './stock.js';
 import { learnRecipe } from './recipe-discovery.js';
 import { blocked } from './terrain.js';
@@ -27,26 +29,35 @@ const prices = {R126:6,R142:4};
 const done = (g,id) => g.knownRecipes.has(id) && (id!=='R143' || g.knownRecipes.has('R145'));
 
 // Keep discoveries fixed across seasons, excavation and reloads.
-function sites(g) {
+export function yardSites(g) {
   if (layouts.has(g)) return layouts.get(g);
   const {map}=g, list=[];
   const add=(id,x,range=10,y=map.ground(x))=>list.push({id,x,y,range});
-  // Keep the original home approach (94.5 < x < 126.5), spawn and fire clear.
-  add('R125',68);
-  add('R126',90,4);
-  add('R130',-48);
-  add('R132',-32);
-  add('R133',264,7);
-  add('R158',280,5);
-  add('R142',134,7);
-  add('R155',344,6);
+  // A cached layout must follow each resident after the last task.
+  function resident(id,role,dx,fallback,range=10) {
+    const {site,home}=g.residents?.find(r=>r.role===role)??{};
+    if(!site) return add(id,fallback,range);
+    // Mirror the chair plan only at a home where the gate would take E.
+    const homeDx=id==='R142' && gateAt(g,home.x+dx,home.y)?-dx:dx;
+    list.push({id,range,get x(){return site.x+(site.x===home.x?homeDx:dx)},get y(){return site.y}});
+  }
+  resident('R125','herbalist',-12,68);
+  resident('R126','herbalist',10,90,4);
+  resident('R130','baker',0,-48);
+  resident('R132','baker',16,-32);
+  resident('R133','gardener',0,264,7);
+  resident('R158','gardener',16,280,5);
+  resident('R142','carpenter',-12,134,7);
+  resident('R155','carpenter',16,344,6);
+  if(g.recipeSites.picker) resident('R131','picker',0,-338);
   const house=g.recipeSites.abandoned;
   if (house) {
     add('R143',house.x+56);
     add('R156',house.x+112);
-    add('R151',house.x+176);
+    const latch=house.x+176;
+    add('R151',gateAt(g,latch,map.ground(latch))?latch-40:latch);
   }
-  const reserved=[...(g.miniSites??[]),...(g.gates??[])];
+  const reserved=[...(g.residents??[]).map(r=>r.camp),...(g.miniSites??[]),...(g.gates??[])];
   function clear(x,y) {
     return x>map.west && x<map.east && map.baseAt(x,y,'front') &&
       !map.baseAt(x,y-CELL,'front') && !map.baseAt(x,y-2*CELL,'front') &&
@@ -55,7 +66,7 @@ function sites(g) {
       !g.workshopSites.some(s=>Math.abs(x-s.x)<14 && Math.abs(y-s.y)<32);
   }
   const patch=map.biomeAt && g.workshopSites.find(s=>s.item==='mushroom' && !s.autumn);
-  if (patch) for (let i=2;i<32;i++) {
+  if (!g.recipeSites.picker && patch && map.biomeAt) for (let i=2;i<32;i++) {
     const x=patch.x-i*CELL, y=map.ground(x);
     if (map.biomeAt(x,y-1)==='mushroom' && clear(x,y)) { add('R131',x); break; }
   }
@@ -68,7 +79,7 @@ function sites(g) {
     }
   }
   const crystal=g.workshopSites.find(s=>s.item==='crystal');
-  if (crystal && map.biomeAt) {
+  if (crystal) {
     const ids=['R127','R148'];
     // Expand in both axes: the nearest walkable ledge may be several rows below the seam.
     function ledge(dx,dy) {
@@ -96,20 +107,31 @@ function close(g,s) {
   return Math.abs(g.h.x-s.x)<=s.range && Math.abs(g.h.y-s.y)<=12 && !blocked(g,s.x,s.y,4,12);
 }
 
-export function yardTargets(g,candidate) {
+// A jump can take the buyer out of range and back between two HUD draws.
+export function expireYardQuote(g) {
   const quote=quotes.get(g);
   if (quote && (quote.until<g.t || !close(g,quote.site))) quotes.delete(g);
-  for (const site of sites(g)) {
+}
+
+export function yardTargets(g,candidate) {
+  const quote=quotes.get(g);
+  for (const site of yardSites(g)) {
     const {id,x,y}=site;
-    if (done(g,id) || !close(g,site)) continue;
-    const confirm=quotes.get(g)?.site===site ? quote : null;
-    const label=confirm ? 'Купить? '+offers[id][0] : offers[id][0];
+    if (!close(g,site)) continue;
+    if (done(g,id)) {
+      const role=yardPeople[id];
+      if(role)candidate('resident',x,y,site.range,{role,label:residentName(role)+' · Поговорить'},3);
+      continue;
+    }
+    const confirm=quote?.site===site && quote.until>=g.t ? quote : null;
+    const label=yardPeople[id] ? residentName(yardPeople[id])+' · Поговорить' :
+      confirm ? 'Купить? '+offers[id][0] : offers[id][0];
     candidate('yard',x,y,site.range,{id,label,confirm},3);
   }
 }
 
 export function visitYard(g,entity) {
-  const site=sites(g).find(s=>s.id===entity?.id);
+  const site=yardSites(g).find(s=>s.id===entity?.id);
   const quote=quotes.get(g);
   quotes.delete(g);
   if (!site || !close(g,site)) return 'Подойди ближе';
@@ -134,10 +156,11 @@ export function visitYard(g,entity) {
   return message;
 }
 
-export function drawYardSites(b,g,cam) {
-  for (const site of sites(g)) {
+export function drawYardSites(b,g,cam,residents) {
+  for (const site of yardSites(g)) {
     const x=Math.round(site.x-cam), y=site.y;
     if (x < -24 || x >= b.w+24 || y+b.offsetY<0 || y+b.offsetY>b.h+48 || blocked(g,site.x,y,4,12)) continue;
-    paintYardSite(b,x,y,site.id,done(g,site.id),g.t);
+    if (residents && yardPeople[site.id]) residents.push(()=>paintYardSite(b,x,y,site.id,done(g,site.id),g.t));
+    else paintYardSite(b,x,y,site.id,done(g,site.id),g.t);
   }
 }

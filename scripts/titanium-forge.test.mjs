@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, STEP, snapshot, promptFor } from '../game/world.js';
-import { selectSlot } from '../game/pack-controls.js';
+import { bronzePick, shaft, usePick } from './pickaxe-route.mjs';
 import { stockCount } from '../game/inventory.js';
 import { materialAt } from '../game/grid.js';
-import { run, walk, act, craft } from './material-route.mjs';
+import { run, walk, act, craft, logs } from './material-route.mjs';
 
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
 const at=(g,x,y)=>materialAt(g.grid,x,y,'front',g.map.baseAt);
@@ -19,6 +19,19 @@ test('v7 small/156: mine cobalt and titanium, examine the buried forge, build R0
   const stores=()=>['wood','stone','cobaltOre','titaniumOre','cobalt','titanium','forge'].map(count);
   assert.deepEqual(stores(),[0,0,0,0,0,0,0]);
   assert.ok(!g.knownRecipes.has('R011'));
+  logs(g,41);
+  walk(g,264);craft(g,'R001',true);
+  bronzePick(g);
+  shaft(g,264,'ironOre',14,944);
+  shaft(g,72,'ironOre',22,944);
+  for(let i=0;i<11;i++)craft(g,'R014');
+  walk(g,272);run(g,1,{right:true});run(g,20);
+  craft(g,'R004',true);
+  craft(g,'R067');usePick(g,'gearR067');
+  shaft(g,264,'cobaltOre',2,1280);
+  craft(g,'R017');craft(g,'R029');
+  craft(g,'R020');craft(g,'R020');
+  craft(g,'R071');usePick(g,'gearR071');
   const x=ruin.x;
   walk(g,x);
   const surface=g.h.y;
@@ -64,18 +77,7 @@ test('v7 small/156: mine cobalt and titanium, examine the buried forge, build R0
     assert.equal(g.h.y,y);
   }
   assert.equal(g.h.y,surface);
-  walk(g,32);
-  const tree=g.nodes.find(n=>n.kind==='tree' && n.x===32);
-  for(let log=0;log<12;log++) {
-    for(let frame=0;tree.respawn>0 && frame<55/STEP;frame++)run(g,1);
-    assert.ok(selectSlot(g,{},2));
-    assert.equal(promptFor(g,2)?.x,32);
-    for(let i=0;i<3;i++){run(g,1,{press:true,attack:true});run(g,90);}
-    assert.equal(count('wood'),log+1);
-  }
-  walk(g,264);craft(g,'R001',true);
-  run(g,1,{left:g.workbenches[0].x>g.h.x,right:g.workbenches[0].x<g.h.x});run(g,20);
-  craft(g,'R003',true);
+  walk(g,264);
   for(let i=0;i<2;i++)craft(g,'R017');
   for(let i=0;i<4;i++)craft(g,'R018');
   assert.equal(count('wood'),0);
@@ -83,13 +85,13 @@ test('v7 small/156: mine cobalt and titanium, examine the buried forge, build R0
   assert.equal(count('titaniumOre'),bag[3]-8);
   assert.equal(count('cobalt'),2);assert.equal(count('titanium'),4);
   const stone=count('stone');
-  walk(g,272);run(g,1,{right:true});run(g,20);
+  walk(g,256);run(g,1,{left:true});run(g,20);
   craft(g,'R011',true);
   g=reload(g);
   assert.equal(count('stone'),stone-8);
   assert.deepEqual(stores().slice(4),[0,0,0]);
   const forges=g.stations.filter(s=>s.item==='forge');
-  assert.deepEqual(forges,[{item:'forge',x:296,y:208}]);
+  assert.deepEqual(forges,[{item:'forge',x:232,y:208}]);
   assert.ok(g.stations.some(s=>s.item==='furnace'));
   assert.equal(g.workbenches.length,1);
   assert.ok(g.knownRecipes.has('R011'));

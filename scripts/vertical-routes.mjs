@@ -39,6 +39,12 @@ function underground(saved) {
       crystal = true;
       g = checkpoint(g);
     }
+    // Deep chambers can take longer than one swing to cross in free fall.
+    if (!g.h.grounded) {
+      for (let i=0;i<240 && !g.h.grounded;i++) tick(g,STEP);
+      assert.ok(g.h.grounded);
+      continue;
+    }
     // Recover building material beside the shaft before opening its floor.
     for (const side of [x - CELL, x + CELL]) {
       if (at(g, side, y - CELL)) act(g, side, y - CELL);

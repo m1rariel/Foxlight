@@ -25,19 +25,19 @@ function silhouetteDelta(first,next) {
 for(const phase of [1,2]){
   test('wind-up, impact and delayed motion use the combat clock, phase '+phase,()=>{
     const end=period({phase});
-    for(const left of [end,1.501,1.5,1.499,.82,.61,.6,.59,.37,.01]) {
+    for(const left of [end,.801,.8,.799,.42,.31,.3,.29,.185,.005]) {
       const m=Object.freeze({phase,time:end-left,change:1});
       const pose=bossPose(1.2,phase,1,false,m);
       assert.equal(pose.impact,danger(m));
       assert.equal(pose.strike>0,danger(m));
       if(!warning(m))assert.equal(pose.wind+pose.snap+pose.trail(.13),0);
-      if(left===.82)assert.equal(pose.wind,1);
-      if(left===.6) {
+      if(left===.42)assert.equal(pose.wind,1);
+      if(left===.3) {
         assert.equal(pose.snap,1);
         assert.equal(pose.trail(.13),0);
       }
-      if(left===.37)assert.ok(pose.trail(.13)>pose.snap);
-      if(left===.01)assert.ok(pose.snap<.01 && pose.trail(.13)<.01);
+      if(left===.185)assert.ok(pose.trail(.13)>pose.snap);
+      if(left===.005)assert.ok(pose.snap<.01 && pose.trail(.13)<.01);
       const entering=bossPose(1.2,phase,.5,false,{...m,intro:.7});
       assert.equal(entering.wind+entering.snap+entering.strike,0);
     }
@@ -46,15 +46,15 @@ for(const phase of [1,2]){
   test('all eight bodies change shape independently of colour and ambient time, phase '+phase,()=>{
     for(const id of ids) {
       const frame=(left,extra={})=>body(id,Object.freeze({phase,time:period({phase})-left,change:1,...extra}));
-      const idle=frame(1.8),wind=frame(.76),strike=frame(.58);
+      const idle=frame(1.8),wind=frame(.39),strike=frame(.29);
       assert.ok(new Set(idle).size>24,id+' material ramps');
       assert.ok(silhouetteDelta(idle,frame(1.8,{intro:1.12}))>800,id+' entrance');
       assert.ok(silhouetteDelta(idle,wind)>700,id+' anticipation');
       assert.ok(silhouetteDelta(wind,strike)>1250,id+' contact');
-      assert.ok(silhouetteDelta(strike,frame(.15))>450,id+' return');
+      assert.ok(silhouetteDelta(strike,frame(.075))>450,id+' return');
       assert.ok(silhouetteDelta(idle,frame(1.8,{hurt:.11}))>300,id+' recoil');
       if(phase===2)assert.ok(silhouetteDelta(idle,frame(1.8,{change:.25}))>75,id+' transformation');
-      assert.deepEqual(frame(.58),strike,id+' restored pose');
+      assert.deepEqual(frame(.29),strike,id+' restored pose');
     }
   });
 }
@@ -91,10 +91,10 @@ test('backlight follows the attack, leaves floor and HUD intact and goes behind 
       assert.ok(!b.data.subarray(y*b.w).some(Boolean),id+' floor');
       const arena=new Screen();
       drawArena(arena,{t:.24,bossWins:new Set()},{portal:{biome:id},boss:m});
-      if(left<=1.5)assert.equal(arena.data[(y-1)*b.w+x],c(danger(m)?'ff684f':'ffd886'),id);
+      if(left<=.8)assert.equal(arena.data[(y-1)*b.w+x],c(danger(m)?'ff684f':'ffd886'),id);
       return b.data;
     };
-    const idle=light(1.8),wind=light(.78),strike=light(.55);
+    const idle=light(1.8),wind=light(.4),strike=light(.27);
     assert.notDeepEqual(idle,wind,id);
     assert.notDeepEqual(wind,strike,id);
     if(phase===2)assert.notDeepEqual(idle,light(1.8,.3),id);

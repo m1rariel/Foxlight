@@ -89,6 +89,7 @@ test('A legacy lit beacon teaches Spark on interaction without replay or materia
   assert.deepEqual(reserves(reloaded), [100, 4, 5]);
   assert.equal(reloaded.sparks.length, 0);
   interact(reloaded);
+  assert.equal(reloaded.openBeaconMenu, true);
   assert.equal(reloaded.win, 0);
   assert.deepEqual(reloaded.bag, original.bag);
   assert.equal(createGame({ ...original, lit: false, knowsSpark: true }).knowsSpark, false);
@@ -123,22 +124,22 @@ test('A Spark hits only the first slime and cannot pass through the ground', () 
   tick(g, 0.3, { cast: { x: 370, y: g.h.y - 16 } });
   assert.equal(near.hp, 0);
   assert.ok(near.respawn > 0);
-  assert.equal(far.hp, 3);
+  assert.equal(far.hp, 30);
   assert.equal(g.sparks.length, 0);
   assert.equal(g.bag[3], 1);
-  assert.ok(g.texts.some(({ str }) => str === '-1'));
+  assert.ok(g.texts.some(({ str }) => str === '-10'));
   assert.deepEqual(reserves(g), [100, 4, 5]);
 
   castAt(g, g.h.x, g.h.y + 100);
   assert.equal(g.sparks.length, 1);
   advance(g, 0.075);
   assert.equal(g.sparks.length, 0);
-  assert.equal(far.hp, 3);
+  assert.equal(far.hp, 30);
 
   castAt(g, far.x, far.y - 12);
   advance(g, 0.25);
   assert.equal(near.hp, 0);
-  assert.equal(far.hp, 2);
+  assert.equal(far.hp, 20);
   assert.equal(g.sparks.length, 0);
   assert.deepEqual(reserves(g), [100, 2, 5]);
 });

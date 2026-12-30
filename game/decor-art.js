@@ -174,20 +174,26 @@ const sprites = {
     '....########....',
   ],
   table: [
-    '................................',
-    '................................',
     '..############################..',
-    '.#elllllllhhlleelllllllllhhhlh#.',
+    '.#eellelllhhlleelllllllllhhhlh#.',
     '#llhhhhhhhhhhhhhhhhhhhhhllhhlhh#',
     '#hwwwwdhwwhhhhwwwdhwwwwwdwwwhww#',
+    '#llhhhhhhlllhhhhhhhhlhhhhhhhhhw#',
+    '#ehhhwwwdwwwhhwwwdhwwwwdwwwhwwd#',
     '.#ddwwwwwwwwddggddwwwwwwwwddd##.',
     '..#hGhwddddd#gCCg#ddddddwhGh#...',
     '..#wgw######d#gg#d######dwgw#...',
     '...#hlw#....d####d....#whlw#....',
     '...#hwd#..............#dhww#....',
+    '...#lwd#..............#dhlw#....',
+    '...#hwd#..............#dhww#....',
+    '...#hwd#..............#dhww#....',
     '...#hw##################dhw#....',
     '...#lw#hwwwwwwwwwwwwwwh#dhw#....',
     '...#hw##################dhw#....',
+    '...#hwd#..............#dhww#....',
+    '...#lwd#..............#dhww#....',
+    '...#hwd#..............#dhlw#....',
     '..#lgwd#..............#dhgww#...',
     '..######..............#######...',
   ],
@@ -377,18 +383,40 @@ function blowsLeft(g) {
   return weather!=='storm' && weather!=='blizzard';
 }
 
+// Only the short inscription is drawn on the sign. Limit the cached pixel
+// data to 128 KiB and avoid permanent native uploads for editable text.
+const labels=new Map();
+function signLabel(value) {
+  let inscription='';
+  for (const char of value.trim()) {
+    if (width(inscription + char)>12) break;
+    inscription+=char;
+  }
+  let label=labels.get(inscription);
+  if (!label) {
+    label=surface(16,16,glyphs=>text(glyphs,inscription,2,2,edge,0,1,0));
+    if (labels.size>=128) labels.delete(labels.keys().next().value);
+    labels.set(inscription,label);
+  }
+  return label;
+}
+
+// A tile is anchored at the lower left of the furnishing's base cell.
+const maxTileWidth=Math.max(...Object.values(sprites).map(rows=>rows[0].length));
+const maxTileHeight=Math.max(...Object.values(sprites).map(rows=>rows.length));
 export function drawDecor(b, g, cam) {
   for (const entry of g.decor ?? []) {
     if (!entry || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) continue;
+    const x=entry.x-cam, bottom=entry.y+b.offsetY+16;
+    if (x>=b.w || x+maxTileWidth<=0 || bottom<=0 || bottom-maxTileHeight>=b.h) continue;
     if (entry.item==='campfire') {
-      const x=entry.x-cam, y=entry.y+b.offsetY;
-      if (x+16>0 && x<b.w && y+16>0 && y<b.h) drawHearth(b,x,entry.y,Number.isFinite(g.t) && g.t>0 ? g.t : 0);
+      if (x+16>0 && bottom-16<b.h) drawHearth(b,x,entry.y,Number.isFinite(g.t) && g.t>0 ? g.t : 0);
       continue;
     }
     if (!Object.hasOwn(sprites, entry.item)) continue;
     const image = tile(entry.item), {w, h} = image;
-    const x = entry.x - cam, y = entry.y + 16 - h;
-    if (x + w <= 0 || x >= b.w || y + b.offsetY + h <= 0 || y + b.offsetY >= b.h) continue;
+    const y = entry.y + 16 - h;
+    if (x+w<=0 || bottom-h>=b.h) continue;
     b.blit(image, x, y, entry.item==='vane' && blowsLeft(g));
     if (entry.item === 'teleporter') {
       // Light catches the inlay only. The opening stays clear even with no destination.
@@ -400,14 +428,7 @@ export function drawDecor(b, g, cam) {
       b.p(x + 13, y + 7, glint < 2 ? colors.c : colors.C);
     }
     if (entry.item === 'sign' && typeof entry.text === 'string' && entry.text) {
-      // The sign carries a compact inscription; the interaction UI shows its full text.
-      let inscription = '';
-      for (const char of entry.text.trim()) {
-        if (width(inscription + char) > 12) break;
-        inscription += char;
-      }
-      const label = surface(16, 16, glyphs => text(glyphs, inscription, 2, 2, edge, 0, 1, 0));
-      b.blit(label, x, y);
+      b.blit(signLabel(entry.text), x, y);
     }
     if (entry.display?.count > 0 && supportsDisplay(entry.item, entry.display.item))
       b.blit(displayedGear(entry.display.item), x, y);

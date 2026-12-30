@@ -80,7 +80,7 @@ test('Puffball retreats after its pulse, then alternates three coloured volleys 
   const {g,m,h}=arena();
   const initial=m.x;
   until(g,()=>m.attacking);
-  assert.equal(h.hp,80);
+  assert.equal(h.hp,84);
   assert.equal(g.spores[0].kind,'poison');
   run(g,60);assert.ok(m.x<initial);
   const draw=renderer();
@@ -117,7 +117,7 @@ test('Interrupting an opening with a sword prevents the group bonus',()=>{
       until(g,()=>g.h.x-m.x<48,90,{left:true});
       assert.ok(m.warning);
       run(g,30,{slash:true});
-      assert.ok(m.hp<3 && !m.warning);
+      assert.equal(m.hp,m.maxHp-10);assert.ok(!m.warning);
     }
     run(g,140);
     assert.equal(g.spores.some(c=>c.kind==='boost'),!interrupt);
@@ -139,7 +139,7 @@ test('Blue clouds confer exactly 15 percent speed and damage once, only on funga
     tick(g,STEP);assert.ok(!m.sporeBoost);
     if(boosted) cloud(g,m.x,199,'boost',80);
     until(g,()=>h.hp<100);
-    assert.equal(h.hp,boosted?77:80);
+    assert.equal(h.hp,boosted?82:84);
   }
   assert.ok(Math.abs(trials[1]/trials[0]-1.15)<1e-8);
   const {g,m}=arena('frog');
@@ -158,7 +158,7 @@ test('Yellow affects running, lilac only swings, and orange amplifies incoming d
     assert.ok(Math.abs(h.action.t-(kind==='fatigue'?.07:.1))<1e-8);
     g.slimes=[creature('amanita',h.x+8,h.y,'mushroom')];
     tick(g,STEP);
-    assert.equal(h.hp,kind==='vulnerable'?88:90);
+    assert.equal(h.hp,kind==='vulnerable'?90:92);
   }
 });
 
@@ -237,7 +237,7 @@ test('A lunging mantis uses its position at impact for the blue bonus',()=>{
     cloud(g,center,199,'boost',80);
     until(g,()=>h.hp<100);
     const inside=Math.abs(m.x-center)<=80;
-    assert.equal(h.hp,inside?77:80);
+    assert.equal(h.hp,inside?82:84);
     assert.equal(!!m.sporeBoost,inside);
   }
 });

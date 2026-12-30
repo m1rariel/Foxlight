@@ -50,7 +50,7 @@ test('A dash moves through contact range, avoids damage and spends only stamina'
   advance(g, 0.15, { dash: true, right: true });
   assert.ok(g.h.x > initialX + 40);
   assert.deepEqual(reserves(g), [100, 5, 4]);
-  assert.equal(slime.hp, 3);
+  assert.equal(slime.hp, 30);
 });
 
 test('A depleted dash produces feedback without movement, effects or charges', () => {
@@ -219,4 +219,30 @@ test('HUD fills five separate hearts in 20 HP steps and shows a partial heart',(
   assert.notDeepEqual(half[2],full);
   assert.notDeepEqual(half[2],empty);
   assert.deepEqual(half[3],empty);
+});
+
+test('positive HP below one survives poison and repeated reload without healing or reviving a fallen hero',()=>{
+  for (const spec of [undefined,{generatorVersion:9,size:'small',seed:42}]) {
+    const data=snapshot(createGame(undefined,'wolf',spec));
+    const g=createGame({...data,hp:3.5,conditions:{poison:{remaining:2,next:STEP}}});
+    assert.ok(g.used);
+    tick(g,STEP);
+    assert.equal(g.h.hp,.5);
+    const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
+    const first=reload(g);
+    assert.ok(first.used);
+    assert.equal(first.h.hp,.5);
+    const again=reload(first);
+    assert.ok(again.used);
+    assert.equal(again.h.hp,.5);
+    assert.equal(again.h.species,'wolf');
+    assert.equal(again.h.conditions.poison.next,g.h.conditions.poison.next);
+    for(const hp of [0,-1,NaN,Infinity,'0.5',100.01])
+      assert.equal(createGame({...data,hp}).used,false);
+    assert.equal(createGame({...data,hp:.5,hpUnit:undefined}).used,false);
+    assert.equal(createGame({...data,hp:.5,fallen:true}).used,false);
+    const fallen=createGame({...data,hp:0,fallen:true});
+    assert.ok(fallen.used && fallen.fallen);
+    assert.equal(fallen.h.hp,0);
+  }
 });

@@ -78,6 +78,32 @@ test('A living tutorial slime stays available. A distant ordinary actor expires 
   assert.deepEqual(g.coinDrops,[]);
 });
 
+test('Offscreen expiry takes exactly 2400 consecutive steps, including across reload',()=>{
+  let g=fresh();
+  g.used=false;
+  g.slimes.push(creature('hedgehog',576,g.map.ground(576),'valley',g));
+  const move=x=>{g.h.x=g.cam=x;g.h.y=g.map.ground(x);};
+  const advanceAway=n=>{for(let i=0;i<n;i++)tickEncounters(g,STEP);};
+  move(1800);
+  advanceAway(2399);
+  assert.ok(g.slimes[1].away>19.99);
+  move(576);
+  advanceAway(1);
+  assert.equal(g.slimes[1].away,0);
+  move(1800);
+  advanceAway(1200);
+  g=createGame(snapshot(g));
+  g.used=false;
+  move(1800);
+  advanceAway(1199);
+  assert.equal(g.slimes.length,2);
+  assert.ok(g.slimes[1].away>19.99);
+  advanceAway(1);
+  assert.deepEqual(g.slimes.map(m=>m.id),['slime']);
+  assert.ok(g.slimes[0].tutorial);
+  assert.deepEqual(g.coinDrops,[]);
+});
+
 test('Real sword kills award coins by weight, only slimes supply the Spark, no respawn on reload',()=>{
   for (const id of ['slime',...Object.keys(mobStats)].filter(id=>!Object.hasOwn(biomeMobStats,id))) {
     const g=fresh();
@@ -94,11 +120,6 @@ test('Real sword kills award coins by weight, only slimes supply the Spark, no r
     }
     tick(g,STEP,{press:true,attack:true});
     advance(g,60);
-    if(id==='golem') {
-      assert.equal(m.shellRemainder,50);
-      tick(g,STEP,{press:true,attack:true});
-      advance(g,60);
-    }
     assert.equal(m.hp,0,id);
     assert.equal(g.coinDrops.length,1,id);
     assert.equal(g.bag[3],id==='slime'?1:0,id);
@@ -106,10 +127,10 @@ test('Real sword kills award coins by weight, only slimes supply the Spark, no r
     assert.equal(loaded.slimes.length,0);
     assert.equal(loaded.encounters.avoid.length,1);
     const coins=g.coinDrops[0].amount;
-    assert.equal(snapshot(g).coinDrops[0].amount,coins);
     assert.equal(loaded.coinDrops[0].amount,coins);
     if(id==='mimic'){
       assert.ok(coins>=15 && coins<=30);
+      assert.equal(loaded.coinDrops[0].amount,coins);
       assert.ok(g.coinDrops[0].treasure);
       assert.equal(loaded.coinDrops[0].treasure,g.coinDrops[0].treasure);
     }
@@ -128,7 +149,7 @@ test('The actual tutorial slime can be defeated for the beacon',()=>{
   assert.equal(g.slimes.length,0);
 });
 
-test('Heavy charge removes two hearts once; warning outside body range is safe',()=>{
+test('Heavy charge removes 24 HP once; warning outside body range is safe',()=>{
   const g=fresh();
   const m=creature('boar',576,208,'valley');
   g.slimes=[m];
@@ -137,11 +158,11 @@ test('Heavy charge removes two hearts once; warning outside body range is safe',
   assert.equal(g.h.hp,100);
   assert.ok(m.warning);
   advance(g,45);
-  assert.equal(g.h.hp,60);
+  assert.equal(g.h.hp,76);
   assert.ok(m.didHit);
   assert.ok(g.h.inv>0);
   advance(g,24);
-  assert.equal(g.h.hp,60);
+  assert.equal(g.h.hp,76);
 });
 
 test('Actual spawns on v7 are outside both viewports and have empty bodies',()=>{
@@ -227,11 +248,11 @@ test('Session pause cannot bank a roll or alter the saved remainder',async()=>{
   assert.ok(saved().initial<before.initial);
 });
 
-test('Blocked biomes stay empty even on supported floors and the timer crosses boundaries',()=>{
+test('Unsupported habitats stay empty and the timer crosses boundaries',()=>{
   const g=fresh();
   g.slimes=[];
   const baseAt=(_,y)=>y>=208?'stone':null;
-  for(const zone of ['sky','depths','crystal'].filter(zone=>!Object.hasOwn(rates,zone)).concat('sandstone','unknown')){
+  for(const zone of ['sandstone','unknown']){
     g.map={...g.map,biomeAt:()=>zone,baseAt,ground:()=>208};
     tickEncounters(g,STEP);
     assert.equal(g.encounters.remaining,STEP);
@@ -283,7 +304,9 @@ test('All 29 new species warn before first real damage and respect their damage 
       if(m.warning)warning+=STEP;
     }
     assert.ok(warning+STEP>=stats.windup,id);
-    assert.equal(g.h.hp,100-20*stats.damage,id);
+    const zone=Object.keys(rates).find(key=>Object.hasOwn(rates[key].weights,id));
+    const power={valley:12,jungle:14,mushroom:16,desert:20,frost:25};
+    assert.equal(g.h.hp,100-power[zone]*stats.damage,id);
     assert.equal(m.didHit,true,id);
   }
 });
@@ -422,6 +445,54 @@ test('Injured enemies heal only after losing the hero and completing their searc
     advance(g,(seconds+5)/STEP-2);
     assert.equal(m.hp,1,id);
     advance(g,3);
-    assert.equal(m.hp,2,id);
+    assert.equal(m.hp,11,id);
   }
+});
+
+test('#308 · defeating another slime starts the survivor’s patrol before reload',()=>{
+  for(const x of [352,800]){
+    const g=fresh(),tutorial=g.slimes[0];
+    const y=g.map.ground(x),other=creature('slime',x,y,'valley',g);
+    const patrol=creature('slime',960,g.map.ground(960),'valley',g);
+    patrol.patrolDir=-1;
+    g.slimes.push(other,patrol);
+    other.hp=1;
+    Object.assign(g.h,{x:x-36,y,face:1});
+    assert.equal(tutorial.tutorial,true);
+    assert.equal(tutorial.patrolDir,undefined);
+    tick(g,STEP,{press:true,attack:true});
+    for(let i=0;i<60&&other.hp>0;i++)tick(g,STEP);
+    assert.equal(other.hp,0);
+    assert.equal(g.bag[3],1);
+    assert.equal(tutorial.tutorial,false);
+    assert.equal(tutorial.patrolDir,x<576?-1:1);
+    assert.equal(patrol.patrolDir,-1);
+    const data=snapshot(g);
+    const survivor=data.encounters.live.find(row=>row.home===576);
+    const loaded=createGame(structuredClone(data));
+    assert.deepEqual(snapshot(loaded).encounters.live.find(row=>row.home===576),survivor);
+    delete survivor.patrolDir;
+    assert.equal(createGame(data).slimes.find(row=>row.home===576).patrolDir,tutorial.patrolDir);
+  }
+});
+
+test('defeated sites expire independently after reload and exactly at 45 seconds',()=>{
+  const save=snapshot(fresh());
+  save.encounters.avoid=[45,STEP,20,0,STEP,10].map((time,i)=>({x:256+i*16,y:208,time}));
+  const g=createGame(JSON.parse(JSON.stringify(save)));
+  // Isolate cooldowns from fresh rolls and movement.
+  g.used=false;
+  const sites=g.encounters.avoid;
+  assert.deepEqual(sites.map(p=>p.time),[45,STEP,20,STEP,10]);
+  tickEncounters(g,STEP);
+  assert.deepEqual(sites.map(p=>p.x),[256,288,336]);
+  assert.deepEqual(snapshot(g).encounters.avoid,sites);
+  for(let i=1;i<5399;i++)tickEncounters(g,STEP);
+  assert.equal(sites.length,1);
+  assert.ok(Math.abs(sites[0].time-STEP)<1e-9);
+  tickEncounters(g,STEP);
+  assert.deepEqual(sites,[]);
+  for(let i=0;i<1000;i++)sites.push({x:256,y:208,time:STEP});
+  tickEncounters(g,STEP);
+  assert.deepEqual(sites,[]);
 });

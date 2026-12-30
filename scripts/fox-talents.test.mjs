@@ -44,7 +44,7 @@ function scene(choices,lights=0) {
 }
 function target(g,x=540) {
   const m=creature('boar',x,208,'valley');
-  m.hp=m.maxHp=30;
+  m.hp=m.maxHp=300;
   m.freeze=20;
   g.slimes.push(m);
   return m;
@@ -54,7 +54,7 @@ function swing(g) {
   tick(g,STEP,{press:true,slash:true});
   run(g,30);
   g.slimes=[];
-  return 30-m.hp;
+  return 300-m.hp;
 }
 function shot(g) {
   const hp=g.h.hp;
@@ -81,7 +81,7 @@ test('each fox action can run first without timer state',()=>{
     const g=scene({10:side,30:side},1);
     delete g.foxTimers;
     assert.equal(foxSpeed(g),1);
-    if(side==='a')assert.equal(foxStrike(g,target(g),{power:1},swordDamage),2);
+    if(side==='a')assert.equal(foxStrike(g,target(g),{power:10},swordDamage),20);
     else assert.equal(foxGuard(g,15),5);
     assert.equal(g.foxTimers[side==='a'?'attack':'guard'],side==='a'?2:3);
     delete g.foxTimers;
@@ -94,15 +94,15 @@ test('each fox action can run first without timer state',()=>{
 });
 
 test('10a: one extra point per two seconds, never spent, including after reload',()=>{
-  assert.equal(swing(scene({10:'a'})),1);
+  assert.equal(swing(scene({10:'a'})),10);
   const g=scene({10:'a'},5);
-  assert.equal(swing(g),2);
+  assert.equal(swing(g),20);
   assert.equal(g.wisps,5);
   const again=reload(g);
-  assert.equal(swing(again),1);
+  assert.equal(swing(again),10);
   run(again,215);
   assert.equal(again.foxTimers.attack,0);
-  assert.equal(swing(again),2);
+  assert.equal(swing(again),20);
   assert.equal(again.wisps,5);
 });
 test('10a: one wisp per group, no wisp or spirit multiplier on a charged strike',()=>{
@@ -110,7 +110,7 @@ test('10a: one wisp per group, no wisp or spirit multiplier on a charged strike'
   const first=target(g,526),second=target(g,550);
   tick(g,STEP,{press:true,slash:true});
   run(g,30);
-  assert.deepEqual([first.hp,second.hp],[28,29]);
+  assert.deepEqual([first.hp,second.hp],[280,290]);
   assert.equal(g.wisps,3);
   const heavy=scene({10:'a',30:'a'},3);
   const m=target(heavy);
@@ -119,7 +119,7 @@ test('10a: one wisp per group, no wisp or spirit multiplier on a charged strike'
   tick(heavy,STEP);
   assert.ok(heavy.h.action.heavy);
   run(heavy,50);
-  assert.equal(30-m.hp+m.swordRemainder/1000,2.2);
+  assert.equal(300-m.hp+m.swordRemainder/1000,22);
   assert.equal(heavy.foxTimers.attack,0);
 });
 test('10a + 30a: a counter after parrying gets neither ordinary bonus and leaves the wisp ready',()=>{
@@ -127,7 +127,7 @@ test('10a + 30a: a counter after parrying gets neither ordinary bonus and leaves
   g.professions.combat.xp=40;
   tick(g,STEP,{ultimate:true});
   const m=creature('slime',508,208,'valley',g);
-  m.hp=m.maxHp=10;
+  m.hp=m.maxHp=100;
   m.phase=.9;
   g.slimes.push(m);
   tick(g,STEP,{guard:true});
@@ -136,7 +136,7 @@ test('10a + 30a: a counter after parrying gets neither ordinary bonus and leaves
   assert.equal(g.h.action.counter,true);
   run(g,22);
   assert.ok(g.foxTimers.spirit>0);
-  assert.equal(10-m.hp,2);
+  assert.equal(100-m.hp,20);
   assert.equal(g.foxTimers.attack,0);
 });
 test('10b: absorb ten direct HP every three seconds, bypass poison',()=>{
@@ -207,7 +207,7 @@ test('30a: Enter grants eight seconds of movement and fractional ordinary sword 
   const m=target(saved);
   tick(saved,STEP,{press:true,slash:true});
   run(saved,30);
-  assert.equal(30-m.hp+m.swordRemainder/1000,1.3);
+  assert.equal(300-m.hp+m.swordRemainder/1000,13);
   run(g,899);
   assert.equal(g.foxTimers.spirit,0);
   tick(g,STEP,{ultimate:true});
@@ -217,9 +217,9 @@ test('30b: pulses on 1, 4 and 7 seconds include the five-block edge, never beyon
   const g=scene({30:'b'});
   const edge=target(g,500+5*CELL),near=target(g,455),far=target(g,419);
   tick(g,STEP,{ultimate:true});
-  for(const [frames,hp] of [[118,30],[1,28],[359,28],[1,26],[359,26],[1,24],[120,24]]) {
+  for(const [frames,hp] of [[118,300],[1,280],[359,280],[1,260],[359,260],[1,240],[120,240]]) {
     run(g,frames);
-    assert.deepEqual([edge.hp,near.hp,far.hp],[hp,hp,30]);
+    assert.deepEqual([edge.hp,near.hp,far.hp],[hp,hp,300]);
   }
   assert.equal(g.foxTimers.spirit,0);
 });
@@ -231,12 +231,12 @@ test('30b: cover and protected origins block the giant, loading never repeats a 
     const m=target(g,g.h.x+50);
     tick(g,STEP,{ultimate:true});
     run(g,119);
-    assert.equal(m.hp,30);
+    assert.equal(m.hp,300);
     const saved=reload(g),fresh=target(saved,455);
     run(saved,359);
-    assert.equal(fresh.hp,30);
+    assert.equal(fresh.hp,300);
     tick(saved,STEP);
-    assert.equal(fresh.hp,28);
+    assert.equal(fresh.hp,280);
   }
 });
 test('both spirits draw distinct pixels and disappear at eight seconds',()=>{

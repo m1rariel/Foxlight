@@ -1,3 +1,4 @@
+import { countdown } from './countdown.js';
 import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { horizontal, solid, vertical } from './terrain.js';
@@ -38,7 +39,7 @@ function begin(m,s,ops) {
 export function forestStep(g,m,s,dt,p,seen,ops) {
   if(!['boar','stump'].includes(m.id)) return false;
   const a=m.ai;
-  a.barkDelay=Math.max(0,(a.barkDelay||0)-dt);
+  a.barkDelay=countdown(a.barkDelay||0,dt);
   if(!p.engaged) a.awake=false;
   if(p.returning || a.state==='return' || a.jump) return false;
 
@@ -97,12 +98,12 @@ export function forestStep(g,m,s,dt,p,seen,ops) {
     const count=a.forestAttacks||0;
     const move=gap<=36 && (count%3===2 || g.h.y<m.y-CELL)?'uppercut':gap<=22?'tusks':'charge';
     a.doubleCharge=move==='charge' && m.hp<(m.maxHp??s.hp)*.3?1:0;
-    tell(g,m,s,p,seen,ops,move,move==='charge'?s.windup:move==='tusks'?.45:.65);
+    tell(g,m,s,p,seen,ops,move,move==='charge'?s.windup:move==='tusks'?.45:.7);
   } else {
     if(gap>3*CELL) return false;
     const move=!a.awake?'wake':['claw','wave','roots'][(a.forestAttacks||0)%3];
     if(move==='wake') a.awake=true;
-    tell(g,m,s,p,seen,ops,move,move==='wake'?.4:move==='wave'?.65:move==='roots'?1:s.windup);
+    tell(g,m,s,p,seen,ops,move,move==='wake'?.4:move==='wave'?.7:move==='roots'?1:s.windup);
   }
   m.progress=null;a.route=null;a.replan=0;
   return true;

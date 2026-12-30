@@ -57,7 +57,7 @@ test('No accumulation for half a second of stun plus exactly one second of prote
 test('Sword breaks a living slime on hit two; body is safe for 60 simulation steps only',()=>{
   const {g,h,m}=scene('slime');
   for(let i=0;i<120 && !m.stun;i++)tick(g,STEP,{slash:true});
-  assert.equal(m.hp,1);
+  assert.equal(m.hp,m.maxHp-21);
   assert.equal(m.stun,.5);
   h.x=m.x;
   while(g.stop>0)tick(g,STEP);
@@ -68,7 +68,7 @@ test('Sword breaks a living slime on hit two; body is safe for 60 simulation ste
   }
   tick(g,STEP);
   assert.equal(m.stun,0);
-  assert.equal(h.hp,90);
+  assert.equal(h.hp,94);
   assert.equal(h.stun,0);
 });
 
@@ -76,12 +76,12 @@ test('Held sword interrupts ball preparation but a charging boar strikes through
   for(const id of ['scarab','boar']){
     const {g,m,h}=scene(id);
     for(let i=0;i<22;i++)tick(g,STEP,{slash:true});
-    assert.equal(m.hp,4);
+    assert.equal(m.hp,m.maxHp-10);
     assert.equal(m.ai.state,id==='scarab'?'recover':'warning');
     if(id==='boar'){
       for(let i=0;i<200 && h.hp===100;i++)tick(g,STEP,{slash:true});
-      assert.equal(m.hp,1); // The third swing rounds 3.6 cumulative damage to four.
-      assert.equal(h.hp,60);
+      assert.equal(m.hp,m.maxHp-36); // The three source swings deal 10 + 11 + 15 HP.
+      assert.equal(h.hp,76);
       assert.equal(h.stun,.4);
     }
   }
@@ -122,7 +122,7 @@ test('An unmodified golem retaliates before the fifth sword hit breaks its poise
     tick(g,STEP,{slash:true,right:h.x<m.x-46});
     if(m.hitAt!==before)hp.push([m.hp,h.hp]);
   }
-  assert.deepEqual(hp,[[6,100],[5,100],[4,100],[4,60],[3,60]]);
+  assert.deepEqual(hp,[[m.maxHp-5,100],[m.maxHp-10,100],[m.maxHp-18,100],[m.maxHp-25,50],[m.maxHp-30,50]]);
   assert.equal(m.stun,.5);
   assert.ok(!m.warning && !m.attacking);
 });

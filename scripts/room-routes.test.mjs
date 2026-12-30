@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createGame,STEP,tick,promptFor,snapshot} from '../game/world.js';
 import {renderer} from '../game/render.js';
 import {title} from '../game/gates.js';
+import {reachDungeonRoom} from './dungeon-travel.mjs';
 
 const make=(seed=42)=>createGame(undefined,'fox',{seed,size:'small',generatorVersion:8});
 const use=g=>tick(g,STEP,{press:true,use:true});
@@ -20,6 +21,12 @@ test('every extra green entrance is distinct, saved, isolated and returns to its
     g=reload(g);
     assert.equal(g.expedition.portal.room,gate.room);
     frame(g);
+    reachDungeonRoom(g);
+    frame(g);
+    g=reload(g);
+    assert.equal(g.expedition.portal.room,gate.room);
+    assert.ok(!g.expedition.trail);
+    frame(g);
     use(g);
     assert.ok(!g.expedition,gate.room);
     assert.equal(g.h.x,gate.x);
@@ -33,6 +40,7 @@ test('read a clue and reload at the same shelf, walk back and leave',()=>{
   const p=g.gates.find(v=>v.room===128);
   Object.assign(g.h,{x:p.x,y:p.y,grounded:true});
   use(g);
+  reachDungeonRoom(g);
   for(let i=0;i<55;i++)tick(g,STEP,{right:true});
   use(g);
   g=reload(g);

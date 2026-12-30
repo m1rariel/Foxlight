@@ -45,9 +45,9 @@ test('A slime commits to the lead on takeoff, misses a runner and flattens on la
 
 test('Close jump is vertical, an injured slime shortens its tell without speeding up flight',()=>{
   const times=[];
-  for(const hp of [3,2]) {
+  for(const fraction of [1,2/3]) {
     const {h,m,until}=scene('slime',15);
-    m.hp=hp;h.inv=2;
+    m.hp=m.maxHp*fraction;h.inv=2;
     const start=until(()=>m.attacking);
     const air=until(()=>m.splat>0);
     assert.equal(m.x,500);assert.equal(m.hopVx,0);
@@ -62,7 +62,7 @@ test('Slime and hedgehog land one full hit, and jumping clears a bite',()=>{
     const {h,m,until}=scene(id,gap);
     until(()=>m.warning);
     until(()=>h.hp<100);
-    assert.equal(h.hp,80);assert.ok(m.didHit);
+    assert.equal(h.hp,88);assert.ok(m.didHit);
   }
   const {h,m,until}=scene('hedgehog',28);
   until(()=>m.warning && m.ai.time>.48);
@@ -94,14 +94,14 @@ test('A roll reversal has its own warning and a locked direction',()=>{
   run(40);assert.ok(m.warning);
   until(()=>m.attacking);
   until(()=>m.didHit);
-  assert.equal(h.hp,80);
+  assert.equal(h.hp,88);
   until(()=>m.ai.state==='recover');
 });
 
 test('Sword flurry closes the spines, opening restores full damage, fractions persist',()=>{
   const {m,until}=scene('hedgehog',34);
   until(()=>m.ai?.state==='shell',{attack:true,press:true});
-  assert.equal(m.hp,2);
+  assert.equal(m.hp,m.maxHp-10);
   assert.equal(shellDamage(m,10),3);
   until(()=>m.ai.state==='opening');
   assert.equal(shellDamage(m,1),1);

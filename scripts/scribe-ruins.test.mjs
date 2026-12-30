@@ -38,7 +38,8 @@ test('first ruins have reachable desk and three slabs clear of old interactions'
     assert.equal(approach(g,cache),null);
     assert.equal(promptFor(g)?.type,'blueprint');
     g.knownRecipes.add('R153');
-    assert.notEqual(promptFor(g)?.type,'scribe');
+    g.knowsSpark = true;
+    assert.equal(promptFor(g)?.type,'grimoire');
     for (const [i,p] of [desk,...tiles].entries()) {
       assert.equal(p.x,desk.x+i*side*CELL);
       assert.ok(Math.abs(p.x-cache.x)<6*CELL);
@@ -46,17 +47,28 @@ test('first ruins have reachable desk and three slabs clear of old interactions'
       if (i===0 || i===3) {
         assert.ok(approach(g,p));
         assert.equal(promptFor(g)?.entity,i===0?'read':'tile');
-        for (const o of [g.greenPortal,...(g.gates??[]),...(g.miniSites??[]),...(g.workshopSites??[])].filter(Boolean))
+        for (const o of [g.greenPortal,...g.gates,...g.miniSites,...g.workshopSites].filter(Boolean))
           assert.ok(Math.abs(o.x-p.x)>22 || Math.abs(o.y-p.y)>18);
       } else assert.equal(approach(g,p),null);
     }
   }
 });
 
-test('E reaches both rewards in generated ruins', () => {
-  for (const [generatorVersion,seed] of [[7,42],[7,19],[7,147]]) {
-    const g = createGame(undefined,'fox',{size:'small',seed,generatorVersion});
+test('E reaches both rewards with a green portal, flanking portals or no portal', () => {
+  for (const [generatorVersion,seed] of [[9,42],[9,19],[7,42]]) {
+    let g = createGame(undefined,'fox',{size:'small',seed,generatorVersion});
+    if (seed===19) {
+      // Load the crowded layout possible before #554, with gates on both sides.
+      const save = snapshot(g);
+      const x = 4488;
+      Object.assign(save.gates.find(p=>p.room===128), {x,y:g.map.ground(x)});
+      g = createGame(save);
+      assert.ok(g.used);
+      assert.equal(g.gates.find(p=>p.room===128).x,x);
+    }
     const {desk,tiles} = g.scribe;
+    if (seed===19) assert.ok(desk.x < g.recipeSites.cache.x && tiles[2].x > g.recipeSites.cache.x);
+    else assert.equal(g.scribe.side,generatorVersion===9 ? -1 : 1);
     for (const entity of ['read','dismantle','tile']) {
       Object.assign(g.h,entity==='tile'?tiles[2]:desk);
       assert.equal(promptFor(g)?.entity,entity);

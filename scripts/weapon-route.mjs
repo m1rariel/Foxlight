@@ -23,7 +23,9 @@ for(const [item,slot] of [['bow','offHand'],['sword','mainHand']]){
   assert.ok(editPack(g,app,'wear:'+slot));
 }
 const hits=[];
-for(let i=0;i<540 && m.hp;i++){
+assert.equal(m.maxHp,126);
+let parried=false;
+for(let i=0;i<720 && m.hp;i++){
   const input={};
   if(i===0)input.slash=true;
   if(i===60){
@@ -34,7 +36,7 @@ for(let i=0;i<540 && m.hp;i++){
   }
   if([61,73,85].includes(i))input.cast={kind:i===85?'poisonArrow':'arrow',x:m.x,y:m.y-12};
   if(i===138){
-    assert.equal(m.hp,m.maxHp-3);
+    assert.equal(m.hp,m.maxHp-30);
     assert.ok(m.arrowPoison>0);
     assert.match(g.toast,/Z Z V/);
     assert.equal(stockCount(g,'arrow')+stockCount(g,'poisonArrow'),0);
@@ -44,17 +46,22 @@ for(let i=0;i<540 && m.hp;i++){
   }
   if(i>=140){
     input.charge=i<224;
-    input.right=m.x-h.x>36;
-    input.left=m.x-h.x<(i>443?0:-36);
-    input.slash=i>224 && Math.abs(m.x-h.x)<54;
+    // Turn after the charge, then stay in sword range without running into the boar.
+    const dx=m.x-h.x;
+    const move=Math.abs(dx)>36 || (i>443 && dx*h.face<0);
+    input.right=move && dx>0;
+    input.left=move && dx<0;
+    input.slash=i>224 && Math.abs(dx)<54;
     input.guard=i>=414 && i<=443;
   }
   const hp=m.hp;
   tick(g,STEP,input);
+  if(h.parryFlash>0)parried=true;
   if(i===224)assert.ok(h.action?.heavy);
   if(m.hp<hp)hits.push([hp-m.hp,g.professions.combat.xp]);
 }
-assert.deepEqual(hits,[[1,1],[1,2],[1,3],[2,4],[1,4],[1,5],[1,6],[1,7]]);
+assert.ok(parried);
+assert.deepEqual(hits,[[10,1],[10,2],[10,3],[22,4],[10,4],[10,5],[11,6],[10,7],[11,8],[15,9],[7,10]]);
 assert.equal(h.hp,100);
 assert.equal(m.hp,0);
 assert.equal(g.slimes[0],m);

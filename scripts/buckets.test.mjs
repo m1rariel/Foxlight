@@ -1,3 +1,4 @@
+import { hold } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, tick, STEP } from '../game/world.js';
@@ -77,18 +78,14 @@ test('source, route and partial pump cycle persist and a break stops the transfe
 
 test('game pointer selects a bucket, fills it and uses the same shortcut to empty it',()=>{
   const g=setup('water');
+  hold(g,'bucket');
   const files=new Map([['foxlight.valley.v1',JSON.stringify(snapshot(g))]]);
   const play=session({storage:{probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)},sound:{enable(){},play(){}}});
   let now=0;
   const frame=()=>play.frame(now+=50,512,288);
   const click=(x,y,right=false)=>{play.pointerDown(1,x,y,right,false);play.release(1);frame();};
   const read=()=>{play.save();return createGame(JSON.parse(files.get('foxlight.valley.v1')));};
-  frame();play.keyDown('Digit2');frame();
-  for (const id of ['plumbing-list','plumbing:bucket']) {
-    const hit=play.point(18,id==='plumbing-list'?148:168);
-    assert.equal(hit?.id,id);
-    click(hit.x+3,hit.y+3);
-  }
+  frame();play.keyDown('Digit0');frame();
   click(296-Math.round(read().cam),200,true);
   assert.equal(stockCount(read(),'waterBucket'),1);
   click(248-Math.round(read().cam),200,true);

@@ -26,6 +26,7 @@ for(const [seed,id,direction,approach] of routes){
       assert.ok(actor.y>view.y && actor.y<view.y+view.height);
       if(id==='mimic'){
         assert.ok(actor.awake);
+        assert.equal(actor.ai.mimicMove,'bite');
         assert.equal(actor.ruin,g.recipeSites.cache.x);
       }
       console.log({seed,id,step:i,seconds:+(i*STEP).toFixed(2),heroX:Math.round(g.h.x),
@@ -33,7 +34,9 @@ for(const [seed,id,direction,approach] of routes){
       seen=true;
       break;
     }
-    tick(g,STEP,{left:!stop&&direction<0,right:!stop&&direction>0,jump:!stop&&g.h.grounded});
+    // Pause for half a second on the western approach to meet the ibex.
+    const wait=stop || (id==='ibex' && i>=3000 && i<3060);
+    tick(g,STEP,{left:!wait&&direction<0,right:!wait&&direction>0,jump:!wait&&g.h.grounded});
   }
   assert.ok(seen,'No live warning from '+id+' on seed '+seed);
 }
@@ -43,7 +46,7 @@ for(const [seed,id,direction,approach] of routes){
 function iceCave(){
   const g=createGame(undefined,'fox',{size:'small',seed:0,generatorVersion:9},presets[0]);
   g.viewWidth=512;g.viewHeight=288;
-  const x=-4408,signals=new Set();
+  const x=-4424,waitSteps=180,signals=new Set();
   let step=0;
   function advance(input){
     tick(g,STEP,input);
@@ -72,8 +75,12 @@ function iceCave(){
         heroX:Math.round(g.h.x),mobX:Math.round(m.x),mobY:Math.round(m.y),hp:g.h.hp});
     }
     if(g.h.y>=736)bottom??=i;
-    if(bottom!==undefined && i<bottom+120)advance();
-    else if(g.h.y>=736)advance({right:true,jump:g.h.grounded});
+    if(bottom!==undefined && i<bottom+waitSteps)advance();
+    else if(bottom!==undefined){
+      if(i===bottom+waitSteps)assert.ok(selectSlot(g,{},0));
+      // Keep walking through the jump instead of resuming the dig in midair.
+      advance({right:true,jump:g.h.grounded});
+    }
     else if(i%66===0 && g.h.grounded)advance({block:{x:x-8,y:g.h.y}});
     else advance();
   }
@@ -98,7 +105,7 @@ for(const {id} of characters){
     if(g.sounds.includes('parry'))parry=true;
     g.sounds.length=0;
   }
-  assert.deepEqual(hits,[1,1,2,1],id);
+  assert.deepEqual(hits,[10,11,15,9],id);
   assert.ok(parry && g.h.hp===100 && g.professions.combat.xp===4,id);
   assert.equal(g.toast,'Добивание');
   console.log('Expert ·',id,'· 3 hits, parry, finisher ·',g.h.hp,'HP');

@@ -5,7 +5,8 @@ import { ground, tree, BEACON } from './valley.js';
 import { effect } from './effects.js';
 import { growth, ledges, beds, ready } from './world.js';
 import { BEACON_ITEMS, itemCount } from './catalog.js';
-import { growthFor } from './seeds.js';
+import { growthFor, kindFor } from './seeds.js';
+import { flower } from './breeding-art.js';
 import { waveArrival } from './magic-art.js';
 
 const outline = '271d38';
@@ -45,15 +46,23 @@ const gardenBox = [
   '#b#rrrddddrrrddddrr#b#',
   '######################',
 ];
+// Keep both rims visible when custom plots touch.
+const fieldBox=gardenBox.map(row=>row.slice(0,8)+row.slice(-8));
 const gardenColors = {
   '#':outline, d:'532637', r:'8a4333', w:'bf6936', h:'f9ac53', y:'ffe39c', g:'d18b42', b:'90533b',
 };
-function garden(b, x, y, age, t, mint) {
-  if (x < -11 || x >= b.w + 11) return;
-  b.stamp(x - 11, y - 3, gardenBox, gardenColors);
+function garden(b, x, y, age, t, kind, field=false) {
+  if (x < -11 || x >= b.w + 11 || y+b.offsetY < -5 || y+b.offsetY > b.h+25) return;
+  b.stamp(x - (field?8:11), y - 3, field?fieldBox:gardenBox, gardenColors);
   if (age < 0) return;
   const sway = round(0.8 * sin(t * 2.2));
-  if (mint) {
+  if (kindFor(kind)?.parents) {
+    const progress=age/growthFor(kind);
+    flower(b,x,y,kind,progress,sway);
+    if(progress>=1)b.star(x+5,y-23,2+round(sin(t*4)),'fffacd');
+    return;
+  }
+  if (kind==='mint') {
     const pairs = 1 + floor(age / 4);
     b.line(x, y - 1, x + sway, y - 4 * pairs - 2, '285041', 2);
     for (let i = 0; i < pairs; i++) {
@@ -153,22 +162,25 @@ export function paintGrove(b,g,cam) {
     const x=n.x-cam;
     if (x < -176 || x > b.w+176) continue;
     const legacy=n.style==='woodland', shaded=n.style==='shade';
+    const base=legacy ? footing(g.map,n.x,24) : n.y;
+    // The tree canvas extends three pixels below its footing and has 16 pixels of padding.
+    const height=legacy ? 78+n.variant*12 : n.variant;
+    if(base+b.offsetY < -3 || base+b.offsetY > b.h+height+16) continue;
     const key=legacy?'woodland/'+n.variant:'valley/'+n.x;
     if (!trees.has(key)) {
-      const image=legacy ? tree(430+n.variant,78+n.variant*12,false,true)
+      const image=legacy ? tree(430+n.variant,height,false,true)
         : tree(n.x+(shaded?67:111),n.variant,n.style==='maple',shaded);
       image.freezeLayer();
       trees.set(key,image);
     }
     const image=trees.get(key);
-    const base=legacy ? footing(g.map,n.x,24) : n.y;
     b.blit(image,x-floor(image.w/2)+bumpOffset(n),base-image.h+3);
   }
 }
 
 export function paintObjects(b, g, cam) {
   for (const [l, r, y] of ledges) {
-    if (r < cam || l > cam + b.w) continue;
+    if (r < cam || l > cam + b.w || y+b.offsetY < -17 || y+b.offsetY > b.h+1) continue;
     for (let i = l; i < r; i += 12) {
       const x = i - cam;
       b.r(x, y, 13, 9, outline);
@@ -189,6 +201,8 @@ export function paintObjects(b, g, cam) {
     const x = round(n.x - cam),
       y = n.y;
     if (x < -118 || x > b.w + 118) continue;
+    // The tallest original tree uses 127 pixels plus its canvas padding.
+    if (y+b.offsetY < -4 || y+b.offsetY > b.h+143) continue;
     const dx = bumpOffset(n);
     if (n.kind === 'tree') {
       if (n.respawn <= 0 && !n.style) {
@@ -214,8 +228,9 @@ export function paintObjects(b, g, cam) {
       b.r(x - 9, y - 30, n.hp * (n.kind === 'tree' ? 6 : 9), 2, 'ffe17b');
     }
   }
+  for(const p of g.plots??[])garden(b,p.x-cam,p.y,p.age,g.t+p.x,p.kind,true);
   for (const [i, bed] of beds.entries()) {
-    garden(b, bed - cam, ground(bed), g.crops[i], g.t + i, g.cropKinds?.[i] === 'mint');
+    garden(b, bed - cam, ground(bed), g.crops[i], g.t + i, g.cropKinds?.[i]);
   }
 }
 

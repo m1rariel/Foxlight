@@ -5,6 +5,7 @@ import {creature} from '../game/encounters.js';
 import {addStock} from '../game/inventory.js';
 import {Screen} from '../game/art.js';
 import {drawGreenPortal} from '../game/portal-art.js';
+import {crossColorHall,reachDungeonRoom} from './dungeon-travel.mjs';
 
 const scene=()=>{
   const g=createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:8});
@@ -23,9 +24,10 @@ const cases={
   purple:['mushroom','Элитное подземелье','10 побед',g=>g.forestWins=10],
   gold:['desert','Сокровищница','ключ',g=>{
     approach(g,g.greenPortal);use(g);
-    for(let i=0;i<295;i++)tick(g,STEP,{right:true});
+    reachDungeonRoom(g);
+    crossColorHall(g,'right');
     use(g);
-    for(let i=0;i<295;i++)tick(g,STEP,{left:true});
+    crossColorHall(g,'left');
     use(g);
     assert.equal(g.coins,10);
   }],
@@ -50,6 +52,12 @@ for(const [color,[biome,name,condition,unlock]] of Object.entries(cases)){
     assert.equal(g.expedition.portal.color,color);
     g=reload(g);
     assert.equal(g.expedition.portal.color,color);
+    if(color!=='red'){
+      reachDungeonRoom(g);
+      g=reload(g);
+      assert.equal(g.expedition.portal.color,color);
+      assert.ok(!g.expedition.trail);
+    }
     use(g);
     assert.ok(!g.expedition);
     assert.equal(g.h.x,p.x);
@@ -101,5 +109,20 @@ test('all eight red gates have a realm title and require their own local win',as
     assert.notEqual(title(p),'Каменная пещера');
     g.miniWins=new Set([p.biome]);
     assert.deepEqual(gates.filter(other=>unlocked(g,other)),[p]);
+  }
+});
+
+test('#510 · preserve a partial gate list and forest wins without generating entrances',()=>{
+  for(const generatorVersion of [8,9]){
+    const raw=snapshot(createGame(undefined,'fox',{generatorVersion,size:'small',seed:42}));
+    const {x,y}=raw.gates.find(p=>p.biome==='depths');
+    for(const gates of [undefined,[],[{x,y,color:'red'}],raw.gates.slice(2)]){
+      const g=createGame({...raw,gates,forestWins:7});
+      assert.ok(g.used);
+      const again=reload(g);
+      assert.ok(again.used);
+      assert.equal(again.forestWins,7);
+      assert.deepEqual(again.gates,gates?.length===1?[{x,y,color:'red',biome:'depths'}]:gates??[]);
+    }
   }
 });

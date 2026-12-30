@@ -1,3 +1,4 @@
+import { series } from './series.js';
 import { award } from './progression.js';
 import { durability } from './bow.js';
 import { rarityFor } from './rarity.js';
@@ -126,11 +127,47 @@ export function applyCraft(sources, recipe) {
 const practice = new Map([
   ...RECIPES.filter(r=>r.station===stationNames.anvil).map(r=>[r.id,['smithing',noteSmithing]]),
   ...RECIPES.filter(r=>r.id>='R124' && r.id<='R128').map(r=>[r.id,['alchemy',noteAlchemy]]),
-  ...RECIPES.filter(r=>r.id>='R129' && r.id<='R133').map(r=>[r.id,['cooking',noteCooking]]),
+  ...RECIPES.filter(r=>r.station===stationNames.kitchen).map(r=>[r.id,['cooking',noteCooking]]),
 ]);
 
 const bowRepair={id:'repairBow',station:'верстак',inputs:[{item:'plank',count:1},{item:'fiber',count:1}],output:{item:'bow',count:1}};
-function fixturePlan(g, product, batches, {recipeId,repair=false}) {
+function chestSources(g) {
+  return [...new Set(nearbyChests(g).map(chest => chest.slots))]
+    .filter(cells => cells !== g.pack.cells);
+}
+
+function stationAvailable(g, recipe) {
+  return !recipe.station || (recipe.station === 'верстак' ? nearWorkbench(g) :
+    (g.stations ?? []).some(station => stationNames[station.item] === recipe.station && workbenchInRange(g,station)));
+}
+
+// Scope the counts to one catalog query. Only a full plan can confirm
+// that the output and returned containers fit after consuming the inputs.
+export function recipePreview(g) {
+  let stock;
+  function supplies() {
+    if (!stock) {
+      const chests = chestSources(g), nearby = new Map();
+      for (const cells of chests) for (const cell of cells) if (cell)
+        nearby.set(cell.item, (nearby.get(cell.item) ?? 0) + cell.count);
+      stock = {chests, nearby};
+    }
+    return stock;
+  }
+  function details(recipe,batches=1) {
+    return fixturePlan(g,recipe.output.item,batches,{recipeId:recipe.id,stock:supplies()})?.info;
+  }
+  function ready(recipe) {
+    if (!stationAvailable(g, recipe)) return false;
+    const {nearby} = supplies();
+    if (recipe.inputs.some(({item,count}) =>
+      (nearby.get(item) ?? 0) + stockCount(g,item) < count)) return false;
+    return details(recipe).ready;
+  }
+  return {details,ready};
+}
+
+function fixturePlan(g, product, batches, {recipeId,repair=false,stock}) {
   // Product-only callers keep the original route. An explicit ID must match both fields.
   const base = repair ? bowRepair : RECIPES.find(r => r.output.item === product &&
     (recipeId === undefined || r.id === recipeId));
@@ -144,42 +181,51 @@ function fixturePlan(g, product, batches, {recipeId,repair=false}) {
   // Explicit crafting may spend favorites and quick-linked stacks. Withdraw
   // clears exhausted links on the draft before a kit reuses the same cell.
   const pack = {...g.pack, cells:g.pack.cells.slice()};
-  const sources = [...new Set(nearbyChests(g).map(chest => chest.slots))]
-    .filter(cells => cells !== g.pack.cells)
-    .map(cells => ({cells, draft:cells.slice()}));
+  const sources = (stock?.chests ?? chestSources(g))
+    .map(cells => ({cells, draft:null}));
   // R030 consumes one log, pack first, in the same order as withdraw below.
   const species = recipe.id==='R030' ? (pack.cells.find(c=>c?.item==='wood') ??
     sources.flatMap(s=>s.cells).find(c=>c?.item==='wood'))?.species : undefined;
   const changes = [];
   const costs = recipe.inputs.map(({item,count}) => {
     const carried = stockCount(g,item);
-    const nearby = sources.reduce((sum,{cells}) => sum + cells.reduce((n,stack) =>
+    const nearby = stock ? (stock.nearby.get(item) ?? 0) : sources.reduce((sum,{cells}) => sum + cells.reduce((n,stack) =>
       n + (stack?.item === item ? stack.count : 0), 0), 0);
     let remaining = count - withdraw(pack,item,count);
-    for (const {draft} of sources) {
-      for (const [slot, stack] of draft.entries()) {
-        if (!remaining) break;
+    for (const source of sources) {
+      if (!remaining) break;
+      const cells = source.draft ?? source.cells;
+      for (let slot = 0; remaining && slot < cells.length; slot++) {
+        const stack = cells[slot];
         if (stack?.item !== item) continue;
         const used = Math.min(stack.count, remaining);
-        draft[slot] = used === stack.count ? null : {...stack, count:stack.count-used};
+        source.draft ??= cells.slice();
+        source.draft[slot] = used === stack.count ? null : {...stack, count:stack.count-used};
         remaining -= used;
       }
     }
     return {item,count,have:carried+nearby,missing:remaining,nearby};
   });
   for (const {cells,draft} of sources) {
-    for (const [slot,next] of draft.entries()) if (cells[slot] !== next) changes.push({cells,slot,next});
+    if (!draft) continue;
+    for (let slot = 0; slot < cells.length; slot++) {
+      if (cells[slot] !== draft[slot]) changes.push({cells,slot,next:draft[slot]});
+    }
   }
   const have = costs.reduce((sum,cost) => sum + cost.have, 0);
   const missing = costs.reduce((sum,cost) => sum + cost.missing, 0);
   const nearby = costs.reduce((sum,cost) => sum + cost.nearby, 0);
   const known = repair || recipeKnown(g,recipe.id);
-  const stationReady = !recipe.station || (recipe.station === 'верстак' ? nearWorkbench(g) :
-    (g.stations ?? []).some(station => stationNames[station.item] === recipe.station && workbenchInRange(g,station)));
+  const stationReady = stationAvailable(g, recipe);
   const space = !missing && (repair || [recipe.output, ...(recipe.returns ?? [])]
     .every(({item,count}) => insert(pack,item,count,species) === count));
+  // Found ore can replace mined ore, but the preceding tool is still required and kept.
+  const previous=series[product]?.previousTool;
+  const needsTool=previous && !stockCount(g,previous) &&
+    !sources.some(({cells})=>cells.some(c=>c?.item===previous));
   const info = {recipe, batches, maxBatch, have, nearby, missing, stationReady, space, known, costs,
-    ready:known && stationReady && space, kits:stockCount(g,product)};
+    ...(needsTool && {missingTool:(series[previous].kind==='axe'?'Нужен ':'Нужна ')+series[previous].name.toLowerCase()}),
+    ready:known && stationReady && space && !needsTool, kits:stockCount(g,product)};
   return {info,pack,changes};
 }
 

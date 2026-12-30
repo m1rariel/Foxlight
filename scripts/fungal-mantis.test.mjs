@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, tick, STEP, snapshot } from '../game/world.js';
 import { creature } from '../game/encounters.js';
 import { mobStats } from '../game/mob-ai.js';
-import { blocked } from '../game/terrain.js';
+import { blocked, solid } from '../game/terrain.js';
 import { parrySword, drawMantis } from '../game/fungal-mantis.js';
 import { renderer } from '../game/render.js';
 import { slimePose } from '../game/slime-motion.js';
@@ -58,7 +58,7 @@ test('crossed lunge commits to at most three blocks and movement input makes it 
 test('two slashes become three strictly below thirty percent and each has its own warning',()=>{
   for(const fraction of [.3,.29]) {
     const {g,m,h}=scene();
-    m.hp=mobStats.mantis.hp*fraction;
+    m.hp=m.maxHp*fraction;
     warning(g,m,'slash');
     let attacks=0,active=false,warnings=1;
     for(let i=0;i<500 && m.ai.state!=='recover';i++) {
@@ -128,4 +128,34 @@ test('shared freeze suspends mantis, stun clears attack and sword input produces
   for(let i=0;i<110;i++)tick(g,STEP);
   assert.equal(slimePose(m,g.t),null);assert.equal(h.hp,hp);
   let lines=0;drawMantis({line:()=>lines++},m,m.x,m.y,0,g);assert.equal(lines,0);
+});
+
+test('a mantis landing on just the edge of a tile exits the jump before its next strike',()=>{
+  const g=createGame(undefined,'fox',{generatorVersion:7,size:'small',seed:42});
+  Object.assign(g.h,{x:-2704,y:128,grounded:true});
+  const m=creature('mantis',-2664,128,'mushroom',g);
+  g.slimes=[m];g.clock=224;g.combatSeed=1421;g.encounters.remaining=30;
+  let airborne=false,landed=false,finished=false;
+  for(let step=0;step<800;step++){
+    tick(g,STEP);
+    if(m.ai?.mantisMove==='jump' && m.attacking){
+      if(!m.grounded)airborne=true;
+      if(airborne && m.grounded && !solid(g,m.x,m.y+1) && solid(g,m.x+11,m.y+1))landed=true;
+    }else if(airborne){
+      assert.ok(m.grounded);
+      assert.ok(m.warning || m.ai.state==='recover');
+      finished=true;
+      break;
+    }
+  }
+  assert.ok(landed,'the body landed before its centre reached solid ground');
+  assert.ok(finished,'jump must not stay active while standing on a ledge');
+});
+
+test('on edge support the mantis still warns with its own opening lunge',()=>{
+  const {g,m}=scene();
+  g.map.baseAt=(x,y)=>x>=624 && y>=208?'stone':null;
+  assert.equal(solid(g,m.x,m.y+1),false);
+  until(g,m,()=>m.warning);
+  assert.equal(m.ai.mantisMove,'lunge');
 });

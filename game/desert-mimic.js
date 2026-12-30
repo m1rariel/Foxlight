@@ -1,9 +1,9 @@
 import { drawGrab } from './mob-attack-art.js';
 import { drawEliteFrame } from './elite-art.js';
-import { particleCount, mimicBarOffset } from './combat-feedback.js';
+import { mimicBarOffset, particleCount } from './combat-feedback.js';
+import { eliteSize } from './elite.js';
 import { CELL } from './grid.js';
-import { mobGravity } from './mob-navigation.js';
-import { solid } from './terrain.js';
+import { mobGravity, mobSupported } from './mob-navigation.js';
 import { runSpeed, aim } from './mob-tactics.js';
 import { landmarks } from './landmarks.js';
 import { inStorm } from './desert-weather.js';
@@ -83,7 +83,7 @@ export function mimicStep(g,m,s,dt,p,seen,ops) {
     a.moveRate=2.4;
     if(wall) a.vx=0;
     const jumping=['jump','combo','behind','triple'].includes(a.mimicMove);
-    if((wall&&!jumping) || (a.time>=a.duration && (!jumping || solid(g,m.x,m.y+1)))) {
+    if((wall&&!jumping) || (a.time>=a.duration && (!jumping || m.grounded))) {
       if(a.left>1 && allowed) warning(g,m,p,seen,ops,a.mimicMove,a.left-1);
       else rest(m,ops,a.mimicMove==='tongue'&&!m.didHit?1.2:a.mimicMove==='combo'?1.5:.6);
     }
@@ -93,7 +93,7 @@ export function mimicStep(g,m,s,dt,p,seen,ops) {
     if(a.time>=(a.rest??.6)-1e-9) ops.stage(m,'idle');
     return true;
   }
-  if(!allowed || a.jump || !solid(g,m.x,m.y+1)) return false;
+  if(!allowed || a.jump || !mobSupported(g,m)) return false;
   const moves=sequences[phase],k=moves[a.cycle%moves.length];
   const range=k==='tongue'?7*CELL:k==='bite'||k==='lid'?36:6*CELL;
   if(Math.abs(h.x-m.x)>range || Math.abs(h.y-m.y)>2*CELL) {
@@ -121,14 +121,12 @@ export function drawDisguise(b,x,y,t) {
   for(const d of [-8,7]) b.r(x+d,lid+1,2,5,'d4a054');
   b.r(x-2,y-12,5,5,'d5a14b');b.p(x,y-10,'41212d');
 }
-
-export function drawMimic(b, m, x, y, t, options={}) {
-  const a = m.ai;
+export function drawMimic(b,m,x,y,t,options={}) {
+  const a=m.ai;
   if(options.bars!==false) {
     const bar=y-mimicBarOffset(m);
-    b.r(x - 25, bar, 50, 6, "351e32");
-    b.r(x - 24, bar + 1, Math.ceil(48 * Math.min(1, m.hp / (m.maxHp ?? 15))), 4, "df7244");
-    for (const n of [14, 29]) b.r(x - 24 + n, bar + 1, 1, 4, "ffdf82");
+    b.r(x-25,bar,50,6,'351e32');b.r(x-24,bar+1,Math.ceil(48*Math.min(1,m.hp/(m.maxHp??15))),4,'df7244');
+    for(const n of [14,29]) b.r(x-24+n,bar+1,1,4,'ffdf82');
     if(options.elite!==false)drawEliteFrame(b,m,x-25,bar,50,6);
   }
   if(!a || m.stun>0 || m.freeze>0)return;
@@ -143,13 +141,10 @@ export function drawMimic(b, m, x, y, t, options={}) {
     b.star(x+9*d,y-19,2+Math.round(3*a.time/a.windup),'fff59d');
     if(a.mimicMove==='feint') b.star(x-9*d,y-20,3,'e6b66b');
   } else {
-    for (let i = 0; i < 4; i++) {
-      const u = x - d * (7 + 8 * i), v = y - 6 - Math.round(9 * Math.abs(Math.sin(t * 14 + i)));
-      if(i<particleCount(options.particles,4)) {
-        b.oval(u, v, 2, 3, "ffb842");
-        b.p(u, v - 1, "fff59d");
-      }
-      if (a.vx && options.trails!==false) b.line(u, v + 6, u - 7 * d, v + 6, "dd8246");
+    for(let i=0;i<4;i++){
+      const u=x-d*(7+8*i),v=y-6-Math.round(9*Math.abs(Math.sin(t*14+i)));
+      if(i<particleCount(options.particles,4)) {b.oval(u,v,2,3,'ffb842');b.p(u,v-1,'fff59d');}
+      if(a.vx && options.trails!==false)b.line(u,v+6,u-7*d,v+6,'dd8246');
     }
   }
 }

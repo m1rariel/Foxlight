@@ -16,20 +16,29 @@ export function excavations(seed, west, width, bottom, irregular = false) {
     // Scatter rooms across the whole field. Keep a minimum separation,
     // but no rows, columns or fixed directions for the links.
     const count = Math.ceil(width*(bottom-52)/2700);
+    // Index each accepted room in the nine buckets from which it can be
+    // reached. Appending in creation order preserves both early rejection
+    // and every random draw for the same seed.
+    const reach = 155, stride = Math.ceil(width/reach)+2;
+    const candidates = Array.from({length:stride*(Math.ceil(bottom/reach)+2)},()=>[]);
+
     for (let attempt=0; chambers.length<count && attempt<count*12; attempt++) {
       // Keep one reachable chamber below the starting valley.
       const x = attempt ? west+14+roll(width-28) : 32+roll(36);
       const y = 40+roll(attempt ? bottom-52 : 30);
+      const bucket = (1+Math.floor(y/reach))*stride+1+Math.floor((x-west)/reach);
       const nearby = [];
       let crowded = false;
-      for (let a=0;a<chambers.length;a++) {
+      for (const a of candidates[bucket]) {
         const dx = x-chambers[a].x, dy = y-chambers[a].y;
         const d = dx*dx+dy*dy;
         if (d<34*34) { crowded = true; break; }
-        if (d<155*155) nearby.push({a,b:chambers.length,cost:d*rng(.74,1.26)});
+        if (d<reach*reach) nearby.push({a,b:chambers.length,cost:d*rng(.74,1.26)});
       }
       if (crowded) continue;
       edges.push(...nearby);
+      for (let row=bucket-stride;row<=bucket+stride;row+=stride)
+        for(let i=row-1;i<=row+1;i++) candidates[i].push(chambers.length);
       chambers.push({x,y,degree:0,parent:chambers.length});
     }
     edges.sort((a,b)=>a.cost-b.cost);
@@ -94,22 +103,47 @@ export function excavations(seed, west, width, bottom, irregular = false) {
     if (!edge.open && (a.degree===1 || b.degree===1) && rng()<.47) connect(edge);
   }
 
+  // Passage steps reuse the same four circular brushes. Irregular rooms
+  // still use their own ellipse without changing the rounding rule.
+  const halfHeight = (i,rx,ry)=>Math.max(1,Math.round(ry*Math.sqrt(1-i*i/(rx*rx))));
+  const brushes = Array.from({length:6},(_,r)=>r<2?null:
+    Array.from({length:2*r+1},(_,i)=>halfHeight(i-r,r,r)));
   function carve(x,y,rx,ry) {
+    const brush = rx===ry && brushes[rx];
     for (let i=-rx; i<=rx; i++) {
       if (x+i<west || x+i>=west+width) continue;
-      const h = Math.max(1,Math.round(ry*Math.sqrt(1-i*i/(rx*rx))));
+      const h = brush ? brush[i+rx] : halfHeight(i,rx,ry);
       const top = Math.max(30,y-h), end = Math.min(bottom-3,y+h);
       if (end-top<2) continue;
       for (let j=top;j<=end;j++) cells[index(x+i,j)] = 1;
     }
   }
+  // A passage advances by at most one cell per axis. For each direction,
+  // keep only offsets outside the previous circle of the same radius.
+  const strokes = brushes.map((brush,r)=>brush && Array.from({length:9},(_,dir)=>{
+    const dx=dir%3-1, dy=Math.floor(dir/3)-1, offsets=[];
+    for (let i=-r;i<=r;i++) {
+      const h=brush[r+i], previous=brush[r+i+dx] ?? -1;
+      for (let j=-h;j<=h;j++) if (Math.abs(j+dy)>previous) offsets.push(j*width+i);
+    }
+    return offsets;
+  }));
   function passage(a,b) {
     const steps = Math.max(Math.abs(b.x-a.x),Math.abs(b.y-a.y),1);
     const minRadius = irregular ? 3 : 2;
-    let radius = minRadius+roll(2);
+    let radius = minRadius+roll(2), lastRadius=0, lastX=0, lastY=0;
     for (let i=0;i<=steps;i++) {
       if (roll(13)===0) radius = minRadius+roll(3);
-      carve(Math.round(a.x+(b.x-a.x)*i/steps),Math.round(a.y+(b.y-a.y)*i/steps),radius,radius);
+      const x=Math.round(a.x+(b.x-a.x)*i/steps), y=Math.round(a.y+(b.y-a.y)*i/steps);
+      const full=x-radius>=west && x+radius<west+width && y-radius>=30 && y+radius<=bottom-3;
+      if (full && lastRadius===radius) {
+        const offsets=strokes[radius][4+x-lastX+3*(y-lastY)];
+        const at=index(x,y);
+        for (let k=0;k<offsets.length;k++) cells[at+offsets[k]]=1;
+      } else carve(x,y,radius,radius);
+      lastX=x;
+      lastY=y;
+      lastRadius=full ? radius : 0;
     }
   }
   const galleries = [];

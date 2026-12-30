@@ -66,20 +66,20 @@ test('removing a marker clears its links before another material fills its slot'
   assert.equal(g.pack.cells[0].item, 'stone');
 });
 
-test('only tools, apples, dirt and stone may be bound; null clears', () => {
+test('tools, apples and building materials may be bound; null clears', () => {
   const g = game(1);
   restoreInventory(g);
-  for (const id of ['sword', 'pickaxe', 'axe', 'seeds', 'apple', 'dirt', 'stone']) {
+  for (const id of ['sword', 'pickaxe', 'axe', 'seeds', 'apple', 'dirt', 'stone', 'wood']) {
     assert.equal(bindQuick(g, 9, ref(g, id)), true);
     assert.equal(quickItem(g, 9), id);
     assert.equal(typeof itemName(id), 'string');
   }
-  for (const id of ['wood', 'crop', 'spark', 'ore', 'rareOre']) {
+  for (const id of ['crop', 'spark', 'ore', 'rareOre']) {
     assert.equal(bindQuick(g, 9, ref(g, id)), false);
     assert.equal(toolFor(id), null);
   }
-  assert.equal(toolFor('dirt'), 1);
-  assert.equal(toolFor('stone'), 1);
+  assert.equal(toolFor('dirt'), 8);
+  assert.equal(toolFor('stone'), 8);
   assert.equal(toolFor('constructor'), null);
   for (const index of [-1, 10, 0.1, NaN]) assert.equal(bindQuick(g, index, null), false);
   assert.equal(bindQuick(g, 9, { slot: 10000 }), false);

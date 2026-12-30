@@ -165,3 +165,13 @@ test('Broken saves restore to a safe state without throwing', () => {
   assert.doesNotThrow(() => serialize(null));
   assert.deepEqual(serialize(null).harvested, []);
 });
+
+test('#473 · long harvest history keeps the first 512 distinct valid keys in order', () => {
+  const keys = Array.from({length: 520}, (_, i) => 'bed-' + i);
+  const harvested = keys.flatMap(key => [key, null, '', 'x'.repeat(65), key]);
+  const loaded = restore({harvested});
+  assert.deepEqual(loaded.harvested, keys.slice(0, 512));
+  assert.equal(noteHarvest(loaded, keys[511]), 0);
+  assert.equal(noteHarvest(loaded, keys[512]), HARVEST_XP);
+  assert.deepEqual(loaded.harvested, keys.slice(1, 513));
+});

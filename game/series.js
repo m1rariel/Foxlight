@@ -1,4 +1,6 @@
+import { weaponHP } from './combat-scale.js';
 import { ancientItem, isAncient } from './ancient-items.js';
+import { regalia } from './regalia.js';
 
 // The recipe number is stable across saves, languages and discovery order.
 const metals=['copper','bronze','iron','steel','deepAlloy'];
@@ -27,6 +29,11 @@ const types=[
   ]],
 ];
 export const series=Object.create(null);
+// Percentage of starter time for a terrain block, shared with the item label.
+export function blockTimePercent(tier) {
+  return 100-10*(tier+1);
+}
+
 function register(n,data) {
   const id='R'+String(n).padStart(3,'0'), item='gear'+id;
   series[item]={id,item,...data};
@@ -35,10 +42,13 @@ for (const [base,parts] of types) {
   metals.forEach((metal,tier)=>parts.forEach(([kind,label,count,extra,tool],i)=>{
     const defense=base===79?armor[tier][i]:0;
     const effect=defense?'Защита +'+defense : kind==='shield'?'-'+(tier+1)*10+'% толчок':
-      base===59?'Время '+(100-tier*5)+'%':'Урон '+Math.round((100+10*tier)*(kind==='dagger'?.8:1))+'%';
+      kind==='pickaxe'?'Блок · '+blockTimePercent(tier)+'% времени':
+      base===59?'Время '+(100-tier*5)+'%':'Урон '+Math.round(weaponHP(tier,kind));
     const slot=defense?kind:kind==='shield'?'offHand':'mainHand';
-    register(base+tier*parts.length+i,{kind,tier,metal,name:label+' · '+labels[tier],
-      slots:[slot],effect,defense,tool,station:stations[tier],costs:{[metal]:count,...extra}});
+    const n=base+tier*parts.length+i;
+    const previous=(kind==='pickaxe' || kind==='axe') && tier>0 ? {previousTool:'gearR'+String(n-parts.length).padStart(3,'0')} : {};
+    register(n,{kind,tier,metal,...previous,name:label+' · '+labels[tier],
+      slots:[slot],effect,defense,tool,station:stations[tier],costs:{[metal]:count,...extra,...(kind==='pickaxe' && metal==='steel' ? {cobalt:1} : {})}});
   }));
 }
 
@@ -59,24 +69,28 @@ jewels.forEach(([kind,base,slots,names],row)=>names.forEach((name,tier)=>{
 }));
 Object.freeze(series);
 
+export const seriesOrRegalia=id=>series[id] ?? regalia[id];
+
 export function activeWeapon(h) {
   return h.offHandTool ? undefined : h.seriesWeapon;
 }
 
 export function syncSeries(g) {
+  let worn;
   for (const [slot,id] of Object.entries(g.gear)) {
-    if (series[id] && !g.pack.cells.some(c=>c?.item===id && c.count>0)) delete g.gear[slot];
+    const piece=regalia[id];
+    if ((piece && !piece.slots.includes(slot)) ||
+        (seriesOrRegalia(id) && !g.pack.cells.some(c=>c?.item===id && c.count>0))) {
+      delete g.gear[slot];
+      continue;
+    }
+    if (piece?.defense) (worn??={})[slot]=id;
+    if (ancientItem(id) && !g.pack.cells.some(c=>c?.item===id && isAncient(c))) delete g.gear[slot];
   }
-  const ancient=ancientItem(g.gear.mainHand);
-  const specimen=ancient && g.pack.cells.find(c=>c?.item===ancient.item && isAncient(c) &&
-    (g.equippedAncientId===undefined || c.instanceId===g.equippedAncientId));
-  if(specimen)g.equippedAncientId=specimen.instanceId;
-  else {
-    if(ancient)delete g.gear.mainHand;
-    delete g.equippedAncientId;
-  }
-  const main=specimen?ancient:series[g.gear.mainHand],off=series[g.gear.offHand];
+  const main=seriesOrRegalia(g.gear.mainHand)??ancientItem(g.gear.mainHand),off=series[g.gear.offHand];
   const h=g.h;
+  if(worn) h.regaliaArmor=worn;
+  else delete h.regaliaArmor;
   if(g.ancient && h.seriesWeapon!==main) {
     delete g.ancient.strokes;
     delete g.ancient.mark;

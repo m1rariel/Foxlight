@@ -114,7 +114,7 @@ test('Aimed K from the protected beacon leaves the outside slime untouched', () 
   assert.equal(filled, 0);
 });
 
-test('Aimed K outside protection hits the slime and shows two remaining health segments',()=>{
+test('Aimed K outside protection hits the slime and shows two thirds of the health bar',()=>{
   const {play,advance,bars}=atBeacon('rabbit',false,true)();
   play.point(270,ground(932)-14);
   play.keyDown('KeyK');
@@ -125,7 +125,7 @@ test('Aimed K outside protection hits the slime and shows two remaining health s
     const i=(y*512+x)*4;
     if(frame[i]===255 && frame[i+1]===100 && frame[i+2]===111)filled++;
   }
-  assert.equal(filled,2*7*3);
+  assert.equal(filled,Math.ceil(23*20/30)*3);
 });
 
 test('A missed spark lights the cursor direction in both wide and tall frames', () => {

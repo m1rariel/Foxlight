@@ -1,3 +1,4 @@
+import { drawInterior } from './expedition-art.js';
 import { hasRelic } from './relics.js';
 import { text } from './type.js';
 const deck={left:-80,right:208,y:-48};
@@ -49,7 +50,10 @@ function nearby(s) {
 
 export function trailPrompt(s) {
   const i=nearby(s);
-  if(i<0) return null;
+  return trailClue(s,i);
+}
+export function trailClue(s,i) {
+  if(i<0 || !room(s)) return null;
   const node=room(s).nodes[i];
   return progress(s)&(1<<i)?node[3]:'E · '+node[2];
 }
@@ -119,7 +123,7 @@ function house(b,x,y,p,goal,found) {
 }
 function bookshelf(b,x,y,p,moon,found=false) {
   b.r(x-22,y-42,44,42,p[1]);
-  for(const row of [-37,-22,-7]) {
+  for(const row of [-42,-28,-14]) {
     b.r(x-20,y+row,40,12,p[0]);
     for(let i=0;i<8;i++) {const h=6+i%3*2;b.r(x-18+i*5,y+row+12-h,3,h,i%2?p[2]:p[3]);b.p(x-17+i*5,y+row+13-h,p[4]);}
     b.r(x-22,y+row+12,44,2,p[3]);
@@ -142,53 +146,23 @@ function ore(b,x,y,p) {
 export function drawTrailRoom(b,s,t=0) {
   const data=room(s);if(!data)return;
   const p=data.palette,center=Math.floor(b.w/2),floor=Math.floor(b.h/2)+64;
-  b.r(0,-b.offsetY,b.w,b.h,p[0]);
-  for(let i=-7;i<=7;i++) {
-    const x=center+i*37;
-    b.poly(p[1],x-13,floor-128,x+18,floor-138,x+33,floor-95,x+17,floor-29,x-22,floor-34);
-    b.line(x-9,floor-126,x+12,floor-132,p[2]);
-  }
-  b.r(center-232,floor,464,Math.max(0,b.h-floor-b.offsetY),p[1]);
+  drawInterior(b,s.portal.room,center,floor);
+  b.r(center-232,floor,464,4,p[2]);
   b.r(center-232,floor,464,2,p[3]);
+  for(const u of [-76,64,200]) {
+    const x=center+u;
+    for(const d of [-1,1]) {
+      if(u===-76 && d<0 || u===200 && d>0)continue;
+      b.line(x,floor-19,x+21*d,floor-40,p[1],5);
+      b.line(x,floor-21,x+18*d,floor-39,p[2]);
+    }
+    b.r(x-6,floor-6,13,6,p[1]);b.r(x-6,floor-6,13,1,p[2]);
+  }
   brick(b,center+deck.left,floor+deck.y,deck.right-deck.left,8,p);
-  for(const x of [-76,64,200]) {b.r(center+x,floor-40,6,40,p[1]);b.r(center+x,floor-40,1,39,p[2]);}
+  for(const x of [-76,64,200]) {b.r(center+x-3,floor-40,7,36,p[1]);b.r(center+x-2,floor-40,1,34,p[2]);}
   // Small ledge teeth expose the jump route without adding a new control.
   for(const x of [-91,-85,-79])b.r(center+x,floor-4-(x+91)*3,4,3,p[3]);
-  const found=trailCompleted(s);
-  data.nodes.forEach(([u,v],i)=>{
-    const x=center+u,y=floor+v,goal=i===3;
-    if(data.kind==='village') {
-      house(b,x,y,p,goal,found);if(i!==1)footprints(b,x-24,y,p,5);
-    } else if(data.kind==='library') {
-      if(i===0) {b.r(x-13,y-16,26,3,p[3]);b.r(x-2,y-13,4,13,p[2]);b.poly(p[4],x-9,y-18,x,y-21,x+9,y-18,x,y-15);}
-      else bookshelf(b,x,y,p,goal,goal&&found);
-    } else if(data.kind==='tomb') {
-      arch(b,x,y,p,goal?26:21);
-      if(goal) {brick(b,x-19,y-18,38,17,p);b.r(x-15,y-20,30,3,found?p[4]:p[3]);}
-      for(let j=0;j<(i===1?1:2);j++)b.r(x-5+j*7,y-40,3,7,p[4]);
-    } else if(data.kind==='colony') {
-      mushroom(b,x,y,p,i!==1,t);if(goal){mushroom(b,x-22,y,p,true,t+1);mushroom(b,x+22,y,p,true,t+2);}
-      if(i===1)for(let j=0;j<7;j++)b.oval(x-28+j*9,y-25+Math.round(Math.sin(t*.3+j)*4),10,4,p[1]);
-    } else if(data.kind==='den') {
-      arch(b,x,y,p,goal?28:21);
-      if(goal) {b.oval(x,y-3,23,6,p[2]);for(let j=0;j<6;j++)b.line(x-20+j*7,y-6,x-14+j*7,y-2,found?p[4]:p[3]);}
-      else {b.line(x-13,y-18,x-9,y-25,p[2]);b.line(x-7,y-18,x-3,y-25,p[2]);}
-      if(i!==1)footprints(b,x-24,y,p,5);
-    } else {
-      if(goal) {
-        brick(b,x-22,y-38,44,38,p);brick(b,x+7,y-58,12,20,p);
-        b.poly(p[0],x-13,y-4,x-13,y-19,x-7,y-27,x+7,y-27,x+13,y-19,x+13,y-4);
-        b.r(x-10,y-4,20,2,found?p[4]:p[2]);b.r(x-30,y-9,14,4,p[3]);b.r(x-26,y-5,5,5,p[2]);
-      } else if(i===0)ore(b,x,y,p);
-      else {b.poly(p[2],x-19,y-17,x+19,y-17,x+14,y-5,x-14,y-5);b.r(x-20,y-18,40,3,p[3]);for(const u of [-12,12])b.oval(x+u,y-3,3,3,p[1]);if(i===2)ore(b,x,y-16,p);}
-      if(i!==1)for(let j=0;j<4;j++)b.r(x-20+j*11,y-1,3,1,p[3]);
-    }
-    if(hasRelic(s,i)){
-      const u=x+15,v=y-17-Math.round(2*Math.sin(4*t));
-      b.line(u-2,v,u+2,v,'ffdc79');b.line(u,v-3,u,v+3,'ffdc79');b.p(u,v,'ffffff');
-    }
-    if(progress(s)&(1<<i)) {b.p(x-3,y-5,p[4]);b.p(x-2,y-4,p[4]);b.line(x-1,y-5,x+3,y-9,p[4]);}
-  });
+  data.nodes.forEach(([u,v],i)=>drawTrailNode(b,s,i,center+u,floor+v,t));
   const notice=s.relicNotice,i=nearby(s);
   const hint=notice && t<notice.until ? notice.message :
     hasRelic(s,i) && progress(s)&(1<<i) ? 'E · Забрать реликвию' : '';
@@ -197,4 +171,42 @@ export function drawTrailRoom(b,s,t=0) {
   if(data.kind==='colony')for(const x of [-72,-8,56,120])mushroom(b,center+x,floor-48,p,true,t+x*.01);
   if(data.kind==='village'||data.kind==='den')footprints(b,center-80,floor-48,p,24);
   if(data.kind==='forge')for(const v of [-8,-4])b.line(center-80,floor-48+v,center+202,floor-48+v,p[2]);
+}
+
+
+export function drawTrailNode(b,s,i,x,y,t) {
+  const data=room(s);
+  if(!data)return;
+  const p=data.palette,goal=i===3,found=trailCompleted(s);
+  if(data.kind==='village') {
+    house(b,x,y,p,goal,found);if(i!==1)footprints(b,x-24,y,p,5);
+  } else if(data.kind==='library') {
+    if(i===0) {b.r(x-13,y-16,26,3,p[3]);b.r(x-2,y-13,4,13,p[2]);b.poly(p[4],x-9,y-18,x,y-21,x+9,y-18,x,y-15);}
+    else bookshelf(b,x,y,p,goal,goal&&found);
+  } else if(data.kind==='tomb') {
+    arch(b,x,y,p,goal?26:21);
+    if(goal) {brick(b,x-19,y-18,38,17,p);b.r(x-15,y-20,30,3,found?p[4]:p[3]);}
+    for(let j=0;j<(i===1?1:2);j++)b.r(x-5+j*7,y-40,3,7,p[4]);
+  } else if(data.kind==='colony') {
+    mushroom(b,x,y,p,i!==1,t);if(goal){mushroom(b,x-22,y,p,true,t+1);mushroom(b,x+22,y,p,true,t+2);}
+    if(i===1)for(let j=0;j<7;j++)b.oval(x-28+j*9,y-25+Math.round(Math.sin(t*.3+j)*4),10,4,p[1]);
+  } else if(data.kind==='den') {
+    arch(b,x,y,p,goal?28:21);
+    if(goal) {b.oval(x,y-3,23,6,p[2]);for(let j=0;j<6;j++)b.line(x-20+j*7,y-6,x-14+j*7,y-2,found?p[4]:p[3]);}
+    else {b.line(x-13,y-18,x-9,y-25,p[2]);b.line(x-7,y-18,x-3,y-25,p[2]);}
+    if(i!==1)footprints(b,x-24,y,p,5);
+  } else {
+    if(goal) {
+      brick(b,x-22,y-38,44,38,p);brick(b,x+7,y-58,12,20,p);
+      b.poly(p[0],x-13,y-4,x-13,y-19,x-7,y-27,x+7,y-27,x+13,y-19,x+13,y-4);
+      b.r(x-10,y-4,20,2,found?p[4]:p[2]);b.r(x-30,y-9,14,4,p[3]);b.r(x-26,y-5,5,5,p[2]);
+    } else if(i===0)ore(b,x,y,p);
+    else {b.poly(p[2],x-19,y-17,x+19,y-17,x+14,y-5,x-14,y-5);b.r(x-20,y-18,40,3,p[3]);for(const u of [-12,12])b.oval(x+u,y-3,3,3,p[1]);if(i===2)ore(b,x,y-16,p);}
+    if(i!==1)for(let j=0;j<4;j++)b.r(x-20+j*11,y-1,3,1,p[3]);
+  }
+  if(hasRelic(s,i)){
+    const u=x+15,v=y-17-Math.round(2*Math.sin(4*t));
+    b.line(u-2,v,u+2,v,'ffdc79');b.line(u,v-3,u,v+3,'ffdc79');b.p(u,v,'ffffff');
+  }
+  if(progress(s)&(1<<i)) {b.p(x-3,y-5,p[4]);b.p(x-2,y-4,p[4]);b.line(x-1,y-5,x+3,y-9,p[4]);}
 }

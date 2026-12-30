@@ -1,3 +1,4 @@
+import { hold } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,snapshot} from '../game/world.js';
@@ -37,6 +38,19 @@ for(const [a,b,product] of [['water','lava','obsidian'],['water','honey','amberB
     }
   });
 }
+test('#428 · a bucket wakes a settled pool and enables reactions on the next step',()=>{
+  const g=scene([[288,176],[304,176]]);
+  flow(g,.1);
+  assert.deepEqual(snapshot(g).water,[[288,192],[304,192]]);
+  flow(g,.1);
+  assert.ok(g.water.settled);
+  addStock(g,'lavaBucket',1);
+  assert.equal(bucketAt(g,272,192,'lavaBucket'),'bucket');
+  assert.equal(g.water.settled,false);
+  flow(g,.1);
+  assert.equal(tile(g,288),'obsidian');
+  assert.deepEqual(snapshot(g).water,[[304,192]]);
+});
 test('a solid wall prevents mixing, falling liquids react on contact, unrelated liquids remain',()=>{
   const g=scene([[240,192],[272,192,'lava']]);
   place(g.grid,256,192,'stone','front',g.map.baseAt);
@@ -72,7 +86,7 @@ import { buildingMaterials } from '../game/materials.js';
 import { hud } from '../game/ui.js';
 import { surface } from '../game/art.js';
 
-test('the full construction palette fits above the belt at minimum resolution',()=>{
+test('all construction items work on the belt at minimum resolution',()=>{
   const g=scene([]);
   g.h.tool=1;
   for(const item of new Set([...Object.values(houseParts),...buildingMaterials])) assert.ok(addStock(g,item,1),item);
@@ -80,9 +94,10 @@ test('the full construction palette fits above the belt at minimum resolution',(
   hud(surface(512,288),g,0,app);
   const slots=app.hits.filter(h=>h.id.startsWith('slot'));
   assert.ok(slots.length>0);
-  for(const part of [...Object.keys(houseParts),...buildingMaterials]){
-    const button=app.hits.find(h=>h.id==='block-'+part);
-    assert.ok(button && button.x+button.w<=512,part);
-    assert.ok(slots.every(slot=>button.y+button.h<=slot.y),part);
+  for(const item of [...Object.values(houseParts),...buildingMaterials]){
+    hold(g,item);
+    hud(surface(512,288),g,0,app);
+    assert.ok(app.hits.every(h=>!h.id.startsWith('block-')));
+    assert.ok(app.hits.some(h=>h.id==='slot9' && h.x+h.w<=512));
   }
 });

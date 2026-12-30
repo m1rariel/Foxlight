@@ -6,11 +6,21 @@ export const presets=[
   {mode:2,hp:150,damage:150,wear:125,coins:50,items:1,permanent:false,special:true},
   {mode:3,hp:180,damage:200,wear:150,coins:100,items:2,permanent:true,special:true},
 ].map(p=>Object.freeze(p));
+const ruleKeys=Object.keys(presets[0]);
+const allowed=(key,value)=>presets.some(p=>p[key]===value);
+
+// Missing settings use the original preset. An invalid saved override
+// must not silently change the rules when the next autosave runs.
+export function readableRules(raw){
+  return raw===undefined || (raw!==null && typeof raw==='object' && !Array.isArray(raw) &&
+    ruleKeys.every(key=>!Object.hasOwn(raw,key) || allowed(key,raw[key])));
+}
+
 export function rulesFor(raw){
   const base=presets[Number.isInteger(raw?.mode)?raw.mode:1]??presets[1];
   const rules={...base};
-  for(const key of Object.keys(base))
-    if(presets.some(p=>p[key]===raw?.[key]))rules[key]=raw[key];
+  for(const key of ruleKeys)
+    if(allowed(key,raw?.[key]))rules[key]=raw[key];
   return rules;
 }
 export function changeRule(rules,key){

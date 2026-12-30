@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Screen } from '../game/art.js';
+import { drawBiomeMob } from '../game/mob-biome-art.js';
 import { createGame, tick, snapshot, STEP } from '../game/world.js';
 import { CELL, createGrid, place } from '../game/grid.js';
 import { blocked, editBlock } from '../game/terrain.js';
@@ -112,7 +114,7 @@ test('#120: geode reacts separately to light and approach, shadow retreats and c
   assert.equal(shade.m.ai.lit,false);
 });
 
-test('Local species resume combat after losing sight and returning home',()=>{
+test('All 18 local species resume combat after losing sight and returning home',()=>{
   const dt=1/60;
   const roof=(x,y)=>x<640 && y<160?'stone':flat(x,y);
   for(const [zone,rows] of Object.entries(biomeCreatures))for(const [id] of rows) {
@@ -380,7 +382,7 @@ test('#122: lightning locks its mark, the drake flanks and the phantom blinks on
   assert.equal(trap.m.x,523);
 });
 
-test('Local ordinary mobs can be defeated with sword and normal movement inputs',()=>{
+test('All 18 ordinary mobs can be defeated with sword and normal movement inputs',()=>{
   for(const [zone,rows] of Object.entries(biomeCreatures))for(const [id] of rows) {
     const {g,m,h}=scene(id,zone,540,570);
     for(const [item,slot] of [['gearR055','mainHand'],['gearR104','body']]) {
@@ -389,7 +391,7 @@ test('Local ordinary mobs can be defeated with sword and normal movement inputs'
       editPack(g,app,'cell:'+g.pack.cells.findIndex(c=>c?.item===item));
       assert.ok(editPack(g,app,'wear:'+slot),item);
     }
-    for(let i=0;i<1350 && m.hp>0;i++) {
+    for(let i=0;i<2400 && m.hp>0;i++) {
       const dx=m.x-h.x;
       const slash=i%50<3 && Math.abs(dx)<55;
       tick(g,STEP,{left:dx<-34,right:dx>34,slash,press:i%50===0&&slash});
@@ -405,7 +407,7 @@ test('Seeded habitats offer only the six local species and round-trip their live
     crystal:[-6656,1104],depths:[-6992,1440],sky:[-5984,-256],
   };
   const live=[];
-  for(const [zone,[x,y]] of Object.keys(biomeCreatures).map(zone=>[zone,locations[zone]])) {
+  for(const [zone,[x,y]] of Object.entries(locations)) {
     Object.assign(g.h,{x,y});
     g.cam=x-256;g.camY=y-170;
     const sites=encounterSites(g,viewport(g,512,288));
@@ -461,6 +463,47 @@ test('#120: a generated encounter can be approached and defeated via D and X in 
   }
   play.save();
   const after=JSON.parse(data.get(key));
-  assert.equal((after.coins??0)+(after.coinDrops??[]).reduce((sum,drop)=>sum+drop.amount,0),1);
+  assert.ok(after.progression.events.some(([kind,id])=>kind==='enemy'&&id===m.id));
   assert.ok(after.encounters.live.every(p=>p.id!==m.id));
+});
+
+test('sky orb and gust warning glows follow the native integer radius throughout windup',()=>{
+  for(const [id,color] of [['sky-automaton','82caff'],['cloud-drake','dbfaff']]) {
+    const {action:kind,windup}=biomeMobStats[id];
+    for(let i=0;i<48;i++) {
+      const time=i*windup/48;
+      const actual=new Screen(64,64),expected=new Screen(64,64);
+      actual.offsetY=expected.offsetY=-100;
+      const dir=i%2?1:-1;
+      const m={id,warning:true,x:48,y:146,dir,ai:{kind,windup,time}};
+      drawBiomeMob(actual,{t:time},m,16);
+      expected.glow(32+dir*10,132,Math.trunc(10+8*(time/windup)),color,.62);
+      assert.ok(actual.data.some(Boolean),id+' at '+time);
+      assert.deepEqual(actual.data,expected.data);
+    }
+  }
+});
+
+test('#491 · torch blindness ends on step 150 without a second flash',()=>{
+  const {g,m}=scene('floating-eye','crystal',558,494,flat,208,188);
+  think(g,m,1);
+  torch(g,true);
+  think(g,m,149);
+  assert.ok(m.ai.blind>0 && m.ai.dazzled && !m.warning);
+  think(g,m,1);
+  assert.equal(m.ai.blind,0);
+  assert.equal(m.ai.dazzled,true);
+});
+
+for (const [id,zone,field,seconds] of [
+  ['stump','valley','barkDelay',2.4],
+  ['mantis','mushroom','mantisParryCooldown',3.5],
+]) test('#491 · '+field+' becomes available at its exact deadline',()=>{
+  const {g,m}=scene(id,zone,740,494);
+  think(g,m,1);
+  m.ai[field]=seconds;
+  think(g,m,Math.round(seconds/STEP)-1);
+  assert.ok(m.ai[field]>0);
+  think(g,m,1);
+  assert.equal(m.ai[field],0);
 });

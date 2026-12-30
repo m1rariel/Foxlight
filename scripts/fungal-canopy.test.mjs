@@ -97,5 +97,5 @@ test('movement after the cue evades discharge and the hero can return during rec
   for(let i=0;i<240 && m.ai.state!=='recover';i++)tick(g,STEP,{right:i>8 && h.x<m.x+52});
   assert.equal(h.hp,100);assert.equal(m.ai.state,'recover');
   for(let i=0;i<90;i++)tick(g,STEP,{left:h.x>m.x+28,attack:true});
-  assert.ok(m.hp<3);
+  assert.ok(m.hp<m.maxHp);
 });

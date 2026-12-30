@@ -1,3 +1,4 @@
+import { yesterdayLight } from './ancient-items.js';
 import { drawAncientRewards, handleAncientReward } from './ancient-rewards.js';
 import { confirmRareCall, rareCallOptions, rareCallPrice, rareCallRefusal, selectRareCall } from './rare-event-call.js';
 import { rareEvents } from './rare-event.js';
@@ -14,7 +15,8 @@ function openTab(app,tab) {
   app.beaconTab=tab;
   app.beaconChoice=null;
   app.beaconHint='';
-  app.ancientChoice=null;
+  app.ancientChoice=tab==='rewards'?yesterdayLight:null;
+  app.inspectionTime=0;
 }
 
 export function beaconAction(g,app,id,canUseBeacon) {

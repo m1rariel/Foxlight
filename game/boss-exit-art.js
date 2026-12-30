@@ -1,6 +1,6 @@
 import { limit, mix, pal, random, surface } from './art.js';
 import { defeatPose } from './boss-exit.js';
-import { arenaFloor, bossX } from './boss-fight.js';
+import { bossFeet, bossPosition } from './boss-fight.js';
 import { drawBoss } from './boss-art.js';
 import { largeMiniPortrait } from './mini-portrait.js';
 
@@ -117,7 +117,8 @@ export function drawBossExit(b,g,s,cx,floorY) {
   const entry=defeatPose(s,g.t);
   if(!entry)return;
   const id=s.portal.biome;
-  dissolve(b,entry,id,cx+bossX,floorY+arenaFloor(id,bossX,entry.pose.phase),false);
+  const bossX=bossPosition(entry.pose);
+  dissolve(b,entry,id,cx+bossX,floorY+bossFeet({...entry.pose,arena:id}),false);
 }
 
 export function drawMiniExit(b,g,cam) {

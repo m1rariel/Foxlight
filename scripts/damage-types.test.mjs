@@ -50,20 +50,20 @@ test('Spark and ice lance reach vulnerable targets through the normal cast path'
   for(const id of ['doll','leech']) {
     const {g,m}=duel(id);
     g.knowsSpark=true;
-    assert.equal(shot(g,m,'spark'),1);
-    assert.equal(shot(g,m,'spark'),2);
+    assert.equal(shot(g,m,'spark'),13);
+    assert.equal(shot(g,m,'spark'),12);
   }
   const {g,m}=duel('dragonfly');
   g.knowsIce=true;
-  assert.equal(shot(g,m,'ice'),3);
+  assert.equal(shot(g,m,'ice'),25);
   assert.ok(m.chill>0);
 });
 
 test('the arrow itself stays physical, only its delayed tick spends poison resistance',()=>{
   const {g,m}=duel('doll');
   addStock(g,'bow',1);addStock(g,'poisonArrow',3);
-  for(const loss of [1,1,0]) {
-    assert.equal(shot(g,m,'poisonArrow'),1);
+  for(const loss of [8,7,8]) {
+    assert.equal(shot(g,m,'poisonArrow'),10);
     const hp=m.hp;
     assert.ok(m.arrowPoison>0);
     for(let i=0;i<121;i++)tick(g,STEP);
@@ -71,13 +71,13 @@ test('the arrow itself stays physical, only its delayed tick spends poison resis
   }
 });
 
-test('saving keeps only valid fractional damage for that species and drops any pending poison',()=>{
+test('#597 · saving keeps species-specific damage fractions and the remaining arrow poison timer',()=>{
   const g=createGame(undefined,'fox',{generatorVersion:7,size:'small',seed:302082});
   const m=creature('doll',1664,176,'jungle',g);g.slimes=[m];
   typedDamage(m,1,'fire');typedDamage(m,1,'poison');m.arrowPoison=.7;
   const next=createGame(JSON.parse(JSON.stringify(snapshot(g)))).slimes.find(a=>a.id==='doll');
   assert.deepEqual(next.damageRemainders,{fire:25,poison:-25});
-  assert.ok(!next.arrowPoison);
+  assert.equal(next.arrowPoison,.7);
   assert.equal(typedDamage(next,1,'fire'),2);
   assert.equal(damageRemainders('doll',{fire:50,poison:-51,slash:25}),undefined);
   assert.equal(damageRemainders('frog',{fire:25,poison:.5}),undefined);
@@ -90,10 +90,10 @@ test('actual sword applies slash before elite and directional armor, even when a
     m.dir=-1;
     for(let i=0;i<50 && m.hitAt===undefined;i++)tick(g,STEP,{slash:true});
     assert.ok(Number.isFinite(m.hitAt));
-    assert.equal(m.damageRemainders.slash,-25);
-    assert.equal(m.maxHp-m.hp,armored?0:1);
-    if(armored)assert.equal(m.eliteRemainder,65);
-    else assert.equal(m.armorRemainder,-30);
+    assert.equal(m.damageRemainders.slash,-50);
+    assert.equal(m.maxHp-m.hp,armored?4:6);
+    if(armored)assert.equal(m.eliteRemainder,20);
+    else assert.equal(m.armorRemainder,-40);
   }
 });
 
@@ -112,6 +112,6 @@ test('changing weapons mid-swing preserves the original damage type in both dire
     equip(swordFirst?'gearR041':'gearR039');
     for(let i=0;i<60 && m.hitAt===undefined;i++)tick(g,STEP);
     assert.ok(Number.isFinite(m.hitAt));
-    assert.equal(m.damageRemainders?.slash,swordFirst?-25:undefined);
+    assert.equal(m.damageRemainders?.slash,swordFirst?-50:undefined);
   }
 });

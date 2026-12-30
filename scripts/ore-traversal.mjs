@@ -1,3 +1,4 @@
+import { equipForVein } from './ore-loadout.mjs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { createGame, tick, STEP, snapshot } from '../game/world.js';
@@ -6,7 +7,7 @@ import { ORES } from '../game/ore-veins.js';
 import { selectSlot } from '../game/pack-controls.js';
 import { stockCount } from '../game/inventory.js';
 
-// Standalone, intentionally outside npm test. All world changes are tick input;
+// Standalone route with the appropriate pickaxe equipped at spawn. All world changes are tick input;
 // map inspection only chooses a shaft, never prepares it or moves the hero.
 // Usage: node scripts/ore-traversal.mjs [small|medium|large] [seed] [oreId] [attempts] [--version=7|9]
 // With no arguments checks all seven ores on all 12 required v7 maps.
@@ -19,7 +20,7 @@ function wait(g, n) { for(let i=0;i<n;i++)step(g); }
 function mine(g,x,y) {
   assert.ok(selectSlot(g,{},1));
   for(let retry=0;retry<3 && at(g,x,y);retry++) {
-    step(g,{block:{x,y}});wait(g,65);
+    step(g,{block:{x,y}});wait(g,105);
   }
   assert.equal(at(g,x,y),null,'mining did not clear block');
 }
@@ -46,6 +47,7 @@ function candidates(g,id,limit) {
 }
 export function traverse(parameters,id,target) {
   const g=createGame(undefined,'fox',parameters);
+  equipForVein(g,id);
   let stage='surface';
   try {
     surface(g,target.x+CELL/2);
@@ -62,7 +64,7 @@ export function traverse(parameters,id,target) {
     assert.equal(stockCount(g,id),1,'target must drop exactly one ore');
     assert.equal(at(g,target.x,target.y),null);
     // A second real strike on the exhausted cell must not duplicate the drop.
-    step(g,{block:{x:target.x,y:target.y}});wait(g,65);
+    step(g,{block:{x:target.x,y:target.y}});wait(g,105);
     assert.equal(stockCount(g,id),1);
     stage='reload';
     const next=createGame(JSON.parse(JSON.stringify(snapshot(g))));
@@ -71,7 +73,7 @@ export function traverse(parameters,id,target) {
     assert.equal(next.h.hp,g.h.hp);
     assert.deepEqual(next.mapSpec,parameters);
     assert.deepEqual([next.h.x,next.h.y],[g.h.x,g.h.y]);
-    step(next,{block:{x:target.x,y:target.y}});wait(next,65);
+    step(next,{block:{x:target.x,y:target.y}});wait(next,105);
     assert.equal(stockCount(next,id),1);
     return {ok:true,...parameters,id,target,hero:{x:g.h.x,y:g.h.y,hp:g.h.hp},stock:stockCount(g,id)};
   } catch(error) {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tickMob,mobStats } from '../game/mob-ai.js';
+import { tickMob } from '../game/mob-ai.js';
+import { health } from '../game/encounters.js';
 import { createGrid } from '../game/grid.js';
 import { coordinatePack } from '../game/mob-pack.js';
 import { blocked } from '../game/terrain.js';
@@ -10,7 +11,7 @@ const dt=1/120;
 function scene(id='wasp',x=500,y=160) {
   const g={t:0,lit:false,noclip:false,grid:createGrid(),map:{west:-1000,east:2000,top:0,bottom:512,
     ground:()=>208,baseAt:(x,y)=>y>=208?'stone':null},h:{x:540,y:208,hp:100,shadow:0,face:1,grounded:true}};
-  const s=mobStats[id],m={id,x,y,home:x,homeY:y,hp:s.hp,maxHp:s.hp,respawn:0,hurt:0,dir:1,phase:0,vy:0};
+  const hp=health(id),m={id,x,y,home:x,homeY:y,hp,maxHp:hp,respawn:0,hurt:0,dir:1,phase:0,vy:0};
   g.slimes=[m]; return {g,m};
 }
 function advance(g,m,n=1) {

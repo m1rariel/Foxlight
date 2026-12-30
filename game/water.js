@@ -1,3 +1,4 @@
+import { heroNumber } from './combat-numbers.js';
 import { calendar } from './calendar.js';
 import { mixFluids } from './mixtures.js';
 import { fluidSites } from './fluid-sites.js';
@@ -8,7 +9,8 @@ import { CELL, materialAt } from './grid.js';
 // Finite pool in a natural basin. One unit per open cell, no changes to geology.
 const origin = p => Math.floor(p / CELL) * CELL;
 const key = (x,y) => x + ',' + y;
-export const fluidTypes = ['water','lava','honey','poison','dew'];
+import { fluidTypes } from './placement.js';
+export { fluidTypes };
 export const fluidLimit = 4096;
 export function fluidAt(g,x,y) {
   const point=g.water?.cells.get(key(origin(x),origin(y)));
@@ -38,6 +40,7 @@ export function contactFluid(g,dt) {
   if (h.contactDelay>1e-8) return 0;
   h.contactDelay+=.5;
   if (type==='lava') return 5;
+  if(h.hp<healthLimit(h))heroNumber(g,1,'heal');
   h.hp=Math.min(healthLimit(h),h.hp+1);
   return 0;
 }
@@ -62,13 +65,36 @@ export function basin(map) {
   return [];
 }
 
-export function loadWater(g,save) {
+// A missing field predates fluids. An empty array records a drained world.
+// Validate before loading so autosave cannot silently replace a damaged list.
+export function readableWater(map, source, grid, baseAt = map.baseAt, cells) {
+  if (source===undefined) return true;
+  if (!Array.isArray(source) || source.length>fluidLimit) return false;
+  // The loader collects independent points as it checks them. The catalog only needs keys.
+  const seen=cells ?? new Set();
+  for (const point of source) {
+    if (!Array.isArray(point) || (point.length!==2 && point.length!==3)) return false;
+    const [x,y,type='water']=point;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x%CELL || y%CELL ||
+        x<map.west || x>=map.east || y<map.top || y>=map.bottom || !fluidTypes.includes(type)) return false;
+    // The catalog already has the edits. The loader also checks the base terrain.
+    if (grid && materialAt(grid,x,y,'front',baseAt)) return false;
+    const id=key(x,y);
+    if (seen.has(id)) return false;
+    if (cells) cells.set(id,fluidPoint(x,y,type));
+    else seen.add(id);
+  }
+  return true;
+}
+
+export function loadWater(g,save,checkedCells) {
   if (!(g.mapSpec?.generatorVersion>=7) && !Array.isArray(save?.water)) return;
-  const cells=new Map();
+  const cells=checkedCells ?? new Map();
   g.water={cells,elapsed:0,settled:false};
   const lake=g.mapSpec?.generatorVersion>=7 ? basin(g.map) : [];
   // A temporary walking surface, never a new block or a replacement for water.
   g.water.lake=new Set(lake.map(([x,y])=>key(x,y)));
+  if (checkedCells) return;
   const source=Array.isArray(save?.water) ? save.water.slice(0,fluidLimit) : lake;
   for (const point of source) {
     if (!Array.isArray(point)) continue;
@@ -91,7 +117,11 @@ export function flow(g,dt) {
   // Spread only into a drop or under pressure from above, so level surfaces rest.
   const ordered=()=>[...w.cells.values()].sort((a,b)=>b[1]-a[1] || a[0]-b[0]);
   const points=ordered();
-  mixFluids(g,points);
+  // Movement cannot introduce a second type during this step. Check again
+  // next step because a bucket can add a different liquid between updates.
+  const firstType=points[0]?.[2]??'water';
+  const mixed=points.some(p=>(p[2]??'water')!==firstType);
+  if (mixed) mixFluids(g,points);
   for (const point of points) {
     const [x,y,type='water']=point;
     if(w.cells.get(key(x,y))!==point) continue;
@@ -105,7 +135,7 @@ export function flow(g,dt) {
     w.cells.set(key(u,v),fluidPoint(u,v,type));
     w.settled=false;
   }
-  if(!w.settled) mixFluids(g,ordered());
+  if(mixed && !w.settled) mixFluids(g,ordered());
 }
 
 export function frozenLake(g,x,y) {
@@ -122,6 +152,7 @@ export function lakeFloor(g,h,nextY) {
 
 export function drawWater(b,g,cam,drawFluid) {
   if (!g.water) return;
+  let winter;
   for (const [x,y,type='water'] of g.water.cells.values()) {
     if (x+CELL<cam || x>=cam+b.w || y+b.offsetY+CELL<0 || y+b.offsetY>=b.h) continue;
     const surface=!filled(g,x,y-CELL) && open(g,x,y-CELL);
@@ -130,7 +161,8 @@ export function drawWater(b,g,cam,drawFluid) {
       continue;
     }
     b.shade(x-cam,y,CELL,CELL,'248bbe',.48);
-    if(surface && frozenLake(g,x,y)){
+    // This cell is already known to be exposed water.
+    if(surface && g.water.lake?.has(key(x,y)) && (winter ??= calendar(g.clock).season==='Зима')){
       b.r(x-cam,y,CELL,5,'85c8e4');
       b.r(x-cam,y,CELL,2,'e3fcff');
       b.r(x-cam+3,y+2,6,1,'b9edf7');

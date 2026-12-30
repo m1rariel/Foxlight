@@ -4,6 +4,7 @@ import { createGame, tick, STEP, snapshot } from '../game/world.js';
 import { readableInventory, itemName } from '../game/inventory.js';
 import { portalPrompt } from '../game/portal.js';
 import { relicNames, isRelic, relicDescription } from '../game/relics.js';
+import { reachDungeonRoom } from './dungeon-travel.mjs';
 
 const rooms=[127,128,129,131,133];
 const make=()=>createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:8});
@@ -21,6 +22,7 @@ function enter(g,room){
   Object.assign(g.h,{x:p.x,y:p.y,grounded:true});
   use(g);
   assert.equal(g.expedition.portal.room,room);
+  reachDungeonRoom(g);
 }
 function walk(g,x){
   const s=g.expedition;
@@ -114,5 +116,48 @@ test('only collectible marks are valid, and other trail rooms give no relic',()=
   for(const patch of [{item:'relic136a'},{count:2},{instanceId:' '},{rarity:4},{properties:[]},
     {properties:[{id:'hp',value:5}]},{rarity:2,properties:[...c.properties,...c.properties]}]){
     assert.equal(isRelic({...c,...patch}),false);
+  }
+});
+
+test('missing counters or stale reservations never reuse an owned relic number',()=>{
+  for(const room of rooms){
+    const g=make();
+    enter(g,room);
+    walk(g,48);use(g);
+    const first=finds(g)[0];
+    assert.equal(first.instanceId,'relic:'+room+':0');
+    leave(g);
+    for(const chest of [false,true]){
+      const raw=JSON.parse(JSON.stringify(snapshot(g)));
+      if(chest){
+        raw.inventory.cells[raw.inventory.cells.findIndex(isRelic)]=null;
+        raw.chests=[{id:1,x:g.h.x,y:g.h.y,slots:[first]}];
+        raw.greenPortal.relics[room]={next:2,1:0,3:1};
+      }else delete raw.greenPortal.relics;
+      let loaded=createGame(raw);
+      assert.ok(loaded.used);
+      enter(loaded,room);
+      walk(loaded,48);use(loaded);
+      assert.equal(finds(loaded).at(-1).instanceId,'relic:'+room+':'+(chest?2:1));
+      loaded=reload(loaded);
+      if(chest){
+        assert.deepEqual(loaded.chests[0].slots[0],first);
+        assert.equal(loaded.relics[room][3],1);
+      }else assert.deepEqual(finds(loaded)[0],first);
+    }
+  }
+});
+
+test('#512 · the cave chest and outstanding relics in all five rooms survive two reloads',()=>{
+  for(const generatorVersion of [8,9]){
+    const raw=snapshot(createGame(undefined,'fox',{seed:42,size:'small',generatorVersion}));
+    for(const claimed of [true,false]){
+      const relics=Object.fromEntries(rooms.map((room,i)=>[room,
+        [{next:1},{next:3,1:0},{next:5,3:4},{next:7,1:4,3:0},{next:Number.MAX_SAFE_INTEGER,3:1}][i]]));
+      const greenPortal={claimed,relics};
+      const g=reload(createGame({...raw,greenPortal}));
+      assert.ok(g.used);
+      assert.deepEqual(snapshot(g).greenPortal,greenPortal);
+    }
   }
 });

@@ -13,6 +13,18 @@ function cave(t=0,claimed=false,w=512,h=288) {
 }
 const pixel=(b,x,y)=>b.data[y*b.w+x];
 
+test('#498 · resizing the cave never registers a permanent native layer',t=>{
+  const upload=globalThis.nativeUpload;
+  t.after(()=>{if(upload===undefined)delete globalThis.nativeUpload;else globalThis.nativeUpload=upload;});
+  globalThis.nativeUpload=()=>assert.fail('resizable cave uploaded as a permanent layer');
+  const first=cave(.5);
+  for(const [w,h] of [[513,288],[512,409],[710,288],[512,288]]) {
+    const b=cave(.5,false,w,h);
+    assert.ok(b.data.every(p=>(p>>>24)===255));
+    if(w===512 && h===288)assert.deepEqual(b.data,first.data);
+  }
+});
+
 test('green portal has a stone arch, visible green core and animated interior at its floor anchor',()=>{
   const a=portal(),b=portal(80,100,.65);
   assert.equal(pixel(a,80,50),c('292a3c'));

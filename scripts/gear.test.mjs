@@ -9,7 +9,7 @@ test('all sixteen functional slots have distinct ids and labels', () => {
   for (const id of ['mainHand', 'offHand', 'ring1', 'ring2', 'pet', 'backpack']) {
     assert.ok(gearSlots.some(slot => slot.id === id));
   }
-  assert.equal(gearItems.sword.effect, 'Удар мечом');
+  assert.equal(gearItems.sword.effect, 'Урон 10');
   assert.equal(gearItems.pickaxe.effect, 'Добыча камня');
   assert.equal(gearItems.axe.effect, 'Рубка деревьев');
 });

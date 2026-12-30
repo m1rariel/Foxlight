@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, snapshot, STEP, tick, promptFor, actionTime } from '../game/world.js';
+import { createGame, snapshot, STEP, tick, promptFor } from '../game/world.js';
 import { session } from '../game/session.js';
 import { viewport } from '../game/viewport.js';
 import { putDisplay } from '../game/display.js';
 import { series } from '../game/series.js';
-import { addStock, stockCount } from '../game/inventory.js';
+import { addStock, bindQuick, stockCount } from '../game/inventory.js';
 import { editPack, selectSlot } from '../game/pack-controls.js';
 import { editBlock, blockTarget } from '../game/terrain.js';
 import { miningTargets } from '../game/mining-hold.js';
@@ -103,7 +103,7 @@ test('Hammer rechecks furniture identity and selection before contact',()=>{
   }
 });
 
-test('Pickaxe combines profession and tier for veins only, preserving ordinary dirt speed',()=>{
+test('Pickaxe speeds up all blocks and stacks with profession only for veins',()=>{
   for(const material of ['copperOre','stone','dirt']) {
     const g=fresh();
     equip(g,'gearR075');
@@ -114,11 +114,11 @@ test('Pickaxe combines profession and tier for veins only, preserving ordinary d
     const before=stockCount(g,material);
     assert.ok(blockTarget(g,block)?.ok);
     tick(g,STEP,{block});
-    const rate=material==='dirt'?1:material==='stone'?1.25:1.25*miningRate(g.professions);
+    const rate=material==='copperOre'?2*miningRate(g.professions):2;
     assert.ok(Math.abs(g.h.action.t-STEP*rate)<1e-10);
     let frames=1;
     while(g.h.action && frames<100) {tick(g,STEP);frames++;}
-    assert.ok(Math.abs(frames*STEP-actionTime[1]/rate)<=STEP+1e-9);
+    assert.ok(Math.abs(frames*STEP-.81/rate)<=STEP+1e-9);
     assert.equal(stockCount(g,material),before+1);
   }
 });
@@ -166,14 +166,37 @@ for(const item of ['gearR077','gearR078']) test(item+' held pointer after loadin
   assert.equal(after.decor.length,0);
 });
 
-test('Woodcutting practice and deep alloy axe speed apply together after reload',()=>{
-  const before=fresh();
-  equip(before,'gearR076');
-  before.professions.woodcutting.xp=40;
-  const g=load(before);
-  const tree=g.nodes.find(n=>n.kind==='tree');
+test('#575 · held left click cuts maple beside the summoning sign without starting a fight',()=>{
+  const g=createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:9});
+  const tree=g.nodes.find(n=>n.style==='maple');
   Object.assign(g.h,{x:tree.x,y:tree.y,grounded:true});
-  tick(g,STEP,{press:true,attack:true});
-  assert.equal(g.h.action.target.entity,tree);
-  assert.ok(Math.abs(g.h.action.t-STEP*1.25/.8)<1e-10);
+  equip(g,'gearR064');
+  assert.ok(bindQuick(g,8,{slot:g.pack.cells.findIndex(c=>c?.item==='gearR064')}));
+  g.used=true;
+  const key='foxlight.world.v2',files=new Map([[key,JSON.stringify(snapshot(g))]]);
+  const play=session({storage:{probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)},
+    sound:{enable(){},play(){}},fullscreen(){}});
+  assert.equal(promptFor(g)?.type,'miniSign');
+  const cam=viewport(g,512,288);
+  let t=1;
+  play.frame(t,512,288);
+  function chop(){
+    play.pointerDown(0,tree.x-cam.x,tree.y-24-cam.y,false,false);
+    for(let i=0;i<32;i++)play.frame(t+=60,512,288);
+    play.release(0);
+    play.save();
+    return createGame(JSON.parse(files.get(key)));
+  }
+  play.keyDown('Digit3');play.release('Digit3');play.frame(t+=50,512,288);
+  const refused=chop();
+  assert.equal(refused.nodes.find(n=>n.style==='maple').hp,3);
+  assert.equal(stockCount(refused,'wood'),0);
+  assert.ok(!refused.miniBoss);
+  // Return to the equipped axe via a separate shortcut.
+  play.keyDown('Digit9');play.release('Digit9');play.frame(t+=50,512,288);
+  const next=chop();
+  assert.equal(next.h.seriesTool?.item,'gearR064');
+  assert.equal(stockCount(next,'wood'),1);
+  assert.equal(next.pack.cells.find(c=>c?.item==='wood').species,'maple');
+  assert.ok(!next.miniBoss);
 });

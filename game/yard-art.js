@@ -50,7 +50,7 @@ export function paintYardSite(b,x,y,id,done,t) {
     r(u+1,v+1,w-2,h-2,wood);
     r(u+1,v+1,w-2,1,oak);
   }
-  if (hats[id]) resident(b,x,y,id,t);
+  if (hats[id]) paintResident(b,x,y,22,(frame,u,v)=>resident(frame,u,v,id,t));
   switch(id) {
     case 'R125':
       plank(-5,-6,10,6);
@@ -166,3 +166,4 @@ export function paintYardSite(b,x,y,id,done,t) {
     r(0,v,1,1,white);
   }
 }
+import { paintResident } from './resident-art.js';

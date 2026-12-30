@@ -1,3 +1,4 @@
+import { usePick } from './pickaxe-route.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,7 +36,7 @@ function craft(g,id,place=false) {
 }
 
 test('153 unique catalog entries with one discovery method each and no ore exchange',()=>{
-  const text = readFileSync(new URL('../work/tickets/recipes.md',import.meta.url),'utf8');
+  const text = readFileSync(new URL('./fixtures/recipes.md',import.meta.url),'utf8');
   const rows = text.split('\n').filter(line=>line.startsWith('|R')).map(line=>line.split('|'));
   assert.deepEqual(rows.map(row=>row[1]),Array.from({length:160},(_,i)=>i+1)
     .filter(n=>n<22 || n>28).map(n=>'R'+String(n).padStart(3,'0')));
@@ -63,7 +64,7 @@ test('Discovery restores only valid unique recipe IDs and keeps the two world sl
 test('Unlit beacon and missing workbench withhold their recipes, then study and conversation persist',()=>{
   for (const map of [undefined,spec]) {
     let g = createGame(undefined,'fox',map);
-    stand(g,144);
+    stand(g,g.recipeSites.carpenter.x);
     interact(g,'carpenter');
     assert.equal(g.knownRecipes.has('R150'),false);
     stand(g,BEACON);
@@ -89,7 +90,7 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   // Wait out each regrowth at the tree inside the protected home area.
   stand(g,32);
   const tree=g.nodes.find(n=>n.kind==='tree' && n.x===32);
-  for (let i=0;i<15;i++) {
+  for (let i=0;i<26;i++) {
     for(let n=0;tree.respawn>0 && n<54/STEP;n++) tick(g,STEP);
     for(let swing=0;swing<3;swing++) interact(g,'tree');
     assert.equal(g.bag[2],i+1);
@@ -98,32 +99,43 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   g.h.tool=1;
   assert.equal(stockCount(g,'ironOre'),0);
   assert.equal(stockCount(g,'stone'),0);
-  let minedIron=0, minedStone=0;
-  // Relocate only between shaft mouths on the surface. Each shaft is dug
-  // down cell by cell, with headroom checked before every real mining action.
-  // No ore, rock or fuel is supplied by the fixture.
-  for(let x=-648;x<0 && minedIron<10;x+=16) {
-    let targetY;
-    for(let y=40*16;y<60*16;y+=16) if(g.map.baseAt(x,y,'front')==='ironOre') { targetY=y; break; }
-    if(targetY===undefined) continue;
-    for(let y=g.map.ground(x);y<=targetY && minedIron<10;y+=16) {
+  let minedStone=0;
+  // Relocate between shaft mouths, then mine each cell with the current tool.
+  function shaft(x,ore,count) {
+    for(let y=g.map.ground(x);y<960 && stockCount(g,ore)<count;y+=16) {
       stand(g,x,y);
       const item=g.map.baseAt(x,y,'front');
       if(!item) continue;
       assert.equal(editBlock(g,{x,y})?.material,item);
-      if(item==='ironOre')minedIron++;
       if(item==='stone')minedStone++;
     }
   }
-  assert.ok(minedStone>=17);
-  assert.deepEqual([g.bag[1],stockCount(g,'ironOre'),g.ore],[minedStone,10,0]);
-  assert.equal(minedIron,10);
-  assert.ok(g.knownRecipes.has('R003') && g.knownRecipes.has('R014'));
-  assert.equal(g.knownRecipes.has('R024'),false);
+  shaft(872,'copperOre',9);
+  shaft(712,'copperOre',10);
   stand(g,264);
   g.h.face=1;
   craft(g,'R001',true);
   craft(g,'R003',true);
+  for(let i=0;i<5;i++) craft(g,'R012');
+  craft(g,'R059');
+  usePick(g,'gearR059');
+  shaft(-760,'tinOre',2);
+  stand(g,264);
+  craft(g,'R013');
+  craft(g,'R019');
+  craft(g,'R063');
+  usePick(g,'gearR063');
+  for(let x=-648;x<0 && stockCount(g,'ironOre')<10;x+=16) {
+    for(let y=40*16;y<60*16;y+=16) if(g.map.baseAt(x,y,'front')==='ironOre') {
+      shaft(x,'ironOre',10);
+      break;
+    }
+  }
+  assert.ok(minedStone>=17);
+  assert.deepEqual([g.bag[1],stockCount(g,'ironOre'),g.ore],[minedStone-8,10,0]);
+  assert.ok(g.knownRecipes.has('R003') && g.knownRecipes.has('R014'));
+  assert.equal(g.knownRecipes.has('R024'),false);
+  stand(g,264);
   for(let i=0;i<5;i++) craft(g,'R014');
   g.h.face=-1;
   craft(g,'R004',true);
@@ -131,7 +143,7 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   craft(g,'R030');
   craft(g,'R030');
   assert.equal(fixtureInfo(g,'fence').known,false);
-  stand(g,144);
+  stand(g,g.recipeSites.carpenter.x);
   interact(g,'carpenter');
   interact(g,'carpenter');
   assert.ok(g.knownRecipes.has('R150'));
@@ -152,14 +164,15 @@ test('Four world sources to finished batches, seed 147. Relocate between sites, 
   craft(g,'R157');
   g=reload(reload(g));
   assert.deepEqual(['wood','stone','ore','iron','ironOre','fence','paving','campfire'].map(k=>stockCount(g,k)),[0,minedStone-17,0,0,0,3,4,1]);
-  const learned=snapshot(g).knownRecipes.sort();
-  assert.equal(learned.pop(),'R174');
-  assert.deepEqual(learned,[
-    'R003','R004','R005','R006','R007','R008','R009','R012',
-    'R014','R020','R029','R030','R034','R035','R047','R048','R049','R050','R052','R054','R067','R068','R069','R070','R073',
-    'R091','R092','R093','R094','R095','R134','R135','R140','R141','R144','R149','R150','R153','R157','R161','R162','R164','R165','R166','R167','R168','R169','R170',
+  assert.deepEqual(snapshot(g).knownRecipes.sort(),[
+    'R003','R004','R005','R006','R007','R008','R009','R012','R013','R014','R019','R020',
+    'R029','R030','R034','R035','R039','R041','R043','R045','R047','R048','R049','R050',
+    'R052','R054','R059','R060','R062','R063','R064','R066','R067','R068','R069','R070',
+    'R073','R079','R080','R081','R082','R083','R085','R086','R087','R088','R089','R091',
+    'R092','R093','R094','R095','R134','R135','R140','R141','R144','R149','R150','R153',
+    'R157','R161','R162','R164','R165','R166','R167','R168','R169','R170','R174','R243',
   ]);
-  assert.equal(new Set(snapshot(g).knownRecipes).size,snapshot(g).knownRecipes.length);
+  assert.equal(new Set(snapshot(g).knownRecipes).size,72);
 });
 
 test('First desert ruins offer a reachable interaction at their surface across biome versions',()=>{

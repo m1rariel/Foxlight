@@ -1,15 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, promptFor, STEP, tick } from '../game/world.js';
+import { selectSlot } from '../game/pack-controls.js';
 import { drawBiomes } from '../game/biome-surface.js';
-import { paintGrove } from '../game/props.js';
+import { paintGrove, paintObjects } from '../game/props.js';
 import { c, Screen } from '../game/art.js';
-import { addStock, removeStock, stockCount, stockRoom } from '../game/inventory.js';
+import { addStock, bindQuick, removeStock, stockCount, stockRoom } from '../game/inventory.js';
 
 const world=(seed,generatorVersion=6,size='small')=>createGame(undefined,'fox',{seed,generatorVersion,size});
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
-function swing(g) {
-  g.h.tool=2;
+
+test('#499 · a camera above or below the valley skips the grove, ledges, ore and crops',()=>{
+  const g=createGame();
+  g.crops=[12,10,12];
+  g.cropKinds=['mint','crop','mint'];
+  for(const offsetY of [-500,700]){
+    const b={w:512,h:288,offsetY};
+    for(const name of ['blit','r','p','oval','stamp','poly','line','star'])
+      b[name]=()=>assert.fail('hidden '+name);
+    for(let cam=-600;cam<=1600;cam+=400){
+      paintGrove(b,g,cam);
+      paintObjects(b,g,cam);
+    }
+  }
+  const b=new Screen();
+  paintGrove(b,g,0);
+  assert.ok(b.data.some(Boolean));
+  b.data.fill(0);
+  paintObjects(b,g,0);
+  assert.ok(b.data.some(Boolean));
+});
+function swing(g,tool=2) {
+  g.h.tool=tool;
   tick(g,STEP,{press:true,attack:true});
   for (let i=0;i<90;i++) tick(g,STEP);
 }
@@ -71,11 +93,13 @@ test('A tree waits on its last hit until its wood can enter storage',()=>{
   assert.equal(stockCount(g,'wood'),999);
   assert.equal(g.professions.woodcutting.xp,0);
 
-  removeStock(g,'stone',999);
-  swing(g);
-  assert.ok(tree.respawn>51);
-  assert.equal(stockCount(g,'wood'),1000);
-  assert.equal(g.professions.woodcutting.xp,5);
+  const next=reload(g);
+  assert.equal(next.nodes.find(n=>n.x===tree.x).hp,1);
+  removeStock(next,'stone',999);
+  swing(next);
+  assert.ok(next.nodes.find(n=>n.x===tree.x).respawn>51);
+  assert.equal(stockCount(next,'wood'),1000);
+  assert.equal(next.professions.woodcutting.xp,5);
 });
 
 test('Surface trunks have exactly one live node and disappear after a cut on every map size',()=>{
@@ -124,4 +148,56 @@ test('Legacy woodland roots reach the lower step on both sides of the trunk',()=
     }},g,-8232-256);
     assert.ok(checked>12);
   }
+});
+
+test('each saved strike survives reload up to a single harvest and profession reward',()=>{
+  for(const initial of [createGame(),world(147,6),world(147,9)]) {
+    const targets=[390,447];
+    if(initial.mapSpec) targets.push(1796,initial.nodes.find(n=>n.style==='jungle').x);
+    for(const x of targets) {
+      let g=reload(initial);
+      const n=g.nodes.find(t=>t.x===x), tree=n.kind==='tree';
+      const item=tree?'wood':'stone',job=tree?'woodcutting':'mining';
+      Object.assign(g.h,{x,y:n.y});
+      if (initial.mapSpec?.generatorVersion>=7 && tree && n.style) {
+        const axe=n.style==='jungle'?'gearR072':'gearR068';
+        assert.equal(addStock(g,axe,1),1);
+        assert.ok(bindQuick(g,8,{slot:g.pack.cells.findIndex(c=>c?.item===axe)}));
+        assert.ok(selectSlot(g,{},8));
+      }
+      const full=n.hp;
+      for(let hit=1;hit<=full;hit++) {
+        swing(g,tree?2:1);
+        g=reload(g);
+        const current=g.nodes.find(t=>t.x===x);
+        if(hit<full) assert.equal(current.hp,full-hit,[x,hit].join('/'));
+        assert.equal(current.respawn>0,hit===full);
+        assert.equal(stockCount(g,item),hit===full?1:0);
+        if(hit<full) assert.equal(g.professions[job].xp,0);
+      }
+      const xp=g.professions[job].xp;
+      assert.equal(xp,5);
+      assert.equal(snapshot(g).nodeHealth,undefined);
+      swing(g,tree?2:1);
+      assert.equal(g.professions[job].xp,xp);
+      assert.equal(stockCount(g,item),1);
+    }
+  }
+});
+
+test('missing, corrupt and stale node health never weakens a different tree or a regrowing node',()=>{
+  const g=createGame(),tree=g.nodes.find(n=>n.x===447);
+  tree.hp=1;
+  const save=snapshot(g);
+  const [key]=Object.keys(save.nodeHealth);
+  for(const hp of [0,-1,3,4,1.5,'1',true,{},null]) {
+    const loaded=createGame({...save,nodeHealth:{[key]:hp}});
+    assert.equal(loaded.nodes.find(n=>n.x===447).hp,3);
+  }
+  assert.equal(createGame({...save,nodeHealth:undefined}).nodes.find(n=>n.x===447).hp,3);
+  save.timers[g.nodes.indexOf(tree)]=4;
+  const loaded=createGame(save);
+  assert.equal(loaded.nodes.find(n=>n.x===447).respawn,4);
+  assert.equal(snapshot(loaded).nodeHealth,undefined);
+  assert.ok(loaded.nodes.every(n=>n.hp===(n.kind==='tree'?3:2)));
 });

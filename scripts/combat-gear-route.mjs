@@ -1,4 +1,5 @@
 // #243. Independent trips from the same fresh v7 world using input only.
+import {bronzePick} from './pickaxe-route.mjs';
 import assert from 'node:assert/strict';
 import {createGame,snapshot,promptFor,STEP} from '../game/world.js';
 import {stockCount} from '../game/inventory.js';
@@ -49,17 +50,17 @@ assert.equal(stockCount(g,'sword'),1);
 console.log('valley',g.h.x,g.h.y,g.h.hp,'sword');
 const x=g.recipeSites.abandoned.x;
 walk(g,x+10);use(g,'abandoned');walk(g,x-14);use(g,'modelLadder');walk(g,x+10);use(g,'abandoned');
-logs(g,35);walk(g,56);
+logs(g,46);walk(g,56);
 for(let i=0;i<27;i++){
   if(i)run(g,53/STEP);
   use(g,'workshop');
 }
-walk(g,264);craft(g,'R001',true);mine(g);
+walk(g,264);craft(g,'R001',true);bronzePick(g);mine(g);
 assert.ok(stockCount(g,'ironOre')>=42,String(stockCount(g,'ironOre')));
 assert.ok(stockCount(g,'copperOre')>=26);
 console.log('ores',stockCount(g,'copperOre'),stockCount(g,'ironOre'));
 run(g,1,{left:g.workbenches[0].x>g.h.x,right:g.workbenches[0].x<g.h.x});run(g,20);
-craft(g,'R003',true);
+assert.ok(g.stations.some(s=>s.item==='furnace'));
 function repeat(g,id,n){for(let i=0;i<n;i++)craft(g,id);}
 function equip(g,id){
   const item='gear'+id,ui={packFilter:'equipment'};

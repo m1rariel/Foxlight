@@ -70,3 +70,7 @@ test('charged bow pose draws a longer pull than the idle bow and differs from th
   for(const other of [pose(6,0),pose(6,.1),pose(0,.7)])
     assert.ok(bow.some((p,i)=>p!==other[i]));
 });
+
+test('#105 #402 · switching hands and parrying the same boar on hardcore',async()=>{
+  await import('./weapon-route.mjs');
+});

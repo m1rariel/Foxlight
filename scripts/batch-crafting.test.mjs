@@ -5,6 +5,9 @@ import { RECIPES, fixtureInfo, makeFixture } from '../game/craft.js';
 import { addStock, stockCount } from '../game/inventory.js';
 import { editPack } from '../game/pack-controls.js';
 import { MAX_XP, levelFor } from '../game/professions.js';
+import {session} from '../game/session.js';
+import {hud} from '../game/ui.js';
+import {Screen} from '../game/art.js';
 
 const profiles = [
   {id:'R035', skill:'smithing', station:'anvil', product:'nail', output:8, inputs:[['iron',1]]},
@@ -174,5 +177,43 @@ test('level five in all three professions does not enable batching or grant thei
     const professions = structuredClone(g.professions);
     assert.ok(makeFixture(g, product));
     assert.deepEqual(g.professions, professions);
+  }
+});
+
+test('#506 · blocked page turns keep a five-portion order before and after the frame',()=>{
+  for(const profile of profiles) {
+    const raw=JSON.stringify(snapshot(setup(profile)));
+    let app,live,now=0;
+    const screen=new Screen();
+    const p=session({
+      storage:{probe(){},getItem:k=>k==='foxlight.world.v2'?raw:null,setItem(){}},
+      sound:{enable(){},play(){}},
+      draw(g,state){app=state;live=g;hud(screen,g,0,state);return screen;},
+    });
+    const frame=()=>p.frame(now+=40,512,288);
+    function click(id){
+      const h=app.hits.find(hit=>hit.id===id);
+      assert.ok(h,id);
+      p.pointerDown(0,h.x+2,h.y+2,false,false);
+      p.release(0);
+    }
+    p.keyDown('KeyB');frame();
+    click('craft');frame();
+    assert.notEqual(p.wheel(1),null);
+    assert.notEqual(p.wheel(-1),null);
+    assert.equal(p.wheel(-1),null);
+    frame();
+    click('recipes:ready');frame();
+    click('recipe:'+profile.id);frame();
+    click('batch:5');
+    for(let i=0;i<2;i++) {
+      assert.equal(p.wheel(-1),null);
+      assert.equal(p.wheel(1),null);
+      assert.equal(app.batch.count,5);
+      frame();
+    }
+    click('make:'+profile.id);
+    assert.equal(stockCount(live,profile.product),5*profile.output);
+    for(const [item] of profile.inputs)assert.equal(stockCount(live,item),0);
   }
 });

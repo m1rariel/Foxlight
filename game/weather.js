@@ -3,7 +3,7 @@ import * as rain from 'pixelfx/fx/weather/rain';
 import * as storm from 'pixelfx/fx/weather/storm';
 import * as fog from 'pixelfx/fx/weather/fog';
 import * as blizzard from 'pixelfx/fx/weather/blizzard';
-import { calendar, daySeconds, minutesAt, seasons } from './calendar.js';
+import { calendar, dayIndexAt, daySeconds, minutesAt, seasons } from './calendar.js';
 import { mix } from './art.js';
 
 // PixelFX weather, MIT License, Copyright (c) 2026 Hugo Duprez.
@@ -14,7 +14,7 @@ const weatherSeconds=60, fps=15;
 
 export function weatherAt(clock) {
   if(!Number.isFinite(clock) || clock<0)return null;
-  const minutes=minutesAt(clock),day=Math.floor(minutes/1440+1e-10);
+  const minutes=minutesAt(clock),day=dayIndexAt(clock);
   const sinceMidnight=Math.max(0,(minutes-day*1440)*daySeconds/1440);
   if(sinceMidnight>=weatherSeconds-1e-8)return null;
   return seasonalWeather[seasons.indexOf(calendar(clock).season)];
@@ -24,20 +24,55 @@ export function weatherAt(clock) {
 // The upstream effects are pure time functions, so seeking needs no history.
 const frame=createFrame(320,180),pixels=new Uint32Array(320*180);
 const bytes=new Uint8ClampedArray(pixels.buffer);
-let lastType,lastIndex=-1;
+let lastType,lastIndex=-1,lastPixels=pixels;
 function weatherFrame(type,clock) {
   const mod=effects[type],index=Math.floor((clock%mod.meta.duration)*fps+1e-8);
   if(type!==lastType || index!==lastIndex) {
     const [x,y]=mod.meta.origin;
     const fx=createFx(mod,{x,y,light:.35});
     fx.update(index/fps);
-    clearFrame(frame);fx.draw(frame);composite(frame,bytes);
+    clearFrame(frame);fx.draw(frame);
+    // The working color plane can hold the finished frame until the next clear.
+    if(globalThis.nativeWeatherLight?.(frame.color,frame.light)) lastPixels=frame.color;
+    else {
+      composite(frame,bytes);
+      lastPixels=pixels;
+    }
     lastType=type;lastIndex=index;
   }
-  return pixels;
+  return lastPixels;
 }
 
-let limits=new Uint32Array(0);
+// Each terrain function captures a fixed surface. Copy the overlap only
+// when both views sample exactly the same world pixels.
+const surfaces=new WeakMap();
+function weatherLimits(ground,cam,offset,w,h) {
+  let view=surfaces.get(ground);
+  if(!view || view.limits.length!==w) {
+    view={limits:new Uint32Array(w)};
+    surfaces.set(ground,view);
+  }
+  const limits=view.limits;
+  let start=0,end=w;
+  if(view.offset===offset && view.height===h) {
+    const shift=cam-view.cam;
+    if(shift===0)return limits;
+    if(Number.isInteger(cam) && Number.isInteger(shift) && Math.abs(shift)<w) {
+      if(shift>0) {
+        limits.copyWithin(0,shift);
+        start=w-shift;
+      } else {
+        limits.copyWithin(-shift,0,w+shift);
+        end=-shift;
+      }
+    }
+  }
+  for(let x=start;x<end;x++) limits[x]=Math.min(h,Math.max(0,Math.ceil(ground(x+cam)+offset)));
+  view.offset=offset;
+  view.height=h;
+  view.cam=cam;
+  return limits;
+}
 export function drawWeather(b,g,cam) {
   const type=weatherAt(g.clock);
   if(!type || g.expedition || !b.w || !b.h)return;
@@ -46,8 +81,7 @@ export function drawWeather(b,g,cam) {
   const source=weatherFrame(type,g.clock);
   // AppKit composites the same PixelFX frame, clipped to each terrain column.
   if(globalThis.nativeWeather) {
-    if(limits.length!==b.w) limits=new Uint32Array(b.w);
-    for(let x=0;x<b.w;x++) limits[x]=Math.min(b.h,Math.max(0,Math.ceil(ground(x+cam)+offset)));
+    const limits=weatherLimits(ground,cam,offset,b.w,b.h);
     if(globalThis.nativeWeather(b.data,b.w,b.h,source,limits)) return;
   }
   for(let x=0;x<b.w;x++) {

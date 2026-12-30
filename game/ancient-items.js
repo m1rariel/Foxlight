@@ -1,3 +1,4 @@
+import { specialDamage } from './combat-scale.js';
 export const yesterdayLight='yesterdayLight';
 export const dawnThread='dawnThread';
 export const hollowStar='hollowStar';
@@ -5,14 +6,14 @@ export const hollowStar='hollowStar';
 const mainHand=Object.freeze(['mainHand']);
 export const ancientItems=Object.freeze({
   [yesterdayLight]:Object.freeze({item:yesterdayLight,kind:'sword',name:'Вчерашний свет',tool:0,slots:mainHand,
-    effect:'Третий удар · запись / G · повтор'}),
+    effect:'Урон '+specialDamage.yesterdayLight+' · Третий удар · запись / G · повтор'}),
   [dawnThread]:Object.freeze({item:dawnThread,kind:'sword',name:'Нить рассвета',tool:0,slots:mainHand,
-    effect:'Два попадания · нить / F · мост / G · взрыв'}),
+    effect:'Урон '+specialDamage.dawnThread+' · 2 удара · нить / F · мост / G · взрыв'}),
   [hollowStar]:Object.freeze({item:hollowStar,kind:'staff',name:'Полая звезда',tool:0,slots:mainHand,
-    effect:'Заклинание · отпечаток / F · обмен'}),
+    effect:'Урон '+specialDamage.hollowStar+' · Заклинание · отпечаток / F · обмен'}),
 });
 
-export const ancientItem=id=>typeof id==='string' && Object.hasOwn(ancientItems,id) ? ancientItems[id] : undefined;
+export const ancientItem=id=>Object.hasOwn(ancientItems,id) ? ancientItems[id] : undefined;
 
 export function isAncient(stack) {
   return !!ancientItem(stack?.item) && stack.count===1 && stack.rarity===6 &&

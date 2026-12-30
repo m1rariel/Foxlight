@@ -115,3 +115,22 @@ test('windows and openings pass light while a closed door shades the room',()=>{
     assert.equal(behind(part),behind(null),part);
   for(const part of ['doorBottom','doorTop','roof']) assert.equal(behind(part),dark,part);
 });
+
+test('hidden stone skips edge queries, but ore lights and grass still reach the screen',()=>{
+  const b=new Screen(32,32),g={mapSpec:{seed:42},map:{ground:()=>432}};
+  b.offsetY=-400;
+  const lights=[];
+  let queries=0;
+  const draw=(sx,y,front)=>paintStrata(b,g,'valley',sx,0,y,front,null,()=>{queries++;return null;},lights,[]);
+  for(const [x,y] of [[-16,400],[32,400],[0,384],[0,432]]) draw(x,y,'stone');
+  assert.equal(queries,0);
+  assert.ok(b.data.every(p=>!p));
+  draw(0,432,'dirt');
+  assert.ok(b.data.slice(-32).some(Boolean));
+  draw(-16,400,'ore');
+  assert.equal(lights.length,1);
+  finishStrata(b,lights,[]);
+  assert.ok(b.data[8*32]);
+  draw(31,416,'stone');
+  assert.ok(b.data[16*32+31]);
+});

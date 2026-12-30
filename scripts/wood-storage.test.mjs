@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createGame, snapshot} from '../game/world.js';
 import {createBackpack, MAX_STACK} from '../game/backpack.js';
 import {CHEST_SIZE, chestDelta, restoreChests} from '../game/chests.js';
 import {deposit, take, stash} from '../game/chest-transfer.js';
@@ -95,4 +96,23 @@ test('chest serialization and sorting retain all wood variants and favorite posi
   assert.deepEqual(totals(g,restored),before);
   restored[0].slots.find(c=>c?.species==='maple').count++;
   assert.deepEqual(totals(g,[chest]),before,'Restoration clones the saved cells');
+});
+
+test('#446 · wood and planks from all seven species and legacy stock survive storage and reload',()=>{
+  const species=[undefined,'valley','woodland','shade','green','maple','jungle','mushroom'];
+  const slots=['wood','plank'].flatMap(item=>species.map(id=>stack(item,3,id)));
+  const base={...snapshot(createGame()),chests:[{id:1,x:264,y:208,slots}]};
+  const g=createGame(base);
+  assert.ok(g.used);
+  for(let i=0;i<slots.length;i++)assert.equal(take(g,g.chests[0],i),3);
+  const next=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+  assert.ok(next.used);
+  for(const cell of slots){
+    const index=next.pack.cells.findIndex(c=>c?.item===cell.item && c.species===cell.species);
+    assert.deepEqual(next.pack.cells[index],cell);
+    assert.equal(deposit(next,next.chests[0],cell.item,false,index),3);
+  }
+  const last=createGame(JSON.parse(JSON.stringify(snapshot(next))));
+  assert.ok(last.used);
+  assert.deepEqual(last.chests[0].slots.slice(0,slots.length),slots);
 });

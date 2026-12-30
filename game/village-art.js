@@ -1,3 +1,4 @@
+import { paintResident } from './resident-art.js';
 import { paintTailor } from './tailor-art.js';
 import { floor, round, sin } from './art.js';
 import { workshopSites } from './workshop-art.js';
@@ -171,15 +172,17 @@ export function paintVillagers(b,g,cam,colors) {
   function draw(site,kind,speed,phase) {
     if (!site || site.cooldown>0) return;
     const x=round(site.x-cam), y=round(site.y), t=g.t ?? 0;
-    if (x < -20 || x >= b.w+20 || y+b.offsetY<0 || y+b.offsetY>=b.h+24) return;
-    const beat=floor(t*speed+phase)%12;
-    const sprite=villagers[kind];
-    const head=(floor(t*12)+phase*3)%43===2 ? sprite.blink : sprite.head;
-    const dip=beat>=6 && beat<=8 ? 1 : 0;
-    b.oval(x,y-1,8,1,'533349');
-    b.stamp(x-8,y-sprite.body.length,sprite.body,colors);
-    b.stamp(x-8,y-23+dip,head,colors);
-    gestures[kind](b,x,y,beat);
+    if (x < -40 || x >= b.w+40 || y+b.offsetY<0 || y+b.offsetY>=b.h+45) return;
+    paintResident(b,x,y,23,(b,x,y)=>{
+      const beat=floor(t*speed+phase)%12;
+      const sprite=villagers[kind];
+      const head=(floor(t*12)+phase*3)%43===2 ? sprite.blink : sprite.head;
+      const dip=beat>=6 && beat<=8 ? 1 : 0;
+      b.oval(x,y-1,8,1,'533349');
+      b.stamp(x-8,y-sprite.body.length,sprite.body,colors);
+      b.stamp(x-8,y-23+dip,head,colors);
+      gestures[kind](b,x,y,beat);
+    });
   }
   for (const site of g.workshopSites ?? []) {
     if (site.item==='farmer') draw(site,'farmer',5,4);
@@ -188,9 +191,10 @@ export function paintVillagers(b,g,cam,colors) {
   draw(g.recipeSites?.carpenter,'carpenter',9,0);
   // The nearby tree canopy covers both arrows in the background pass.
   const elder=g.recipeSites?.villager;
-  if (elder && elder.x-cam>=-4 && elder.x-cam<b.w+23 && elder.y+b.offsetY>0 && elder.y+b.offsetY<b.h+65) {
+  const sign=g.residents?.find(r=>r.role==='villager')?.camp ?? elder;
+  if (sign && sign.x-cam>=-4 && sign.x-cam<b.w+23 && sign.y+b.offsetY>0 && sign.y+b.offsetY<b.h+65) {
     const age=g.villageFx?.type==='villager' ? Math.max(0,g.t-g.villageFx.start) : Infinity;
-    trailSign(b,round(elder.x-cam)-10,elder.y,g.knownRecipes?.has('R154'),age);
+    trailSign(b,round(sign.x-cam)-10,sign.y,g.knownRecipes?.has('R154'),age);
   }
   draw(elder,'villager',5,1);
   draw(g.recipeSites?.dyer,'dyer',7,2);
@@ -360,7 +364,8 @@ export function paintVillageBackdrop(b,g,cam) {
     return site && site.x-cam>=-right && site.x-cam<b.w+left &&
       site.y+b.offsetY>0 && site.y+b.offsetY<b.h+65;
   }
-  const {dyer,carpenter}=g.recipeSites ?? {};
+  const {carpenter}=g.recipeSites ?? {};
+  const dyer=g.residents?.find(r=>r.role==='dyer')?.camp ?? g.recipeSites?.dyer;
   if (visible(dyer,25,25)) dyeShop(b,round(dyer.x-cam),dyer.y,t,known('R038'),age('dyer'));
   if (visible(carpenter,28,0)) gardenFence(b,round(carpenter.x-cam)-19,carpenter.y,known('R150'));
   for (const site of g.workshopSites??[]) {

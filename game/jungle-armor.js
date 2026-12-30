@@ -24,7 +24,7 @@ function tell(g,m,p,seen,ops,move) {
   ops.stage(m,'warning');
   Object.assign(a,aim(m,g.h,seen));
   m.dir=a.dir;a.move=move;a.route=null;m.progress=null;
-  a.windup=({claw:.9,grab:1,counter:.4,overhead:.9,sweep:.65,mud:1})[move]*(p.reaction??1);
+  a.windup=({claw:.9,grab:1,counter:.4,overhead:.9,sweep:.7,mud:1})[move]*(p.reaction??1);
   a.startX=m.x;a.startY=m.y;
   // Projectiles target the observed centre, rather than tracking after release.
   if(move==='mud') a.targetY=g.h.y-16;

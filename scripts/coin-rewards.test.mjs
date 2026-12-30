@@ -26,3 +26,20 @@ test('Largest reward survives reload and receives the ring bonus once',()=>{
   assert.deepEqual(again.coinDrops,[]);
   for(const amount of [0,-1,1.5,81,Infinity])assert.deepEqual(savedTreasure({amount}),{});
 });
+
+test('#463 · old single coins and partial rewards keep their value through two loads',()=>{
+  const base=snapshot(createGame());
+  const ordinary=Array.from({length:80},(_,i)=>({amount:i+1}));
+  const mimic=Array.from({length:16},(_,i)=>({treasure:'mimicHeart',amount:15+i}));
+  for(const reward of [{},...ordinary,...mimic,{coin:false,spark:true},{coin:false,treasure:'greedRing'}]){
+    const coinDrops=[{x:256,y:208,...reward}];
+    const g=createGame({...base,coinDrops});
+    assert.ok(g.used);
+    const loaded=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+    assert.ok(loaded.used);
+    assert.deepEqual(snapshot(loaded).coinDrops,coinDrops);
+    tick(loaded,STEP,{});
+    assert.equal(loaded.coins,reward.coin===false?0:reward.amount??1);
+    assert.deepEqual(loaded.coinDrops,[]);
+  }
+});

@@ -1,3 +1,6 @@
+import {addStock} from '../game/inventory.js';
+import {editPack} from '../game/pack-controls.js';
+import {series} from '../game/series.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, tick, STEP, snapshot } from '../game/world.js';
@@ -8,6 +11,18 @@ import { blocked } from '../game/terrain.js';
 import { slimePose } from '../game/slime-motion.js';
 import { renderer } from '../game/render.js';
 import { updateMobPerception } from '../game/mob-perception.js';
+
+function stageEquipment(g,weapon,metal) {
+  const items={mainHand:weapon,...Object.fromEntries(Object.entries(series)
+    .filter(([,part])=>part.metal===metal && ['head','body','gloves','legs','feet','cloak'].includes(part.kind))
+    .map(([item,part])=>[part.kind,item]))};
+  for(const [slot,item] of Object.entries(items)) {
+    assert.equal(addStock(g,item,1),1);
+    const app={};
+    editPack(g,app,'cell:'+g.pack.cells.findIndex(c=>c?.item===item));
+    assert.ok(editPack(g,app,'wear:'+slot));
+  }
+}
 
 function scene(id='vulture',gap=45,y=id==='vulture'?144:208) {
   const g=createGame();
@@ -147,13 +162,13 @@ test('scarab head and legs each warn, hit and can be answered with movement',()=
 });
 
 test('scarab shell has a timed opening and repeated sword hits still wear it down',()=>{
-  const {g,m,h}=scene('scarab',26);m.hp=mobStats.scarab.hp/2;
+  const {g,m,h}=scene('scarab',26);m.hp=m.maxHp/2;
   until(g,m,()=>m.ai.state==='shell');const at=[m.x,m.y];
   for(let i=0;i<12;i++)tick(g,STEP);
   assert.deepEqual([m.x,m.y],at);
   const hp=m.hp;
   until(g,m,()=>m.shellRemainder>0,()=>({slash:true}));
-  assert.equal(m.ai.state,'shell');assert.equal(m.hp,hp);
+  assert.equal(m.ai.state,'shell');assert.equal(m.hp,hp-1);
   until(g,m,()=>m.ai.state==='opening');
   assert.equal(m.attacking,false);
   until(g,m,()=>m.hp<hp,()=>({slash:true}));
@@ -163,8 +178,11 @@ test('scarab shell has a timed opening and repeated sword hits still wear it dow
 test('sword input stuns both ruins creatures and death ends the hit and decorative tell',()=>{
   for(const id of ['vulture','scarab']) {
     const {g,m,h}=scene(id,26,208);
-    until(g,m,()=>m.stun>0,()=>({...follow(h,m),slash:true}));assert.equal(m.attacking,false);
-    until(g,m,()=>m.respawn>0,()=>({...follow(h,m),slash:true}),4000);
+    stageEquipment(g,'gearR047','copper');
+    // Leave room for the vulture to retreat between sword swings.
+    const chase=()=>({...(id==='vulture'?{left:h.x>m.x+44,right:h.x<m.x+36}:follow(h,m)),slash:true});
+    until(g,m,()=>m.stun>0,chase);assert.equal(m.attacking,false);
+    until(g,m,()=>m.respawn>0,chase,4000);
     assert.equal(slimePose(m,g.t)?.state,'death');const hp=h.hp;
     for(let i=0;i<110;i++)tick(g,STEP);
     assert.equal(slimePose(m,g.t),null);assert.equal(h.hp,hp);
@@ -185,15 +203,17 @@ test('ruins pack reservation prevents attacks and one stalled frame cannot skip 
 test('a sword hit on a closed scarab shell keeps its fractional damage after loading v7',()=>{
   const g=createGame(undefined,'fox',{generatorVersion:7,size:'small',seed:302082});
   const m=creature('scarab',3424,320,'desert');
-  m.hp=2;g.slimes=[m];
+  m.hp=20;g.slimes=[m];
   Object.assign(g.h,{x:3392,y:320,grounded:true,face:1});
   until(g,m,()=>m.shellRemainder>0,()=>({slash:true}));
   assert.equal(m.ai.state,'shell');
-  assert.equal(m.shellRemainder,15);
+  assert.equal(m.shellRemainder,50);
   const loaded=createGame(JSON.parse(JSON.stringify(snapshot(g))));
   const beetle=loaded.slimes.find(v=>v.id==='scarab');
-  assert.equal(beetle.shellRemainder,15);
+  assert.equal(beetle.shellRemainder,50);
   assert.equal(beetle.ai,undefined);
-  until(loaded,beetle,()=>beetle.shellRemainder>15,()=>({slash:true}));
-  assert.equal(beetle.shellRemainder,30);
+  const remaining=beetle.hp;
+  until(loaded,beetle,()=>beetle.hp<remaining,()=>({slash:true}));
+  assert.equal(beetle.hp,remaining-2);
+  assert.equal(beetle.shellRemainder,0);
 });

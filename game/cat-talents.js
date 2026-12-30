@@ -1,3 +1,4 @@
+import { strikeHP } from './combat-scale.js';
 import { chosen } from './talents.js';
 import { CELL } from './grid.js';
 import { blocked, horizontal, vertical } from './terrain.js';
@@ -102,7 +103,7 @@ export function repeatSwing(g,a,targets,inReach,damageMob) {
     for(const m of targets) {
       if(m.hp<=0 || !inReach(g,body,m,false,false,a.reach) || parrySword(m))continue;
       // Keep the same fractional ledger as the hero, without crit, combo or ambush.
-      const damage=swordDamage(m,.3);
+      const damage=swordDamage(m,.3*strikeHP);
       if(damage)damageMob(g,m,m.y-hop(m),body.face,damage,{poise:0},body.x,a.damageType);
     }
   }

@@ -1,7 +1,7 @@
 import { blade } from './mob-attack-art.js';
 import { dashProtected } from './vitals.js';
 import { CELL } from './grid.js';
-import { ceilingGrip } from './mob-navigation.js';
+import { ceilingGrip, mobSupported } from './mob-navigation.js';
 import { solid } from './terrain.js';
 import { mobProtected, mobLineOfSight } from './mob-perception.js';
 import { applyCondition } from './conditions.js';
@@ -23,12 +23,15 @@ function trail(g,m) {
 }
 export function tickTrail(g,dt) {
   if(!g.slimeTrail?.length) return;
-  const h=g.h;
+  const players=[g,...(g.guests??[])];
   g.slimeTrail=g.slimeTrail.filter(t=>{
     t.life-=dt;
     if(t.life<=0 || !solid(g,t.x,t.y+1)) return false;
-    if(!g.noclip && !dashProtected(h) && h.grounded && Math.abs(h.x-t.x)<10 && Math.abs(h.y-t.y)<3 &&
-       !mobProtected(g,h.x) && mobLineOfSight(g,t.x,t.y-2,h.x,h.y-2)) applyCondition(h,'slow');
+    for(const player of players) {
+      const h=player.h;
+      if(!player.noclip && !dashProtected(h) && h.grounded && Math.abs(h.x-t.x)<10 && Math.abs(h.y-t.y)<3 &&
+         !mobProtected(player,h.x) && mobLineOfSight(player,t.x,t.y-2,h.x,h.y-2)) applyCondition(h,'slow');
+    }
     return true;
   });
 }
@@ -88,7 +91,7 @@ function snail(g,m,s,dt,p,seen,ops) {
   if(!p.visible || m.pack?.canAttack===false) return false;
   const gap=Math.abs(g.h.x-m.x);
   if(a.gripping && dy>CELL && gap<=CELL) warn(m,g,s,p,seen,ops,'drop');
-  else if(Math.abs(dy)<=CELL && gap<=3*CELL && (a.gripping || solid(g,m.x,m.y+1)))
+  else if(Math.abs(dy)<=CELL && gap<=3*CELL && (a.gripping || mobSupported(g,m)))
     warn(m,g,s,p,seen,ops,'push');
   else if(m.plantLit===false && p.engaged && a.state==='idle') {
     // Keep terrain climbing and collision in the shared movement planner.

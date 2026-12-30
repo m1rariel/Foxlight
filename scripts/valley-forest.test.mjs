@@ -78,7 +78,7 @@ test('close boar cycles tusks and upward toss, both have avoidable tells',()=>{
   until(()=>m.ai?.state==='idle');
   until(hit=>hit);assert.equal(m.ai.move,'tusks');
   until(()=>m.ai?.state==='idle');
-  until(()=>m.warning);assert.equal(m.ai.move,'uppercut');
+  until(()=>m.warning);assert.equal(m.ai.move,'uppercut');assert.equal(m.ai.windup,.7);
   const target=m.ai.targetX;g.h.x=m.x-40;
   until(()=>m.attacking);assert.equal(m.ai.targetX,target);
   assert.equal(forestContact(g,m,mobStats.boar),false);
@@ -87,7 +87,7 @@ test('close boar cycles tusks and upward toss, both have avoidable tells',()=>{
 
 test('boar can prepare its upward toss against a visible airborne target',()=>{
   const {g,m,until}=scene('boar',18);g.h.y=176;g.h.grounded=false;
-  until(()=>m.warning);assert.equal(m.ai.move,'uppercut');
+  until(()=>m.warning);assert.equal(m.ai.move,'uppercut');assert.equal(m.ai.windup,.7);
   until(()=>m.attacking);assert.equal(forestContact(g,m,mobStats.boar),true);
 });
 
@@ -102,7 +102,7 @@ test('real uppercut damage tosses the hero upward without charge stun',()=>{
 });
 
 test('wounded boar turns once with a second tell; 30% does not enable double charge',()=>{
-  for(const hp of [1,1.5]) {
+  for(const hp of [1,mobStats.boar.hp*.3]) {
     const {g,m,until}=scene();m.hp=hp;
     until(()=>m.attacking);
     const dir=m.ai.dir;
@@ -148,6 +148,7 @@ test('stump wakes with warning, then cycles claw, ground wave and fixed cracked 
   until(()=>m.ai.state==='recover');assert.equal(m.didHit,false);
   for(const move of ['claw','wave','roots']) {
     until(()=>m.warning);assert.equal(m.ai.move,move);
+    if(move==='wave')assert.equal(m.ai.windup,.7);
     if(move==='roots') {
       assert.equal(m.ai.rootX,g.h.x);assert.equal(m.ai.rootY,208);
       const rootX=m.ai.rootX;g.h.x=rootX-40;
@@ -200,7 +201,7 @@ test('real held sword input raises bark after repeated visible swings',()=>{
     tick(g,STEP,{slash:true});
     if(m.ai?.move==='bark' && m.ai.state==='shell') {bark=true;break;}
   }
-  assert.equal(bark,true);assert.equal(m.hp,3);assert.ok(m.observation.flurry);
+  assert.equal(bark,true);assert.equal(m.hp,m.maxHp-10);assert.ok(m.observation.flurry);
 });
 
 test('visibility and pack slots cancel preparation before any forest attack',()=>{

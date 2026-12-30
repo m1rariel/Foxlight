@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {composite} from 'pixelfx';
 import {weatherAt,drawWeather} from '../game/weather.js';
 import {calendar,daySeconds} from '../game/calendar.js';
 import {Screen,c} from '../game/art.js';
@@ -75,4 +76,75 @@ test('seeking backwards and changing seasons reproduce the same frame without an
     drawWeather(screen(64,48),g,i*16);
   }
   const replay=screen();drawWeather(replay,game(clockFor(0)),0);assert.deepEqual(replay.data,reference.data);
+});
+
+test('weather caches the finished pixels when native lighting accepts or declines a frame',()=>{
+  const previous=globalThis.nativeWeatherLight;
+  const render=season=>{
+    const b=screen();
+    drawWeather(b,game(clockFor(season)+.33),0);
+    return b.data;
+  };
+  try {
+    delete globalThis.nativeWeatherLight;
+    const references=[0,1,2,3].map(render);
+    let calls=0;
+    globalThis.nativeWeatherLight=(color,light)=>{
+      calls++;
+      for(const plane of [color,light]){
+        assert.ok(plane instanceof Uint32Array);
+        assert.equal(plane.length,320*180);
+      }
+      if(calls%2)return false;
+      composite({w:320,h:180,color,light},new Uint8ClampedArray(color.buffer));
+      return true;
+    };
+    for(const [season,reference] of references.entries()){
+      assert.deepEqual(render(season),reference);
+      assert.deepEqual(render(season),reference);
+      assert.equal(calls,season+1);
+    }
+  } finally {
+    if(previous===undefined)delete globalThis.nativeWeatherLight;
+    else globalThis.nativeWeatherLight=previous;
+  }
+});
+
+test('#476 · native weather reuses only the overlap of matching camera columns',()=>{
+  const previous=globalThis.nativeWeather;
+  let reads=0,actual;
+  const terrain=x=>100+Math.floor(x/7)*3;
+  const g=game(clockFor(0),x=>{reads++;return terrain(x);});
+  g.h.y=10;
+  try {
+    globalThis.nativeWeather=(_data,_w,_h,_source,limits)=>{
+      actual=limits.slice();
+      return true;
+    };
+    function check(cam,offset,count,w=72,h=140) {
+      const b=screen(w,h);
+      b.offsetY=offset;
+      actual=null;
+      reads=0;
+      drawWeather(b,g,cam);
+      assert.equal(reads,1+count); // The hero is checked even when the surface is unchanged.
+      assert.deepEqual(actual,Uint32Array.from({length:w},(_,x)=>
+        Math.max(0,Math.min(h,Math.ceil(terrain(x+cam)+offset)))));
+    }
+    check(10,0,72);
+    check(10,0,0);
+    check(13,0,3);
+    check(12,0,1);
+    check(12,5,72);
+    check(-88,5,72);
+    check(-88,5,72,72,110);
+    check(-88,5,65,65,110);
+    check(-24,5,64,65,110);
+    check(-24.5,5,65,65,110);
+    g.map.ground=x=>{reads++;return terrain(x);};
+    check(-24.5,5,65,65,110);
+  } finally {
+    if(previous===undefined)delete globalThis.nativeWeather;
+    else globalThis.nativeWeather=previous;
+  }
 });

@@ -61,6 +61,8 @@ export function resolveDeath(g) {
       for (const chest of g.chests) chest.slots.fill(null);
       for (const furnishing of g.decor) delete furnishing.display;
       if (g.greenPortal) g.greenPortal.claimed=false;
+      // Pending chest contents are personal to this permanently fallen hero.
+      if (g.treasureLoot) g.treasureLoot={};
     }
   }
   syncInventory(g);
@@ -75,5 +77,8 @@ export function deathSave(g) {
 
 export function holdsTool(g,id) {
   const tool=toolFor(id);
-  return g.pack.cells.some(cell=>cell && Object.hasOwn(gearItems,cell.item) && toolFor(cell.item)===tool);
+  // Pickaxes, hammers and shovels share an action slot, but not a purpose.
+  const kind=gearItems[id]?.kind ?? id;
+  return g.pack.cells.some(cell=>cell && Object.hasOwn(gearItems,cell.item) && toolFor(cell.item)===tool &&
+    (tool!==1 || (gearItems[cell.item].kind ?? cell.item)===kind));
 }

@@ -87,14 +87,14 @@ function launch(data = { ...snapshot(createGame()), x:264, y:208 }) {
   return {play,frame,advance,read};
 }
 
-test('Session short click stays a single precise action; held click continues through successive targets', () => {
+test('Session short click leaves the block intact; held click continues through successive targets', () => {
   const click=launch();
   click.play.pointerDown(0,256,216,false,false);
   click.play.release(0);click.advance(30);
-  assert.equal(click.read().dirt,1);
+  assert.equal(click.read().dirt,0);
   const held=launch();
   held.play.pointerDown(0,256,280,false,false);
-  held.advance(40);
+  held.advance(60);
   held.play.release(0);held.advance();
   const saved=held.read();
   assert.ok(saved.dirt + saved.bag[1] > 2);
@@ -133,7 +133,7 @@ test('Switching away and back before contact cancels the old pick strike',()=>{
 test('Held mining highlights its accessible action target instead of the distant cursor',()=>{
   const g=createGame({...snapshot(createGame()),x:264,y:208});
   g.h.tool=1;
-  const app={mode:'play',px:256,py:280,blockMaterial:'dirt',miningTarget:{x:256,y:208}};
+  const app={mode:'play',px:256,py:280,miningTarget:{x:256,y:208}};
   const draw=renderer();
   let screen=draw(g,app,512,288);
   const pixel=()=>screen.data[Math.round(208+app.viewTop)*512+Math.round(256-app.cam)];
@@ -154,4 +154,22 @@ for(const stop of ['release','leave']) test('Auto swing stops before first conta
   p.advance();
   assert.deepEqual(p.read().grid,before.grid);
   assert.equal(p.read().dirt,0);
+});
+
+test('#579 · releasing between strikes discards progress, even after another key release',()=>{
+  const p=launch();
+  p.play.pointerDown(0,256,216,false,false);
+  p.advance(5);
+  p.play.release('KeyA');
+  p.advance(4);
+  p.play.release(0);
+  p.advance(12);
+  assert.equal(p.read().dirt,0);
+  p.play.pointerDown(0,256,216,false,false);
+  p.advance(6);
+  assert.equal(p.read().dirt,0);
+  p.advance(5);
+  p.play.release(0);
+  p.advance(12);
+  assert.equal(p.read().dirt,1);
 });

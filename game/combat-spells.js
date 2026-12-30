@@ -1,3 +1,4 @@
+import { countdown } from './countdown.js';
 import { heroNumber } from './combat-numbers.js';
 import { combatTargets } from './mini-sites.js';
 import { levelFor, noteMagic, PROFESSIONS } from './professions.js';
@@ -7,6 +8,17 @@ import { observeSpell } from './spirit-trials.js';
 import { hop } from './slime-motion.js';
 
 const advanced=['knowsSummon','knowsBarrier','knowsHeal','knowsWind','knowsEarth'];
+const spellFlags=['lit','knowsSpark','grimoire','knowsIce',...advanced];
+
+// Missing fields predate the spell system. A malformed flag would otherwise
+// clear every dependent spell when the next snapshot is written.
+export function readableSpells(save) {
+  const {sparkHits,magicCycle}=save;
+  return spellFlags.every(key=>save[key]===undefined || typeof save[key]==='boolean') &&
+    (sparkHits===undefined || (Number.isInteger(sparkHits) && sparkHits>=0 && sparkHits<=10)) &&
+    (magicCycle===undefined || (Number.isInteger(magicCycle) && magicCycle>=0 &&
+      magicCycle<PROFESSIONS.magic.unlocks[0].every));
+}
 
 export function payForSpell(g,cost) {
   const h=g.h;
@@ -95,7 +107,7 @@ export function tickSpirit(g,dt,damageMob) {
   if(!s) return;
   s.life-=dt;
   if(s.life<1e-8 || h.hp<=0) {g.spirit=null;return;}
-  s.wait=Math.max(0,s.wait-dt);
+  s.wait=countdown(s.wait,dt);
   if(s.target && (!valid(s.target) || !combatTargets(g).includes(s.target) ||
       !clear(g,h.x,h.y-16,s.target))) s.target=null;
   const m=s.target;

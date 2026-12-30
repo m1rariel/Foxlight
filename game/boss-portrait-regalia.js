@@ -23,16 +23,33 @@ function streamer(p,x,y,length,a,i,color,edge) {
   p.line(edge,1,x+2,y+1,x+12,y-2,x+23,y+curl+2,x+length-5,y+tail+1);
 }
 
+// Aim the crook and the casting palm separately. The butt follows the
+// hook around the grip, except when anchored in the sand.
+function decree(a) {
+  const {kind,wind:w,snap:s,trail,stride}=a;
+  switch(kind) {
+    case 'melee': return {grip:-11*w+9*s,tilt:-29*w+34*s,drop:9*s,palm:9*w-12*s};
+    case 'rush': return {tilt:10*w+32*s,drop:8*w,grip:-8*w,palm:-7*w+9*stride,elbow:8*s,nod:5*s};
+    case 'rain': return {tilt:13*w-9*s,drop:-8*w-21*s,palm:8*w,raise:-17*w-28*s,nod:-6*w};
+    case 'wave': return {tilt:15*s,grip:5*w,drop:16*w+10*s,palm:-9*w+13*s,raise:16*s,nod:6*s};
+    case 'split': return {tilt:-9*w,grip:14*w+7*s,palm:12*w+10*s,raise:9*w-25*s,drop:13*w-15*s};
+    case 'bolt': return {tilt:-13*w+33*s,grip:-12*w+10*s,drop:8*w-8*s,palm:-15*w,raise:11*s};
+    case 'burst': return {tilt:16*w-12*s,palm:-12*w+12*s,raise:-6*w-18*s,grip:-14*w+7*s,elbow:9*trail(.1)};
+    default: return {};
+  }
+}
+
 // A falcon funerary mask, striped nemes, beaded collar and a sun crook.
 // The staff pivots in the fist and plants into the sand on the strike.
 export function king(p,a) {
   const {wave,wind,snap,open,enter,recoil,change,flare}=a;
+  const {tilt=0,grip=0,drop=0,palm=0,raise=0,elbow=0,nod=0}=decree(a);
   const x=wave(1.5)+3*wind-4*snap+4*recoil,y=-44+7*(1-enter)+wave(2)*1.5-3*wind+4*snap;
   const body=p.at(x,y);
   const jewel=mix('36d3be','ff6540',change);
   for(let i=0;i<3;i++)streamer(body,7,-11+i*11,27+10*open-i*2,a,i,i===1?'b44b3c':'17757f',i===1?'f49e5a':'7ee5c9');
   for(const d of sides) {
-    const leg=p.at(0,0,d);
+    const leg=p.at(5*d*a.stride,-Math.max(0,4*d*a.stride),d);
     leg.poly(ink,3,-20,14,-25,15,-8,22,-4,22,0,4,0);
     leg.poly('855144',6,-19,13,-22,13,-7,19,-4,19,-2,6,-2);
     for(let i=0;i<3;i++)leg.line(i===1?'d08b4e':'ffdf93',2,5,-6-4*i,13,-8-4*i);
@@ -60,20 +77,21 @@ export function king(p,a) {
   for(const d of sides) {
     const s=body.at(0,0,d);
     const staff=d===-1;
-    const u=20+10*open+(staff?3*snap:6*wind);
-    const v=(staff?10:3)-(staff?18:10)*wind+(staff?1:10)*snap+wave(3,d)*2;
-    s.line(ink,10,11,-5,20,10,u,v);
-    s.line('975345',7,11,-5,20,10,u,v);
+    const u=20+10*open+(staff?3*snap+grip:6*wind+palm);
+    const v=5*d*a.stride+(staff?10+drop:3+raise)-(staff?18:10)*wind+(staff?1:10)*snap+wave(3,d)*2;
+    s.line(ink,10,11,-5,20+elbow,10,u,v);
+    s.line('975345',7,11,-5,20+elbow,10,u,v);
     for(let i=0;i<4;i++)s.line(i===3?rim:'e9b476',2,13+i*2,-6+i*4,10+i*2,-2+i*4);
-    s.line(gold,4,20,9,u,v);
-    s.line('ffe590',1,20,7,u,v-2);
+    s.line(gold,4,20+elbow,9,u,v);
+    s.line('ffe590',1,20+elbow,7,u,v-2);
     if(staff){
-      const rod=s.at(u,v),lean=-4+13*wind-6*snap+wave(2)*2;
-      const top=-33-3*open-2*flare;
-      const bottom=-y-v-2-16*wind;
-      rod.line(ink,5,-lean*.55,bottom,lean,top);
-      rod.line(gold,3,-lean*.55,bottom,lean,top);
-      rod.line(rim,1,-lean*.55+1,bottom,lean+1,top);
+      const rod=s.at(u,v),lean=Math.min(62-u+x,-4+13*wind-6*snap+wave(2)*2+tilt);
+      const top=Math.max(-86-y-v,-33-3*open-2*flare+abs(tilt)*.62);
+      const bottom=Math.min(-y-v-2-16*wind,-top);
+      const heel=lean*bottom/top;
+      rod.line(ink,5,heel,bottom,lean,top);
+      rod.line(gold,3,heel,bottom,lean,top);
+      rod.line(rim,1,heel+1,bottom,lean+1,top);
       const crook=rod.at(lean,top);
       crook.line(ink,7,0,6,-8,0,-6,-8,2,-11,8,-8,8,-3);
       crook.line(gold,4,0,6,-8,0,-6,-8,2,-11,8,-8,8,-3);
@@ -93,7 +111,7 @@ export function king(p,a) {
     body.line(i%2?rim:'7ce4ca',1,-17+i,-9,-10,y-1,0,y+2,10,y-1,16-i,-9);
   }
   gem(body,0,5,3,jewel,'fff7ce');
-  const head=body.at(-2+3*recoil,-17+2*wave(2,.6)+3*snap-4*flare);
+  const head=body.at(-2+3*recoil,-17+2*wave(2,.6)+3*snap-4*flare+nod);
   for(const d of sides) {
     const h=head.at(0,0,d);
     h.poly(ink,0,-14,12,-15,20,-7,15,5,19,19,11,16,6,4);
@@ -135,16 +153,31 @@ export function king(p,a) {
   sun.rect('fffacd',0,-4,2,2);
 }
 
+// The leading flight can tuck or sweep independently of the trailing one.
+function flight(a,d) {
+  const {kind,wind:w,snap:s,trail,stride}=a,lead=d<0;
+  switch(kind) {
+    case 'melee': return lead?{span:14*s-9*w,fold:-13*w+18*s,sweep:16*s,arm:14*s}:{span:7*w,fold:9*w-8*s};
+    case 'rush': return {span:7*w-14*s,fold:-10*w+15*s,sweep:-14*s,lift:14*w+5*s,arm:7*d*stride};
+    case 'rain': return {span:-10*w+7*s,fold:-12*w-9*s,sweep:-9*s,lift:-11*w-17*s,arm:8*w};
+    case 'wave': return {span:13*w+7*s,fold:8*w+4*s,sweep:14*trail(.08),arm:11*s,lift:11*s};
+    case 'split': return {span:10*s,fold:-11*s,sweep:12*w-13*s,arm:13*w+8*s,lift:16*w-9*s};
+    case 'bolt': return lead?{span:-7*w+13*s,fold:11*w-6*s,arm:15*s,lift:-7*w}:{fold:-8*w+11*s,sweep:7*w};
+    case 'burst': return {span:-11*w+12*s,fold:9*w-6*s,sweep:12*w,arm:-9*w+13*s,lift:5*w-13*s};
+    default: return {};
+  }
+}
+
 // Two flights of primary feathers hinge at the shoulder. Each vane catches
 // a different edge of daylight as the eclipse closes over the sun.
-function wing(p,a,night,d) {
+function wing(p,a,night,d,{span=0,fold=0,sweep=0}) {
   const {open,change,wind,trail,wave,flare}=a;
-  const joint=15+6*open,tip=-7-10*open-4*wind+7*trail(.08)+wave(2,d)*2;
+  const joint=15+6*open+span*.4,tip=-7-10*open-4*wind+7*trail(.08)+wave(2,d)*2+fold;
   p.line(ink,6,5,1,joint,tip);
   for(let i=6;i>=0;i--) {
     const spread=13+open*(15-i*.8)+4*change+5*flare-7*wind;
-    const u=joint+spread-abs(i-2)*2;
-    const v=tip-13+7*i+wave(2.4,d+i*.45)*3+15*trail(.045+i*.018)-8*wind+5*(1-open);
+    const u=joint+spread-abs(i-2)*2+span*.6;
+    const v=Math.max(-41,Math.min(39,tip-13+7*i+wave(2.4,d+i*.45)*3+15*trail(.045+i*.018)-8*wind+5*(1-open)+sweep*(1-i*.1)));
     const base=joint-i*1.9,root=tip+i*3;
     p.blade(base-3,root+4,u,v,6,ink,night,i%2?'b7b3dc':mix('fff2cb','c5baff',change));
     p.line(i%2?'68608f':'f3bd69',1,base,root+3,u-4,v+1);
@@ -179,7 +212,8 @@ export function guardian(p,a) {
   }
   for(const d of sides) {
     const s=body.at(0,0,d);
-    wing(s,a,pelt,d);
+    const pose=flight(a,d);
+    wing(s,a,pelt,d,pose);
     for(let i=0;i<3;i++) {
       const x=8+7*i+wave(3,d*i)*3,v=29-i*5+wave(2,i)*3+2*trail(.08);
       s.poly(ink,3,0,10,-2,x+4,v-4,x,v,x-7,v-6);
@@ -187,7 +221,8 @@ export function guardian(p,a) {
       s.line(i%2?rim:'b0b2e5',1,7,1,x,v-3);
       s.rect(rim,x,v+1,1,3);
     }
-    const u=14+9*open-11*wind+9*snap,v=9+wave(2,d)*3-16*wind+3*trail(.1);
+    const u=14+9*open-11*wind+9*snap+(pose.arm??0);
+    const v=9+wave(2,d)*3-16*wind+3*trail(.1)+(pose.lift??0)+7*d*a.stride;
     s.line(ink,7,7,-2,13,12,u,v);
     s.line(pelt,4,7,-2,13,12,u,v);
     s.line('ffd989',1,9,-3,14,10,u,v-2);

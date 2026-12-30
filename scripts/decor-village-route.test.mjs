@@ -1,3 +1,5 @@
+import { bronzePick } from './pickaxe-route.mjs';
+import { takeFromPack } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot } from '../game/world.js';
@@ -8,12 +10,13 @@ import { viewport } from '../game/viewport.js';
 import { renderer } from '../game/render.js';
 import { Screen, W, H } from '../game/art.js';
 import { text } from '../game/type.js';
-import { run, walk, act, craft, logs } from './village-route.mjs';
+import { run, walk, act, craft, logs } from './material-route.mjs';
 import { villageSupplies } from './village-supplies.mjs';
 
 function makeFurniture(g) {
-  // Seven logs for smelting, six for the sawmill and seven for fourteen planks.
-  logs(g,20);
+  // Eleven logs for pickaxes and alloys, seven for smelting, six for the sawmill and seven for fourteen planks.
+  logs(g,31);
+  bronzePick(g);
   walk(g,264);
   const needsOre=()=>stockCount(g,'ironOre')<14;
   for(let floor=0;floor<75 && needsOre();floor++) {
@@ -53,7 +56,11 @@ function play(g) {
     assert.fail('missing '+id+' in '+app.status().mode);
   }
   function right(x,y) {click(x+8-cam.x,y+8-cam.y,true);frames(8);}
-  function place(item,x,y) {button('decor-list');button('decor:'+item);right(x,y);}
+  function place(item,x,y) {
+    takeFromPack({key,button,load},item.split(':')[0]);
+    if(item.startsWith('paint:')) button('decor:'+item);
+    right(x,y);
+  }
   function load() {
     app.save();
     return createGame(JSON.parse(files.get('foxlight.world.v2')));
@@ -61,18 +68,17 @@ function play(g) {
   return {key,button,right,place,load};
 }
 
-test('v7 small/42: dye bush and waypost to a painted wall, signed home and recoverable exhibits',()=>{
+test('v9 small/42: dye bush and waypost to a painted wall, signed home and recoverable exhibits',()=>{
   const g=villageSupplies();
   assert.deepEqual(['paint','sign','berry','coal','plank'].map(k=>stockCount(g,k)),[3,1,0,0,0]);
   assert.ok(g.knownRecipes.has('R038') && g.knownRecipes.has('R154'));
   makeFurniture(g);
+  for(let i=0;i<240 && g.h.x<336;i++)run(g,1,{right:true,slash:true});
+  run(g,120,{slash:true});run(g,90);
   walk(g,344);
-  // Defend the worksite before opening the building palette.
-  run(g,600,{slash:true});walk(g,344);
   const p=play(g);
-  p.key('Digit2');
+  takeFromPack(p,'stone');
   p.button('wallLayer');
-  p.button('block-stone');
   p.right(320,160);p.right(336,160);
   const wall=p.load();
   for(const x of [320,336]) assert.equal(materialAt(wall.grid,x,160,'back',wall.map.baseAt),'stone');
@@ -100,6 +106,8 @@ test('v7 small/42: dye bush and waypost to a painted wall, signed home and recov
     assert.deepEqual(adjacent,neighbor);
     previous=current;
   }
+  p.key('Digit2');
+  p.button('wallLayer'); // Return to the front layer before interacting with exhibits.
   const furniture=[['rack',304,192],['mannequin',320,192],['table',352,192],['shelf',336,160],['sign',368,160]];
   for(const entry of furniture) p.place(...entry);
   p.right(368,160);

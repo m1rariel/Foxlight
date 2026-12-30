@@ -7,14 +7,15 @@ export function poiseLimit(m, stats) {
     const charging=m.id==='boar' && (!m.ai?.move || m.ai.move==='charge');
     return charging && (m.warning || m.attacking) ? 6 : 5;
   }
-  if (stats?.hp===4) return 3;
-  return stats?.hp===2 ? 1 : 2;
+  const tier=stats?.legacyHp??stats?.hp;
+  if (tier===4) return 3;
+  return tier===2 ? 1 : 2;
 }
 
 export function vulnerable(m,stats) {
   if (m.elite || m.stun>0 || m.stunGuard>0) return false;
   if (!stats) return !m.attacking;
-  return stats.hp<=3 || (m.id==='scarab' && m.warning);
+  return (stats.legacyHp??stats.hp)<=3 || (m.id==='scarab' && m.warning);
 }
 
 export function tickStun(body,dt) {

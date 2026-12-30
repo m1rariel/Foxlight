@@ -129,7 +129,7 @@ export function frostAirContact(g,m) {
   return Math.abs(h.x-m.x)<18 && h.y>=m.y-17 && h.y-32<=m.y;
 }
 
-export function drawFrostAir(b,m,x,feet,cam,g) {
+export function drawFrostAir(b,m,x,feet,cam,g,trails=true) {
   if(!belongs(m)||m.respawn>0||m.hp<=0||m.stun>0||m.freeze>0) return;
   const a=m.ai;if(!a) return;
   const dir=a.dir||m.dir||1,color=m.id==='owl'?'e0f6ff':'b9d5ff';
@@ -148,7 +148,7 @@ export function drawFrostAir(b,m,x,feet,cam,g) {
   } else if(m.attacking && a.frostAirMove==='wave') {
     const angle=a.frostAirAngle??0;
     // Short pixel arcs show the travelling front without filling the cave.
-    for(const trail of [0,8,16]) {
+    for(const trail of trails?[0,8,16]:[0]) {
       const r=Math.max(0,Math.min(waveRange,a.time*waveSpeed)-trail);
       if(r<3) continue;
       for(let i=-3;i<3;i++) {
@@ -162,7 +162,7 @@ export function drawFrostAir(b,m,x,feet,cam,g) {
       const u=angle+i*Math.PI/2;
       blade(b,x+Math.cos(u)*12,feet-8+Math.sin(u)*12,x+Math.cos(u+.5)*17,feet-8+Math.sin(u+.5)*17,-3,5,'435585','7499b9',color);
     }
-  } else if(m.attacking && a.frostAirMove!=='feathers') {
+  } else if(trails && m.attacking && a.frostAirMove!=='feathers') {
     for(const y of [-12,-7,-2]) blade(b,x-dir*10,feet+y,x-dir*22,feet+y+3,dir*2,3,'526790','85aabb',color);
   }
 }

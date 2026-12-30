@@ -1,6 +1,6 @@
 import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
-import { aim, runSpeed } from './mob-tactics.js';
+import { birdRetreats, aim, runSpeed } from './mob-tactics.js';
 import { mobLineOfSight } from './mob-perception.js';
 
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -60,7 +60,7 @@ export function airStep(g,m,s,dt,perception,seen,ops) {
   const a=m.ai,h=g.h,wasp=m.id==='wasp';
   if(perception.returning || a.state==='return') return false;
   if(!perception.engaged && !['warning','attack','recover'].includes(a.state)) return false;
-  if(!wasp && m.hp<=1 && perception.visible) {
+  if(birdRetreats(m) && perception.visible) {
     if(a.state!=='idle') ops.stage(m,'idle');
     a.airMove='flee';
     steer(g,m,s,dt,perception,ops,m.x+(Math.sign(m.x-h.x)||-m.dir)*3*CELL,m.y-CELL,true);

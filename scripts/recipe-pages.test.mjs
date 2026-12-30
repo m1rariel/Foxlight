@@ -150,3 +150,68 @@ test('level five exposes five quantity buttons for the selected profession in bo
     }
   }
 });
+
+test('#415 · ready filter rechecks shared stock, free space and range on each page request',()=>{
+  const {g,app}=setup();
+  g.knownRecipes=new Set(['R001','R002']);
+  app.recipeFilter='ready';
+  const {x,y}=g.h;
+  const slots=[{item:'wood',count:3},...Array(39).fill(null)];
+  g.chests=[{id:1,x,y,slots},{id:2,x:x+16,y,slots}];
+  g.workbenches=[{x,y}];
+  const check=ids=>{
+    const entries=recipePageEntries(g,app).entries;
+    assert.deepEqual(entries.map(info=>info.recipe.id),ids);
+    for(const info of entries)
+      assert.deepEqual(info,fixtureInfo(g,info.recipe.output.item,1,info.recipe.id));
+  };
+  check([]);
+  slots[0].count=6;
+  check(['R001','R002']);
+  g.workbenches[0].x+=80;
+  check(['R001']);
+  g.h.x+=200;
+  check([]);
+  g.h.x=x;
+  g.pack.cells=g.pack.cells.map(()=>({item:'stone',count:999}));
+  check([]);
+  g.pack.cells[0]={item:'wood',count:4};
+  check(['R001']);
+  slots[0]=null;
+  check(['R001']);
+  g.pack.cells[0].count--;
+  check([]);
+});
+
+test('#511 · page turns and selection in the read catalog need no supply scan',async()=>{
+  const { navigateBook } = await import('../game/recipe-book.js');
+  const { g, app } = setup();
+  g.newRecipes.clear();
+  const target = recipePageEntries(g,{...app,recipePage:1}).entries[0].recipe.id;
+  Object.defineProperty(g,'bag',{get(){assert.fail('read inventory while browsing');}});
+  navigateBook(g,app,'recipes:next');
+  assert.equal(app.recipePage,1);
+  navigateBook(g,app,'recipe:'+target);
+  assert.equal(app.recipeId,target);
+  navigateBook(g,app,'recipes:prev');
+  assert.equal(app.recipePage,0);
+  assert.equal(app.recipeId,null);
+});
+
+test('#513 · a recipe page checks nearby chests once and refreshes on the next request',()=>{
+  const {g,app}=setup();
+  let reads=0;
+  const slots=[{item:'wood',count:6}];
+  g.chests=[{id:1,x:g.h.x,y:g.h.y,get slots(){reads++;return slots;}}];
+  const first=recipePageEntries(g,app);
+  assert.equal(first.entries.length,6);
+  assert.equal(reads,1);
+  const wood=page=>page.entries.find(e=>e.recipe.id==='R001').costs.find(c=>c.item==='wood').nearby;
+  assert.equal(wood(first),6);
+  slots[0].count=3;
+  assert.equal(wood(recipePageEntries(g,app)),3);
+  assert.equal(reads,2);
+  g.h.x+=200;
+  assert.equal(wood(recipePageEntries(g,app)),0);
+  assert.equal(reads,2);
+});

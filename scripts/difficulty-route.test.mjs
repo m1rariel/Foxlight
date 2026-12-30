@@ -24,10 +24,10 @@ for(const [i,shots] of [200,100,80,67].entries())test('mode '+i+' contact, shot 
   let g=createGame(undefined,'fox',undefined,presets[i]);
   assert.equal(g.rules.special,i>=2);
   const m=g.slimes[2];
-  assert.equal(m.hp,[2,3,5,5][i]);
+  assert.equal(m.hp,[23,30,45,54][i]);
   Object.assign(g.h,{x:m.x,y:m.y,grounded:true});
   tick(g,STEP);
-  assert.equal(g.h.hp,100-[5,10,15,20][i]);
+  assert.equal(g.h.hp,100-[3,6,9,12][i]);
   g.slimes=[];
   Object.assign(g.h,{x:168,y:208,grounded:true,vx:0,vy:0,knock:0});
   addStock(g,'bow',1);addStock(g,'arrow',shots+1);

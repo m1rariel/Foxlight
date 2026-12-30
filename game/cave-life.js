@@ -68,10 +68,18 @@ export function tickCaveLife(g,dt) {
     }
     sources.push({x:torch.x+8,y:torch.y+4,r:66,torch});
   }
-  for(const [x,y] of wispSources(g)) sources.push({x,y,r:58});
+  // Extinguished torches recover globally. Only nearby creatures and
+  // mushroom enemies need the animated positions of fox wisps.
+  let sampled=false;
+  function sampleWisps() {
+    if(sampled) return;
+    sampled=true;
+    if(g.wisps>0) for(const [x,y] of wispSources(g)) sources.push({x,y,r:58});
+  }
   const h=g.h;
   for(const m of g.caveLife) {
     if(distance(h,m)>480 || !open(g,m.x,m.y)) continue;
+    sampleWisps();
     let torch=null,light=null;
     for(const p of sources) {
       const d=distance(p,m);
@@ -123,6 +131,7 @@ export function tickCaveLife(g,dt) {
       delete m.plantLit;
       continue;
     }
+    sampleWisps();
     const y=m.y-10;
     const exposed=(x1,y1,r)=>Math.hypot(x1-m.x,y1-y)<=r && lightReaches(x1,y1,m.x,y,at);
     m.plantLit=sources.some(p=>!p.torch?.out && exposed(p.x,p.y,p.r)) ||

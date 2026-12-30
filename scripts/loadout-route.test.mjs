@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,snapshot,tick,STEP,promptFor} from '../game/world.js';
-import {addStock,stockCount} from '../game/inventory.js';
+import {addStock,stockCount,spendArrow} from '../game/inventory.js';
+import {take} from '../game/chest-transfer.js';
 import {creature} from '../game/encounters.js';
 import {equippedBow,bowTool} from '../game/bow.js';
 import {editPack} from '../game/pack-controls.js';
@@ -83,16 +84,16 @@ test('sword and bow in combat, second bow survives sorting and reload in the cho
   Object.assign(g.h,{x:500,y:208,face:1,grounded:true});
   g.map={...g.map,ground:()=>208,baseAt:(_,y)=>y>=208?'stone':null};
   const m=creature('slime',540,208,'valley');
-  Object.assign(m,{hp:8,freeze:60});
+  Object.assign(m,{hp:80,freeze:60});
   g.slimes=[m];
   tick(g,STEP,{press:true,attack:true});run(g,80);
-  assert.ok(m.hp<8);
+  assert.ok(m.hp<80);
   const hp=m.hp;
   editPack(g,{},'wear:offHand',true);
   assert.equal(g.h.tool,bowTool);
   addStock(g,'arrow',2);m.x=608;
   tick(g,STEP,{press:true,attack:true,bowAim:{x:608,y:192}});run(g,80);
-  assert.equal(m.hp,hp-1);
+  assert.equal(m.hp,hp-10);
   assert.equal(equippedBow(g).durability,99);
   assert.equal(g.pack.cells.find(c=>c?.item==='bow'&&c.bowId!==id).durability??100,100);
   editPack(g,{},'wear:mainHand',true);
@@ -125,6 +126,7 @@ test('lit beacon lens research, jewelry crafting, +5 mana and +5% ground speed i
 });
 
 import {session} from '../game/session.js';
+import {reachDungeonRoom} from './dungeon-travel.mjs';
 function portalScene(g,p){
   Object.assign(g.h,{x:p.x,y:p.y,grounded:true});
   if(p.biome)g.miniWins.add(p.biome);
@@ -138,6 +140,7 @@ test('ribbon works across all room movement modes including an arena',()=>{
       if(wearRibbon){addStock(g,'ribbon',1);wear(g,'ribbon','accessory2');}
       const p=route==='green'?g.greenPortal:g.gates.find(p=>p.room===route || p.biome===route);
       portalScene(g,p);
+      if(route!=='sky')reachDungeonRoom(g);
       run(g,2);const x=g.expedition.x;
       run(g,15,{right:true});
       return g.expedition.x-x;
@@ -151,9 +154,10 @@ test('arena J, click, Z and V fire the equipped bow in local coordinates',()=>{
   craftBow(g);wear(g,'bow','mainHand');
   addStock(g,'arrow',4);addStock(g,'poisonArrow',1);
   portalScene(g,g.gates.find(p=>p.biome==='sky'));
-  run(g,69,{right:true});tick(g,STEP,{press:true,use:true});run(g,170);
-  run(g,122,{right:true});
-  assert.equal(g.expedition.boss.hp,18);
+  run(g,69,{right:true});tick(g,STEP,{press:true,use:true});
+  // Take position during the entrance and fire on the first low pass.
+  run(g,166,{right:true});run(g,4);
+  assert.equal(g.expedition.boss.hp,1440);
   const key='foxlight.world.v2',files=new Map([[key,JSON.stringify(snapshot(g))],['foxlight.active',key]]);
   const p=session({storage:{probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)},sound:{enable(){},play(){}}});
   let time=1;
@@ -169,6 +173,46 @@ test('arena J, click, Z and V fire the equipped bow in local coordinates',()=>{
   assert.equal(equippedBow(loaded).durability,96);
   assert.equal(stockCount(loaded,'arrow'),1);
   assert.equal(stockCount(loaded,'poisonArrow'),0);
-  assert.equal(loaded.expedition.boss.hp,14);
-  run(loaded,130);assert.equal(loaded.expedition.boss.hp,13);
+  assert.equal(loaded.expedition.boss.hp,1400);
+  run(loaded,130);assert.equal(loaded.expedition.boss.hp,1390);
+});
+
+test('duplicate bow IDs in a save cannot change hands when looting, sorting or reloading',()=>{
+  for(const spec of [undefined,{seed:71,size:'small',generatorVersion:9}])for(const hand of ['mainHand','offHand']){
+    const g=createGame(undefined,'fox',spec);
+    const bow=(durability,bowId=17)=>({item:'bow',count:1,bowId,durability});
+    g.gear[hand]='bow';
+    g.equippedBowId=17;
+    g.pack.cells[20]=bow(81);
+    g.pack.cells[21]={...bow(39),wearQuarter:2};
+    g.pack.quick[9]={slot:21};
+    const slots=Array(40).fill(null);
+    slots[0]={...bow(0),count:3};
+    slots[1]=bow(55,1);
+    g.chests=[{id:1,x:264,y:208,slots}];
+    addStock(g,'arrow',3);
+    const data=JSON.parse(JSON.stringify(snapshot(g)));
+    const before=structuredClone(data);
+    let h=createGame(data);
+    assert.deepEqual(data,before);
+    assert.equal(h.gear[hand],'bow');
+    assert.equal(equippedBow(h).durability,81);
+    assert.equal(take(h,h.chests[0],0),3);
+    assert.equal(equippedBow(h).durability,81);
+    assert.equal(spendArrow(h,'arrow'),null);
+    assert.equal(equippedBow(h).durability,80);
+    wear(h,'bow',hand,h.pack.quick[9].slot);
+    assert.equal(equippedBow(h).durability,39);
+    assert.equal(equippedBow(h).wearQuarter,2);
+    assert.ok(![1,17].includes(h.equippedBowId));
+    editPack(h,{},'sort');
+    h=reload(h);
+    assert.equal(h.gear[hand],'bow');
+    assert.equal(equippedBow(h),h.pack.cells[h.pack.quick[9].slot]);
+    assert.equal(equippedBow(h).durability,39);
+    assert.equal(equippedBow(h).wearQuarter,2);
+    assert.equal(h.pack.cells.find(c=>c?.bowId===17).durability,80);
+    assert.equal(h.pack.cells.find(c=>c?.item==='bow'&&c.durability===0).count,3);
+    assert.deepEqual(h.chests[0].slots[1],bow(55,1));
+  }
 });

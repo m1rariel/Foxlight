@@ -28,7 +28,7 @@ test('in-flight projectiles hit during vulnerable dash frames but not protected 
   for(const frame of [13,14]) {
     const g=scene();tick(g,STEP,{dash:true});run(g,frame-1);
     g.enemyShots.push({x:g.h.x+3,y:192,vx:-1,vy:0,gravity:0,life:.3,kind:'bubble'});
-    tick(g,STEP);assert.equal(g.h.hp,frame===13?100:80);
+    tick(g,STEP);assert.equal(g.h.hp,frame===13?100:86);
   }
 });
 test('a save preserves delay and interval progress, a second spend restarts the delay',()=>{

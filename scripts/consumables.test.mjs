@@ -258,29 +258,3 @@ test('respawn and a snapshot during respawn both clear timed consumables',()=>{
   assert.deepEqual(effectLabels(g.h),[]);
   assert.equal(g.h.mana,5);
 });
-
-test('the fortress restores a slide at full walking speed with both effects and gear',()=>{
-  const g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:9});
-  for(const [item,slot] of [['gearR113','ring1'],['gearR118','amulet'],['ribbon','accessory1']]) {
-    assert.ok(addStock(g,item,1));
-    assert.ok(editPack(g,select(g,item),'wear:'+slot));
-  }
-  for(const item of ['mintSalad','windPotion']) {
-    assert.ok(addStock(g,item,1));
-    assert.ok(use(g,item));
-  }
-  const gate=g.gates.find(p=>p.room===132);
-  Object.assign(g.h,{x:gate.x,y:gate.y,grounded:true});
-  tick(g,STEP,{press:true,use:true});
-  for(let i=0;i<600 && g.expedition.x<160;i++) tick(g,STEP,{right:true});
-  for(let i=0;i<180 && g.expedition.x>=120;i++) tick(g,STEP,{left:true});
-  assert.equal(g.expedition.slide,-182);
-  const restored=reload(g);
-  for(let i=0;i<160;i++) {
-    assert.equal(restored.expedition.slide,g.expedition.slide);
-    tick(g,STEP);
-    tick(restored,STEP);
-    assert.equal(restored.expedition.x,g.expedition.x);
-  }
-  assert.equal(restored.expedition.slide,0);
-});

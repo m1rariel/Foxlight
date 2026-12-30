@@ -1,7 +1,6 @@
 import { chosen } from './talents.js';
-import { CELL, chunkOf, materialAt, mine } from './grid.js';
-import { ORES } from './ore-veins.js';
-import { behindWall, closestOre } from './abilities.js';
+import { CELL, chunkOf, gridRevision, materialAt, mine } from './grid.js';
+import { behindWall, closestOre, sensesOre } from './abilities.js';
 import { blockTarget, editBlock } from './terrain.js';
 import { insert } from './stock.js';
 import { combatTargets } from './mini-sites.js';
@@ -10,30 +9,49 @@ import { hop } from './slime-motion.js';
 
 const origin = p => Math.floor(p/CELL)*CELL;
 const front = (g,x,y) => materialAt(g.grid,x,y,'front',g.map.baseAt);
-const ores = new Set(['ore','rareOre',...ORES]);
 
-export function sensedOres(g) {
-  if (!chosen(g.h,10,'a')) return [closestOre(g)].filter(Boolean);
-  const x=g.h.x, y=g.h.y-CELL, radius=8*CELL;
-  const distance=p=>Math.hypot(p.x-x,p.y-y);
-  const deposits=[], cells=new Map();
-  for (let v=origin(y-radius)+CELL/2;v<=y+radius;v+=CELL)
-    for (let u=origin(x-radius)+CELL/2;u<=x+radius;u+=CELL) {
+// Keep one connected-component scan per world. Crossing a cell centre
+// changes the far edge of the scan, crossing a seam changes its near edge.
+const oreScans=new WeakMap();
+function nearbyVeins(g,x,y,radius) {
+  const left=origin(x-radius)+CELL/2, top=origin(y-radius)+CELL/2;
+  const right=origin(x+radius-CELL/2), bottom=origin(y+radius-CELL/2);
+  const revision=gridRevision(g.grid), base=g.map.baseAt;
+  const last=oreScans.get(g);
+  if (last && last.revision===revision && last.base===base &&
+      last.left===left && last.top===top && last.right===right && last.bottom===bottom)
+    return last.veins;
+  const veins=[], cells=new Map();
+  for (let v=top;v<=y+radius;v+=CELL)
+    for (let u=left;u<=x+radius;u+=CELL) {
       const id=front(g,u,v);
-      if (ores.has(id)) cells.set(u+','+v,{x:u,y:v,id});
+      if (sensesOre(id)) cells.set(u+','+v,{x:u,y:v,id});
     }
   // A connected vein contributes only its nearest visible cell.
   for (const [key,start] of cells) {
     cells.delete(key);
     const queue=[start];
-    let best=start;
     for (const p of queue) {
-      if (distance(p)<distance(best)) best=p;
       for (const [u,v] of [[p.x-CELL,p.y],[p.x+CELL,p.y],[p.x,p.y-CELL],[p.x,p.y+CELL]]) {
         const k=u+','+v, next=cells.get(k);
         if (next?.id===p.id) { cells.delete(k); queue.push(next); }
       }
     }
+    veins.push(queue);
+  }
+  oreScans.set(g,{revision,base,left,top,right,bottom,veins});
+  return veins;
+}
+
+export function sensedOres(g) {
+  if (!chosen(g.h,10,'a')) return [closestOre(g)].filter(Boolean);
+  const x=g.h.x, y=g.h.y-CELL, radius=8*CELL;
+  const distance=p=>Math.hypot(p.x-x,p.y-y);
+  // The hero can move within the same scan, and surface nodes can respawn.
+  const deposits=[];
+  for(const vein of nearbyVeins(g,x,y,radius)) {
+    let best=vein[0];
+    for(const p of vein)if(distance(p)<distance(best))best=p;
     deposits.push({x:best.x,y:best.y});
   }
   for (const n of g.nodes) if (n.kind==='ore' && !(n.respawn>0))

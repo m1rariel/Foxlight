@@ -1,13 +1,23 @@
+import { gearEnhancements, isGearInstance } from './gear-limits.js';
+
 // Pure backpack model. Quick slots reference storage cells and add no capacity.
 export const BASE_SLOTS = 30;
 export const MAX_SLOTS = 60;
 export const QUICK_SLOTS = 10;
 export const MAX_STACK = 999;
 
+// Legacy stacks can omit durability and identity. Fractional wear belongs
+// to the first bow and is measured from the rounded-up durability.
+export function validBowData({durability, bowId, wearQuarter}) {
+  return (durability === undefined || Number.isInteger(durability) && durability >= 0 && durability <= 100) &&
+    (bowId === undefined || Number.isSafeInteger(bowId) && bowId > 0) &&
+    (wearQuarter === undefined || wearQuarter === 0 ||
+      durability > 0 && Number.isInteger(wearQuarter) && wearQuarter >= 1 && wearQuarter <= 3);
+}
+
 const validStack = (stack) => stack && typeof stack.item === 'string' && stack.item.length > 0 &&
   (stack.instanceId === undefined || (typeof stack.instanceId === 'string' && stack.instanceId.length > 0 && stack.instanceId.length <= 96 && stack.count === 1)) &&
-  (stack.item !== 'bow' || ((stack.durability === undefined || Number.isInteger(stack.durability) && stack.durability >= 0 && stack.durability <= 100) &&
-    (stack.bowId === undefined || Number.isSafeInteger(stack.bowId) && stack.bowId > 0))) &&
+  (stack.item !== 'bow' || validBowData(stack)) &&
   Number.isInteger(stack.count) && stack.count > 0 && stack.count <= MAX_STACK;
 const validIndex = (index, length) => Number.isInteger(index) && index >= 0 && index < length;
 const validCell = (pack, slot) => Array.isArray(pack?.cells) && validIndex(slot, pack.cells.length);
@@ -15,8 +25,13 @@ const validRef = (pack, ref) => ref && typeof ref === 'object' && !('section' in
   validCell(pack, ref.slot);
 const quickIndex = index => validIndex(index, QUICK_SLOTS);
 const woods = new Set(['valley','woodland','shade','green','maple','jungle','mushroom']);
+const wooden = item => item==='wood' || item==='plank';
+// Older stacks omit the species. Only a known species can survive copyStack.
+export function validWoodData(stack) {
+  return !wooden(stack.item) || stack.species===undefined || woods.has(stack.species);
+}
 export function woodSpecies(stack) {
-  if ((stack?.item==='wood' || stack?.item==='plank') && woods.has(stack.species)) return stack.species;
+  if (wooden(stack?.item) && woods.has(stack.species)) return stack.species;
 }
 export function copyStack(stack) {
   const cell = {item:stack.item, count:stack.count};
@@ -34,6 +49,10 @@ export function copyStack(stack) {
     if (Array.isArray(stack.properties)) cell.properties = stack.properties
       .filter(p=>typeof p?.id === 'string' && Number.isFinite(p.value)).map(({id,value})=>({id,value}));
     if (stack.flags && typeof stack.flags === 'object') cell.flags = {...stack.flags};
+    if (isGearInstance(stack) && stack.enhancements) {
+      const stats=gearEnhancements(stack);
+      if (stats.upgrade || stats.sockets || stats.enchantments) cell.enhancements=stats;
+    }
   }
   return cell;
 }

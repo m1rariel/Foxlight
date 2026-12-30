@@ -4,8 +4,9 @@ import { hash } from './strata.js';
 const CHUNK = 256, TOP = -136, BOTTOM = 288, FADE = 224;
 const CACHE_LIMIT = 12;
 const bounds = new WeakMap();
-const chunks = new Map();
-let cachedMap, cachedSeed;
+// Only the latest mountain backdrop is cached. Its terrain can be collected
+// as soon as the player leaves, even if the next world never visits the snow.
+let backdrop = new WeakMap();
 
 // The profiles are hand-shaped from left saddle to right saddle. The shoulders,
 // gaps and changes of grade carry through the snow and the exposed rock.
@@ -155,11 +156,12 @@ export function drawFrost(b, g, cam) {
   const [west, edge] = frostBounds(map);
   const left = Math.max(west, cam), right = Math.min(edge, cam + b.w);
   if (left >= right) return;
-  if (cachedMap !== map || cachedSeed !== seed) {
-    chunks.clear();
-    cachedMap = map;
-    cachedSeed = seed;
+  let cache = backdrop.get(map);
+  if (!cache || cache.seed !== seed) {
+    cache = { seed, chunks: new Map() };
+    backdrop = new WeakMap([[map, cache]]);
   }
+  const { chunks } = cache;
   for (let i = Math.floor(left / CHUNK); i * CHUNK < right; i++) {
     const start = Math.max(west, i * CHUNK);
     let image = chunks.get(i);

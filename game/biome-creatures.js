@@ -28,7 +28,7 @@ export const biomeCreatures = {
 
 export const biomeMobStats = Object.fromEntries(Object.values(biomeCreatures).flat().map(
   ([id,,hp,tier,windup,action,reach,fly]) => [id,Object.freeze({
-    hp,windup,action,reach,fly:!!fly,
+    hp,legacyHp:tier,windup,action,reach,fly:!!fly,
     sense:['glass-spider','living-geode','hell-hound','shadow-spirit'].includes(id)?'sound':'sight',
     heavy:tier===5,damage:tier===5?2:1,cooldown:tier===5?1.2:.8,
   })],

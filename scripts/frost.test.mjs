@@ -108,3 +108,28 @@ test('frost long routes contain different silhouettes rather than one repeated s
   }
   assert.ok(seedContours.size > 1, 'different seeds must not produce an identical entire route');
 });
+
+test('#352 · reuse only the current map and seed, evict distant chunks',()=>{
+  const g=createGame(undefined,'cat',{size:'medium',seed:77,generatorVersion:GENERATOR_VERSION});
+  const west=Math.ceil(g.map.west/256)*256;
+  const tile=(game,i=0)=>{
+    let image;
+    drawFrost({offsetY:0,w:1,h:288,blit(source){image=source;}},game,west+i*256);
+    assert.ok(image);
+    return image;
+  };
+  const first=tile(g);
+  assert.equal(tile(g),first);
+  for(let i=1;i<=12;i++)tile(g,i);
+  const again=tile(g);
+  assert.notEqual(again,first);
+  assert.deepEqual(again.data,first.data);
+  const other=tile({...g,map:{...g.map}});
+  assert.notEqual(other,again);
+  assert.deepEqual(other.data,first.data);
+  const returned=tile(g);
+  assert.notEqual(returned,again);
+  const different=tile({...g,mapSpec:{...g.mapSpec,seed:42}});
+  assert.notEqual(different,returned);
+  assert.deepEqual(tile(g).data,first.data);
+});

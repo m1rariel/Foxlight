@@ -167,7 +167,7 @@ test('mine-place-mine never restores the mined base block in either layer', () =
 test('invalid coordinates fail without calling base or creating deltas', () => {
   const grid = createGrid();
   const forbiddenBase = () => assert.fail('invalid coordinates must not reach baseAt');
-  for (const invalid of [NaN, Infinity, -Infinity, '0', null, undefined, {}, 1e20]) {
+  for (const invalid of [NaN, Infinity, -Infinity, '0', null, undefined, {}, 1e20, 1n, Symbol(), -1e7 * CELL - .01, (1e7 + 1) * CELL]) {
     for (const [x, y] of [[invalid, 0], [0, invalid]]) {
       assert.equal(materialAt(grid, x, y, 'front', forbiddenBase), null);
       assert.deepEqual(mine(grid, x, y, 'front', forbiddenBase), { ok: false, material: null });
@@ -175,6 +175,21 @@ test('invalid coordinates fail without calling base or creating deltas', () => {
     }
   }
   assert.deepEqual(serialize(grid), { version: 1, chunks: {} });
+});
+
+test('the first and last supported cells keep their full pixel interval on both layers', () => {
+  const edge = 1e7 * CELL;
+  let grid = createGrid();
+  for (const layer of ['front', 'back']) {
+    for (const x of [-edge, edge + CELL - .01]) {
+      for (const y of [-edge, edge + CELL - .01]) {
+        assert.equal(place(grid, x, y, 'wood', layer).ok, true);
+        grid = restore(serialize(grid));
+        assert.equal(materialAt(grid, Math.sign(x) * edge, Math.sign(y) * edge, layer), 'wood');
+        assert.deepEqual(mine(grid, x, y, layer), { ok: true, material: 'wood' });
+      }
+    }
+  }
 });
 
 test('negative fractional pixel coordinates map to the containing cell', () => {
@@ -258,4 +273,66 @@ test('Adjacent chunks at the x=-1/0 boundary keep layers independent through min
   const rightCell = final.chunks['0']['0,10'];
   assert.deepEqual(leftCell, { front: null, back: null });
   assert.deepEqual(rightCell, { front: null, back: null });
+});
+
+test('#318 · each material lookup reads its chunk once on either side of zero',()=>{
+  const grid=createGrid();
+  for(const cx of [-33,-32,-1,0,31,32]){
+    assert.ok(place(grid,cx*CELL,0,'wood','front',baseAt).ok);
+    assert.ok(place(grid,cx*CELL,0,'brick','back',baseAt).ok);
+  }
+  const loaded=restore(JSON.parse(JSON.stringify(serialize(grid))));
+  const reads=[];
+  loaded.chunks=new Proxy(loaded.chunks,{get(chunks,k){reads.push(k);return chunks[k];}});
+  for(const cx of [-65,-33,-32,-1,0,31,32,64])for(const layer of ['front','back']){
+    reads.length=0;
+    const value=materialAt(loaded,cx*CELL+.25,.5,layer,baseAt);
+    assert.equal(value,cx===-65||cx===64?null:layer==='front'?'wood':'brick');
+    assert.deepEqual(reads,[String(chunkOf(cx*CELL))]);
+  }
+});
+
+test('#478 · placement reads the cell once and preserves the opposite layer',()=>{
+  for(const cx of [-33,-32,-1,0,31,32])for(const layer of ['front','back']){
+    const grid=createGrid(), x=cx*CELL, index=chunkOf(x);
+    const opposite=layer==='front'?'back':'front';
+    assert.ok(place(grid,x,0,'brick',opposite,baseAt).ok);
+    let reads=0;
+    grid.chunks[index]=new Proxy(grid.chunks[index],{get(chunk,key){
+      if(key===cx+',0')reads++;
+      return chunk[key];
+    }});
+    assert.ok(place(grid,x,0,'wood',layer,baseAt).ok);
+    assert.equal(reads,1);
+    const loaded=restore(serialize(grid));
+    assert.equal(materialAt(loaded,x,0,layer,baseAt),'wood');
+    assert.equal(materialAt(loaded,x,0,opposite,baseAt),'brick');
+  }
+});
+
+test('#487 · dismantling a chunk counts cells only when it may be empty',()=>{
+  for(const x of [-CELL,0]) {
+    const grid=createGrid(), index=chunkOf(x);
+    for(let i=0;i<64;i++)assert.ok(place(grid,x,i*CELL,'wood','front').ok);
+    let scans=0;
+    grid.chunks[index]=new Proxy(grid.chunks[index],{ownKeys(chunk){
+      scans++;
+      return Reflect.ownKeys(chunk);
+    }});
+    for(let i=0;i<32;i++)assert.ok(mine(grid,x,i*CELL,'front').ok);
+    assert.equal(scans,1);
+    // Refill a removed cell and keep the second layer of another.
+    assert.ok(place(grid,x,0,'brick','front').ok);
+    assert.ok(place(grid,x,40*CELL,'wood','back').ok);
+    for(let i=32;i<64;i++)assert.ok(mine(grid,x,i*CELL,'front').ok);
+    assert.equal(scans,1);
+    assert.ok(mine(grid,x,40*CELL,'back').ok);
+    assert.equal(scans,2);
+    assert.equal(materialAt(grid,x,0,'front'),'brick');
+    const loaded=restore(serialize(grid));
+    for(const g of [grid,loaded]){
+      assert.ok(mine(g,x,0,'front').ok);
+      assert.equal(Object.hasOwn(g.chunks,index),false);
+    }
+  }
 });

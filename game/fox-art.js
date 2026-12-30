@@ -4,7 +4,7 @@ import { effect } from './effects.js';
 import { surface } from './art.js';
 import { drawHero } from './hero.js';
 import { CELL, materialAt } from './grid.js';
-import { caveLights } from './cave-light.js';
+import { blocksLight, caveLights } from './cave-light.js';
 
 const ghosts = new Map();
 
@@ -23,8 +23,7 @@ function ghost(face, fading) {
   return ghosts.get(key);
 }
 
-function flame(b,x,y,t,index) {
-  const bend=Math.sin(t*3+index*1.7)>0?1:-1;
+function flame(b,x,y,bend) {
   // A narrow forked tip, dark rim and pale core remain clear at native scale.
   b.r(x-2,y-2,5,6,'244e65');
   b.r(x-3,y,7,3,'244e65');
@@ -36,17 +35,39 @@ function flame(b,x,y,t,index) {
   b.r(x,y,1,2,'fff2b9');
 }
 
-export function drawFoxMagic(b,g,cam) {
-  const h=g.h;
-  if(h?.species!=='fox')return;
-  const t=Number.isFinite(g.t)?g.t:0;
+const flames=[-1,1].map(bend=>surface(7,10,b=>flame(b,3,6,bend)));
+function drawFlame(b,g,cam,x,y,t,index) {
+  const image=flames[Math.sin(t*3+index*1.7)>0?1:0];
+  const left=x-3,top=y-6;
+  // A flame centre fits in air, but the tip or rim may cross a tile seam.
+  const bx=Math.floor(left/CELL)*CELL,by=Math.floor(top/CELL)*CELL;
+  if(!g.grid || left+image.w<=bx+CELL && top+image.h<=by+CELL)
+    return b.blit(image,left-cam,top);
+  for(let v=by;v<top+image.h;v+=CELL) for(let u=bx;u<left+image.w;u+=CELL) {
+    if(blocksLight(materialAt(g.grid,u,v,'front',g.map?.baseAt))) continue;
+    for(let py=Math.max(top,v);py<Math.min(top+image.h,v+CELL);py++)
+      for(let px=Math.max(left,u);px<Math.min(left+image.w,u+CELL);px++) {
+        const color=image.data[(py-top)*image.w+px-left];
+        if(color) b.p(px-cam,py,color);
+      }
+  }
+}
+
+export function drawWispLight(b,g,cam) {
   const points=wispSources(g);
-  if(g.foxTimers && h.hp>0)drawTalents(b,g,cam,t);
   if(points.length) {
     const lights=points.map(([x,y])=>[x-cam,y,58,'79d9d0',.22]);
     const at=(x,y)=>g.grid?materialAt(g.grid,x,y,'front',g.map?.baseAt):null;
     caveLights(b,lights,at,cam);
   }
+  return points;
+}
+
+export function drawFoxMagic(b,g,cam,points=drawWispLight(b,g,cam)) {
+  const h=g.h;
+  if(h?.species!=='fox')return;
+  const t=Number.isFinite(g.t)?g.t:0;
+  if(g.foxTimers && h.hp>0)drawTalents(b,g,cam,t);
   for(const decoy of g.decoys??[]) {
     if(!decoy || !Number.isFinite(decoy.x) || !Number.isFinite(decoy.y) ||
       !Number.isFinite(decoy.remaining) || decoy.remaining<=0)continue;
@@ -54,7 +75,7 @@ export function drawFoxMagic(b,g,cam) {
     if(x+61<0||x-60>=b.w||y+10+b.offsetY<0||y-75+b.offsetY>=b.h)continue;
     b.blit(ghost(decoy.face<0?-1:1,decoy.remaining<.25),x-60,y-75);
   }
-  points.forEach(([x,y],i)=>flame(b,x-cam,y,t,i));
+  points.forEach(([x,y],i)=>drawFlame(b,g,cam,x,y,t,i));
 }
 
 // Half of the giant's mask, mirrored around the muzzle.

@@ -135,7 +135,7 @@ export function heavyDamage(m,power) {
   return Math.floor(total/100);
 }
 
-export function drawHeavy(b,m,x,feet,cam,g) {
+export function drawHeavy(b,m,x,feet,cam,g,trails=true) {
   if(!belongs(m) || m.hp<=0 || m.respawn>0) return;
   if(m.id==='golem' && m.stun>0) {
     b.line(x-11,feet-20,x-6,feet-7,'9aafbf',3);
@@ -153,7 +153,7 @@ export function drawHeavy(b,m,x,feet,cam,g) {
         const hoof=Math.floor(a.time*12)%2?3:0;
         b.line(x+d*7,feet-1-hoof,x+d*14,feet-1-hoof,c,2);
         for(let i=0;i<3;i++) b.r(x-d*(6+i*5),feet-1,3,2,'a3bfd0');
-      } else for(let i=0;i<3;i++) b.line(x-d*(14+i*7),feet-5-i*3,x-d*(20+i*7),feet-5-i*3,c);
+      } else if(trails) for(let i=0;i<3;i++) b.line(x-d*(14+i*7),feet-5-i*3,x-d*(20+i*7),feet-5-i*3,c);
     } else if(a.heavyMove==='horn') {
       const lift=w?5:5+Math.round(Math.sin(Math.PI*Math.min(1,a.time/a.duration))*22);
       blade(b,x+d*8,feet-12,x+d*29,feet-12-lift,d*6,8,'324363','779bad',c);

@@ -47,7 +47,7 @@ function swing(g) {
 }
 function enemy(g,x,y=208) {
   const m=creature('boar',x,y,'valley');
-  Object.assign(m,{hp:50,maxHp:50,freeze:20});
+  Object.assign(m,{hp:500,maxHp:500,freeze:20});
   g.slimes.push(m);
   return m;
 }
@@ -109,9 +109,9 @@ test('#106 · третья атака записывает силуэт, пов�
   g.h.x=770;
   charge(g);
   run(g,180);
-  assert.ok(returned.hp<=47);
-  assert.equal(departed.hp,50);
-  assert.equal(former.hp,50);
+  assert.ok(returned.hp<=470);
+  assert.equal(departed.hp,500);
+  assert.equal(former.hp,500);
   assert.equal(g.ancient.echo,undefined);
   assert.equal(g.ancient.replay,undefined);
 });
@@ -173,20 +173,20 @@ test('#107 · две последовательные атаки, замедле
   tick(g,STEP,{special:true});
   assert.equal(bridgeFloor(g,570),Infinity);
   assert.equal(bridgeFloor(g,740),208);
-  assert.ok(a.hp<50);
+  assert.ok(a.hp<500);
 });
 
 test('#107 · обычное попадание и заряд по кабану создают нить',()=>{
   const g=scene(dawnThread);
   const boar=enemy(g,520);
   swing(g);
-  assert.equal(boar.hp,49);
+  assert.equal(boar.hp,460);
   assert.equal(g.ancient.thread,undefined);
   const first=g.ancient.mark;
   assert.ok(first);
   charge(g);
   run(g,24);
-  assert.equal(boar.hp,47);
+  assert.equal(boar.hp,372);
   assert.equal(g.ancient.thread?.a,first);
   assert.ok(g.ancient.thread.b);
   assert.equal(g.ancient.mark,undefined);
@@ -207,7 +207,7 @@ test('#107 · заряд с готовой нитью взрывает её и �
   const before=boar.hp;
   charge(g);
   run(g,24);
-  assert.equal(boar.hp,before-2);
+  assert.equal(boar.hp,before-88);
   assert.ok(g.ancient.burst?.fired);
   assert.equal(g.ancient.thread,undefined);
   assert.equal(g.ancient.mark,undefined);
@@ -229,8 +229,8 @@ test('#107 · полная длина взрыва по G, без урона з�
   assert.equal(g.ancient.thread,undefined);
   assert.ok(g.ancient.burst?.fired);
   assert.equal(middle.hp,end.hp);
-  assert.ok(middle.hp<=47);
-  assert.equal(outside.hp,50);
+  assert.ok(middle.hp<=470);
+  assert.equal(outside.hp,500);
   assert.ok(pixels(g).some(Boolean));
 });
 
@@ -360,6 +360,7 @@ for(const item of [yesterdayLight,dawnThread,hollowStar]) {
     if(item===hollowStar)Object.assign(g,{lit:true,knowsSpark:true,knowsIce:true,grimoire:true});
     const save=snapshot(g);
     if(item===dawnThread) {
+      save.rules={mode:3}; // Survive the first 40 HP strike to anchor both ends.
       save.x=322;
       delete save.y;
     }

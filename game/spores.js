@@ -58,13 +58,16 @@ export function updateSporeBoost(g,m) {
 }
 
 export function tickSpores(g,dt) {
-  const h=g.h;
   if(!g.spores?.length && !g.sporeSeeds?.length && !g.bursts?.length) return;
+  const players=[g,...(g.guests??[])];
   if(g.spores?.length) g.spores=g.spores.filter(c=>{
     c.age+=dt;
     if(c.age>=4-1e-9) return false;
-    if(c.kind!=='boost' && !g.noclip && !dashProtected(h) && h.hp>0 && inside(g,c,h.x,h.y-16)) {
-      applyCondition(h,c.kind);
+    if(c.kind!=='boost') for(const player of players) {
+      const h=player.h;
+      if(!player.noclip && !dashProtected(h) && h.hp>0 && inside(player,c,h.x,h.y-16)) {
+        applyCondition(h,c.kind);
+      }
     }
     return true;
   });

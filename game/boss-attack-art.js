@@ -1,5 +1,6 @@
 import { Screen, limit, mod, TAU } from './art.js';
-import { arenaFloor, bossMax, danger, period, warning } from './boss-fight.js';
+import { arenaFloor, bossMax, danger, attackAge, warning, attackFrame } from './boss-fight.js';
+import { drawPattern, markAttack } from './boss-pattern-art.js';
 
 const {sin,cos,round}=Math;
 const ink='291e37';
@@ -134,6 +135,11 @@ function fire(b,t,lift,phase) {
 function eclipse(b,t,lift,phase) {
   const r=round(4+8*lift),y=phase===2?24-10*lift:10+7*lift;
   const rim=phase===2?'c3abff':'ffe598';
+  for(let i=0;i<8;i++){
+    const a=TAU*i/8+t*2,len=r+5+(i%2?7:2)*lift;
+    b.line(30,y,30+cos(a)*len,y+sin(a)*len,phase===2?'804cb8':'ef9646',3);
+    b.line(30,y,30+cos(a)*(len-1),y+sin(a)*(len-1),'fff4c4');
+  }
   b.oval(30,y,r+1,r+1,ink);
   b.oval(30,y,r,r,rim);
   b.oval(30+round(3*cos(t*4)),y-1,r-2,r-2,phase===2?'392954':'9064a3');
@@ -153,6 +159,8 @@ function crystal(b,t,lift,phase) {
     b.poly('34324f',x-5,30,x-1,29-h,x+4,30);
     b.poly('625b8d',x-4,30,x-1,29-h,x+2,30);
     b.poly(color,x-2,30,x-1,29-h,x+3,30);
+    const glint=round(30-h*(.42+.26*sin(t*7+i)));
+    b.line(x-2,glint+2,x+1,glint-1,phase===2?'ef9aff':'63ebeb',2);
     b.line(x-1,29-h,x+1,26,'eff6ff');
   }
 }
@@ -163,23 +171,15 @@ const attacks={crystal,valley:roots,mushroom:spores,desert:sand,frost,jungle:vin
 // The scratch surface clips each effect to the signalled width and height.
 export function drawBossAttack(b,id,m,cx,floor) {
   if(m.intro>0 || !warning(m))return;
-  const active=danger(m),left=period(m)-m.time;
+  if(m.pattern)return drawPattern(b,m,attackFrame(m),cx,floor);
+  const active=danger(m),left=.6-attackAge(m);
   const t=limit(active?1-left/.6:(1.5-left)/.9);
   const lift=active?.4+.6*Math.min(1,t*7,(1-t)*4):.08+.24*t*t;
   const tile=id==='desert'?storm:ground;
   tile.data.fill(0);
   attacks[id](tile,1.5-left,lift,m.phase);
   const w=tile.w-1,h=tile.h;
-  const color=active?'ff684f':'ffd886';
-  tile.r(0,h-2,w+1,2,color);
-  for(const edge of [0,w]) {
-    const d=edge?-1:1;
-    tile.r(edge,0,1,h,color);
-    tile.r(edge+d,0,1,h,'6e3444');
-    tile.r(edge?edge-5:edge,0,6,2,color);
-    const mark=active?h-3:round((h-5)*t);
-    tile.r(edge?edge-3:edge,mark,4,3,'fff4c4');
-  }
+  markAttack(tile,w,h,active,t);
   const start=round(m.target)-w/2;
   if(id!=='depths' && !(['valley','crystal'].includes(id) && m.phase===2)) {
     b.blit(tile,cx+start,floor-h);

@@ -84,3 +84,28 @@ test('invalid requests are inert',()=>{
   assert.equal(stash(g,[null]),0);
   assert.equal(JSON.stringify(g),before);
 });
+
+test('stash discovers remaining materials after the first successful transfer, separately per batch',()=>{
+  const g=game(), c=chest(1);
+  syncInventory(g);
+  g.knownRecipes=new Set();
+  g.newRecipes=new Set();
+  c.slots[0]={item:'wood',count:1};
+  c.slots[1]={item:'iron',count:1};
+  g.pack.cells[12]={item:'stone',count:2};
+  g.pack.cells[13]={item:'wood',count:2};
+  g.pack.cells[14]={item:'iron',count:2};
+  assert.equal(stash(g,[c],'item'),4);
+  assert.ok(g.newRecipes.has('R003'));
+  assert.ok(g.newRecipes.has('R004'));
+  assert.ok(g.newRecipes.has('R048'));
+  assert.ok(g.newRecipes.has('R035'));
+  assert.equal(g.recipeNotice,2.5);
+  g.newRecipes.clear();
+  g.pack.cells[13]={item:'wood',count:2};
+  g.pack.cells[14]={item:'plank',count:2};
+  assert.equal(stash(g,[c],'item'),2);
+  assert.ok(g.newRecipes.has('R168'));
+  assert.ok(g.newRecipes.has('R174'));
+  assert.equal(g.newRecipes.has('R003'),false);
+});

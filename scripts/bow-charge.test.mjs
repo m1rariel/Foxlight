@@ -24,7 +24,7 @@ function world() {
   equip(g);
   const m=creature('boar',1120,208,'valley',g);
   // Existing frozen-target fixture, as in sword/loadout tests. Keep the
-  // approved 5 HP; isolate weapon damage from movement and retaliation.
+  // approved health pool; isolate weapon damage from movement and retaliation.
   m.freeze=60;g.slimes=[m];g.combatSeed=1;
   return {g,target:m,aim:{x:1120,y:192},hp:()=>m.hp};
 }
@@ -40,8 +40,9 @@ function arena() {
       tick(g,STEP,{right:g.expedition.x<x,left:g.expedition.x>x});
     assert.ok(Math.abs(g.expedition.x-x)<2);
   };
-  move(-96);tick(g,STEP,{use:true,press:true});run(g,170);move(106);
-  assert.equal(g.expedition.boss.hp,18);
+  move(-96);tick(g,STEP,{use:true,press:true});move(-24);
+  while(g.expedition.boss.intro>0)tick(g,STEP);
+  assert.equal(g.expedition.boss.hp,320);
   return {g,target:g.expedition.boss,aim:{x:386,y:192},hp:()=>g.expedition.boss.hp};
 }
 function reserves(g) {
@@ -62,13 +63,13 @@ for(const [name,make] of [['world',world],['arena',arena]]) {
       tick(g,STEP,aimed?{bowAim:aim}:{});
       assert.deepEqual(reserves(g),{...stock,arrows:stock.arrows-1,stamina:3,wear:99});
       run(g,90);
-      assert.equal(hp(),before-2);
+      assert.equal(hp(),before-20);
       assert.equal(g.h.action,null,'The bow special must not turn into a sword swing');
       assert.equal(stockCount(g,'arrow'),stock.arrows-1,'One release fires exactly once');
     }
     const ordinary=make(),before=ordinary.hp();
     tick(ordinary.g,STEP,{cast:{kind:'arrow',...ordinary.aim}});run(ordinary.g,90);
-    assert.equal(ordinary.hp(),before-1);
+    assert.equal(ordinary.hp(),before-10);
     assert.equal(ordinary.g.h.stamina,5);
   });
 
@@ -119,7 +120,7 @@ for(const [name,make] of [['world',world],['arena',arena]]) {
     }
     editPack(g,{},'wear:offHand',true);assert.equal(g.h.tool,bowTool);
     charge(g,84,aim);run(g,90);
-    assert.equal(hp(),before-2);
+    assert.equal(hp(),before-20);
     assert.equal(stockCount(g,'arrow'),stock.arrows-1);
     assert.equal(durability(selectedBow(g)),99);
   });
@@ -127,13 +128,13 @@ for(const [name,make] of [['world',world],['arena',arena]]) {
   test(name+': Z, Z, V is two ordinary hits followed by a poisoned hit and its delayed damage',()=>{
     const {g,hp,aim}=make(),before=hp(),stock=reserves(g);
     tick(g,STEP,{cast:{kind:'arrow',...aim}});run(g,60);
-    assert.equal(hp(),before-1);
+    assert.equal(hp(),before-10);
     tick(g,STEP,{cast:{kind:'arrow',...aim}});run(g,60);
-    assert.equal(hp(),before-2);
+    assert.equal(hp(),before-20);
     tick(g,STEP,{cast:{kind:'poisonArrow',...aim}});run(g,60);
-    assert.equal(hp(),before-3);
+    assert.equal(hp(),before-30);
     run(g,120);
-    assert.equal(hp(),before-4);
+    assert.equal(hp(),before-40);
     assert.equal(stockCount(g,'arrow'),stock.arrows-2);
     assert.equal(stockCount(g,'poisonArrow'),stock.poison-1);
     assert.equal(durability(selectedBow(g)),97);
@@ -147,7 +148,7 @@ test('returning to the sword restores its charged melee special and leaves arrow
   editPack(g,{},'wear:mainHand',true);assert.equal(g.h.tool,0);
   const before=hp(),stock=reserves(g);
   run(g,84,{charge:true});tick(g,STEP,{});run(g,24);
-  assert.equal(hp(),before-2);
+  assert.equal(hp(),before-22);
   assert.equal(stockCount(g,'arrow'),stock.arrows);
   assert.equal(stockCount(g,'poisonArrow'),stock.poison);
   assert.equal(durability(selectedBow(g)),100);
@@ -167,7 +168,7 @@ test('the actual boss strike cancels a fully prepared bow charge without consumi
 });
 
 test('a target at 320 is beyond an ordinary arrow but within a charged shot, while 500 is out of reach',()=>{
-  for(const [charged,distance,damage] of [[false,320,0],[true,320,2],[true,500,0]]) {
+  for(const [charged,distance,damage] of [[false,320,0],[true,320,20],[true,500,0]]) {
     const {g,target,hp}=world();target.x=g.h.x+distance;
     const aim={x:target.x,y:192},before=hp();
     if(charged)charge(g,84,aim);

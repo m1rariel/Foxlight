@@ -99,3 +99,55 @@ test('all six fungi cross the same visible light boundary without changing speci
   assert.ok(g.slimes.every(m=>m.plantLit===false));
   assert.deepEqual(g.slimes.map(m=>m.id),ids);
 });
+
+test('Plant lights reuse natural positions but follow root removal, refill and reload',()=>{
+  const g=world();
+  const lights=game=>plantSources(game,-3000,1600,0,400);
+  const original=lights(g);
+  assert.ok(original.length);
+  const [sx,sy]=original[0],x=sx+3,y=g.map.ground(x);
+  const rendered=lights(g);
+  rendered[0][0]+=3000;
+  assert.deepEqual(lights(g),original);
+  const removed=mine(g.grid,x,y,'front',g.map.baseAt);
+  assert.ok(removed.ok);
+  const remaining=lights(g);
+  assert.ok(remaining.length && remaining.length<original.length);
+  assert.ok(!remaining.some(([u,v])=>u===sx && v===sy));
+  assert.ok(place(g.grid,x,y,removed.material,'front',g.map.baseAt).ok);
+  assert.deepEqual(lights(g),remaining);
+  assert.deepEqual(lights(reload(g)),remaining);
+  const biome=g.map.biomeAt;
+  g.map.biomeAt=()=> 'valley';
+  assert.deepEqual(lights(g),[]);
+  g.map.biomeAt=biome;
+  assert.deepEqual(lights(g),remaining);
+  assert.deepEqual(lights(world()),original);
+});
+
+test('#481 · distant caves skip wisp positions while torch timers and mushroom light stay live',()=>{
+  const g=room('watcher');
+  const watcher=g.caveLife[0];
+  watcher.x=1200;
+  let reads=0;
+  Object.defineProperty(g,'wisps',{get(){reads++;return 1;}});
+  torch(g,288);
+  const lamp=g.decor.find(d=>d.item==='torch');
+  lamp.out=2*STEP;
+  tickCaveLife(g,STEP);
+  assert.equal(lamp.out,STEP);
+  tickCaveLife(g,STEP);
+  assert.equal(lamp.out,undefined);
+  assert.equal(reads,0);
+
+  g.decor=[];
+  g.map={...g.map,biomeAt:()=> 'mushroom'};
+  g.slimes=[creature('mole',236,192,'mushroom')];
+  tickCaveLife(g,STEP);
+  assert.equal(g.slimes[0].plantLit,true);
+  assert.ok(reads>0);
+  watcher.x=236;
+  tickCaveLife(g,STEP);
+  assert.equal(watcher.mode,'still');
+  assert.equal(g.slimes[0].plantLit,true);
+});

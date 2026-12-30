@@ -257,3 +257,25 @@ test('wet soil stays on the selected box with camera offsets and clears after ha
   paintWatered(b,g,160);
   assert.ok(!b.data.some(Boolean));
 });
+
+test('#475 · the harvester credits a new planting even after the counter wraps',()=>{
+  let g=createGame();
+  g.h.x=201;
+  g.professions.harvested=Array.from({length:512},(_,i)=>'crop-1-'+(i+1));
+  g.cropSeq=Number.MAX_SAFE_INTEGER;
+  g=createGame(snapshot(g));
+  assert.ok(g.used);
+  for(let i=0;i<66;i++)tick(g,STEP,{press:i===0,use:i===0});
+  assert.equal(g.cropKeys[1],'crop-1-513');
+  g=createGame(snapshot(g));
+  assert.ok(g.used);
+  for(let i=0;i<1200;i++)tick(g,STEP,{});
+  const n=device(g,'harvest');
+  signal(g,n,true);
+  assert.equal(g.professions.harvested.at(-1),'crop-1-513');
+  assert.equal(g.professions.farming.xp,5);
+  signal(g,n,false);
+  signal(g,n,true);
+  assert.equal(g.professions.farming.xp,5);
+  assert.equal(g.crops[1],-1);
+});

@@ -103,10 +103,10 @@ test('ore count appears separately in pickaxe HUD without a placement button', (
   const first = draw(g, app).data.slice();
   g.ore = 7;
   const second = draw(g, app);
-  assert.equal(app.hits.filter(hit => hit.id.startsWith('block-')).length, 2);
+  assert.equal(app.hits.filter(hit => hit.id.startsWith('block-')).length, 0);
   assert.ok(app.hits.every(hit => hit.id !== 'block-ore'));
   let changed = 0;
-  for (let y = 106; y < 118; y++) for (let x = 151; x < 215; x++)
+  for (let y = 102; y < 114; y++) for (let x = 11; x < 145; x++)
     changed += first[y * second.w + x] !== second.data[y * second.w + x];
   assert.ok(changed > 0);
 });

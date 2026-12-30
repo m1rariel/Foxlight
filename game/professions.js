@@ -175,6 +175,29 @@ export function serialize(profs) {
   return out;
 }
 
+// A world save must not silently replace an unreadable practice record with
+// a new one. Legacy worlds can omit the whole section or individual tracks.
+export function readableProfessions(data) {
+  if (data === undefined) return true;
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      (data.version !== undefined && data.version !== 1)) return false;
+  const { professions, harvested } = data;
+  if (!professions || typeof professions !== 'object' || Array.isArray(professions)) return false;
+  for (const id of Object.keys(professions)) {
+    const prof = professions[id];
+    if (!PROFESSION_IDS.includes(id) || !Number.isInteger(prof?.xp) || !sane(prof.xp, 0, MAX_XP) ||
+        (prof.carry !== undefined && !fraction(prof.carry))) return false;
+  }
+  if (harvested === undefined) return true;
+  if (!Array.isArray(harvested) || harvested.length > maxHarvestKeys) return false;
+  const seen = new Set();
+  for (const key of harvested) {
+    if (typeof key !== 'string' || !key || key.length > maxKeyLength || seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
+}
+
 export function restore(data) {
   const profs = createProfessions();
   if (!data || typeof data !== 'object') return profs;
@@ -188,10 +211,12 @@ export function restore(data) {
     }
   }
   if (Array.isArray(data.harvested)) {
+    const seen = data.harvested.length > 16 ? new Set() : null;
     for (const key of data.harvested) {
       if (typeof key !== 'string' || !key || key.length > maxKeyLength) continue;
-      if (profs.harvested.includes(key)) continue;
+      if (seen ? seen.has(key) : profs.harvested.includes(key)) continue;
       if (profs.harvested.length >= maxHarvestKeys) break;
+      seen?.add(key);
       profs.harvested.push(key);
     }
   }

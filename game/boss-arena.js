@@ -1,17 +1,22 @@
+import { fieldRules, copyPositions } from './boss-field.js';
+import { drawBattleSky } from './boss-sky.js';
 import { drawMirrorLedge, drawMirrorMagic } from './boss-mirror-art.js';
 import { drawBoss, drawRealm } from './boss-art.js';
 import { drawBossExit } from './boss-exit-art.js';
 import { drawBossLight } from './boss-portrait-light.js';
+import { stageEntrance, rushTrail } from './boss-stage.js';
 import { drawAltarPortrait } from './boss-portrait.js';
 import { drawArrow } from './arrow-art.js';
-import { altar, bossX, bossMax, copies, plantX, arenaFloor, lavaY, frostPatch } from './boss-fight.js';
+import { attackFrame, altar, bossPosition, bossFeet, fieldPose, bossMax, copies, plantX, lavaY, frostPatch } from './boss-fight.js';
 import { drawBossAttack, drawHealingPlant } from './boss-attack-art.js';
 import { text } from './type.js';
 
-export function drawArena(b,g,s,withHealth=true,flashes=true,cx=Math.floor(b.w/2)) {
+export function drawArena(b,g,s,withHealth=true,flashes=true,cx=Math.floor(b.w/2),options={}) {
   const id=s.portal.biome,m=s.boss,phase=m?.phase??1,t=g.t;
   const floor=Math.floor(b.h/2)+64;
-  drawRealm(b,id,t,phase);
+  drawRealm(b,id,t,phase,s);
+  drawBattleSky(b,g,s,cx,floor,flashes,options.particles);
+  if(m)stageEntrance(b,id,cx+bossPosition(m),floor+bossFeet(m),m);
   const plinth=cx+altar;
   b.r(plinth-8,floor-18,17,18,'453955');
   b.r(plinth-12,floor-22,25,6,'a77e6c');
@@ -31,7 +36,7 @@ export function drawArena(b,g,s,withHealth=true,flashes=true,cx=Math.floor(b.w/2
     }
   }
   if(!m)return drawBossExit(b,g,s,cx,floor);
-  const x=cx+bossX,y=floor+arenaFloor(id,bossX,phase);
+  const bossX=bossPosition(m),x=cx+bossX,y=floor+bossFeet(m);
   const ice=id==='frost'?frostPatch(m):null;
   if(ice && ice.right>ice.left) {
     const left=Math.round(cx+ice.left),width=Math.round(ice.right-ice.left);
@@ -52,13 +57,16 @@ export function drawArena(b,g,s,withHealth=true,flashes=true,cx=Math.floor(b.w/2
     }
   }
   if(id==='crystal' && phase===2)drawMirrorLedge(b,cx,floor);
-  drawBossLight(b,id,x,y,t,m);
+  if(m.field && !m.intro)fieldRules(id).drawField(b,fieldPose(m),cx,floor);
+  if(options.trails!==false && !m.field?.burrow)rushTrail(b,m,cx,y,t);
+  if(!m.field?.burrow)drawBossLight(b,id,x,y,t,m,flashes,options.particles);
   if(id==='jungle')drawHealingPlant(b,m,cx+plantX,floor,x,y,t);
-  if(id==='mushroom')for(const [i,u] of copies.entries())
+  if(id==='mushroom')for(const [i,u] of (copyPositions(m)??copies).entries())
     if(m.mask&(1<<i))drawBoss(b,id,cx+u,y,t,phase,1,false,true,m);
-  drawBoss(b,id,x,y,t,phase,1-m.intro/1.4,m.hurt>0,false,m,flashes);
+  if(!m.field?.burrow)drawBoss(b,id,x,y,t,phase,1-m.intro/1.4,m.hurt>0,false,m,flashes);
+  if(m.field)fieldRules(id).drawForeground?.(b,fieldPose(m),cx,floor);
   if(!m.mirror?.copy)drawBossAttack(b,id,m,cx,floor);
-  if(m.mirror)drawMirrorMagic(b,s,cx,floor,bossX,t);
+  if(m.mirror)drawMirrorMagic(b,s,cx,floor,bossX,t,bossFeet(m));
   if(id==='depths'){
     const level=floor+lavaY(m);
     b.r(0,level,b.w,b.h-level,'be3329');
@@ -78,5 +86,6 @@ export function drawBossHealth(b,m,bars=true) {
   if(bars)b.r(cx-92,48,184,7,'251729');
   const maxHp=m.maxHp??bossMax;
   if(bars)b.r(cx-90,50,Math.round(180*Math.min(1,m.hp/maxHp)),3,m.enhanced?'efb949':phase===2?'ff8756':'ec6474');
-  text(b,'Фаза '+phase+' · '+m.hp+'/'+maxHp,cx,59,m.enhanced?'ffdc85':'fff1c8',.5,1,2);
+  const attack=m.field?.burrow?' · Подкоп':m.arena && !m.intro && !m.mirror?.copy?' · '+attackFrame(m).name:'';
+  text(b,'Фаза '+phase+' · '+m.hp+'/'+maxHp+attack,cx,59,m.enhanced?'ffdc85':'fff1c8',.5,1,2);
 }

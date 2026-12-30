@@ -44,7 +44,7 @@ test('practice crosses level five once, survives reload and unlocks a real count
   tick(saved,STEP,{special:true});
   assert.equal(saved.h.action.counter,true);
   run(saved,22);
-  assert.equal(m.hp,1);
+  assert.equal(m.hp,10);
   assert.equal(saved.professions.combat.xp,41);
 });
 
@@ -65,7 +65,7 @@ test('an arrow grants practice on impact, poison ticks do not count again',()=>{
   tick(g,STEP,{cast:{kind:'poisonArrow',x:580,y:195}});
   assert.equal(g.professions.combat.xp,0);
   run(g,185);
-  assert.equal(m.hp,1);
+  assert.equal(m.hp,10);
   assert.equal(g.professions.combat.xp,1);
 });
 
@@ -85,9 +85,9 @@ test('F requires a successful parry with level five and accepts exactly one seco
 });
 
 test('F at level one finishes a weakened ordinary enemy only, respecting walls',()=>{
-  for(const [hp,elite,wall,kill] of [[1,false,false,true],[2,false,false,false],[5,false,false,false],[1,true,false,false],[1,false,true,false]]){
+  for(const [hp,elite,wall,kill] of [[9,false,false,true],[10,false,false,false],[45,false,false,false],[9,true,false,false],[9,false,true,false]]){
     const g=scene(0,2),m=spawn(g);
-    assert.equal(m.maxHp,5);
+    assert.equal(m.maxHp,45);
     Object.assign(m,{hp,elite});
     if(wall)g.map.baseAt=(x,y)=>y>=208 || x===512?'stone':null;
     tick(g,STEP,{special:true});
@@ -106,7 +106,7 @@ test('S+X reaches below a ledge while the normal airborne attack keeps its forwa
     tick(g,STEP,{slash:true,down});
     assert.equal(!!g.h.action.down,down);
     run(g,21);
-    assert.equal(below.hp,down?2:3);
+    assert.equal(below.hp,down?20:30);
   }
 });
 

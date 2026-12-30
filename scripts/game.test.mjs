@@ -30,15 +30,15 @@ test('A swing telegraphs, strikes once and has no reach behind the player', () =
   m.phase = 0.05;
   m.x = h.x + 37;
   advance(g, 0.15, { press: true, attack: true });
-  assert.equal(m.hp, 3);
+  assert.equal(m.hp, 30);
   assert.ok(g.effects.some((f) => f.id === 'slash'));
   advance(g, 0.35);
-  assert.equal(m.hp, 2);
+  assert.equal(m.hp, 20);
   assert.ok(m.x > 354);
   advance(g, 0.15);
   h.face = -1;
   advance(g, 0.4, { press: true, attack: true });
-  assert.equal(m.hp, 2);
+  assert.equal(m.hp, 20);
 });
 test('Crops survive save/load and a held interact button does not immediately replant', () => {
   let g = createGame();
@@ -108,12 +108,12 @@ test('Damage, invulnerability window, revival and resources', () => {
     m = g.slimes[2];
   g.h.x = m.x;
   Object.assign(m,{phase:0.9,grounded:true,vy:0,y:ground(m.x)});
-  g.h.hp = 40;
+  g.h.hp = 24;
   g.bag[0] = 1;
   tick(g, STEP);
-  assert.equal(g.h.hp, 20);
+  assert.equal(g.h.hp, 12);
   advance(g, 0.2);
-  assert.equal(g.h.hp, 20);
+  assert.equal(g.h.hp, 12);
   // Stay clear of body damage until the next attacking jump.
   g.h.x=434;
   advance(g, 1.55);

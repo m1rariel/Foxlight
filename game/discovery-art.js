@@ -1,13 +1,17 @@
+import { regaliaIcons, regaliaPalettes } from './regalia-art.js';
+import { treasureIcons, treasurePalettes } from './treasure-art.js';
+import { anglerIcons, anglerPalettes } from './angler-art.js';
+import { drawStarShard } from './rare-event-art.js';
 import { ancientItem } from './ancient-items.js';
 import { drawAncientIcon } from './ancient-weapon-art.js';
+import { huntIcons, huntPalettes } from './hunt-art.js';
+import { seriesIcons, seriesPalettes } from './series-art.js';
+import { drawRelic } from './relic-art.js';
 import { drawFishingItem, rodPixels } from './fishing-art.js';
 import { fishingRod } from './fishing-items.js';
-import { seriesIcons, seriesPalettes } from './series-art.js';
-import { drawStarShard } from './rare-event-art.js';
 import { paintVillagers } from './village-art.js';
 import { packIcons } from './pack-icons.js';
 import { fixtureIcons } from './fixture-icons.js';
-import { drawRelic } from './relic-art.js';
 import { workshopColors, workshopIcons, workshopSites, metalColors } from './workshop-art.js';
 import { drawStation } from './station-art.js';
 
@@ -21,9 +25,13 @@ const colors = {
   t:'df9464', e:'f6d8a1', n:'505e79', p:'e3c69a',
 };
 const palettes = Object.fromEntries(Object.entries(metalColors).map(([item, ramp]) => [item, { ...colors, ...ramp }]));
-Object.assign(palettes,seriesPalettes);
+Object.assign(palettes,seriesPalettes,huntPalettes,regaliaPalettes,treasurePalettes,anglerPalettes);
 const icons = {
+  ...regaliaIcons,
+  ...treasureIcons,
+  ...anglerIcons,
   ...seriesIcons,
+  ...huntIcons,
   ...workshopIcons,
   ...packIcons,
   ...fixtureIcons,
@@ -141,31 +149,6 @@ const icons = {
   ],
 };
 
-const carpenter = [
-  '..###......###..',
-  '.#ttt#....#ttt#.',
-  '.#tet######tet#.',
-  '..#tttttttttt#..',
-  '..#thhhhhhhht#..',
-  '.#thhhhhhhhhht#.',
-  '.#th#hhhh#hht#..',
-  '.#th#heeh#hht#..',
-  '..#hhe##ehhh#...',
-  '...#hheehhh#....',
-  '....#######.....',
-  '...#nnppnnn#....',
-  '..#tnnppnnnt#...',
-  '.#tt#ppppp#tt#..',
-  '.#tt#ppppp#tt#..',
-  '..###ppapp###...',
-  '....#ppapp#.....',
-  '....#ppppp#.....',
-  '....#aaaaa#.....',
-  '....#nn#nn#.....',
-  '....#nn#nn#.....',
-  '...#ddd#ddd#....',
-  '...#########....',
-];
 const cache = [
   '.......####...',
   '......#papp#..',
@@ -191,9 +174,9 @@ export function recipeSilhouette(b, x, y, item) {
 }
 
 export function craftIcon(b, x, y, item) {
+  if (drawFishingItem(b,x,y,item)) return;
   if (ancientItem(item)) return drawAncientIcon(b,item,x,y);
   if (item === 'starShard') return drawStarShard(b,Math.round(x),Math.round(y));
-  if (drawFishingItem(b,x,y,item)) return;
   if (!Object.hasOwn(icons, item)) return drawRelic(b,x,y,item);
   const map = icons[item];
   const palette = palettes[item] ?? colors;
@@ -206,7 +189,7 @@ function atFeet(b, x, y, map) {
   b.stamp(left, Math.floor(y - map.length), map, colors);
 }
 
-export function paintDiscoveries(b, g, cam) {
+export function paintDiscoveries(b, g, cam, residents) {
   for (const site of g.workshopSites ?? []) {
     if (site.cooldown > 0 || site.item === 'farmer' || site.item === 'herbalist') continue;
     const map = workshopSites[site.item];
@@ -215,7 +198,8 @@ export function paintDiscoveries(b, g, cam) {
   for (const station of g.stations ?? [])
     drawStation(b, station.item, station.x - cam, station.y, g.t);
   const sites = g.recipeSites;
-  paintVillagers(b, g, cam, colors);
+  if (residents) residents.push(()=>paintVillagers(b,g,cam,colors));
+  else paintVillagers(b, g, cam, colors);
   if (sites?.cache && (!g.knownRecipes?.has('R153') || g.knowsSpark && !g.grimoire)) {
     atFeet(b, sites.cache.x - cam, sites.cache.y, cache);
   }

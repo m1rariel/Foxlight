@@ -52,3 +52,23 @@ test('sky mini-boss health stays clear of the region label throughout a dive',()
     }
   }
 });
+
+test('#289 · the fixed mini-boss bar scales with the HUD and respects combat settings',()=>{
+  const g=createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:9});
+  const site=g.miniSites.find(p=>p.biome==='sky');
+  Object.assign(g.h,{x:site.x,y:site.y,grounded:true});
+  g.camY=site.y-144;g.cam=site.x-256;
+  tick(g,STEP,{press:true,use:true});
+  assert.equal(g.miniBoss.biome,'sky');
+  const draw=renderer();
+  for(const [w,h] of [[512,288],[677,288],[512,337]])for(const scale of [80,90,100]){
+    const frame=bars=>draw(g,{mode:'play',scale,combatOptions:{bars}},w,h).data.slice();
+    const on=frame(true),off=frame(false);
+    const y=Math.floor(9*scale/100),mid=Math.floor(w/2);
+    const row=on.subarray(y*w+mid-36,y*w+mid+36);
+    const count=row.filter(v=>v===c('c9d8da')).length;
+    assert.ok(Math.abs(count-63*scale/100)<=1,[w,h,scale,count].join(' '));
+    assert.notEqual(on[y*w+mid],off[y*w+mid]);
+    assert.deepEqual(on.subarray(12*w,40*w),off.subarray(12*w,40*w));
+  }
+});

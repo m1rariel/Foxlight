@@ -1,5 +1,5 @@
 import { c, limit, mix, surface } from './art.js';
-import { danger, warning, period } from './boss-fight.js';
+import { danger, warning, attackAge, attackFrame, bossPosition, bossX } from './boss-fight.js';
 import { roots, spores, heart } from './boss-portrait-grove.js';
 import { king, guardian } from './boss-portrait-regalia.js';
 import { devourer, titan } from './boss-portrait-giants.js';
@@ -16,27 +16,75 @@ function ease(v) {
   return a*a*(3-2*a);
 }
 
+// Joint offsets in portrait pixels, relative to each creature's own resting
+// pose. Wind-up and release can move in opposite directions.
+function gesture(kind,wind,snap,progress) {
+  switch(kind) {
+    case 'melee': return [-13*wind+10*snap,6*wind+9*snap,0];
+    case 'rush': return [-7*wind+5*snap,16*wind+5*snap,Math.sin(progress*4*PI)*snap];
+    case 'wave': return [9*wind-5*snap,14*wind+13*snap,0];
+    case 'rain': return [7*wind-11*snap,-9*wind-19*snap,0];
+    case 'split': return [12*wind+10*snap,5*wind-7*snap,0];
+    case 'bolt': return [-9*wind+13*snap,-5*wind-3*snap,0];
+    case 'burst': return [-11*wind+8*snap,13*wind-10*snap,0];
+    default: return [0,0,0];
+  }
+}
+
+// Seconds on the normalized pose clock. A stone fist hangs at the top
+// and settles late, the serpent coils slowly then releases in a few frames.
+// The instant of contact and the end of recovery stay fixed for every rig.
+const phrasing={
+  //            load   release  hold   drag
+  valley:      [.55,   .16,    .17,   1.15],
+  mushroom:    [.44,   .22,    .06,   1.25],
+  jungle:      [.67,   .09,    .08,   1.12],
+  crystal:     [.76,   .08,    .045,   .82],
+  desert:      [.58,   .13,    .21,    .94],
+  frost:       [.64,   .12,    .09,    .88],
+  depths:      [.52,   .205,   .22,   1.22],
+  sky:         [.62,   .24,    .10,   1.06],
+};
+
 // All secondary motion samples the same combat clock. Delay the trailing
 // pieces, never the point of contact. No previous frame needed after a load.
 export function bossPose(t,phase,intro,hit,m,illusion=false) {
+  t*=1.6;
   const state=m??{phase,time:0};
   const ready=intro>=1 && !state.intro;
   const impact=ready && danger(state);
   const warningNow=ready && warning(state);
-  const age=warningNow ? state.time-(period(state)-.6) : -1;
+  const age=warningNow ? attackAge(state) : -1;
+  const move=warningNow && state.pattern ? attackFrame(state) : null;
+  const [load,release,hold,drag]=phrasing[state.arena]??[.68,.105,.125,1];
+  const drive=ease(1+age/release);
+  const wind=ease((age+.90)/load)*(1-drive);
+  const snap=drive*(1-ease((age-hold)/(.6-hold)));
+  const [reach,lift,stride]=gesture(move?.kind,wind,snap,move?.progress);
   const turn=phase===2 ? limit(state.change??1) : 0;
   const hurt=illusion?0:limit((state.hurt??(hit ? .16 : 0))/.16);
   const change=ease(turn/.78);
   return {
-    t,phase,impact,hurt,change,
+    t,phase,impact,hurt,change,reach,lift,
+    stride:move?.kind==='rush'?stride:sin(state.field?.walk??0)*limit(Math.abs(state.field?.speed??0)/55),
+    arenaX:state.arena?bossPosition(state):bossX,
+    kind:move?.kind??'native',active:impact,
+    progress:move?.progress??(impact?age/.6:limit(1+age/.9)),
+    facing:(move || state.field) && state.target>(state.field?.origin??state.field?.x??bossX) ? -1 : 1,
+    both:['rain','split','burst','wave'].includes(move?.kind),
+    sweep:move?.kind==='melee'?snap-wind*.4:0,
     enter:ease(intro), open:ease((intro-.24)/.68),
     flare:sin(PI*ease(turn/.58)),
     recoil:hurt ? sin(PI*Math.sqrt(1-hurt)) : 0,
     // Front-load preparation, hold the silhouette, then snap into contact.
-    wind:ease((age+.90)/.68)*(1-ease((age+.105)/.105)),
-    strike:impact ? 1-ease((age-.125)/.475) : 0,
-    snap:ease((age+.105)/.105)*(1-ease((age-.125)/.475)),
-    trail:delay=>ease((age+.105-delay)/.105)*(1-ease((age-.145-delay)/(.455-delay))),
+    wind,
+    strike:impact ? snap : 0,
+    snap,
+    trail:delay=>{
+      const lag=Math.min(.33,delay*drag);
+      const settle=hold+.02+lag;
+      return ease(1+(age-lag)/release)*(1-ease((age-settle)/(.6-settle)));
+    },
     wave:(rate,offset=0)=>sin(t*rate+offset),
   };
 }
@@ -97,7 +145,7 @@ export function drawBoss(b,biome,x,y,t,phase,intro=1,hit=false,illusion=false,m,
   const paint=artists[biome];
   if(!paint)return;
   const pose=bossPose(t,phase,intro,hit,m,illusion);
-  const p=painter(b,round(x),round(y),tint(flashes?pose:{...pose,hurt:0},illusion),bossScale(biome));
+  const p=painter(b,round(x),round(y),tint(flashes?pose:{...pose,hurt:0},illusion),bossScale(biome),pose.facing);
   paint(p,pose);
 }
 

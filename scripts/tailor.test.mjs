@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { approach } from './resident-route.mjs';
 import assert from 'node:assert/strict';
 import { createGame, promptFor, snapshot } from '../game/world.js';
 import { session } from '../game/session.js';
@@ -49,10 +50,10 @@ test('small/42: reach the settlement, talk with E, choose one scarf and remove o
   walk(g,-145);
   for(let i=0;i<600;i++)run(g,1,{left:g.h.x>-236,slash:true});
   run(g,90);
-  walk(g,g.recipeSites.tailor.x);
+  approach(g,g.recipeSites.tailor.x);
   assert.equal(promptFor(g)?.type,'tailor');
   assert.ok(addStock(g,'gearR080',1) && addStock(g,'heartRing',1));
-  const p=launch(snapshot(g));
+  const p=launch({...snapshot(g),residentJournal:{tailor:{step:6}}});
   const starter=createGame(p.read());
   p.press('KeyB');
   for(const [item,slot] of [['sword','mainHand'],['gearR080','body'],['heartRing','ring1']]) {
@@ -61,12 +62,14 @@ test('small/42: reach the settlement, talk with E, choose one scarf and remove o
   }
   p.press('Escape');
   p.press('KeyE',12);
+  p.click('talk-service');
   assert.ok(p.hit('property:scarf-claim:crimson') && p.hit('property:scarf-claim:green'));
   p.press('Escape');
   assert.equal(p.read().tailor,undefined);
   p.press('Escape');
   p.frames(16);
   p.press('KeyE',12);
+  p.click('talk-service');
   const before=createGame(p.read());
   assert.deepEqual(before.gear,{mainHand:'sword',body:'gearR080',ring1:'heartRing'});
   assert.equal(armorPoints(before),3);
@@ -78,8 +81,11 @@ test('small/42: reach the settlement, talk with E, choose one scarf and remove o
   assert.deepEqual(stats(worn),stats(before));
   p.press('Escape');
 
-  const again=launch(saved);
+  assert.notEqual(worn.recipeSites.tailor.x,g.recipeSites.tailor.x);
+  Object.assign(worn.h,worn.recipeSites.tailor);
+  const again=launch(snapshot(worn));
   again.press('KeyE',12);
+  again.click('talk-service');
   assert.equal(again.hit('property:scarf-claim:crimson'),undefined);
   again.click('property:scarf-toggle');
   const removedSave=again.read(),removed=createGame(removedSave);
@@ -128,6 +134,8 @@ test('legacy saves show the tailor, reject invalid saved colors and offer no gif
   Object.assign(g.h,g.recipeSites.tailor);
   const near=launch(snapshot(g));
   near.press('KeyE',12);
+  near.click('talk-service');
+  assert.equal(near.play.needsTimedFrame(),false);
   near.click('property:scarf-claim:green');
   assert.deepEqual(near.read().tailor,{gift:'green',worn:true});
 });

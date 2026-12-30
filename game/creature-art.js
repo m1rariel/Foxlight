@@ -11,7 +11,6 @@ const actors = new Map(atlas.creatures.map(actor => [actor.id, {
 }]));
 const sheets = new Map();
 const frames = new Map();
-const tile = new Screen(width, height);
 const faded = new Screen(width,height);
 const sheetWidth = width * count;
 
@@ -28,16 +27,22 @@ function sprite(id, state, row, index, layer) {
     }
     return frames.get(key);
   }
-  if (!sheets.has(id)) {
+  let sheet = sheets.get(id);
+  if (!sheet) {
     const pixels = new Uint32Array(sheetWidth * height * Object.keys(atlas.clips).length);
     if (!globalThis.nativeCreatureSheet(id, pixels)) throw new Error('Creature sheet unavailable: ' + id);
-    sheets.set(id, pixels);
+    sheet = {pixels, tile:new Screen(width,height), offset:-1};
+    sheets.set(id, sheet);
   }
-  const pixels = sheets.get(id);
+  // One reusable pose per species. Facing and fade are applied after sampling.
+  const {pixels,tile} = sheet;
   let start = row * height * sheetWidth + index * width;
+  if (sheet.offset === start) return tile;
+  sheet.offset = start;
   for (let y=0; y<height; y++, start+=sheetWidth) {
     tile.data.set(pixels.subarray(start, start + width), y * width);
   }
+  tile.cacheRows();
   return tile;
 }
 

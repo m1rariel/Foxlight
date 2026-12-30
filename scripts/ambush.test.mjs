@@ -47,18 +47,18 @@ for(const {id:species} of characters) {
     tick(g,STEP,{sneak:true});
     assert.equal(ambushReady(m,g.h),true);
     const first=hit(g,m,true);
-    assert.deepEqual(first,{damage:2,color:'ffce52'});
+    assert.deepEqual(first,{damage:18,color:'ffce52'});
     assert.equal(m.perception.engaged,true,'Injury reveals the attacker during this fight');
     assert.equal(ambushReady(m,g.h),false);
-    assert.deepEqual(hit(g,m,true),{damage:1,color:'fff7e2'});
+    assert.deepEqual(hit(g,m,true),{damage:11,color:'fff7e2'});
     const normal=scene(species,false,1096);normal.m.dir=-1;
-    assert.deepEqual(hit(normal.g,normal.m,false),{damage:1,color:'fff7e2'});
+    assert.deepEqual(hit(normal.g,normal.m,false),{damage:10,color:'fff7e2'});
   });
 
   test(species+': C retreats after the ambush and respects a complete stone wall',()=>{
     for(const wall of [false,true]) {
       const {g,m}=scene(species,wall,1096);
-      assert.equal(hit(g,m,true).damage,2);
+      assert.equal(hit(g,m,true).damage,18);
       for(let frame=0;frame<140 && (g.h.action || g.stop>0);frame++)tick(g,STEP,{});
       assert.equal(g.h.action,null);
       tick(g,STEP,{left:true});

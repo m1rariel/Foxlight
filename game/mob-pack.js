@@ -1,3 +1,4 @@
+import { birdRetreats } from './mob-tactics.js';
 import { callRange } from './desert-hound.js';
 import { CELL } from './grid.js';
 import { mobStats } from './mob-ai.js';
@@ -39,7 +40,7 @@ function clearExit(g,dir) {
 // and approaches do not get to evict a committed attack.
 export function coordinatePack(g,night,dt,views) {
   const h=g.h;
-  const members=[];
+  let members;
   let vacancies=0;
   for(const m of g.slimes) {
     const previous=m.pack;
@@ -63,12 +64,13 @@ export function coordinatePack(g,night,dt,views) {
     if(!visible && !active && !m.warning) continue;
     const distance=Math.hypot(m.x-view.h.x,feetY-view.h.y);
     const waiting=['recover','opening','shell','evade'].includes(m.ai?.state) ||
-      (['magpie','vulture'].includes(m.id) && m.hp<=1 && !active);
+      (birdRetreats(m) && !active);
     const priority=active?0:m.warning?1:waiting?3:2;
-    members.push({m,target:view.h,distance,priority,waiting,previous});
+    (members??=[]).push({m,target:view.h,distance,priority,waiting,previous});
   }
+  if(!members) return;
   for(const {m} of members) if(m.id==='hound' && m.packSense.visible) howl(g,m);
-  if(!members.length || (members.length===1 && !members[0].previous?.reserve)) return;
+  if(members.length===1 && !members[0].previous?.reserve) return;
   const delay=reserveDelay[g.rules?.mode??1];
   const limit=limits[g.map.biomeAt?.(h.x,h.y-1)]??2;
   // Yield the front to approaching ground fighters before starting a tell.
@@ -143,9 +145,14 @@ function reachable(g,m,target) {
 const sameRow=(a,b)=>Math.abs(a.y-hop(a)-b.y+hop(b))<17;
 
 export function separatePack(g,views) {
+  let first,group;
+  for(const m of g.slimes) {
+    if(!alive(m) || m.ai?.buried || m===g.h.grab?.mob || !(m.pack || m.perception?.engaged)) continue;
+    if(!first) first=m;
+    else (group??=[first]).push(m);
+  }
+  if(!group) return;
   const target=m=>views?.get(m)?.h ?? g.h;
-  const group=g.slimes.filter(m=>alive(m) && !m.ai?.buried && m!==g.h.grab?.mob && (m.pack || m.perception?.engaged));
-  if(group.length<2) return;
   group.sort((a,b)=>a.x-b.x);
   // Exchange ranks only on contact, with a traversable path in both directions.
   for(let i=1;i<group.length;i++) {

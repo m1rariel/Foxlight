@@ -1,3 +1,5 @@
+import { strikeHP } from './combat-scale.js';
+import { countdown } from './countdown.js';
 import { CELL } from './grid.js';
 import { solid } from './terrain.js';
 import { BEACON } from './valley.js';
@@ -52,7 +54,7 @@ export function updateMobPerception(g,m,dt,night=false,options={}) {
   const injured=m.hp<p.previousHP || m.hurt>0 || (Number.isFinite(m.hitAt)&&m.hitAt>(p.lastHitAt??-Infinity));
   if(injured) {p.provoked=true;p.lastHitAt=m.hitAt;p.healTime=0;}
   p.previousHP=m.hp;
-  if (p.withdraw>0) p.withdraw=Math.max(0,p.withdraw-dt);
+  if (p.withdraw>0) p.withdraw=countdown(p.withdraw,dt);
   const eligible=!(p.withdraw>0) && !g.noclip && !(g.respawn>0) && h.hp>0 && !mobProtected(g,h.x);
   const homeX=m.home??m.x,homeY=m.homeY??mobY;
   // Ground creatures return to their home column; terrain edits may change its height.
@@ -94,6 +96,6 @@ export function healMobOutOfCombat(m,dt,maxHp) {
   p.healTime=(p.healTime||0)+dt;
   const points=Math.floor((p.healTime+1e-8)/MOB_HEAL_INTERVAL);
   p.healTime-=points*MOB_HEAL_INTERVAL;
-  m.hp=Math.min(maxHp,m.hp+points);
+  m.hp=Math.min(maxHp,m.hp+points*strikeHP);
   p.previousHP=m.hp;
 }

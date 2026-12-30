@@ -63,13 +63,13 @@ test('cover, protected zones, invisibility and death deny sight',()=>{
   }
 });
 test('healing is whole HP at five seconds, resets on new combat and never exceeds maximum',()=>{
-  const {g,m}=setup();g.h.x=1800;m.hp=1;step(g,m,.1);
-  healMobOutOfCombat(m,4.99,3);assert.equal(m.hp,1);
-  healMobOutOfCombat(m,.01,3);assert.equal(m.hp,2);
-  g.h.x=530;step(g,m,.1);healMobOutOfCombat(m,20,3);assert.equal(m.hp,2);
-  g.h.shadow=1;step(g,m,5.1);healMobOutOfCombat(m,4,3);assert.equal(m.hp,2);
-  m.hitAt=g.t;step(g,m,.1);healMobOutOfCombat(m,1,3);assert.equal(m.hp,2);
-  healMobOutOfCombat(m,4,3);assert.equal(m.hp,3);healMobOutOfCombat(m,50,3);assert.equal(m.hp,3);
+  const {g,m}=setup();g.h.x=1800;m.hp=10;m.maxHp=30;step(g,m,.1);
+  healMobOutOfCombat(m,4.99,30);assert.equal(m.hp,10);
+  healMobOutOfCombat(m,.01,30);assert.equal(m.hp,20);
+  g.h.x=530;step(g,m,.1);healMobOutOfCombat(m,20,30);assert.equal(m.hp,20);
+  g.h.shadow=1;step(g,m,5.1);healMobOutOfCombat(m,4,30);assert.equal(m.hp,20);
+  m.hitAt=g.t;step(g,m,.1);healMobOutOfCombat(m,1,30);assert.equal(m.hp,20);
+  healMobOutOfCombat(m,4,30);assert.equal(m.hp,30);healMobOutOfCombat(m,50,30);assert.equal(m.hp,30);
 });
 test('night shortens warning without shortening the physical attack duration',()=>{
   const trials=[];
@@ -124,4 +124,13 @@ test('flying return requires home height and uses physical feet rather than rend
   assert.equal(updateMobPerception(g,m,.1,false,{fly:true,feetY:m.homeY-32}).returning,true);
   m.y=m.homeY+32;
   assert.equal(updateMobPerception(g,m,.1,false,{fly:true,feetY:m.homeY}).returning,false);
+});
+
+test('#491 · a nearby hero becomes visible exactly three seconds after withdrawal',()=>{
+  const {g,m}=setup();
+  assert.ok(step(g,m,1/120).visible);
+  m.perception.withdraw=3;
+  for(let i=0;i<359;i++)assert.equal(step(g,m,1/120).visible,false);
+  assert.equal(step(g,m,1/120).visible,true);
+  assert.equal(m.perception.withdraw,0);
 });

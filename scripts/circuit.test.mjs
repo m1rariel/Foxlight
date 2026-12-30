@@ -227,3 +227,32 @@ test('reject oversized wire data without changing the state of a manual door',()
   assert.equal(opened(g),false);
   assert.equal(wiredDoor(g,doorAt(g,288,192)),false);
 });
+
+test('reversed chains resample live inputs and follow rewiring without a change in link count',()=>{
+  const a={kind:'lever',on:true}, b={kind:'lever',on:false};
+  const timer={kind:'timer',elapsed:0,value:1}, gate={kind:'not'};
+  const source={from:a,to:timer}, output={from:timer,to:gate};
+  const g={circuit:{nodes:[gate,timer,a,b],links:[output,source]}};
+  tickCircuit(g,1);
+  assert.equal(gate.on,false);
+  source.from=b;
+  tickCircuit(g,0);
+  assert.equal(timer.elapsed,0);
+  assert.equal(gate.on,true);
+  b.on=true;
+  tickCircuit(g,1);
+  assert.equal(gate.on,false);
+  source.to=gate;
+  output.to=timer;
+  output.from=gate;
+  g.circuit.nodes.reverse();
+  tickCircuit(g,0);
+  assert.equal(timer.elapsed,0);
+  const replacement={kind:'timer',elapsed:0,value:2};
+  g.circuit.nodes[g.circuit.nodes.indexOf(timer)]=replacement;
+  output.to=replacement;
+  b.on=false;
+  tickCircuit(g,2);
+  assert.equal(replacement.on,true);
+  assert.equal(timer.on,false);
+});

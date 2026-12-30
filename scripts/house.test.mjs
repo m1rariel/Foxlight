@@ -1,3 +1,5 @@
+import { placement } from '../game/placement.js';
+import { hold } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, promptFor, tick, STEP } from '../game/world.js';
@@ -72,10 +74,11 @@ for (const spec of [undefined,{seed:42,size:'small',generatorVersion:7}]) {
     for(const [part,item] of Object.entries(houseParts)) {
       let g=setup(spec);
       addStock(g,item,1);
-      g.h.tool=1;
+      hold(g,item);
       const app={mode:'play',px:-1,py:-1};
       hud(surface(512,288),g,0,app);
-      assert.ok(app.hits.some(h=>h.id==='block-'+part),part);
+      if(item==='slope') { assert.ok(app.hits.some(h=>h.id===part)); app.slope=part; }
+      assert.equal(placement(item,app).material,part);
       assert.ok(build(g,part));
       assert.equal(build(g,part),null);
       g=reload(g);

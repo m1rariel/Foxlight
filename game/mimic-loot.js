@@ -18,8 +18,8 @@ export function mimicDrop(g,x,y) {
   const amount=15+Math.floor(combatRoll(g)*16);
   if(treasure==='fangBlade')return {x,y,vy:0,treasure,fang:nextFang(g),amount};
   if(bloodMoonBladeChance(g,treasures.length)){
-    const preview={mapSpec:g.mapSpec,fangCount:g.fangCount};
-    const fang=nextFang(preview);
+    const preview={};
+    const fang=nextFang(g,preview);
     if(fang.rarity>=2){
       g.fangCount=preview.fangCount;
       return {x,y,vy:0,treasure:'fangBlade',fang,amount};
@@ -31,11 +31,16 @@ export function mimicDrop(g,x,y) {
 const rewards={
   valley:[[1,2],[3,4]], jungle:[[2,3],[4,6]], mushroom:[[3,5],[6,8]],
   desert:[[4,7],[8,12]], frost:[[6,10],[12,16]],
+  crystal:[[5,8],[10,14]], depths:[[7,10],[13,16]], sky:[[7,10],[13,16]],
 };
 
+export function coinRange(zone,heavy) {
+  const ranges=Object.hasOwn(rewards,zone)?rewards[zone]:rewards.valley;
+  return ranges[heavy?1:0];
+}
+
 export function coinReward(g,m,heavy) {
-  const ranges=Object.hasOwn(rewards,m.zone)?rewards[m.zone]:rewards.valley;
-  const [low,high]=ranges[heavy?1:0];
+  const [low,high]=coinRange(m.zone,heavy);
   const factor=m.modifiers?.length===2?5:m.modifiers?.length===1?3:1;
   return factor*(low+Math.floor(combatRoll(g)*(high-low+1)));
 }
@@ -79,5 +84,9 @@ export function victoryHeal(g) {
 }
 
 // The apex height is proportional to the square of the launch speed.
-export const jumpVelocity=(h,vy)=>h?.springBoots ? vy*Math.sqrt(1.15) : vy;
-export const gloveRate=h=>(h?.goldGlove ? 1.1 : 1)*(fangBonus(h,'attack')?1.05:1);
+export const jumpVelocity=(h,vy)=>vy*Math.sqrt((h?.springBoots ? 1.15 : 1)*(1+(h?.jewels?.jump??0)/100));
+export function gloveRate(h) {
+  const bonus=(h?.jewels?.attack??0)+(h?.mana===0 ? h.jewels?.rush??0 : 0)+
+    (h?.stamina===0 ? h.jewels?.lastStand??0 : 0);
+  return (h?.goldGlove ? 1.1 : 1)*(fangBonus(h,'attack')?1.05:1)*(1+bonus/100);
+}

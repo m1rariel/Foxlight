@@ -158,7 +158,7 @@ for(const {id} of characters)test(id+' sword chain and charged release land on a
       if(frame<84 && charged)assert.equal(g.h.stamina,5);
       if(boar.hp<before) hits.push([g.h.action.index,before-boar.hp]);
     }
-    assert.deepEqual(hits,charged?[[0,2]]:[[1,1],[2,1],[3,2]]);
+    assert.deepEqual(hits,charged?[[0,22]]:[[1,10],[2,11],[3,15]]);
     assert.ok(g.h.hp>0 && g.h.hp<100);
     assert.equal(g.h.stamina,charged?3:5);
     const next=reload(g);

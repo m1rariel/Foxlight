@@ -1,3 +1,4 @@
+import { countdown } from './countdown.js';
 import { biomeMobStats } from './biome-creatures.js';
 import { CELL, materialAt } from './grid.js';
 import { blocked, solid, vertical } from './terrain.js';
@@ -179,7 +180,7 @@ export function biomeMobStep(g,m,s,dt,perception,_seen,ops) {
       ops.finish(m);
     }
     if(!light || light.d>48)a.dazzled=false;
-    a.blind=Math.max(0,(a.blind||0)-dt);
+    a.blind=countdown(a.blind||0,dt);
     if(a.blind>0)return true;
   }
   if(id==='shadow-spirit' && light) {

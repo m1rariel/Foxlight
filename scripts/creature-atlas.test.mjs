@@ -191,3 +191,47 @@ test('#123: ordinary creatures have distinct silhouettes without colour',()=>{
     seen.set(mask,id);
   }
 });
+
+test('#310 · native poses reuse rows across facings and refresh after clip changes',async()=>{
+  const {drawCreature:draw}=await import('../game/creature-art.js?pose-reuse');
+  const previous=globalThis.nativeCreatureSheet;
+  let reads=0,copies=0;
+  globalThis.nativeCreatureSheet=(id,pixels)=>{
+    reads++;
+    for(const {row} of Object.values(atlas.clips))for(let i=0;i<atlas.count;i++){
+      const tile=sheets.get(id)(row,i);
+      for(let y=0;y<tile.h;y++)pixels.set(tile.data.subarray(y*tile.w,(y+1)*tile.w),
+        ((row*tile.h+y)*atlas.count+i)*tile.w);
+    }
+    const subarray=pixels.subarray.bind(pixels);
+    pixels.subarray=(...args)=>{copies++;return subarray(...args);};
+    return true;
+  };
+  try {
+    const actors=atlas.creatures.slice(0,4);
+    let poses=0;
+    for(const state of ['idle','move','tell','attack','idle'])for(const i of [0,5,11]){
+      for(const dir of [1,-1])for(const actor of actors){
+        const b=new Screen(220,200);
+        const t=(i+.125)/clipFor(actor,state).fps;
+        draw(b,actor.id,state,t,100,100,dir);
+        assert.deepEqual(b.data,expectedFrame(actor,state,i,dir).data);
+        if(dir===1)poses++;
+        assert.equal(copies,poses*atlas.height);
+        const faded=new Screen(220,200);
+        draw(faded,actor.id,state,t,100,100,dir,false,false,.35);
+        const expected=new Screen(220,200);
+        const png=sheets.get(actor.id)(atlas.clips[state].row,i);
+        for(let j=0;j<png.data.length;j++)if(png.data[j]>>>24)
+          png.data[j]=(png.data[j]&0xffffff)|(Math.round(.35*255)<<24);
+        expected.blit(png,100-atlas.anchor[0],100-atlas.anchor[1],dir<0);
+        assert.deepEqual(faded.data,expected.data);
+        assert.equal(copies,poses*atlas.height);
+      }
+    }
+    assert.equal(reads,actors.length);
+  } finally {
+    if(previous===undefined)delete globalThis.nativeCreatureSheet;
+    else globalThis.nativeCreatureSheet=previous;
+  }
+});

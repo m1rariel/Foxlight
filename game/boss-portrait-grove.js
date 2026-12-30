@@ -24,23 +24,44 @@ function leaves(p,x,y,hue,bend) {
 export function roots(p,a) {
   const {wave,wind,snap,open,enter,recoil,change,flare,trail}=a;
   const moss=mix('9abc4c','ee9237',change),sap=mix('b3f67b','fff492',change);
-  const x=3*wind-5*snap+5*recoil, y=-44+10*(1-enter)+wave(2)*1.6-5*wind+8*snap-4*flare;
+  // Lead the punch with one shoulder. A charge walks the outer roots,
+  // while magic works up from the roots or down from the crown.
+  const punch=a.kind==='melee'?snap-wind:0;
+  const step=a.stride;
+  const stamp=a.kind==='wave'?snap-wind:0;
+  const shake=a.kind==='rain'?wind-snap+trail(.13)*sin(a.progress*PI*5):0;
+  const fence=a.kind==='split'?wind-trail(.14):0;
+  const aim=a.kind==='bolt'?wind-snap:0;
+  const cleave=a.kind==='burst'?snap-wind:0;
+  const x=3*wind-5*snap+5*recoil-4*punch+3*aim;
+  const y=Math.min(-32,-44+10*(1-enter)+wave(2)*1.6-5*wind+8*snap-4*flare+4*stamp-3*abs(step));
   const chest=p.at(x,y);
   for(const d of sides) {
     const r=p.at(0,0,d);
     for(let i=0;i<3;i++) {
-      const ox=10+i*8, arch=-8-i*3+4*trail(.1+i*.04);
-      bough(r,11-i,5+d*x,y+6,7+i*3,arch-6,ox,arch,ox+6,-3);
-      r.poly('482d30',ox-3,-4,ox,-10,ox+7,-5,ox+15,0,ox-4,0);
-      r.line('c98348',2,ox-1,-7,ox+6,-3,ox+10,-2);
+      const tread=i===2?step*d:0;
+      const ox=10+i*8+5*tread+3*cleave, arch=-8-i*3+4*trail(.1+i*.04)-5*abs(tread)+2*stamp;
+      const foot=-3-7*Math.max(0,tread);
+      bough(r,11-i,5+d*x,y+6,7+i*3,arch-6,ox,arch,ox+6,foot);
+      r.poly('482d30',ox-3,-4,ox,-10,ox+7,foot-2,ox+15,foot+3,ox-4,foot+3);
+      r.line('c98348',2,ox-1,-7,ox+6,foot,ox+10,foot+1);
       r.line(moss,1,ox+1,-9,ox+5,-6);
     }
     const branch=chest.at(0,0,d);
-    const spread=17+10*open+4*change,top=-12-11*open-3*wave(2,d)-4*flare;
+    const spread=17+10*open+4*change+4*shake*d-6*fence+3*cleave;
+    const top=Math.max(-91-y+14,-12-11*open-3*wave(2,d)-4*flare+5*d*shake+3*d*punch);
     bough(branch,8,7,-2,18,-11,spread,top,spread-2,top-8);
     bough(branch,6,spread-2,top+2,spread+9,top-1,spread+13,top-7);
     leaves(branch,spread+10,top-6,moss,wave(3,d)*2);
     leaves(branch,spread-3,top-8,moss,wave(3,d+1)*2);
+    if(abs(shake)>.04) {
+      const u=spread+8+shake*3,v=top+4+5*abs(shake);
+      branch.line('5c392e',2,spread+8,top-5,u,v);
+      branch.oval(ink,u,v,4,5);
+      branch.oval('dd863d',u,v,3,4);
+      branch.line(moss,2,u-3,v-2,u+3,v-2);
+      branch.rect('fff298',u-1,v,1,2);
+    }
     for(let i=0;i<3;i++) {
       const u=spread+2+i*3,v=top+7+i%2*4+2*wave(2,i);
       branch.line('415336',1,u,top,u+wave(2,i)*2,v);
@@ -57,9 +78,12 @@ export function roots(p,a) {
     s.line('442932',2,11,-6,5,5,3,16,7,27);
     s.line('e5af62',1,10,6,13,10,13,16);
     const near=d===-1;
-    const elbow=23+6*wind, wrist=29+7*wind+6*snap;
-    const v=Math.min(-y-15,(near?20:-3)-(near?30:12)*wind+(near?6:16)*snap+wave(2.4,d)*2);
-    bough(s,14,12,-6,elbow,near?3:7,wrist,v);
+    const arm=near || a.both;
+    const elbow=23+6*wind+4*d*step-6*d*punch+5*fence;
+    const wrist=Math.min(56-d*x,29+7*wind+6*snap+(arm?a.reach:0)+4*cleave-5*d*shake);
+    const v=Math.min(-y-15,(arm?a.lift:0)+(near?20:-3)-(near?30:12)*wind+
+      (near?6:16)*snap+wave(2.4,d)*2+6*d*punch+8*stamp+8*d*fence-9*aim-6*shake);
+    bough(s,14,12,-6,elbow,(near?3:7)+7*d*step-8*fence-6*aim,wrist,v);
     const palm=s.at(wrist,v);
     palm.poly(ink,-6,-8,6,-7,10,2,5,9,-6,7,-9,-2);
     palm.poly('9e5739',-5,-7,5,-5,8,2,3,7,-5,5,-7,-2);
@@ -69,8 +93,9 @@ export function roots(p,a) {
     palm.oval('db9750',0,0,3,2);
     palm.oval(wind>.6?sap:'633330',1,0,1,2);
     palm.line('542d2c',1,-3,2,-5,4,-6,3);
+    if(near && abs(aim)>.02)palm.blade(3,0,5+6*abs(aim),-3,4,ink,'d18a3d',sap);
     for(let i=0;i<3;i++) {
-      const finger=i*5-5,len=7+3*(i%2)-3*trail(.08);
+      const finger=i*5-5,len=7+3*(i%2)-3*trail(.08)-4*abs(punch)+3*fence;
       palm.line('38232c',5,finger,3,finger+i-1,len,finger-2,len+3);
       palm.line('c87d42',2,finger,3,finger+i-1,len,finger-2,len+3);
     }
@@ -91,7 +116,8 @@ export function roots(p,a) {
     const u=i*4;
     chest.blade(u,-6,u-2+wave(3,i)*2,11-abs(i)*3+4*trail(.1),4,'512f2b','936044','c59654');
   }
-  const head=chest.at(-4+recoil*3,-14+5*(1-open)+wave(2,.6)-wind*2+4*snap);
+  const neck=Math.max(-65-y,-14+5*(1-open)+wave(2,.6)-wind*2+4*snap+3*shake);
+  const head=chest.at(-4+recoil*3+3*aim-3*step,neck);
   for(const d of sides) {
     const h=head.at(0,0,d);
     bough(h,6,6,-7,13,-15,12,-19-open*4-4*change);
@@ -153,11 +179,20 @@ function cap(p,r,h,a,small=false) {
 // once. The underside and tendrils follow the bell with different inertia.
 export function spores(p,a) {
   const {wave,wind,snap,change,open,enter,recoil,trail,flare}=a;
-  const y=-43+wave(2.6)*3+15*(1-enter)-7*wind+7*snap-3*flare;
-  const body=p.at(wave(1.8)*2+4*recoil,y);
+  // The veil drags behind the hand, the bell breathes before a jump.
+  const slap=a.kind==='melee'?snap-wind:0;
+  const leap=a.kind==='rush'?sin(PI*a.progress)*snap:0;
+  const thread=a.kind==='wave'?wind-snap:0;
+  const shower=a.kind==='rain'?snap-wind:0;
+  const twins=a.kind==='split'?wind+snap:0;
+  const spit=a.kind==='bolt'?snap-wind:0;
+  const puff=a.kind==='burst'?wind-snap:0;
+  const y=-43+wave(2.6)*3+15*(1-enter)-7*wind+7*snap-3*flare-9*leap+3*thread;
+  const body=p.at(wave(1.8)*2+4*recoil-6*slap+4*spit,y);
   for(let i=-4;i<=4;i++){
-    const u=i*4,tip=u*1.45+wave(2.8,i*.7)*4+5*(1-enter)*Math.sign(i);
-    const v=Math.min(-y-3,33-abs(i)*2+wave(3,i)*3-5*trail(.16)+6*wind);
+    const u=i*4,tip=u*(1.45-.19*puff)+wave(2.8,i*.7)*4+5*(1-enter)*Math.sign(i)+8*slap+13*leap;
+    const v=Math.min(-y-3,33-abs(i)*2+wave(3,i)*3-5*trail(.16)+6*wind+
+      7*thread*sin(i+a.progress*PI*2)-7*leap+5*shower);
     for(const [col,w] of [[ink,5],['905892',3],['e09abe',1]]) {
       body.line(col,w,u,4,u*1.4,15,tip-2,23,tip,v);
     }
@@ -165,7 +200,10 @@ export function spores(p,a) {
   }
   for(const d of sides) {
     const s=body.at(0,0,d);
-    const u=11+15*open-9*wind+6*snap,v=8-9*wind+wave(3,d)*4+6*trail(.12);
+    const arm=d<0 || a.both;
+    const u=11+15*open-9*wind+6*snap+(arm?a.reach:0)-5*d*slap+4*twins;
+    const v=8-9*wind+wave(3,d)*4+6*trail(.12)+(arm?a.lift:0)+7*d*a.stride+5*d*slap-10*twins;
+    if(twins>.04)cap(s.at(u,v-5),4+6*twins,4+7*twins,a,true);
     s.line(ink,6,5,-5,15,7,u,v);
     s.line('ecc7cf',3,5,-5,15,7,u,v);
     s.oval('fff2d8',u,v,3,4);
@@ -197,9 +235,14 @@ export function spores(p,a) {
     s.blade(10,-6,12+4*snap,10+wave(3,d)*2,4,'835486','e4afcf','ffe3cd');
   }
   face.rect('f2aac6',-1,5,3);
-  const hat=body.at(0,-13+wave(2,.9)*2+3*recoil);
-  const radius=17+17*open-6*wind+5*snap+2*change;
-  const height=15+10*open+5*wind-7*snap;
+  if(abs(spit)>.02) {
+    face.oval('702454',-3,5,2+4*abs(spit),2+3*abs(spit));
+    face.oval('fff4c4',-4,5,1+2*abs(spit),2);
+  }
+  const pivot=Math.max(-66-y,-13+wave(2,.9)*2+3*recoil+3*slap-3*shower);
+  const hat=body.at(-a.reach*.45+4*slap+5*leap,pivot);
+  const radius=17+17*open-6*wind+5*snap+2*change+a.lift*.26+5*shower-5*puff+3*leap;
+  const height=Math.min((102+y+pivot)/1.08,15+10*open+5*wind-7*snap-4*shower+5*puff-4*leap);
   if(change>.05) {
     for(const d of sides) {
       const side=hat.at(0,0,d),v=-8-(13+wave(3,d)*3)*change;
@@ -231,30 +274,40 @@ function vine(p,x,y,u,v,k,l) {
 export function heart(p,a) {
   const {wave,wind,snap,change,open,enter,recoil,trail,flare}=a;
   const beat=Math.max(0,wave(5.4))**3+.45*Math.max(0,wave(5.4,-1.55))**6;
-  const x=wave(1.7)*2+recoil*4,y=-42+20*(1-enter)-4*wind+4*snap-2*beat;
+  const whip=a.kind==='melee'?snap-wind:0;
+  const hook=a.kind==='rush'?wind-snap:0;
+  const crawl=a.kind==='wave'?wind-trail(.12):0;
+  const poison=a.kind==='rain'?snap-wind:0;
+  const jaws=a.kind==='split'?wind-snap:0;
+  const dart=a.kind==='bolt'?wind-snap:0;
+  const bloom=a.kind==='burst'?snap-wind:0;
+  const x=wave(1.7)*2+recoil*4-5*whip+4*hook,y=-42+20*(1-enter)-4*wind+4*snap-2*beat+3*crawl;
   const core=p.at(x,y);
   for(const d of sides) {
     const s=p.at(0,0,d);
     for(let i=0;i<2;i++) {
-      const u=12+i*11+wave(2,d+i)*2;
+      const u=12+i*11+wave(2,d+i)*2+7*crawl*sin(i+d+a.progress*PI*2);
       vine(s,x*d,y+4,6+i*9,-16+i*6,u,-3);
       s.line('5e913e',3,u,-3,u+8,-1);
       leaves(s,u,-4,'a6ce51',wave(3,i));
     }
     const side=core.at(0,0,d);
-    const elbow=26+wave(2,d)*3;
-    const v=-11-10*wind+15*trail(.12)+wave(2,d)*5;
-    vine(side,8,3,elbow,4,elbow+5,v);
-    vine(side,elbow+5,v,elbow+13,v-4,elbow+17,v+2);
-    side.blade(elbow+17,v,elbow+13,v+11,4,'373539','ed715b','ffcc7b');
+    const arm=d<0 || a.both;
+    const elbow=26+wave(2,d)*3+(arm?a.reach:0)+5*d*a.stride+3*jaws;
+    const v=-11-10*wind+15*trail(.12)+wave(2,d)*5+(arm?a.lift:0)+5*poison-8*jaws-7*d*whip;
+    const tip=elbow+17-6*hook+(arm?4*whip:0);
+    vine(side,8,3,elbow,4+11*d*whip+8*crawl,elbow+5,v);
+    vine(side,elbow+5,v,elbow+13,v-4+6*hook,tip,v+2);
+    side.blade(tip,v,tip-4-7*jaws,v+11-6*hook,4,'373539','ed715b','ffcc7b');
     side.blade(elbow+6,v+5,elbow+13,v+9,4,'2e3930','84a83e','cfde56');
     leaves(side,elbow,3,'a8c541',wave(2,d));
   }
   const pink=mix('e76562','fd4598',change);
   for(let layer=0;layer<2;layer++)for(let i=0;i<10;i++) {
-    const angle=i*PI/5+layer*.31+wave(2+layer*.5)*.06+.14*wind-.2*trail(.09);
-    const r=16+open*(16-layer*5)-5*wind+4*snap+4*flare+wave(3,i)*1.7;
-    const u=cos(angle)*r,v=sin(angle)*r;
+    const angle=i*PI/5+layer*.31+wave(2+layer*.5)*.06+.14*wind-.2*trail(.09)+(layer?1:-1)*.43*bloom;
+    const r=16+open*(16-layer*5)-5*wind+4*snap+4*flare+wave(3,i)*1.7+
+      (i%2?5:1)*bloom+4*dart*cos(angle)+4*poison*sin(angle);
+    const u=cos(angle)*r,v=Math.min(sin(angle)*r,-y*1.08);
     const upper=sin(angle)<-.2;
     core.blade(0,0,u,v*(upper?1.23:.84),layer?7:9,ink,
       layer?pink:'347046',layer?'ffb376':'a4bd43');
@@ -282,7 +335,7 @@ export function heart(p,a) {
     s.poly('f65767',0,-5,w-2,-6,w-3,3,0,15);
     s.line('ffac78',2,2,-8,5,-12,9,-10);
     for(let i=0;i<3;i++) {
-      const u=14-i*2+change*3+3*snap;
+      const u=14-i*2+change*3+3*snap+6*jaws;
       s.blade(19-i*2,-5+6*i,u-6,8+5*i,5,'273732','518d45','c4d35f');
     }
     s.line('601f40',3,2,-2,9,-5);
@@ -292,4 +345,11 @@ export function heart(p,a) {
   core.blade(0,14,0,1-4*beat,4,'941741','ff984f','fff799');
   core.blade(0,-7,0,-23-4*change,5,'293d2f','759c37','e5e868');
   core.oval('fff9a2',0,-14,1,2);
+  if(abs(dart)>.03)core.blade(-6,4,-12-18*abs(dart),6-4*dart,5,ink,pink,'fff799');
+  if(abs(poison)>.03)for(const d of sides){
+    const stalk=core.at(0,0,d);
+    stalk.line('9fb832',2,8,-11,14,-20,11,-26-5*poison);
+    stalk.oval('c2ea43',11,-26-5*poison,3,3+abs(poison)*2);
+    stalk.rect('fffba1',10,-28-5*poison,2,2);
+  }
 }

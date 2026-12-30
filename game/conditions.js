@@ -57,13 +57,17 @@ export function tickConditions(h, dt) {
     if (rule.interval) {
       // Include the pulse exactly on expiry, even when a step crosses the boundary.
       while (effect.next <= Math.min(dt, effect.remaining) + epsilon) {
-        damage += effect.next <= vulnerable + epsilon ? Math.round(rule.damage * 1.2) : rule.damage;
+        const pulse=effect.next <= vulnerable + epsilon ? Math.round(rule.damage * 1.2) : rule.damage;
+        damage += id==='poison' ? Math.max(0,pulse-(h.jewels?.venom??0)) : pulse;
         effect.next += rule.interval;
       }
       // Roundoff on a pulse boundary must not invalidate the next save.
       effect.next = Math.min(rule.interval, effect.next - dt);
     }
-    effect.remaining -= dt;
+    const recovery=id==='slow' ? h.jewels?.mud :
+      ['frost','blind','fatigue'].includes(id) ? h.jewels?.[id] : 0;
+    // Two distinct jewels promising half duration each leave one quarter.
+    effect.remaining -= dt*(recovery ? 2**(recovery/100) : 1);
     if (id === 'frost') {
       while (effect.remaining <= epsilon && effect.level > 1) {
         effect.level--;

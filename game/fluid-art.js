@@ -208,20 +208,43 @@ function drawTank(b,x,y,entry,t) {
   for (const dy of [4,7,10]) b.r(x+12,y+dy,2,1,metal.L);
 }
 
+// Four connections give at most sixteen immutable tiles.
+const ports=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]];
+const pipeTiles=[];
+function pipeTile(mask) {
+  if (!pipeTiles[mask]) {
+    const image=surface(16,16,b=>{
+      for (const [dx,dy,bit] of ports) if (mask & bit) pipeArm(b,0,0,dx,dy);
+      b.stamp(4,4,joint,metal);
+    });
+    image.freezeLayer();
+    pipeTiles[mask]=image;
+  }
+  return pipeTiles[mask];
+}
+
 export function drawPlumbing(b,g,cam) {
-  const entries = (g.decor ?? []).filter(e => e && plumbing.has(e.item) && Number.isFinite(e.x) && Number.isFinite(e.y));
-  const occupied = new Map(entries.map(e => [`${e.x},${e.y}`,e.item]));
-  for (const entry of entries) {
+  // Visible pipes can connect to a neighbour just outside the viewport.
+  let occupied, visible;
+  for (const entry of g.decor ?? []) {
+    if (!entry || !Number.isFinite(entry.x) || !Number.isFinite(entry.y)) continue;
+    const x=entry.x-cam, y=entry.y+b.offsetY;
+    if (x+32<=0 || x>=b.w+16 || y+32<=0 || y>=b.h+16 || !plumbing.has(entry.item)) continue;
+    (occupied ??= new Map()).set(`${entry.x},${entry.y}`,entry.item);
+    if (x+16>0 && x<b.w && y+16>0 && y<b.h) (visible ??= []).push(entry);
+  }
+  if (!visible) return;
+  for (const entry of visible) {
     const x = entry.x-cam, y = entry.y;
-    if (x+16<=0 || x>=b.w || y+b.offsetY+16<=0 || y+b.offsetY>=b.h) continue;
     if (entry.item === 'tank') drawTank(b,x,y,entry,g.clock ?? 0);
     else if (entry.item === 'pump') drawPump(b,x,y,entry);
     else {
-      for (const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]) {
+      let mask=0;
+      for (const [dx,dy,bit] of ports) {
         const neighbor = occupied.get(`${entry.x+dx*16},${entry.y+dy*16}`);
-        if (neighbor && !(dy && neighbor === 'pump')) pipeArm(b,x,y,dx,dy);
+        if (neighbor && !(dy && neighbor === 'pump')) mask|=bit;
       }
-      b.blit(hardware(joint),x+4,y+4);
+      b.blit(pipeTile(mask),x,y);
     }
   }
 }

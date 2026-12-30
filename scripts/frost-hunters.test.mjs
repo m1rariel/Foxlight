@@ -36,13 +36,13 @@ test('leopard opens its tails, locks an ambush leap and hits only on descent; a 
 });
 
 test('leopard has two separately warned claw strikes, three in rage, then an opening',()=>{
-  for(const hp of [4,1]) {
-    const {m,until,step}=scene('leopard',34,1);m.hp=hp;
+  for(const fraction of [1,.1]) {
+    const {m,until,step}=scene('leopard',34,1);m.hp=m.maxHp*fraction;
     const seen=[];let old=false;
     for(let i=0;i<1500 && m.ai.state!=='recover';i++) {
       step();if(m.warning && !old)seen.push(m.ai.hunterMove);old=m.warning;
     }
-    assert.deepEqual(seen,Array(hp===1?3:2).fill('claws'));
+    assert.deepEqual(seen,Array(fraction===.1?3:2).fill('claws'));
     assert.equal(m.ai.state,'recover');assert.ok(!m.attacking);
   }
 });
@@ -114,8 +114,8 @@ test('head and tail are more vulnerable than middle, with integer fractional car
 
 test('lost plates are visibly different and a wounded centipede pursues faster',()=>{
   const distances=[],patterns=[];
-  for(const hp of [4,2]) {
-    const {g,m,step}=scene('centipede',145);m.hp=hp;
+  for(const fraction of [1,5/11]) {
+    const {g,m,step}=scene('centipede',145);m.hp=m.maxHp*fraction;
     const calls=[];drawHunter({line(...a){calls.push(['line',...a]);},r(...a){calls.push(['r',...a]);},p(...a){calls.push(['p',...a]);},oval(){}},m,m.x,m.y,0,g);
     patterns.push(calls);
     const x=m.x;for(let i=0;i<60;i++)step();distances.push(m.x-x);

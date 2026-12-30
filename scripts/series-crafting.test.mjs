@@ -14,7 +14,7 @@ import { deposit } from '../game/chest-transfer.js';
 import { stationNames } from '../game/workshop.js';
 
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
-const rows=readFileSync(new URL('../work/tickets/recipes.md',import.meta.url),'utf8').split('\n')
+const rows=readFileSync(new URL('./fixtures/recipes.md',import.meta.url),'utf8').split('\n')
   .filter(line=>/^\|R\d{3}\|/.test(line)).map(s=>s.split('|')).filter(([,id])=>id>='R039'&&id<='R123');
 
 test('R039–123 have 85 distinct products, quantities, stations and prices from the design table',()=>{
@@ -52,6 +52,14 @@ test('every equipment recipe can be selected, paid for, equipped and reloaded in
     editPack(g,app,'craft');
     app.selectedStation=recipe.station;
     locateRecipe(g,app,id);
+    const previous={R063:'gearR059',R067:'gearR063',R071:'gearR067',R075:'gearR071',
+      R064:'gearR060',R068:'gearR064',R072:'gearR068',R076:'gearR072'}[id];
+    if(previous){
+      assert.equal(recipePageEntries(g,app).current.ready,false,id);
+      assert.equal(editPack(g,app,'make:'+id),false,id);
+      assert.equal(app.packHint,(series[item].kind==='axe'?'Нужен ':'Нужна ')+itemName(previous).toLowerCase());
+      assert.equal(addStock(g,previous,1),1);
+    }
     const {current}=recipePageEntries(g,app);
     assert.equal(current.recipe.id,id);
     assert.ok(current.ready,id);
@@ -60,6 +68,7 @@ test('every equipment recipe can be selected, paid for, equipped and reloaded in
     for(const cost of recipe.inputs)assert.equal(stockCount(g,cost.item),0,id);
     g=reload(g);
     assert.equal(stockCount(g,item),1,id);
+    if(previous)assert.equal(stockCount(g,previous),1,id);
     const ui={packFilter:'equipment'},hand=gearItems[item].slots[0];
     editPack(g,ui,'cell:'+g.pack.cells.findIndex(c=>c?.item===item));
     assert.ok(editPack(g,ui,'wear:'+hand),id);
@@ -94,4 +103,27 @@ test('switching tools from the belt changes the actual weapon and leaves the shi
     assert.equal(g.h.seriesWeapon?.item,index===6?id:undefined);
     assert.equal(g.h.seriesTool?.item,index===7?id:undefined);
   }
+});
+
+for (const [id,previous] of [['R063','gearR059'],['R064','gearR060']])
+test(id+' · a nearby chest supplies the previous tool without consuming it',()=>{
+  const g=createGame(),app={};
+  Object.assign(g.h,{x:264,y:208,grounded:true});
+  g.workbenches=[{x:248,y:208}];
+  g.knownRecipes.add(id);
+  addStock(g,'bronze',3);
+  addStock(g,'wood',2);
+  addStock(g,previous,1);
+  const chest={x:232,y:208,id:1,slots:Array(CHEST_SIZE).fill(null)};
+  g.chests=[chest];
+  assert.equal(deposit(g,chest,previous),1);
+  editPack(g,app,'craft');
+  locateRecipe(g,app,id);
+  chest.x=g.h.x+97;
+  assert.equal(editPack(g,app,'make:'+id),false);
+  assert.equal(stockCount(g,'bronze'),3);
+  chest.x=g.h.x+96;
+  assert.ok(editPack(g,app,'make:'+id));
+  assert.equal(stockCount(g,'gear'+id),1);
+  assert.equal(chest.slots[0].item,previous);
 });

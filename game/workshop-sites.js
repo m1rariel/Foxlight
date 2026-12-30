@@ -109,7 +109,7 @@ export function updateAutumnPatch(g,timers) {
     g.workshopSites=g.workshopSites.filter(site=>!site.autumn);
     return;
   }
-  const patch=mushroomPatch(g.map,[...g.workshopSites,...(g.gates??[]),...(g.miniSites??[])],'valley');
+  const patch=mushroomPatch(g.map,[...g.workshopSites,...(g.residents??[]).map(r=>r.home),g.recipeSites.dyer,g.recipeSites.villager,...(g.gates??[]),...(g.miniSites??[])],'valley');
   if(!patch)return;
   const {x,y}=patch,key='mushroom/'+x+'/'+y,t=timers?.[key];
   g.workshopSites.push({item:'mushroom',x,y,key,autumn:true,label:labels.mushroom,
@@ -131,13 +131,13 @@ export function useWorkshopSite(g,site) {
   }
   if (item==='herbalist') {
     if (g.knownRecipes.has('R124')) return 'Травник · Рецепт уже изучен';
-    if (!removeStock(g,'berry',1)) return 'Травник · Принеси одну ягоду';
+    if (!removeStock(g,'berry',1)) return 'Ёжик укололся. Принесёшь ягоду?';
     learnRecipe(g,'R124');
-    return 'Травник · Изучено зелье исцеления';
+    return 'Убежал! Вот как сварить зелье исцеления';
   }
   if (item==='farmer') {
     if (!g.professions.harvested.length) return 'Фермер · Собери урожай на грядке';
-    return learnRecipe(g,'R129') ? 'Фермер · Изучен овощной суп' : 'Фермер · Рецепт уже изучен';
+    return learnRecipe(g,'R129') ? 'Первый урожай? Накрывай! Изучен овощной суп' : 'Фермер · Рецепт уже изучен';
   }
   if (item==='altar') learnRecipe(g,'R163');
   const id=research[item];

@@ -90,6 +90,18 @@ export function remove(g,n) {
   if (n.kind==='pump') update(g,n,false,0);
 }
 
+// A mounted actuator cannot outlive the part required by init on reload.
+export function detachIrrigation(g,d) {
+  const kind=d.item==='pump' ? 'pump' : d.item==='tank' ? 'water' : null;
+  if (!kind || !g.circuit) return;
+  const c=g.circuit;
+  const n=c.nodes.find(n=>n.kind===kind && n.x===d.x && n.y===d.y);
+  if (!n) return;
+  remove(g,n);
+  c.links=c.links.filter(l=>l.to!==n);
+  c.nodes.splice(c.nodes.indexOf(n),1);
+}
+
 // Paint only the exposed soil on either side of the plant in props.garden.
 export function paintWatered(b,g,cam) {
   for (let i=0;i<beds.length;i++) {

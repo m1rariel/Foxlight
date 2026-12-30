@@ -164,7 +164,9 @@ test('Gather, craft and walk to the lake, then use the belt and mouse to unlock 
 
   keypress('KeyQ');frame();
   assert.equal(app.status().mode,'quest');
-  label('Рыбалка · Редкий с ур. 2 · Легендарный с ур. 5',W/2,35,'fff1c8');
+  keypress('Tab');frame();
+  label('Рыбалка · Редкий с ур. 2 · Легендарный с ур. 5',W/2,166,'fff1c8');
+  keypress('Tab');frame();
   label('Собери припасы и зажги маяк справа',W/2,53,'fff1c8');
 });
 
@@ -204,4 +206,14 @@ test('Hold and release the mouse to fatigue and reel in a legendary fish after r
   const caught=load();
   assert.equal(stockCount(caught,'legendaryFish'),1);
   assert.equal(caught.professions.fishing.xp,45);
+
+  const lit=createGame({...snapshot(caught),lit:true,knowsSpark:true});
+  assert.ok(lit.finale);
+  const quest=sessionAt(lit);
+  quest.keypress('KeyQ');quest.frame();
+  quest.keypress('Tab');quest.frame();
+  quest.label('Рыбалка · Редкий с ур. 2 · Легендарный с ур. 5',W/2,166,'fff1c8');
+  quest.keypress('Tab');quest.frame();
+  quest.label('Три руны маяка',W/2,46,'ffc967');
+  quest.label('Местный мини-босс открывает красный портал',W/2,170,'fff2c5');
 });

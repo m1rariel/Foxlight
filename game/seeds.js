@@ -6,7 +6,22 @@
 // - produce: продукт (что попадает в инвентарь)
 // - growth: время роста в секундах
 
+// A hybrid is a stable variety. The parents determine the extra seed,
+// never the identity of the plant harvested or the seed it returns.
+function variety(id, name, genitive, growth, parents, recipe, potion, title) {
+  return {id, name, seedName:'Семена '+genitive, growth, parents, recipe, potion, title,
+    plant:id, produce:id, seed:id+'Seeds'};
+}
+
+export const hybrids = [
+  variety('dawnBloom','Заряница','заряницы',14,['crop','mint'],'R244','healingPotion','Алое исцеление'),
+  variety('moonBell','Лунник','лунника',16,['dawnBloom','mint'],'R245','clarityPotion','Лунная ясность'),
+  variety('sunBloom','Солнцецвет','солнцецвета',16,['dawnBloom','crop'],'R246','staminaPotion','Солнечная бодрость'),
+  variety('starBloom','Звездоцвет','звездоцвета',20,['moonBell','sunBloom'],'R247','windPotion','Звёздный ветер'),
+];
+
 export const SEED_KINDS = Object.freeze({
+  ...Object.fromEntries(hybrids.map(kind=>[kind.id,kind])),
   mint: {id:'mint',seed:'mintSeeds',plant:'mint',produce:'mint',growth:12},
   // Подтвержденный вид: существующий урожай долины
   // produce = предмет каталога 'crop', имя «Урожай»
@@ -24,6 +39,15 @@ export const SEED_KINDS = Object.freeze({
 
 export function kindFor(id) {
   return typeof id === 'string' && Object.hasOwn(SEED_KINDS, id) ? SEED_KINDS[id] : null;
+}
+
+// The starter crop uses the permanent seeds tool, not a stack of produce.
+const sowable=new Map([SEED_KINDS.mint,...hybrids].map(k=>[k.seed,k]));
+export const kindForSeed = item => sowable.get(item) ?? null;
+
+export function cross(a,b) {
+  return hybrids.find(({parents:[left,right]})=>
+    (a===left && b===right) || (a===right && b===left));
 }
 
 export function produceFor(id) {

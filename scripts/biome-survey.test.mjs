@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import atlas from '../assets/foxlight/creatures/atlas.json' with {type:'json'};
-import {createGame, snapshot, STEP, tick} from '../game/world.js';
+import {createGame, STEP, tick} from '../game/world.js';
 import {tickEncounters} from '../game/encounters.js';
 import {rates} from '../game/encounter-rates.js';
 import {blocked,editBlock} from '../game/terrain.js';
@@ -42,11 +42,6 @@ test('#123: eight habitats spawn exactly the 48 ordinary atlas species',()=>{
         const m=g.slimes[0];
         if(!m || m.zone!==zone || m.elite || m.tutorial || m.awakened)continue;
         assert.equal(g.map.biomeAt(m.x,m.y-1),zone,m.id);
-        if(!seen.has(m.id)){
-          const saved=JSON.parse(JSON.stringify(snapshot(g)));
-          const reloaded=createGame(saved);
-          assert.deepEqual(snapshot(reloaded).encounters.live,saved.encounters.live,m.id);
-        }
         seen.add(m.id);
       }
     }

@@ -21,7 +21,7 @@ function shatter(g,p) {
     (g.enemyShots??=[]).push({kind:'shard',eliteDamage:p.eliteDamage,x:p.x,y:p.y-radius,vx:-Math.sign(p.vx)*speed,vy,gravity:520,life:.75});
 }
 
-function advance(g,p,dt,hit) {
+function advance(g,p,dt,hit,players) {
   const dir=Math.sign(p.vx),x=p.x+p.vx*dt;
   if(x<g.map.west+radius || x>g.map.east-radius || mobProtected(g,x,radius)) return false;
   const standing=vertical(g,p,p.y,radius,radius*2)===p.y;
@@ -47,20 +47,23 @@ function advance(g,p,dt,hit) {
     p.vy+=520*dt;
     p.vx=dir*Math.min(235,Math.abs(p.vx)+120*dt);
   }
-  const h=g.h;
-  if(!g.noclip && h.hp>0 && Math.abs(h.x-x)<6+radius && h.y>p.y-radius*2 && h.y-32<p.y &&
-      mobLineOfSight(g,x,p.y-radius,h.x,h.y-16)) {
-    hit(g,p);
-    return false;
+  for(const player of players) {
+    const h=player.h;
+    if(!player.noclip && h.hp>0 && Math.abs(h.x-x)<6+radius && h.y>p.y-radius*2 && h.y-32<p.y &&
+        mobLineOfSight(player,x,p.y-radius,h.x,h.y-16)) {
+      hit(player,p);
+      return false;
+    }
   }
   return true;
 }
 
 export function tickBalls(g,dt,hit) {
+  const players=[g,...(g.guests??[])];
   g.balls=g.balls.filter(p=>{
     for(let left=Math.min(dt,p.life);left>1e-9;) {
       const step=Math.min(left,1/120);
-      if(!advance(g,p,step,hit)) return false;
+      if(!advance(g,p,step,hit,players)) return false;
       p.life-=step;left-=step;
     }
     return p.life>1e-9;

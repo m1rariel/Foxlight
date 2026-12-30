@@ -1,5 +1,5 @@
 import { MAX_STACK, remainderStack, woodSpecies } from './backpack.js';
-import { canStore, syncInventory } from './inventory.js';
+import { canReceiveStack, canStore, syncInventory } from './inventory.js';
 
 // Only the UI reserves units. A save always contains exactly one copy in storage.
 function transfer(g, source, from, target, to, count) {
@@ -41,6 +41,7 @@ export function cursorClick(g, app, chest, inChest, slot, secondary, modifiers) 
   }
   if (!secondary && modifiers.shiftKey) {
     if (!chest || !stack || held) return false;
+    if (inChest && !canReceiveStack(g,stack)) return false;
     const moved = quickTransfer(g,cells,slot,inChest ? g.pack.cells : chest.slots);
     app.packHint = moved ? 'Перенесено · ' + moved : 'Нет места или подходящих вещей';
     return moved > 0;
@@ -61,6 +62,10 @@ export function cursorClick(g, app, chest, inChest, slot, secondary, modifiers) 
     if (!secondary) app.packSelection = null;
     else if (held.count < original.count) held.count++;
     return false;
+  }
+  if (source !== cells) {
+    const incoming = inChest ? stack : original;
+    if (incoming && !canReceiveStack(g,incoming)) return false;
   }
   if (!secondary && stack && (stack.item !== original.item || original.item === 'bow' || stack.instanceId || original.instanceId)) {
     if (held.count !== original.count ||

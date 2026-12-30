@@ -1,8 +1,8 @@
 import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { aim, runSpeed } from './mob-tactics.js';
-import { ceilingGrip, mobGravity } from './mob-navigation.js';
-import { blocked, solid } from './terrain.js';
+import { ceilingGrip, mobGravity, mobSupported } from './mob-navigation.js';
+import { blocked } from './terrain.js';
 import { mobProtected } from './mob-perception.js';
 import { sporeRate } from './spores.js';
 
@@ -30,7 +30,7 @@ function arc(g,m,x,duration) {
     const t=duration*i/32,u=m.x+(x-m.x)*i/32,y=m.y+vy*t+mobGravity*t*t/2;
     if(u<g.map.west+12 || u>g.map.east-12 || mobProtected(g,u) || blocked(g,u,y,12,17)) return false;
   }
-  return solid(g,x,m.y+1);
+  return mobSupported(g,{x,y:m.y});
 }
 function launch(g,m,s,ops) {
   const a=m.ai,kind=a.hunterMove;
@@ -102,7 +102,7 @@ export function hunterStep(g,m,s,dt,p,seen,ops) {
   a.hunterStalk=cat && p.engaged && !p.visible;
   if(!p.visible) {
     if(a.hunterStalk && Number.isFinite(p.targetX)) {
-      ops.travel(g,m,s,dt,p.targetX,p.targetY??m.y,p,false,solid(g,m.x,m.y+1),false);
+      ops.travel(g,m,s,dt,p.targetX,p.targetY??m.y,p,false,mobSupported(g,m),false);
       return true;
     }
     return false;
@@ -111,9 +111,9 @@ export function hunterStep(g,m,s,dt,p,seen,ops) {
   const dx=h.x-m.x,dy=h.y-m.y,gap=Math.abs(dx);
   if(!cat && a.gripping && dy>CELL && gap<=CELL) {tell(g,m,s,p,seen,ops,'drop');return true;}
   if(!cat && wounded(m) && (gap>3*CELL || Math.abs(dy)>CELL)) {
-    ops.travel(g,m,s,dt*1.25,h.x,h.y,p,false,solid(g,m.x,m.y+1),false);return true;
+    ops.travel(g,m,s,dt*1.25,h.x,h.y,p,false,mobSupported(g,m),false);return true;
   }
-  if(Math.abs(dy)>CELL || (!a.gripping && !solid(g,m.x,m.y+1))) return false;
+  if(Math.abs(dy)>CELL || (!a.gripping && !mobSupported(g,m))) return false;
   if(gap>3*CELL) return false;
   if(cat) {
     const kind=['leap','claws','vault'][(a.hunterCycle||0)%3];

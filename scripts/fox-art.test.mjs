@@ -4,6 +4,7 @@ import { Screen, c } from '../game/art.js';
 import { createGrid, place, mine } from '../game/grid.js';
 import { drawHero } from '../game/hero.js';
 import { drawFoxMagic } from '../game/fox-art.js';
+import { wispSources } from '../game/light-sources.js';
 
 const dark=c('100c20'),core=c('fff2b9');
 function game(wisps=0,face=1) {
@@ -55,6 +56,39 @@ test('fire illuminates cave pixels, foreground blocks cast shadows and backgroun
   assert.notEqual(pixel(blocked,72,70),dark,'the exposed wall face receives light');
   assert.ok(mine(g.grid,64,64,'front',g.map.baseAt).ok);
   assert.deepEqual(render(g).data,before.data);
+});
+
+test('#612 · wisps stay in a narrow shaft and cannot jump through its walls',()=>{
+  const g=game(5);
+  for(const face of [-1,1]) for(const t of [0,.5,1.3,2.1]) {
+    Object.assign(g.h,{x:112,face});
+    g.t=t;
+    g.map.baseAt=()=>null;
+    const free=wispSources(g);
+    for(const solid of [true,false]) {
+      g.map.baseAt=(x,y,layer)=>layer==='front' && (solid ? x<96 || x>=128 : x===80 || x===128) ? 'stone':null;
+      const points=wispSources(g);
+      assert.equal(points.length,5);
+      for(const [x] of points) assert.ok(x>=96 && x<128);
+      const b=render(g);
+      for(let y=0;y<b.h;y++) for(let x=0;x<b.w;x++)
+        if(x<80 || x>=144) assert.equal(pixel(b,x,y),dark);
+    }
+    g.map.baseAt=(x,y,layer)=>layer==='back'?'stone':null;
+    assert.deepEqual(wispSources(g),free);
+  }
+});
+
+test('#612 · compressed trail keeps all five cores apart at the wall',()=>{
+  const g=game(5,-1);
+  g.h.x=102;
+  g.map.baseAt=(x,y)=>x<96 || x>=128 || y<64 || y>=96?'stone':null;
+  for(const t of [49/120,3.4]) {
+    g.t=t;
+    const points=wispSources(g);
+    for(const [i,[x,y]] of points.entries()) for(const [u,v] of points.slice(i+1))
+      assert.ok(Math.hypot(u-x,v-y)>=6);
+  }
 });
 
 test('decoy is the stationary existing Fox silhouette blended translucently in its saved direction',()=>{

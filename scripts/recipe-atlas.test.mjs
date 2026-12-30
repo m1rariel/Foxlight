@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { text } from '../game/type.js';
+import { recipeHint } from '../game/recipe-discovery.js';
 import { session } from '../game/session.js';
 import { createGame, snapshot } from '../game/world.js';
-import { addStock, stockCount } from '../game/inventory.js';
+import { addStock, stockCount, itemName } from '../game/inventory.js';
 import { editPack, recipePageEntries } from '../game/pack-controls.js';
 import { searchBook, locateRecipe } from '../game/recipe-book.js';
 import { RECIPES, STATIONS } from '../game/craft.js';
 import { hud } from '../game/ui.js';
-import { Screen } from '../game/art.js';
+import { Screen, c } from '../game/art.js';
+import { interfaceLayer } from '../game/ui-scale.js';
 
 test('Atlas native input path: search, fence → nails → anvil, install, return, craft and reload',()=>{
   const g=createGame({...snapshot(createGame()),x:264,workbenches:[{x:248,y:208}],knownRecipes:['R150']});
@@ -32,12 +35,27 @@ test('Atlas native input path: search, fence → nails → anvil, install, retur
   frame();
   press('KeyB');
   click('craft');
-  play.wheel(1); frame(); click('recipes:prev');
+  click('recipes:stations');
+  assert.equal(play.wheel(1),null);
+  click('recipes:stations');
+  assert.notEqual(play.wheel(1),null);
+  frame(); click('recipes:prev');
   click('recipes:bench');
   click('recipes:search');
+  // #505: a trackpad movement must not turn Cyrillic И into the B shortcut.
+  press('Text','Щ');
+  assert.equal(play.wheel(1),null);
+  assert.equal(play.wheel(-1),null);
+  press('KeyB','и');
+  assert.equal(play.status().mode,'pack');
+  press('Backspace');
+  assert.equal(play.commandEnabled('Backspace'),true);
+  press('Backspace');
   for(const char of 'заборр') press('Text',char);
+  assert.equal(play.commandEnabled('Backspace'),true);
   press('Backspace');
   press('Enter');
+  assert.equal(play.commandEnabled('Backspace'),false);
   click('recipe:R150');
   click('link:nail');
   click('link:anvil');
@@ -146,4 +164,72 @@ test('Returning to a chest after spending the wood keeps its preview without ena
   assert.equal(app.recipeFilter,'all');
   assert.equal(recipePageEntries(g,app).current.recipe.id,'R002');
   assert.equal(stockCount(g,'wood'),2);
+});
+
+test('R155 shows the full bench clue beside the recipe list and the backpack',()=>{
+  const g=createGame(),app={mode:'pack'};
+  const lines=['Поставь верстак и поправь','скамью у плотника в пустыне'];
+  assert.equal(lines.join(' '),recipeHint('R155'));
+  editPack(g,app,'craft');
+  locateRecipe(g,app,'R155');
+  for(const left of [200,270]) {
+    const actual=new Screen(),expected=new Screen();
+    hud(actual,g,0,app);
+    const mid=(left+492)/2;
+    lines.forEach((s,i)=>text(expected,s,mid,192+i*12,'fff1c8',.5));
+    for(let y=192;y<212;y++) for(let x=left;x<492;x++){
+      const index=y*512+x;
+      if(expected.data[index])assert.equal(actual.data[index],expected.data[index],x+','+y);
+    }
+    assert.ok(!app.hits.some(h=>/^(link:|make|place)/.test(h.id)));
+    editPack(g,app,'recipes:bag');
+  }
+});
+
+test('#503 · the last letter stays visible beside the clear button at every scale',()=>{
+  const g=createGame(),app={mode:'pack',px:-1,py:-1};
+  editPack(g,app,'craft');
+  for(const scale of [80,90,100]){
+    app.scale=scale;
+    editPack(g,app,'recipes:search');
+    searchBook(g,app,'Ш'.repeat(21)+'Я');
+    const actual=new Screen(),expected=new Screen();
+    interfaceLayer()(actual,app,b=>hud(b,g,0,app));
+    interfaceLayer()(expected,{scale,hits:[]},b=>{
+      text(b,'Ш'.repeat(21)+'Я',Math.floor((b.w-496)/2)+144,Math.floor((b.h-272)/2)+18,'ffcb62');
+    });
+    let count=0;
+    for(let i=0;i<expected.data.length;i++)if(expected.data[i]===c('ffcb62')){
+      assert.equal(actual.data[i],expected.data[i],[scale,i].join(' '));
+      count++;
+    }
+    assert.ok(count>100);
+    const hit=id=>app.hits.find(h=>h.id===id);
+    const field=hit('recipes:search'),clear=hit('recipes:clear');
+    assert.ok(field.x+field.w<=clear.x && clear.x+clear.w<=hit('chests').x);
+    editPack(g,app,'recipes:clear');
+    assert.equal(app.recipeQuery,'');
+  }
+});
+
+test('#504 · material separators do not hide known recipes or reveal unknown ones',()=>{
+  const g=createGame(),app={mode:'pack'};
+  editPack(g,app,'craft');
+  const finds=(query,r)=>{
+    searchBook(g,app,query);
+    return recipePageEntries(g,app).entries.some(info=>info.recipe.id===r.id);
+  };
+  const series=RECIPES.filter(r=>itemName(r.output.item).includes(' · '));
+  assert.ok(series.length>0);
+  for(const r of series){
+    const name=itemName(r.output.item);
+    assert.equal(finds(name,r),false);
+    g.knownRecipes.add(r.id);
+    assert.ok(finds(name,r),name);
+    assert.ok(finds(name.replace(' · ','  ').toUpperCase(),r),name);
+    assert.ok(finds(name.replace(' · ',' '),r),name);
+    assert.ok(finds(name.replace(' · ','·'),r),name);
+  }
+  app.recipeFilter='ready';
+  assert.equal(finds(itemName(series[0].output.item),series[0]),false);
 });

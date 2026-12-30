@@ -1,4 +1,7 @@
-import { workshopRecipes, workshopNames, workshopPlans } from './workshop.js';
+import { regaliaRows } from './regalia-table.js';
+import { treasureRows } from './treasure-table.js';
+import { anglerRows } from './angler-table.js';
+import { workshopRecipes, workshopNames } from './workshop.js';
 const sources = {
   stone: ['R003'], iron: ['R004', 'R035'], wood: ['R030'], plank:['R168','R169','R170','R174'],
   lavaBucket:['R172'], poisonBucket:['R173'],
@@ -9,37 +12,38 @@ const hints = {
   R110:'Изучи линзу у воды', R115:'Изучи линзу у воды',
   R168:'Найди материал · Доска', R169:'Найди материал · Доска', R170:'Найди материал · Доска',
   R174:'Найди материал · Доска',
+  R038:'Осмотри полотна красильщика в Грибном лесу',
+  R154:'Исправь указатель в Грибном лесу',
   R003: 'Добудь камень',
   R004: 'Выплавь железный слиток',
+  R163:'Изучи алтарь в пещерах',
   R010:'Исследуй алтарь в пещерах', R011:'Осмотри кузницу в глубинах',
-  R021:'Изучи образец сплава в глубинах', R124:'Отнеси ягоду травнику у дома',
+  R021:'Изучи образец сплава в глубинах', R124:'Отнеси ягоду травнику в джунглях',
+  R129:'Собери урожай и найди фермера в джунглях',
   R125:'Покажи мяту у чаши травника',
   R126:'Травник · 6 монет за рецепт',
   R127:'Осмотри нарост рядом с кристаллом',
-  R130:'Покажи яблоко пекарю западнее дома',
+  R130:'Покажи яблоко пекарю в пустыне',
   R131:'Покажи гриб грибнику у лесной поляны',
-  R132:'Покажи ягоду пекарю западнее дома',
-  R133:'Покажи мяту садовнику за грядками',
-  R129:'Собери урожай и найди фермера',
+  R132:'Покажи ягоду пекарю в пустыне',
+  R133:'Покажи мяту садовнику в джунглях',
   R142:'Плотник · Поставь верстак, чертёж за 4 монеты',
   R143:'Поправь картину в старом доме за мастерской',
   R145:'Поправь картину в старом доме за мастерской',
   R148:'Изучи отблеск в Кристальных пещерах',
   R151:'Подними защёлку на старой ферме за мастерской',
-  R155:'Поставь верстак и поправь скамью за костром справа от дома',
+  R155:'Поставь верстак и поправь скамью у плотника в пустыне',
   R156:'Загляни под фонарь за старой мастерской',
-  R158:'Собери урожай и найди садовника за грядками',
+  R158:'Собери урожай и найди садовника в джунглях',
   R159:'Поверни петушка в руинах Морозных вершин',
   R030: 'Сруби дерево',
   R035: 'Выплавь железный слиток',
-  R038:'Осмотри полотна красильщика',
-  R154:'Исправь указатель у старика',
-  R150: 'Плотник у дома ждёт верстак',
+  R150: 'Плотник в пустыне ждёт верстак',
   R153: 'Обыщи руины в пустыне',
-  R163: 'Изучи алтарь в пещерах',
   R157: 'Изучи огонь зажжённого маяка',
 };
-for (const id of workshopPlans) hints[id] = 'Чертёж · Домик в старой мастерской';
+for (const id of ['R136','R137','R138','R139','R152','R171'])
+  hints[id] = 'Чертёж · Домик в старой мастерской';
 // The same discoveries apply when replaying known recipes from older worlds.
 const linked = {
   R168:['R174'],
@@ -55,6 +59,10 @@ for (const [source,ids] of Object.entries(linked))
 // Wind jewellery is discovered through cobalt, not its first ingredient.
 sources.cobalt = ['R113','R118'];
 for (const id of sources.cobalt) hints[id] = 'Найди материал · ' + workshopNames.cobalt;
+// A lucky finished drop also reveals its recipe. This encounter is one-off.
+for (const row of regaliaRows) sources[row.extra]=[row.recipe];
+for (const row of treasureRows) sources[row.item]=[row.recipe];
+for (const row of anglerRows) sources[row.item]=[row.recipe];
 for (const {id,inputs} of workshopRecipes) {
   if (hints[id]) continue;
   const item = inputs[0].item;

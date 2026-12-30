@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Screen} from '../game/art.js';
-import {width} from '../game/type.js';
+import {text, width} from '../game/type.js';
 import {hud} from '../game/ui.js';
 import {characters} from '../game/characters.js';
 import {createGame} from '../game/world.js';
 import {presets, labels, changeRule} from '../game/difficulty.js';
-import {customRules, difficultySummary, ruleValue, ruleLabels, drawDifficultySummary} from '../game/difficulty-ui.js';
+import {deathPreview, respawnLabel, worldDifficulty, customRules, difficultySummary, ruleValue, ruleLabels, drawDifficultySummary} from '../game/difficulty-ui.js';
 
 const g=createGame();
 function render(mode,rules=presets[1],extra={},w=512,h=288) {
@@ -34,16 +34,41 @@ test('four presets show mode, losses, death outcome and the rescue rule',()=>{
   assert.equal(difficultySummary()[0],'Обычный');
 });
 
-test('all-item losses explain the fate of carried items, storage and keys for either outcome',()=>{
+test('all-item losses explain the fate of carried items, chests and keys for either outcome',()=>{
   for (const {coins} of presets) for (const permanent of [false,true]) {
     const rules={...presets[3],coins,permanent};
     const lines=difficultySummary(rules);
     assert.match(lines[1],/Всё переносимое/);
     assert.equal(lines[2],permanent
-      ? 'Смерть · Навсегда · Хранилища и ключ теряются'
-      : 'Смерть · Возрождение · Хранилища и ключ сохраняются');
+      ? 'Смерть · Навсегда · Сундуки пустеют, ключ исчезает'
+      : 'Смерть · Возрождение · Сундуки и ключ сохраняются');
     assert.ok(lines.every(line=>width(line)<=303));
     assert.ok(width(lines[1]+' · '+lines[2].slice('Смерть · '.length))<=454);
+  }
+});
+
+test('chest and key outcomes are visible in both summaries and the difficulty panel',()=>{
+  for (const permanent of [false,true]) {
+    const rules={...presets[3],permanent};
+    const outcome=permanent?'Навсегда':'Возрождение';
+    const chests=permanent?'Сундуки пустеют, ключ исчезает':'Сундуки и ключ сохраняются';
+    for (const [w,h] of [[512,288],[699,320],[1024,384]]) {
+      const x=Math.floor(w/2),y=Math.floor((h-288)/2);
+      for (const [mode,difficultyOpen,label,left,top,color,align] of [
+        ['create',false,'Монеты 100% · Всё переносимое · '+outcome+' · '+chests,x,y+226,'fff1c8',.5],
+        ['worlds',false,'Смерть · '+outcome+' · '+chests,x-78,y+135,'fff1c8',0],
+        ['create',true,'Всё переносимое · '+chests,x,y+238,'c99b73',.5],
+      ]) {
+        const {b}=render(mode,rules,{difficultyOpen},w,h);
+        const expected=new Screen(w,h);
+        text(expected,label,left,top,color,align);
+        const row=top*w,end=(top+8)*w;
+        assert.ok(expected.data.subarray(row,end).some(Boolean));
+        for (let i=row;i<end;i++) {
+          if (expected.data[i]) assert.equal(b.data[i],expected.data[i],mode+' · '+label);
+        }
+      }
+    }
   }
 });
 
@@ -115,8 +140,24 @@ test('hero descriptions end before the summary and summary ends before confirmat
       const next=line?line+' '+word:word;
       if(width(next)>436){lines++;line=word;}else line=next;
     }
-    const bottom=137+i*26+9+(lines-1)*9+8;
+    const bottom=137+i*23+9+(lines-1)*9+8;
+    const border=i===2?212:137+(i+1)*23-4;
+    assert.ok(bottom<border,character.id+' description touches divider or border');
     assert.ok(bottom<=216,character.id+' description reaches '+bottom);
   }
   assert.ok(236+8<251,'Summary including text shadow ends before confirm');
+});
+
+test('#304 · loss text fits the creation panel and the longest library row',()=>{
+  for(const base of presets)for(const {coins} of presets)for(const items of [0,1,2])for(const permanent of [false,true]){
+    const rules={...base,coins,items,permanent};
+    const [losses,exceptions]=deathPreview(rules);
+    assert.ok(losses.includes(coins+'%') && losses.includes(['Вещи остаются','25% материалов','Всё переносимое'][items]));
+    assert.ok(losses.endsWith(permanent?'Без возрождения':'Возрождение'));
+    assert.equal(exceptions.includes('Сундуки'),items===2);
+    if(items===2)assert.ok(exceptions.includes(permanent?'ключ исчезает':'ключ сохраняются'));
+    assert.ok(width(losses)<=424&&width(exceptions)<=424);
+    const line='Кролик · Большой · 999999 · '+worldDifficulty(rules)+' · '+respawnLabel(rules);
+    assert.ok(width(line)<=389);
+  }
 });

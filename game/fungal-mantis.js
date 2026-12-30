@@ -1,9 +1,9 @@
+import { countdown } from './countdown.js';
 import { blade } from './mob-attack-art.js';
 import { sporeRate } from './spores.js';
 import { CELL } from './grid.js';
 import { aim, runSpeed } from './mob-tactics.js';
-import { mobGravity } from './mob-navigation.js';
-import { solid } from './terrain.js';
+import { mobGravity, mobSupported } from './mob-navigation.js';
 
 function warn(g,m,s,p,seen,ops,kind,follow=false) {
   const a=m.ai;
@@ -35,7 +35,7 @@ function launch(m,s,ops) {
 export function mantisStep(g,m,s,dt,p,seen,ops) {
   if(m.id!=='mantis') return false;
   const a=m.ai,h=g.h;
-  a.mantisParryCooldown=Math.max(0,(a.mantisParryCooldown||0)-dt);
+  a.mantisParryCooldown=countdown(a.mantisParryCooldown||0,dt);
   if(p.returning || a.state==='return') return false;
   if(a.state==='parry') {
     if(!p.visible || a.time>=.55 || m.hurt>0) finish(m,ops,false);
@@ -64,7 +64,7 @@ export function mantisStep(g,m,s,dt,p,seen,ops) {
     if(wall || a.time>=a.duration) {
       if(a.mantisMove==='jump' && !wall) {
         // Land before the independently warned strike behind the hero.
-        if(!solid(g,m.x,m.y+1)) {a.vx=0;return true;}
+        if(!m.grounded) {a.vx=0;return true;}
         if(p.visible && m.pack?.canAttack!==false) {
           warn(g,m,s,p,seen,ops,'slash');a.mantisSlashes=1;
         } else finish(m,ops,false);
@@ -86,7 +86,7 @@ export function mantisStep(g,m,s,dt,p,seen,ops) {
     ops.travel(g,m,s,dt,m.pack.x,m.pack.y,p,false,true,false);return true;
   }
   const gap=Math.abs(h.x-m.x);
-  if(Math.abs(h.y-m.y)>CELL || !solid(g,m.x,m.y+1)) return false;
+  if(Math.abs(h.y-m.y)>CELL || !mobSupported(g,m)) return false;
   if(gap<=3*CELL) {
     const cycle=(a.mantisCycle||0)%5;
     let kind=['lunge','slash','jump','feint','parry'][cycle];

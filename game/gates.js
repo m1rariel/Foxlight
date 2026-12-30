@@ -1,3 +1,6 @@
+import { CELL } from './grid.js';
+import { hash } from './strata.js';
+import { SPAWN, BEACON } from './valley.js';
 import { landscapeAt } from './biomes.js';
 import { blocked, vertical } from './terrain.js';
 import { filled } from './water.js';
@@ -43,19 +46,74 @@ function findGate(g,id) {
   const biome=gates[id][0],site=g.miniSites.find(p=>p.biome===biome);
   if(!site)return;
   const {map}=g;
-  for(let dx=80;dx<map.east-map.west;dx+=16)for(const x of [site.x+dx,site.x-dx]){
+  const entrances=[g.greenPortal,...g.gates];
+  const obstacles=[...g.miniSites,...g.workshopSites,...Object.values(g.recipeSites),
+    ...[SPAWN,BEACON].map(x=>({x,y:map.ground(x)}))].filter(Boolean);
+  const columns=(map.east-map.west)/CELL;
+  const start=hash(g.mapSpec.seed ^ g.gates.length,site.x,site.y);
+  const target=64*CELL;
+  let best,score=0;
+  // 137 is coprime to all three map widths. Visit distant columns first,
+  // then fill the gaps if a narrow or flooded biome has little dry ground.
+  for(let i=0;i<columns;i++){
+    const x=map.west+((start+i*137)%columns)*CELL+CELL/2;
     if(x<map.west+24 || x>map.east-24)continue;
+    // Keep the finale playable with one tower. Reserve the sign's island
+    // for the red gate and send the other sky entrances to different islands.
+    if(biome==='sky' && (Math.abs(x-site.x)<32*CELL)!==(id==='red-sky'))continue;
     const surface=map.ground(x);
-    const [lo,hi]=biome==='depths'?[83*16,map.bottom-16]:biome==='sky'?[-384,-208]:biome==='crystal'?[27*16,100*16]:[surface,surface];
-    for(let y=lo;y<=hi;y+=16){
-      if(landscapeAt(g,x,y-1)!==biome || !map.baseAt(x,y,'front') || blocked(g,x,y,10,48) ||
-         vertical(g,{x,y},y)!==y || filled(g,x,y-1) ||
-         [g.greenPortal,g.recipeSites.cache,...g.miniSites,...g.gates,...g.workshopSites].some(p=>p && Math.hypot(p.x-x,p.y-y)<72))continue;
-      if(id.startsWith('red-'))return {x,y,color:'red',biome};
-      return {x,y,...(Number(id)?{room:Number(id)}:{color:id})};
+    const [lo,hi]=biome==='depths'?[83*CELL,map.bottom-CELL]:biome==='sky'?[-384,-208]:biome==='crystal'?[27*CELL,100*CELL]:[surface,surface];
+    const rows=(hi-lo)/CELL+1;
+    const first=hash(start,x,g.gates.length)%rows;
+    for(let j=0;j<rows;j++){
+      const y=lo+((first+j)%rows)*CELL;
+      if(landscapeAt(g,x,y-1)!==biome || !map.baseAt(x,y,'front') || map.baseAt(x,y-1,'front') ||
+         blocked(g,x,y,10,48) || vertical(g,{x,y},y)!==y || filled(g,x,y-1))continue;
+      const gap=Math.min(...entrances.map(p=>Math.hypot(p.x-x,p.y-y)));
+      const clearance=Math.min(...obstacles.map(p=>Math.hypot(p.x-x,p.y-y)));
+      if(gap<72 || clearance<72)continue;
+      const value=Math.min(gap,clearance*3);
+      if(value<=score)continue;
+      best={x,y};
+      score=value;
+      if(score>=target)break;
     }
+    if(score>=target)break;
   }
+  if(!best)return;
+  if(id.startsWith('red-'))return {...best,color:'red',biome};
+  return {...best,...(Number(id)?{room:Number(id)}:{color:id})};
 }
+const gateCount=Object.keys(gates).length;
+export function readableGates(map,{gates:list,forestWins,mapSpec}) {
+  if(forestWins!==undefined && (!Number.isInteger(forestWins) || forestWins<0 || forestWins>10))return false;
+  if(list===undefined)return true;
+  if(!Array.isArray(list) || list.length>gateCount)return false;
+  const seen=new Set(),world={map,mapSpec};
+  for(const p of list){
+    if(!Number.isInteger(p?.x) || !Number.isInteger(p.y) ||
+       p.x<map.west || p.x>=map.east || p.y<map.top || p.y>=map.bottom)return false;
+    let id;
+    if(p.color==='red'){
+      // The first red entrance led only to the depths.
+      if(p.room!==undefined || (p.biome!==undefined && typeof p.biome!=='string'))return false;
+      id='red-'+(p.biome??'depths');
+    }else{
+      if(p.biome!==undefined)return false;
+      if(p.color!==undefined){
+        if(p.room!==undefined || typeof p.color!=='string' || p.color.startsWith('red-') ||
+           !Object.hasOwn(gates,p.color) || !gates[p.color][3])return false;
+        id=p.color;
+      }else if(Number.isInteger(p.room))id=p.room;
+      else return false;
+    }
+    if(!Object.hasOwn(gates,id) || seen.has(id) || !map.biomeAt ||
+       landscapeAt(world,p.x,p.y-1)!==gates[id][0])return false;
+    seen.add(id);
+  }
+  return true;
+}
+
 export function restoreGates(g,save){
   g.gates=[];
   g.forestWins=0;
@@ -68,16 +126,12 @@ export function restoreGates(g,save){
     }
     return;
   }
-  if(!Array.isArray(save.gates))return;
-  for(const p of save.gates.slice(0,Object.keys(gates).length)){
-    if(!p)continue;
-    const id=p.color==='red'?'red-'+(p.biome??'depths'):p.color??p.room;
-    if(!Object.hasOwn(gates,id) || !Number.isInteger(p.x) || !Number.isInteger(p.y) ||
-      p.x<g.map.west || p.x>=g.map.east || p.y<g.map.top || p.y>=g.map.bottom ||
-      landscapeAt(g,p.x,p.y-1)!==gates[id][0] || g.gates.some(v=>gateId(v)===id))continue;
-    if(p.color==='red')g.gates.push({color:'red',biome:gates[id][0],x:p.x,y:p.y});
-    else if(typeof p.color==='string' && gates[id][3])g.gates.push({color:id,x:p.x,y:p.y});
-    else if(Number.isInteger(p.room) && id===p.room)g.gates.push({room:id,x:p.x,y:p.y});
+  // The entire list passed readableGates before any progress was applied.
+  g.forestWins=save.forestWins??0;
+  if(!save.gates)return;
+  for(const {color,biome,room,x,y} of save.gates){
+    if(color==='red')g.gates.push({color,biome:biome??'depths',x,y});
+    else if(color)g.gates.push({color,x,y});
+    else g.gates.push({room,x,y});
   }
-  if(Number.isSafeInteger(save.forestWins))g.forestWins=Math.min(10,Math.max(0,save.forestWins));
 }

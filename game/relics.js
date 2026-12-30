@@ -40,6 +40,21 @@ function specimen(seed,room,index) {
   return {item,count:1,instanceId:'relic:'+room+':'+index,rarity,properties};
 }
 
+export function readableRelics(saved) {
+  if(saved===undefined)return true;
+  if(!saved || typeof saved!=='object' || Array.isArray(saved))return false;
+  for(const room of Object.keys(saved)){
+    const r=saved[room];
+    if(!Object.hasOwn(collections,room) || !Number.isSafeInteger(r?.next) || r.next<=0)return false;
+    for(const key of Object.keys(r)){
+      if(key==='next')continue;
+      if((key!=='1' && key!=='3') || !Number.isSafeInteger(r[key]) || r[key]<0 || r[key]>=r.next)return false;
+    }
+    if(r[1]!==undefined && r[1]===r[3])return false;
+  }
+  return true;
+}
+
 export function restoreRelics(saved) {
   const result={};
   for(const room of Object.keys(collections)){
@@ -63,8 +78,18 @@ export function collectRelic(g,s,i) {
   if(!hasRelic(s,i))return;
   const room=s.portal.room;
   const record=g.relics[room]??={next:0};
+  // A restored counter or reservation may predate a collected instance.
+  const owned=new Set();
+  function remember(cell) {
+    if(cell?.instanceId)owned.add(cell.instanceId);
+  }
+  g.pack.cells.forEach(remember);
+  for(const chest of g.chests)chest.slots.forEach(remember);
+  for(const d of g.decor)remember(d.display);
+  const occupied=index=>owned.has('relic:'+room+':'+index);
   // Reserve the index even if the other node is collected first on a later visit.
-  if(record[i]===undefined){
+  if(record[i]===undefined || occupied(record[i])){
+    while(record.next<Number.MAX_SAFE_INTEGER && occupied(record.next))record.next++;
     if(record.next===Number.MAX_SAFE_INTEGER)return;
     record[i]=record.next++;
   }

@@ -1,35 +1,19 @@
+import { drawArtisan } from './resident-portraits.js';
 import { blueprintCost } from './blueprint.js';
 import { itemName } from './inventory.js';
 import { text } from './type.js';
 import { missingTradeConditions, tradeConditions, villageSellersPresent } from './village-trade.js';
 
 const cream='fff1c8', amber='ffcb62', tan='d9b28e', mint='a4e6cc', coral='ff807c';
-const figure=[
-  '..#....#..',
-  '..##..##..',
-  '.#cccccc#.',
-  '.#hhhhhh#.',
-  '.#hHhhHh#.',
-  '..#hhhh#..',
-  '..######..',
-  '.#cccccc#.',
-  '.#cllccc#.',
-  '.#cllccc#.',
-  '.#cllccc#.',
-  '..#cccc#..',
-  '..##..##..',
-];
-const colors={
-  architect:{'#':'302337',c:'6886ad',h:'daab7e',H:'845859',l:'fff0b7'},
-  merchant:{'#':'302337',c:'936e83',h:'d59970',H:'714755',l:'bd8b53'},
-};
 
 export function drawVillageSellers(b,g,cam) {
-  for (const {role,x,y} of villageSellersPresent(g)) {
+  const visible=({x,y})=>{
     const at=Math.round(x-cam);
-    if (at < -10 || at >= b.w+10 || y+b.offsetY < 0 || y+b.offsetY >= b.h+18) continue;
-    b.oval(at,y-1,6,1,'533349');
-    b.stamp(at-5,y-figure.length,figure,colors[role],role==='merchant');
+    return at>=-22 && at<b.w+22 && y+b.offsetY>=0 && y+b.offsetY<b.h+45;
+  };
+  for (const {role,x,y} of villageSellersPresent(g,visible)) {
+    const at=Math.round(x-cam);
+    drawArtisan(b,role,at,y,g.t??0);
   }
 }
 

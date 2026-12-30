@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { c } from '../game/art.js';
 import { dawnThread, hollowStar, yesterdayLight } from '../game/ancient-items.js';
-import { arenaFloor, bossX } from '../game/boss-fight.js';
+import { arenaFloor, bossPosition, bossX } from '../game/boss-fight.js';
 import { editPack } from '../game/pack-controls.js';
 import { renderer } from '../game/render.js';
 import { session } from '../game/session.js';
@@ -40,6 +40,17 @@ function begin(g) {
   run(g,170);
   return s;
 }
+test('#556/#558 · ancient swords show their actual opening damage in HP',()=>{
+  for(const [item,damage] of [[yesterdayLight,32],[dawnThread,40]]) {
+    const g=approach(item,'valley'),s=begin(g);
+    position(s,106);
+    const hp=s.boss.hp;
+    swing(g);
+    assert.equal(hp-s.boss.hp,damage,item);
+    assert.deepEqual(s.combatTexts.map(n=>n.str),['-'+damage],item);
+  }
+});
+
 function swing(g) {
   tick(g,STEP,{slash:true});
   for(let i=0;g.h.action && i<180;i++)tick(g,STEP);
@@ -56,26 +67,39 @@ function painted(g,color) {
   return draw(g,{mode:'play'},512,288).data.includes(c(color));
 }
 
-for(const [x,reaches] of [[70,true],[69,false]]) {
-  test('#106 · арена Долины: повтор из '+x+' на границе удара',()=>{
+for(const reach of [60,61]) {
+  test('#106 · арена Долины: повтор с дистанции '+reach+' px',()=>{
     const g=approach(yesterdayLight,'valley'),s=begin(g);
+    // The giant takes one step toward us from its first tree before winding up.
+    const x=84-78*STEP-reach;
     position(s,x);
     swing(g);swing(g);
     assert.equal(s.ancient.echo,undefined);
     swing(g);
     assert.equal(s.ancient.echo.x,x);
     assert.deepEqual(s.ancient.echo.strokes.map(a=>a.index),[1,2,3]);
-    position(s,-30);
+    position(s,-65);
     assert.ok(painted(g,'84d9cd'));
     const before=s.boss.hp;
     charge(g);
     assert.equal(s.ancient.echo,undefined);
     assert.equal(s.ancient.replay.x,x);
     assert.ok(painted(g,'84d9cd'));
-    run(g,130);
+    const hits=[];
+    for(let i=0;i<130;i++) {
+      const replay=s.ancient.replay,previous=replay?.next,hp=s.boss.hp;
+      tick(g,STEP);
+      if(replay && previous!==replay.next) {
+        assert.equal(bossPosition(s.boss)-x,reach);
+        assert.ok(s.boss.field.lift>=3.1,'ствол застрял');
+        hits.push(hp-s.boss.hp);
+      }
+    }
     assert.equal(s.ancient.replay,undefined);
     assert.equal(s.ancient.echo,undefined);
-    assert.equal(s.boss.hp,before-(reaches?3:0));
+    // Each stroke gets the opening bonus separately (32, 35, 48 at ×1.5).
+    assert.deepEqual(hits,reach===60?[48,53,72]:[0,0,0]);
+    assert.equal(s.boss.hp,before-(reach===60?173:0));
   });
 }
 
@@ -86,11 +110,11 @@ test('#106 · смена фазы и выход не переносят мест
   assert.equal(g.ancient.strokes,undefined);
   assert.equal(g.ancient.replay,undefined);
   assert.equal(s.ancient,undefined);
-  s.boss.hp=12;
-  position(s,106);
+  s.boss.hp=240;
+  position(s,67);
   swing(g);swing(g);swing(g);
   assert.equal(s.boss.phase,2);
-  assert.equal(s.ancient.echo.x,106);
+  assert.equal(s.ancient.echo.x,67);
   const loaded=createGame(JSON.parse(JSON.stringify(snapshot(g))));
   assert.ok(loaded.expedition?.boss);
   assert.equal(loaded.expedition.ancient,undefined);
@@ -103,7 +127,7 @@ test('#106 · смена фазы и выход не переносят мест
 
 test('#107 · на арене обычный удар и заряд создают нить, замедляют босса и дают дорожку',()=>{
   const g=approach(dawnThread,'valley'),s=begin(g);
-  position(s,106);
+  position(s,67);
   swing(g);
   tick(g,STEP,{special:true});
   assert.equal(s.ancient.bridge,undefined);
@@ -117,7 +141,7 @@ test('#107 · на арене обычный удар и заряд создаю
   const before=s.boss.hp;
   run(g,80);
   assert.ok(s.boss.time<80*STEP);
-  assert.equal(s.boss.hp,before-1);
+  assert.equal(s.boss.hp,before-10);
   tick(g,STEP,{special:true});
   assert.ok(s.ancient.bridge);
   assert.equal(s.ancient.thread,undefined);
@@ -126,19 +150,26 @@ test('#107 · на арене обычный удар и заряд создаю
 
 test('#107 · заряд вне досягаемости руки всё равно взрывает готовую нить на боссе',()=>{
   const g=approach(dawnThread,'valley'),s=begin(g);
-  position(s,106);
+  position(s,67);
   swing(g);swing(g);
   assert.ok(s.ancient.thread);
-  position(s,-30);
-  // Arm the charge before the next periodic tick to isolate the explosion.
+  // Bait the wind-up on the thread before retreating beyond sword reach.
+  for(let i=0;i<60 && s.boss.field.lift<2.2;i++)tick(g,STEP);
+  assert.ok(s.boss.field.lift>=2.2);
+  position(s,-65);
+  // Start just after a pulse so the next one lands during the charge.
+  const pulse=s.ancient.thread.pulseAt;
+  for(let i=0;i<80 && s.ancient.thread.pulseAt===pulse;i++)tick(g,STEP);
   run(g,84,{charge:true});
   const before=s.boss.hp;
+  assert.ok(s.ancient.thread.pulseAt>g.t+24*STEP);
+  assert.ok(bossPosition(s.boss)-s.x>100);
   tick(g,STEP);
   run(g,23);
   assert.equal(s.ancient.thread,undefined);
   assert.equal(s.ancient.mark,undefined);
   assert.ok(s.ancient.burst?.fired);
-  assert.equal(s.boss.hp,before-3);
+  assert.equal(s.boss.hp,before-30);
   assert.ok(painted(g,'fff6b8'));
 });
 
@@ -219,7 +250,7 @@ function playArena(g) {
 test('ввод X, G и F на арене через session и отрисовка в локальных координатах',()=>{
   for(const item of [yesterdayLight,dawnThread,hollowStar]) {
     const g=approach(item,item===hollowStar?'crystal':'valley'),s=begin(g);
-    position(s,item===hollowStar?-32:106);
+    position(s,item===hollowStar?-32:58);
     const {play,advance,tap,painted,saved}=playArena(g);
     if(item===hollowStar) {
       tap('KeyU',2);
@@ -234,7 +265,7 @@ test('ввод X, G и F на арене через session и отрисовк�
       tap('KeyX',11);tap('KeyX',11);
       if(item===yesterdayLight) {
         tap('KeyX',14);
-        play.keyDown('KeyA');advance(11);play.release('KeyA');
+        play.keyDown('KeyA');advance(13);play.release('KeyA');
         assert.ok(painted('84d9cd'));
         const before=saved().greenPortal.inside.boss.hp;
         play.keyDown('KeyG');advance(16);play.release('KeyG');advance(22);

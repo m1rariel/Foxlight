@@ -50,3 +50,30 @@ test('old maps stay dry and an emptied lake does not refill on reload',()=>{
   const save=snapshot(world());save.water=[];
   assert.equal(createGame(save).water.cells.size,0);
 });
+
+test('#427 · the full fluid capacity round-trips and an extra cell rejects the save',()=>{
+  const g=world(),save=snapshot(g);
+  save.water=Array.from({length:4096},(_,i)=>[g.map.west+i%512*16,g.map.top+Math.floor(i/512)*16]);
+  const loaded=createGame(save);
+  assert.equal(loaded.used,true);
+  assert.deepEqual(snapshot(loaded).water,save.water);
+  save.water.push([g.map.west,g.map.top+128]);
+  assert.equal(createGame(save).used,false);
+});
+
+test('#456 · restored liquids are independent, ordered and never partially applied',()=>{
+  const save=snapshot(createGame());
+  save.water=[[304,144,'dew'],[240,144,'water'],[272,144,'poison'],[256,144,'lava'],[288,144,'honey']];
+  const loaded=createGame(save);
+  assert.ok(loaded.used);
+  save.water[0][0]=320;
+  save.water[1][2]='honey';
+  assert.deepEqual(snapshot(loaded).water,[[304,144,'dew'],[240,144],[272,144,'poison'],[256,144,'lava'],[288,144,'honey']]);
+  save.water.push([256,144]);
+  const invalid=createGame(save);
+  assert.equal(invalid.used,false);
+  assert.equal(invalid.water,undefined);
+  assert.deepEqual(snapshot(createGame({...save,water:[]})).water,[]);
+  delete save.water;
+  assert.equal(createGame(save).water,undefined);
+});

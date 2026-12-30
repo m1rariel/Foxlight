@@ -1,3 +1,5 @@
+import { remainingSeconds } from './countdown.js';
+import { anglerRows } from './angler-table.js';
 // R124–133. Instant potions never occupy the timed potion slot.
 export const soupDuration = 180;
 const meal = (label, bonus) => ({group:'meal', duration:soupDuration, label, ...bonus});
@@ -18,6 +20,7 @@ const effects = {
   berryPie: capacity('Пирог','stamina',2,'выносливости','выносл.'),
   mintSalad: meal('Салат +5% ходьбы', {walk:5}),
 };
+for(const {dish,food} of anglerRows)effects[dish]=meal(food.label,food.bonuses);
 export const consumable = item => Object.hasOwn(effects,item) ? effects[item] : null;
 
 export function descriptionOfEffect(effect) {
@@ -32,7 +35,7 @@ export function activeEffect(h, group) {
 }
 export function effectLabels(h) {
   return [activeEffect(h,'meal'),h.potion].filter(Boolean)
-    .map(({item,time}) => effects[item].label+' · '+Math.ceil(time)+' с');
+    .map(({item,time}) => effects[item].label+' · '+remainingSeconds(time)+' с');
 }
 export function clearEffects(h) {
   delete h.soupTime;

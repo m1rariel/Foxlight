@@ -27,11 +27,13 @@ test('29 approved species, heavy damage and cooldowns match the table',()=>{
   const original=Object.entries(mobStats).filter(([id])=>!Object.hasOwn(biomeMobStats,id));
   assert.equal(original.length,29);
   for(const [id,s] of original) {
-    assert.equal(s.damage,id==='mimic'?1.75:s.hp>=5?2:1);
+    const heavy=['boar','crab','snail','mimic','scarab','ibex','golem'].includes(id);
+    assert.equal(s.heavy,heavy,id);
+    assert.equal(s.damage,id==='mimic'?1.75:heavy?2:1,id);
     assert.equal(s.cooldown,s.action==='spores' ? 1.8 : s.windup<=.4 ? .6 : s.windup>=.7 ? 1.5 : 1);
     assert.ok(s.windup>=.25 && s.windup<=1.6);
   }
-  assert.equal(mobStats.amanita.hp,3);
+  assert.equal(mobStats.amanita.hp,4);
 });
 test('all species update on supported terrain without embedded bodies',()=>{
   for(const id of Object.keys(mobStats)) {
@@ -116,8 +118,8 @@ function untilAttack(g,m) {
   assert.fail(`${m.id} never attacked`);
 }
 test('fungal species use the approved health, tells and distinct actions',()=>{
-  const expected={amanita:[3,.6,'hop'],snail:[5,.9,'shell'],jelly:[3,.8,'tentacles'],
-    mantis:[4,.6,'sickles'],mole:[3,.7,'uppercut'],puffball:[3,1,'spores']};
+  const expected={amanita:[4,.6,'hop'],snail:[16,.9,'shell'],jelly:[4,.8,'tentacles'],
+    mantis:[7,.6,'sickles'],mole:[4,.7,'uppercut'],puffball:[4,1,'spores']};
   for(const [id,row] of Object.entries(expected)) {
     const s=mobStats[id];assert.deepEqual([s.hp,s.windup,s.action],row);
     const {g,m}=setup(id);g.h.x=528;if(s.fly) m.y=m.homeY=160;

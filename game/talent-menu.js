@@ -1,3 +1,4 @@
+import { remainingSeconds } from './countdown.js';
 import { level, points } from './level.js';
 import { talents, ranks, hasTalent } from './talents.js';
 import { characterFor } from './characters.js';
@@ -57,7 +58,7 @@ export function talentMenu(b,app,g,panel,button) {
     const state=owned?'выбрано':pick?'закрыто':level(g)<rank?'пока закрыто':'бесплатно';
     option('path:'+rank+':'+side,x-235+j*238,y+122+i*35,'Ур. '+rank+' · '+state,desc,!pick&&level(g)>=rank,owned);
   }));
-  const wait=Math.ceil(g.ultimateCooldown);
+  const wait=remainingSeconds(g.ultimateCooldown);
   text(b,'Ур. 30  ·  Enter в мире  ·  '+(wait?'Осталось '+wait+' с':'Восстановление 30 с'),x,y+231,dim,.5);
   const back=button(b,app,'quest',x-166,y+245,130,26);
   text(b,'Назад  Q',x-101,y+254,back,.5);

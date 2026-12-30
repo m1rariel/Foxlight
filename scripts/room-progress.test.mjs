@@ -4,6 +4,7 @@ import { createGame, snapshot, STEP, tick } from '../game/world.js';
 import { award, xp, points } from '../game/progression.js';
 import { bossNames } from '../game/gates.js';
 import { altar, arenaFloor } from '../game/boss-fight.js';
+import { reachDungeonRoom } from './dungeon-travel.mjs';
 
 const make=()=>createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:9});
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
@@ -12,6 +13,7 @@ function enter(g,gate){
   Object.assign(g.h,{x:gate.x,y:gate.y,grounded:true});
   use(g);
   assert.equal(g.expedition?.portal,gate);
+  if(gate.room)reachDungeonRoom(g);
 }
 function interact(g,x,y=0){
   Object.assign(g.expedition,{x,y,vy:0,grounded:true});
@@ -74,7 +76,7 @@ test('a lethal boss attack does not pay for a victory',()=>{
   enter(g,g.gates.find(p=>p.biome==='valley'));
   interact(g,altar);
   const before=xp(g);
-  Object.assign(g.expedition.boss,{intro:0,time:2.5,target:altar});
+  Object.assign(g.expedition.boss,{intro:0,time:1.35,target:altar});
   g.h.hp=1;
   tick(g,STEP,{});
   assert.equal(g.h.hp,0);
@@ -99,6 +101,7 @@ test('only a real boss kill pays, once per biome, before leaving the arena',()=>
     assert.equal(xp(g),before,'retreat '+id);
     start();
     Object.assign(g.expedition.boss,{hp:1,phase:2,intro:0});
+    if(id==='depths')g.expedition.boss.field.armor=2; // Last hit after the climb.
     g=reload(g);
     assert.equal(xp(g),before);
     Object.assign(g.expedition,{x:106,y:arenaFloor(id,106,2)});
@@ -106,18 +109,29 @@ test('only a real boss kill pays, once per biome, before leaving the arena',()=>
     for(let i=0;i<60 && g.expedition.boss;i++)tick(g,STEP,{slash:true});
     assert.ok(g.bossWins.has(id),id);
     assert.equal(xp(g),before+150,id);
-    const balance=points(g);
+    const balance=[xp(g),points(g)],coins=g.coins;
+    const sameProgress=()=>assert.deepEqual([xp(g),points(g)],balance,id);
     g=reload(g);
-    assert.equal(points(g),balance);
+    sameProgress();
     interact(g,altar);
-    assert.ok(g.expedition.boss?.enhanced,id);
+    assert.equal(g.expedition.boss.enhanced,true);
+    assert.equal(g.coins,coins);
+    sameProgress();
     Object.assign(g.expedition.boss,{hp:1,phase:2,intro:0});
+    if(id==='depths')g.expedition.boss.field.armor=2; // Last hit after the climb.
+    g=reload(g);
+    assert.equal(g.expedition.boss.enhanced,true);
+    sameProgress();
     Object.assign(g.expedition,{x:106,y:arenaFloor(id,106,2)});
     g.h.face=1;
     for(let i=0;i<60 && g.expedition.boss;i++)tick(g,STEP,{slash:true});
-    assert.ok(g.bossRematchWins.has(id),id);
-    assert.equal(xp(g),before+150,'rematch '+id);
+    assert.equal(g.expedition.boss,null);
+    assert.ok(g.bossRematchWins.has(id));
+    assert.equal(g.coins,coins+60);
+    sameProgress();
+    g=reload(g);
     leave(g);
-    assert.equal(xp(g),before+150,'loaded victory '+id);
+    assert.equal(g.coins,coins+60);
+    sameProgress();
   }
 });

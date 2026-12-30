@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, STEP, tick } from '../game/world.js';
 import { ground, WEST, EAST } from '../game/valley.js';
-import { CELL, mine } from '../game/grid.js';
-import { baseAt, WORLD_BOTTOM, blocked } from '../game/terrain.js';
+import { CELL, mine, createGrid } from '../game/grid.js';
+import { baseAt, WORLD_BOTTOM, blocked, horizontal, vertical } from '../game/terrain.js';
 import { renderer } from '../game/render.js';
 
 test('Both edges keep hero and shaken camera inside the valley after resize', () => {
@@ -72,5 +72,70 @@ test('Generated worlds stop the hero and resized camera at both banks and the fl
     assert.ok(deep.h.grounded);
     draw(deep, app, 640, 384);
     assert.equal(384 - app.viewTop, bottom);
+  }
+});
+
+test('#273 · landing checks only reachable rows and still catches the foot of a ramp',()=>{
+  const rows=[];
+  const g={grid:createGrid(),map:{top:-256,bottom:512,baseAt(x,y){
+    rows.push(y);
+    return y===16?'platform':null;
+  }}};
+  assert.equal(vertical(g,{x:8,y:4},210),16);
+  assert.deepEqual(rows,[0,16]);
+  assert.equal(vertical(g,{x:8,y:4},210,6,32,true),Infinity);
+  for(const [slope,x] of [['slopeLeft',22],['slopeRight',-6]]){
+    g.map.baseAt=(left,top)=>top===-32 && left===0?slope:null;
+    // The leading edge lies barely inside the tile at its lowest end.
+    const inset=slope==='slopeLeft'?-1e-8:1e-8;
+    const floor=vertical(g,{x:x+inset,y:-16+1e-8},-15);
+    assert.ok(Math.abs(floor+16)<1e-7);
+  }
+});
+
+test('#317 · a flush wall stops movement without refining the same contact again',()=>{
+  for(const edge of [-64,0,96])for(const dir of [-1,1])for(const [width,height] of [[6,32],[12,17]]){
+    const wall=dir===1?edge:edge-CELL;
+    let reads=0;
+    const g={grid:createGrid(),map:{top:-64,bottom:512,baseAt:(x,y)=>{
+      reads++;
+      return x===wall && y===0?'stone':null;
+    }}};
+    const body={x:edge-dir*width,y:16};
+    assert.equal(horizontal(g,body,body.x+dir*.8,width,height),body.x);
+    assert.ok(reads<=10,'unnecessary wall probes: '+reads);
+    assert.ok(mine(g.grid,wall,0,'front',g.map.baseAt).ok);
+    assert.equal(horizontal(g,body,body.x+dir*.8,width,height),body.x+dir*.8);
+  }
+});
+
+test('#322 · a three-cell retreat checks a clear strip once, but stops at a newly placed wall',()=>{
+  for(const x of [-120.25,-48,-.01,0,24.5,160])for(const dir of [-1,1]){
+    let reads=0,wall=null;
+    const g={grid:createGrid(),map:{top:-64,bottom:512,baseAt:(left,y)=>{
+      reads++;
+      return y>=208 || (left===wall && y===192)?'stone':null;
+    }}};
+    const h={x,y:208},target=x+dir*3*CELL;
+    assert.equal(horizontal(g,h,target),target);
+    assert.ok(reads<=10,'clear strip reads: '+reads);
+    wall=Math.floor((x+dir*2*CELL)/CELL)*CELL;
+    assert.equal(horizontal(g,h,target),dir>0?wall-6:wall+CELL+6);
+  }
+});
+
+test('#389 · flat contact ends a row but a lower ramp must not hide a higher neighbour',()=>{
+  for(const first of ['stone','slopeLeft','platform']) {
+    const columns=[];
+    const g={grid:createGrid(),map:{top:-64,bottom:512,baseAt(x,y){
+      if(y!==16)return null;
+      columns.push(x);
+      return x===0?first:'stone';
+    }}};
+    assert.equal(vertical(g,{x:16,y:8},48),16);
+    assert.deepEqual(columns,first==='slopeLeft'?[0,16]:[0]);
+    columns.length=0;
+    assert.equal(vertical(g,{x:16,y:8},48,6,32,true),16);
+    assert.deepEqual(columns,first==='stone'?[0]:[0,16]);
   }
 });

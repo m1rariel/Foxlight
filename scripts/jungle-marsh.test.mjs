@@ -34,12 +34,12 @@ test('Frog commits to a four-to-six tile leap, splashes on landing and can be pu
     until(g,()=>m.ai.move==='splash');
     assert.ok(m.grounded && m.x>aim);
     assert.ok(m.x>=564-1e-6 && m.x<=596+1e-6);
-    assert.equal(h.hp,80);
+    assert.equal(h.hp,86);
     until(g,()=>m.ai.state==='recover');
     const face=Math.sign(m.x-h.x);
     run(g,3,{left:face<0,right:face>0});
-    until(g,()=>m.hp<3,70,{slash:true});
-    assert.equal(m.hp,2);
+    until(g,()=>m.hp<m.maxHp,70,{slash:true});
+    assert.equal(m.hp,m.maxHp-10);
   }
 });
 
@@ -61,7 +61,7 @@ test('Closing in with a sword during throat inflation prevents the shot',()=>{
   tick(g,STEP);
   assert.ok(m.warning && m.ai.move==='bubble');
   run(g,35,{left:true});
-  until(g,()=>m.hp<3,40,{slash:true});
+  until(g,()=>m.hp<m.maxHp,40,{slash:true});
   run(g,55);
   assert.equal(g.enemyShots.length,0);
   assert.equal(h.hp,100);
@@ -81,7 +81,7 @@ test('Released bubble survives its caster and sword swings, but jumping and a wa
     run(g,110,{slash:response==='slash'});
     tick(g,STEP,{jump:response==='jump'});
     run(g,80,{slash:response==='slash'});
-    assert.equal(h.hp,['slash','shadow'].includes(response)?80:100,response);
+    assert.equal(h.hp,['slash','shadow'].includes(response)?86:100,response);
     assert.equal(g.enemyShots.length,response==='jump'?1:0);
     run(g,240);
     assert.equal(g.enemyShots.length,0);
@@ -105,17 +105,17 @@ test('Mud and bubbles stop at protected areas, including a newly lit beacon',()=
 
 test('A wounded leech takes one HP a second, capped healing, and loses its grip after three seconds',()=>{
   const {g,m,h}=scene('leech');
-  m.hp=1;
+  m.hp=m.maxHp-1;
   until(g,()=>h.grab);
-  assert.equal(h.hp,80);
+  assert.equal(h.hp,86);
   run(g,119);
-  assert.deepEqual([m.hp,h.hp],[1,80]);
+  assert.deepEqual([m.hp,h.hp],[m.maxHp-1,86]);
   tick(g,STEP);
-  assert.deepEqual([m.hp,h.hp],[2,79]);
+  assert.deepEqual([m.hp,h.hp],[m.maxHp,85]);
   run(g,120);
-  assert.deepEqual([m.hp,h.hp],[2,78]);
+  assert.deepEqual([m.hp,h.hp],[m.maxHp,84]);
   const loaded=createGame(JSON.parse(JSON.stringify(snapshot(g))));
-  assert.equal(loaded.h.hp,78);
+  assert.equal(loaded.h.hp,84);
   assert.ok(!loaded.h.grab);
   run(g,119);
   assert.ok(h.grab);
@@ -131,8 +131,8 @@ test('Two successful swings during stun protection or two takeoffs end the drain
     m.stunGuard=1;
     until(g,()=>!h.grab,210,{[action]:true});
     assert.ok(h.grabGuard>0);
-    if(action==='slash') assert.equal(m.hp,0);
-    else assert.equal(m.hp,2);
+    if(action==='slash') assert.equal(m.hp,m.maxHp-21);
+    else assert.equal(m.hp,m.maxHp);
     g.slimes=[];
     const hp=h.hp;
     run(g,180);
@@ -172,7 +172,7 @@ test('All six jungle species render their tell and death, with no attack from a 
 });
 
 test('Running clear avoids landing acid, while a late exit takes a single splash hit',()=>{
-  for(const [delay,hp] of [[30,100],[54,80]]) {
+  for(const [delay,hp] of [[30,100],[54,86]]) {
     const {g,m,h}=scene('frog',70);
     until(g,()=>m.attacking);
     let highest=Infinity,frame,hit;

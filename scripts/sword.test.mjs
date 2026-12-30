@@ -22,11 +22,11 @@ test('one tap hits only once and only ahead, a jump can connect before landing',
   for(const gap of [40,-40]) {
     const {g,m}=scene(gap);
     tick(g,STEP,{press:true,slash:true});run(g,120);
-    assert.equal(m.hp,gap>0?4:5);
+    assert.equal(m.hp,gap>0?60:70);
   }
   const {g,m,h}=scene();m.y-=32;
   tick(g,STEP,{jump:true,slash:true});run(g,23);
-  assert.ok(!h.grounded && h.y<208);assert.equal(m.hp,4);
+  assert.ok(!h.grounded && h.y<208);assert.equal(m.hp,60);
 });
 test('held sword cycles three poses, one hit per swing, then a longer recovery',()=>{
   const {g,h,m}=scene();const swings=[],poses=new Set(),starts=[];
@@ -41,7 +41,7 @@ test('held sword cycles three poses, one hit per swing, then a longer recovery',
   }
   assert.deepEqual(swings,[1,1.1,1.5,1]);assert.equal(poses.size,3);
   assert.ok(starts[3]-starts[2]>starts[1]-starts[0]+18);
-  assert.equal(m.hp,0);assert.equal(h.stamina,5);
+  assert.equal(m.hp,24);assert.equal(h.stamina,5);
 });
 test('a gap over 0.8s resets the chain',()=>{
   for(const n of [80,98]) {
@@ -57,8 +57,8 @@ test('charge requires 0.7 s, consumes two on release and triples poise loss',()=
     tick(g,STEP);
     if(frames<84) {assert.ok(!h.action);continue;}
     assert.equal(h.action.power,2.2);assert.equal(h.stamina,3);
-    run(g,22);assert.equal(m.poiseDamage,3);assert.equal(m.hp,3);
-    run(g,100);assert.equal(m.hp,3);
+    run(g,22);assert.equal(m.poiseDamage,3);assert.equal(m.hp,48);
+    run(g,100);assert.equal(m.hp,48);
   }
 });
 test('a delivered projectile interrupts a charge and holding the key cannot silently rearm it',()=>{

@@ -1,6 +1,6 @@
 import { MAX_STACK, woodSpecies } from './backpack.js';
 import { CHEST_SIZE, validChestStack } from './chests.js';
-import { itemName, itemSection } from './inventory.js';
+import { itemName, canStore } from './inventory.js';
 
 const chest = (g,id) => g.chests.find(c => c.id === id);
 const usable = c => Array.isArray(c?.slots) && c.slots.length === CHEST_SIZE;
@@ -10,7 +10,7 @@ export function init(g,n,raw = {}) {
   n.sourceId = chest(g,raw.sourceId)?.id ?? null;
   const rules = [];
   for (const rule of Array.isArray(raw.rules) ? raw.rules : []) {
-    if (typeof rule?.item!=='string' || itemSection(rule.item)!=='materials') continue;
+    if (!canStore(rule?.item)) continue;
     const {sourceId,item,targetId} = rule;
     if (sourceId === targetId || !chest(g,sourceId) || !chest(g,targetId)) continue;
     if (!rules.some(r => r.sourceId === sourceId && r.item === item))

@@ -1,3 +1,4 @@
+import {miniHP} from '../game/combat-scale.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGrid } from '../game/grid.js';
@@ -29,7 +30,7 @@ function until(g,predicate,max=1600) {
 for(const biome of biomes) {
   test(`${biome}: a committed tell precedes exactly one hit, recovery is safe, state serializes`,()=>{
     const g=scene(biome,biome==='crystal'),m=g.miniBoss;
-    assert.equal(m.hp,12);
+    assert.equal(m.hp,miniHP(biome));
     assert.equal(until(g,()=>m.phase==='warning'),0);
     assert.ok(m.attack);
     const before=JSON.stringify(m.attack),b=new Screen();
@@ -163,5 +164,16 @@ test('jumping over the warned valley rush avoids contact and a newly dug gap sto
     assert.equal(until(g,()=>m.phase==='recover'),0);
     if(gap)assert.ok(m.x<Math.ceil((start+24)/16)*16);
     else assert.ok(m.x>start+50);
+  }
+});
+
+test('#271 · an empty column needs at most one terrain sample per tile row',()=>{
+  const g=scene('valley');
+  let reads=0;
+  g.map.baseAt=()=>{reads++;return null;};
+  for(const y of [208,208.25,215,223.5]) {
+    reads=0;
+    assert.equal(createMiniBoss(g,{biome:'valley',x:620,y}),null);
+    assert.ok(reads>0 && reads<=5,`sampled ${reads} times at ${y}`);
   }
 });

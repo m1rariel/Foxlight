@@ -124,3 +124,17 @@ test('inventory saves do not recreate a starter sword while its instance is disp
   assert.equal(takeDisplay(loaded, loaded.decor[0]), true);
   assert.equal(loaded.pack.cells.filter(cell => cell?.instanceId === 'starter:sword').length, 1);
 });
+
+test('taking an incomplete trophy cannot make the backpack unreadable',()=>{
+  const {g,decor}=setup('mannequin');
+  decor.display=stack('fangBlade','fang:0');
+  const loaded=createGame(snapshot(g));
+  assert.ok(loaded.used);
+  assert.deepEqual(loaded.decor[0].display,decor.display);
+  const before=snapshot(loaded);
+  assert.equal(takeDisplay(loaded,loaded.decor[0]),false);
+  assert.deepEqual(snapshot(loaded),before);
+  const after=createGame(snapshot(loaded));
+  assert.ok(after.used);
+  assert.deepEqual(after.decor[0].display,decor.display);
+});

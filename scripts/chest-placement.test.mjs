@@ -60,3 +60,46 @@ test('Workbench, supporting tile and carried kit survive a rejected overlap and 
   loaded.h.x=231;
   assert.equal(nearWorkbench(loaded),false);
 });
+
+import { stationNames } from '../game/workshop.js';
+import { blockTarget } from '../game/terrain.js';
+import { editPack, selectSlot } from '../game/pack-controls.js';
+import { heldMaterial } from '../game/inventory.js';
+import { placement } from '../game/placement.js';
+import { tick, STEP } from '../game/world.js';
+
+test('#577 · all kits, furniture and house parts use the selected cell and survive reload',()=>{
+  for (const item of [...Object.keys(stationNames),'chest','chair','door']) {
+    const g=createGame(), app={};
+    addStock(g,item,2);
+    const slot=g.pack.cells.findIndex(c=>c?.item===item);
+    const begin=()=>{
+      editPack(g,app,'cell:'+slot,true);
+      assert.ok(editPack(g,app,'install'),item);
+      assert.equal(heldMaterial(g),item);
+    };
+    begin();
+    const block={x:280,y:200,slot,...placement(item,app)};
+    assert.ok(blockTarget(g,block)?.ok,item);
+    assert.ok(!blockTarget(g,{...block,x:408})?.ok,item);
+    const run=()=>{ for(let i=0;i<90;i++) tick(g,STEP,{}); };
+    tick(g,STEP,{block});
+    assert.ok(selectSlot(g,app,0));
+    run();
+    assert.equal(stockCount(g,item),2,item);
+    begin();
+    tick(g,STEP,{block});
+    run();
+    assert.ok(!blockTarget(g,block)?.ok,item);
+    assert.equal(editBlock(g,block),null);
+    const loaded=createGame(snapshot(g));
+    assert.equal(stockCount(loaded,item),1,item);
+    if(item==='chair') assert.equal(loaded.decor[0].item,item);
+    else if(item==='door') assert.ok(!blockTarget(loaded,block)?.ok);
+    else {
+      const obj=(item==='workbench'?loaded.workbenches:item==='chest'?loaded.chests:loaded.stations)[0];
+      assert.deepEqual([obj.x,obj.y],[280,208],item);
+      if(obj.item) assert.equal(obj.item,item);
+    }
+  }
+});

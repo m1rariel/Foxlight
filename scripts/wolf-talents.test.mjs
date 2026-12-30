@@ -11,7 +11,7 @@ import { choose } from '../game/talents.js';
 import { restoreFight, tickArena } from '../game/boss-fight.js';
 import { mobLineOfSight } from '../game/mob-perception.js';
 import { Screen } from '../game/art.js';
-import { drawWolves } from '../game/wolf-pack.js';
+import { drawWolves, wolfHit, wolfHurt } from '../game/wolf-pack.js';
 import { RAGE_MAX } from '../game/rage.js';
 
 const run=(g,n,input={})=>{for(let i=0;i<n;i++)tick(g,STEP,input);};
@@ -30,9 +30,9 @@ function scene(choices){
   run(g,180);
   return g;
 }
-function enemy(g,dx,hp=40){
+function enemy(g,dx,hp=400){
   const m=creature('slime',g.h.x+dx,g.h.y,'valley');
-  Object.assign(m,{hp,freeze:30});
+  Object.assign(m,{hp,maxHp:hp,freeze:30});
   g.slimes.push(m);
   return m;
 }
@@ -113,7 +113,7 @@ test('20b · both ghosts switch from the closer enemy to the last sword or Spark
   assert.equal(g.wolves.ghosts.length,2);
   run(g,80);
   assert.ok(g.wolves.ghosts.every(w=>Math.abs(w.x-far.x)<=13));
-  assert.equal(near.hp,40);
+  assert.equal(near.hp,400);
   const before=near.hp;
   tick(g,STEP,{cast:{x:near.x,y:near.y-16}});
   run(g,16);
@@ -124,10 +124,10 @@ test('20b · both ghosts switch from the closer enemy to the last sword or Spark
   assert.equal(g.wolves.focusTarget,far);
   run(g,300);
   assert.ok(g.wolves.focus>0);
-  assert.equal(near.hp,before-1);
+  assert.equal(near.hp,before-10);
   run(g,170);
   assert.equal(g.wolves.focus,0);
-  assert.ok(near.hp<before-1);
+  assert.ok(near.hp<before-10);
 });
 test('30a · Enter freezes decay for eight seconds and accelerates only ordinary swings',()=>{
   let g=scene({30:'a'});
@@ -149,7 +149,7 @@ test('30a · Enter freezes decay for eight seconds and accelerates only ordinary
   assert.equal(g.wolves.ancient,0);
   assert.ok(g.wolves.rage.value<4);
 });
-test('30b · Enter then R, four ghosts deal 13 HP over 20 bites, preserve Alpha and reload',()=>{
+test('30b · Enter then R, four ghosts deal 130 HP over 20 bites, preserve Alpha and reload',()=>{
   let g=scene({20:'a',30:'b'});
   Object.assign(g.wolves.companion,{level:4,xp:31});
   tick(g,STEP,{ultimate:true});
@@ -162,7 +162,7 @@ test('30b · Enter then R, four ghosts deal 13 HP over 20 bites, preserve Alpha 
   assert.equal(g.wolves.ghosts.length,4);
   assert.equal(g.wolves.remaining,10);
   run(g,485);
-  assert.equal(m.hp,27);
+  assert.equal(m.hp,270);
   assert.equal(g.wolves.rage.value,0);
   assert.equal(g.wolves.alpha,alpha);
   const waits=g.wolves.ghosts.map(w=>w.wait);
@@ -199,8 +199,8 @@ test('keyboard Enter arms the call and R summons the large pack in a saved sessi
 test('20b · reload keeps the remaining focus on a living encounter, not another slime',()=>{
   let g=scene({20:'b'});
   g.h.x=552;
-  enemy(g,-26,3);
-  const m=enemy(g,38,3);
+  enemy(g,-26,30);
+  const m=enemy(g,38,30);
   g.knowsSpark=true;
   tick(g,STEP,{cast:{x:m.x,y:m.y-16}});
   run(g,35);
@@ -229,10 +229,10 @@ test('30b · the same reduced damage applies in the boss arena',()=>{
   const g=scene({30:'b'});
   tick(g,STEP,{ultimate:true});
   const s=g.expedition={portal:{biome:'sky'},x:106,y:0,vy:0,grounded:true,arrows:[]};
-  restoreFight(s,{hp:18},g);
+  restoreFight(s,{hp:1440},g);
   for(let i=0;i<80;i++)tickArena(g,s,{ability:i===0},STEP);
   assert.equal(g.wolves.ghosts.length,4);
-  assert.equal(s.boss.hp,15);
+  assert.equal(s.boss.hp,1410);
   assert.equal(g.wolves.carry,-40);
   assert.equal(g.wolves.rage.value,0);
 });
@@ -250,4 +250,26 @@ test('both ultimates paint distinct signals without advancing gameplay timers',(
     signals.push(row);
   }
   assert.notDeepEqual(...signals);
+});
+
+test('#548 · Wolf damage bonus expires on the last simulation step, including across reload',()=>{
+  for(const extended of [false,true])for(const ancient of [false,true])for(const restart of [false,true]){
+    const steps=extended?420:360;
+    let g=scene({...(extended && {10:'a'}),...(ancient && {30:'a'})});
+    if(ancient)tick(g,STEP,{ultimate:true});
+    wolfHit(g);
+    run(g,steps-1);
+    if(restart)g=reload(g);
+    const before=reload(g);
+    wolfHurt(before,4);
+    assert.equal(before.wolves.rage.value,3);
+    tick(g,STEP);
+    assert.equal(g.wolves.rage.seriesRemaining,0);
+    assert.equal(g.wolves.rage.series,0);
+    wolfHurt(g,4);
+    assert.equal(g.wolves.rage.value,1);
+    assert.equal(g.wolves.ancient>0,ancient);
+    tick(g,STEP);
+    assert.equal(g.wolves.rage.value,ancient?1:1-STEP);
+  }
 });

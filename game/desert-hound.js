@@ -1,7 +1,7 @@
 import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
 import { solid, blocked } from './terrain.js';
-import { mobGravity } from './mob-navigation.js';
+import { mobGravity, mobSupported } from './mob-navigation.js';
 import { mobProtected } from './mob-perception.js';
 
 // Use the same neighbourhood as the pack call. Anger shortens the pause,
@@ -20,7 +20,7 @@ function tell(g,m,p,ops,kind) {
   a.houndMove=kind;
   a.dir=m.dir=Math.sign(g.h.x-m.x)||m.dir||1;
   a.targetX=g.h.x;a.targetY=g.h.y;
-  a.windup=(kind==='bite'?.35:.6)*p.reaction;
+  a.windup=(kind==='bite'?(a.second?.35:.4):.6)*p.reaction;
   a.route=null;m.progress=null;
   ops.stage(m,'warning');
 }
@@ -79,7 +79,7 @@ export function houndStep(g,m,s,dt,p,seen,ops) {
   }
   if(!ready || a.state!=='idle') return false;
   const dx=h.x-m.x;
-  if(Math.abs(h.y-m.y)>2*CELL || !solid(g,m.x,m.y+1)) return false;
+  if(Math.abs(h.y-m.y)>2*CELL || !mobSupported(g,m)) return false;
   if(Math.abs(dx)>3*CELL || (a.closeNext && Math.abs(dx)>36)) {
     ops.travel(g,m,s,dt,h.x,h.y,p,false,true,false);
     return true;

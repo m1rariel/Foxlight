@@ -1,25 +1,31 @@
 import { chosen } from './talents.js';
+import { ancientItem } from './ancient-items.js';
 import { CELL } from './grid.js';
 import { deskClasp } from './scribe-ruins.js';
-import { personalChest, CHEST_SIZE, validChestStack } from './chests.js';
+import { isPersonalChest, personalChest, CHEST_SIZE, validChestStack } from './chests.js';
 import { MAX_STACK, copyStack, woodSpecies } from './backpack.js';
 import { syncInventory } from './inventory.js';
 import { wet } from './water.js';
 import { text, width } from './type.js';
 
 const talent = (g,rank,side) => g.h.species==='raccoon' && chosen(g.h,rank,side);
-const personal = g => g.chests.filter(c=>c.personal===true);
+const personal = g => g.chests.filter(c=>isPersonalChest(g,c));
 
 export function assignPersonal(g,chest) {
   const keep = talent(g,20,'b') && personalChest(g);
-  for (const other of g.chests) if (other!==keep) delete other.personal;
-  chest.personal=true;
+  if (g.guest) {
+    g.personalChestIds=keep && keep!==chest ? [keep.id,chest.id] : [chest.id];
+  } else {
+    for (const other of g.chests) if (other!==keep) delete other.personal;
+    chest.personal=true;
+  }
   g.personalId=chest.id;
 }
 
 export function raccoonDelta(g) {
   if (g.h.species!=='raccoon') return {};
   const state={};
+  if (g.guest && g.personalChestIds?.length) state.chests=personal(g).map(c=>c.id);
   if (talent(g,20,'b') && g.personalId) state.selected=g.personalId;
   if (g.slimeMemory>0) state.memory=g.slimeMemory;
   if (g.courier) state.courier={...g.courier};
@@ -29,8 +35,13 @@ export function raccoonDelta(g) {
 export function restoreRaccoon(g,save) {
   if (g.h.species!=='raccoon') return;
   const data=save?.raccoon;
-  // Base restore accepts one binding before level and choices have been verified.
-  if (talent(g,20,'b') && Array.isArray(save?.chests)) {
+  if (g.guest) {
+    const ids=new Set(Array.isArray(data?.chests) ? data.chests : []);
+    const limit=talent(g,20,'b') ? 2 : 1;
+    g.personalChestIds=g.chests.filter(c=>ids.has(c.id)).slice(0,limit).map(c=>c.id);
+    if (g.personalChestIds.includes(data?.selected)) g.personalId=data.selected;
+  } else if (talent(g,20,'b') && Array.isArray(save?.chests)) {
+    // The host's legacy chest format restores one binding before talents.
     const ids=new Set(save.chests.filter(c=>c?.personal===true).map(c=>c.id));
     const pair=g.chests.filter(c=>ids.has(c.id)).slice(0,2);
     for (const c of g.chests) {
@@ -51,6 +62,14 @@ function compatible(cell,stack) {
     stack.item!=='bow' && woodSpecies(cell)===woodSpecies(stack) && cell.count<MAX_STACK;
 }
 
+function worn(g,stack) {
+  if (stack.item==='bow') return stack.bowId && stack.bowId===g.equippedBowId;
+  if (stack.item==='fangBlade') return stack.instanceId===g.equippedFangId;
+  if (ancientItem(stack.item)) return stack.instanceId===g.equippedAncientId;
+  // Gear without an instance number uses the first matching stack.
+  return g.pack.cells.find(c=>c?.item===stack.item)===stack;
+}
+
 // Each delivery consumes at most one source slot. Recheck reservations and
 // capacity at delivery time, even if the player rearranged either inventory.
 function transfer(g,chest,matchOnly,preview=false) {
@@ -58,11 +77,11 @@ function transfer(g,chest,matchOnly,preview=false) {
   if (!Array.isArray(slots) || slots.length!==CHEST_SIZE ||
       !slots.every(c=>c===null || validChestStack(c))) return 0;
   const pack=g.pack, quick=new Set(pack.quick.map(ref=>ref?.slot));
+  const equipped=new Set(Object.values(g.gear));
   let moved=0;
   for (const [i,stack] of pack.cells.entries()) {
     if (!stack || stack.favorite || quick.has(i) || !validChestStack(stack) ||
-        (stack.instanceId && stack.instanceId===g.equippedFangId) ||
-        (stack.bowId && stack.bowId===g.equippedBowId)) continue;
+        (equipped.has(stack.item) && worn(g,stack))) continue;
     const targets=slots.filter(c=>compatible(c,stack));
     const empty=matchOnly ? -1 : slots.indexOf(null);
     if (!targets.length && empty<0) continue;
@@ -107,7 +126,17 @@ export function drawRemoteActions(b,g,app,button,x,y) {
     const color=button(b,app,'matchChest',x+105,y+39,138,18,'thin');
     text(b,'Сложить совпадающие',x+174,y+44,color,.5);
   } else if (talent(g,20,'b')) {
-    for (const [i,c] of personal(g).entries()) {
+    const pair=personal(g);
+    if (pair.some(c=>width('Сундук '+c.id)>60)) {
+      // The current chest is already named to the right of these controls.
+      const other=pair.find(c=>c.id!==app.chestId);
+      if (other) {
+        const color=button(b,app,'personal:'+other.id,x+105,y+39,148,18,'thin');
+        text(b,'Сундук '+other.id,x+179,y+44,color,.5);
+      }
+      return;
+    }
+    for (const [i,c] of pair.entries()) {
       const left=x+105+i*73;
       const color=c.id===app.chestId ? 'a4e6cc' : button(b,app,'personal:'+c.id,left,y+39,68,18,'thin');
       text(b,'Сундук '+c.id,left+34,y+44,color,.5);
@@ -138,7 +167,7 @@ export function tickRaccoon(g,dt) {
   if (g.slimeMemory>0) g.slimeMemory=g.slimeMemory<=dt+1e-9 ? 0 : g.slimeMemory-dt;
   const job=g.courier;
   if (!job) return;
-  const chest=personal(g).find(c=>c.id===job.id);
+  const chest=g.chests.find(c=>c.id===job.id && isPersonalChest(g,c));
   if (!chest || !talent(g,30,'b') || g.h.hp<=0 || g.respawn>0) {
     delete g.courier;
     return;
@@ -146,10 +175,11 @@ export function tickRaccoon(g,dt) {
   const pending=t=>Math.ceil(Math.max(0,t-1e-9)/2);
   const before=pending(job.left);
   job.left=Math.max(0,job.left-dt);
-  if (personalChest(g)) {
-    for (let i=pending(job.left);i<before;i++) transfer(g,chest,false);
+  const after=pending(job.left);
+  if (after<before && personalChest(g)) {
+    for (let i=after;i<before;i++) transfer(g,chest,false);
   }
-  if (!pending(job.left)) delete g.courier;
+  if (!after) delete g.courier;
 }
 
 function label(b,x,y,str,color) {

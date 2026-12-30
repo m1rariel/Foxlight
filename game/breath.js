@@ -11,7 +11,7 @@ export function tickBreath(g,dt) {
   const h=g.h;
   const diving=submerged(g,h);
   if (!diving && h.airSeconds===airCapacity) return;
-  const left=h.airSeconds+(diving ? -dt : 4*dt);
+  const left=h.airSeconds+(diving ? -dt*(1-(h.jewels?.air??0)/100) : 4*dt);
   if (diving && h.airSeconds>0 && left<1e-8) g.lastBubbleAt=g.t;
   // Snap only at bubble boundaries so a fixed step cannot leave a lit sliver.
   const boundary=Math.round(left/perBubble)*perBubble;

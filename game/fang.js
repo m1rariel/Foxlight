@@ -16,13 +16,43 @@ function shuffle(list,rng) {
   return list;
 }
 
+// A stale save counter must not make the next pickup invalidate the backpack.
+function nextIndex(g) {
+  const limit=Number.MAX_SAFE_INTEGER;
+  const start=Number.isSafeInteger(g.fangCount) && g.fangCount>=0 && g.fangCount<limit ? g.fangCount : 0;
+  let index=start;
+  const used=new Set();
+  function visit(stack) {
+    const id=stack?.instanceId;
+    if(typeof id!=='string' || !id.startsWith('fang:')) return;
+    const n=Number(id.slice(5));
+    if(!Number.isSafeInteger(n) || n<0 || n>=limit) return;
+    used.add(n);
+    if(n>=index) index=n+1;
+  }
+  g.pack?.cells.forEach(visit);
+  g.coopHost?.pack?.cells.forEach(visit);
+  for(const guest of g.guests??[])guest.pack?.cells.forEach(visit);
+  for(const profile of Object.values(g.coopProfiles??{})) {
+    if(Array.isArray(profile?.inventory?.cells))profile.inventory.cells.forEach(visit);
+  }
+  for(const chest of g.chests??[]) chest.slots.forEach(visit);
+  for(const decor of g.decor??[]) visit(decor.display);
+  for(const drop of g.coinDrops??[]) visit(drop.fang);
+  if(index===limit) {
+    index=start;
+    while(used.has(index)) index=index===limit-1 ? 0 : index+1;
+  }
+  return index;
+}
+
 // Shuffle each set of seven independently of combat rolls and animation frames.
-export function nextFang(g) {
-  const index=g.fangCount??0, seed=g.mapSpec?.seed??115;
+export function nextFang(g, counter=g) {
+  const index=nextIndex(g), seed=g.mapSpec?.seed??115;
   const rng=random(hash(seed,Math.floor(index/7),0x39));
   const tier=shuffle([...RARITIES],rng)[index%7];
   const pool=shuffle(Object.keys(bonuses),random(hash(seed,index,0x3901)));
-  g.fangCount=index+1;
+  counter.fangCount=index+1;
   return {item:'fangBlade',count:1,instanceId:'fang:'+index,rarity:tier.id,
     properties:pool.slice(0,tier.bonusCount).map(id=>({id,value:5})),flags:{...tier.flags}};
 }
@@ -30,7 +60,7 @@ export function isFang(c) {
   return c?.item==='fangBlade' && c.count===1 && typeof c.instanceId==='string' &&
     /^fang:[0-9]{1,16}$/.test(c.instanceId) && Number.isInteger(c.rarity) &&
     Array.isArray(c.properties) && c.properties.length===RARITIES[c.rarity]?.bonusCount &&
-    c.properties.every(p=>p?.value===5 && Object.hasOwn(bonuses,p.id)) &&
+    c.properties.every(p=>p?.value===5 && typeof p.id==='string' && Object.hasOwn(bonuses,p.id)) &&
     new Set(c.properties.map(p=>p.id)).size===c.properties.length;
 }
 

@@ -1,4 +1,8 @@
+import { regalia } from './regalia.js';
+import { specialDamage } from './combat-scale.js';
 import { equippedBow, durability } from './bow.js';
+import { yesterdayLight, dawnThread, hollowStar } from './ancient-items.js';
+import { equippedAncient } from './gear-equipped.js';
 import { gearItems, gearSlots } from './gear.js';
 import { characterFor } from './characters.js';
 import { drawHero } from './hero.js';
@@ -59,6 +63,12 @@ const sky = surface(121,121,b=>{
   }
 });
 
+const ancientLabels = {
+  [yesterdayLight]: ['Свет','G · повтор'],
+  [dawnThread]: ['Нить','F мост · G взрыв'],
+  [hollowStar]: ['Звезда','F · обмен'],
+};
+
 function handMedallion(b,g,app,button,id,x,y,choice) {
   const main = id==='mainHand';
   const hover = button(b,app,'wear:'+id,x,y,88,29,'plain')===amber;
@@ -73,11 +83,26 @@ function handMedallion(b,g,app,button,id,x,y,choice) {
   else symbol(b,cx,y+9,'hand',rim);
   if (compatible) b.r(x+2,y+3,2,2,mint);
   text(b,main?'Основная':'Вторая',tx,y+1,compatible?mint:cream,0.5);
+  const compact=main && Object.hasOwn(ancientLabels,item) && ancientLabels[item];
+  if (compact) {
+    text(b,compact[0]+' '+specialDamage[item],tx,y+10,amber,.5);
+    text(b,compact[1],x+44,y+20,mint,.5);
+    if (hover) return equippedAncient(g.pack?.cells,item,g.equippedAncientId) ?? gear.name;
+    return;
+  }
+  if (regalia[item]) {
+    const type={dagger:'Кинжал',spear:'Копьё',sword:'Меч'}[gear.kind];
+    text(b,type,tx,y+10,amber,.5);
+    text(b,'Урон '+gear.damage,x+44,y+20,mint,.5);
+    if (hover) return {item,count:1};
+    return;
+  }
   const seriesItem=gear?.id?.startsWith('R');
   const name=seriesItem?gear.name.split(' · ')[0]:item==='fangBlade'?'Клинок':gear?.name ?? 'Пусто';
   text(b,name,tx,y+10,gear?amber:'c4a59e',0.5);
   const bow=item==='bow' && equippedBow(g);
-  if (gear) text(b,bow?durability(bow)+'/100':gear.effect,x+44,y+20,mint,0.5);
+  const effect=item==='fangBlade'?'Урон '+specialDamage.fangBlade:gear?.effect;
+  if (gear) text(b,bow?durability(bow)+'/100':effect,x+44,y+20,mint,0.5);
   if (hover) return labels.get(id)+(gear?' · '+(seriesItem || item==='fangBlade'?gear.name+' · ':'')+gear.effect:' · Пусто');
 }
 
@@ -101,6 +126,7 @@ export function gearPanel(b,g,app,button,x,y) {
     text(b,'+'+(armor-armorLimit)+'%',x+155,y+10,amber,0.5);
   }
   drawHero(b,{species:hero.id,grounded:true,vx:0,stride:0,face:1,tool:tool?toolFor(tool):5,
+    regaliaArmor:g.h.regaliaArmor,seriesWeapon:g.h.seriesWeapon,offHandTool:g.h.offHandTool,
     fangBlade:g.h.fangBlade,springBoots:g.h.springBoots,goldGlove:g.h.goldGlove,cosmeticScarf:g.h.cosmeticScarf},x+87,y+80,0);
   text(b,hero.name,x+89,y+89,cream,0.5);
   let hovered;
@@ -116,7 +142,7 @@ export function gearPanel(b,g,app,button,x,y) {
     if (gear) packItem(b,cx,cy,item);
     else symbol(b,cx,cy,slot.id,hot?cream:'e1c49c');
     if (compatible) b.r(cx-6,cy-6,2,2,mint);
-    if (hot) hovered=labels.get(slot.id)+(gear?' · '+gear.name+' · '+gear.effect:' · Пусто');
+    if (hot) hovered=gear?.bonuses || regalia[item] ? {item,count:1} : labels.get(slot.id)+(gear?' · '+gear.name+' · '+gear.effect:' · Пусто');
   }
   for (const [id,dx] of [['mainHand',0],['offHand',90]]) {
     hovered=handMedallion(b,g,app,button,id,x+dx,y+121,choice) ?? hovered;

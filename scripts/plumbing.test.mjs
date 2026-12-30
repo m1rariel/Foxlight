@@ -141,3 +141,69 @@ test('invalid time steps cannot mutate volumes or accumulate progress', () => {
   for(const dt of [0,-1,NaN,Infinity,'1',null]) tickPumps(g,dt);
   assert.equal(JSON.stringify(g),before);
 });
+
+test('pump routes follow in-place edits, replaced objects and live tank contents',()=>{
+  const {g,pump,source,target}=line();
+  tickPumps(g,.75);
+  const old=g.decor[1];
+  old.y=16;
+  tickPumps(g,.25);
+  assert.equal(pump.elapsed,0);
+  old.y=0;
+  tickPumps(g,.5);
+  old.item='torch';
+  tickPumps(g,.5);
+  assert.equal(target.amount,0);
+  old.item='pipe';
+  const next={...target};
+  g.decor[4]=next;
+  tickPumps(g,1);
+  assert.deepEqual([source.amount,next.amount,target.amount],[7,1,0]);
+  next.liquid='lava';
+  tickPumps(g,1);
+  assert.equal(source.amount,7);
+  next.liquid='water';
+  pump.reverse=true;
+  tickPumps(g,1);
+  assert.deepEqual([source.amount,next.amount],[8,0]);
+  g.decor.push(pipe(16,0));
+  pump.reverse=false;
+  tickPumps(g,2);
+  assert.equal(next.amount,0);
+  g.decor.pop();
+  tickPumps(g,1);
+  assert.equal(next.amount,1);
+});
+
+test('connected pumps use the current contents of a shared tank in decor order',()=>{
+  const {g,source,target,pump}=line();
+  const last=tank(128,0),second={...pump,x:96};
+  g.decor.push(pipe(80,0),second,pipe(112,0),last);
+  tickPumps(g,1);
+  assert.deepEqual([source.amount,target.amount,last.amount],[7,0,1]);
+  tickPumps(g,1);
+  assert.deepEqual([source.amount,target.amount,last.amount],[6,0,2]);
+  g.decor.reverse();
+  tickPumps(g,1);
+  assert.deepEqual([source.amount,target.amount,last.amount],[5,1,2]);
+});
+
+test('#534 · furniture positions do not affect a route but changing a chair into a pipe does',()=>{
+  const {g,source,target,pump}=line();
+  let reads=0;
+  const chair={item:'chair',get x(){reads++;return 16;},y:0};
+  g.decor.push(chair);
+  tickPumps(g,.25);
+  reads=0;
+  tickPumps(g,.25);
+  assert.equal(reads,0);
+  assert.equal(pump.elapsed,.5);
+  chair.item='pipe';
+  tickPumps(g,.5);
+  assert.equal(pump.elapsed,0);
+  assert.equal(target.amount,0);
+  chair.item='chair';
+  tickPumps(g,1);
+  assert.equal(target.amount,1);
+  assert.equal(source.amount,7);
+});

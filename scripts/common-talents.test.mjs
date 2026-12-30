@@ -1,3 +1,4 @@
+import { hold } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, STEP, tick } from '../game/world.js';
@@ -6,7 +7,7 @@ import { buyTalent } from '../game/talents.js';
 import { addStock, stockCount } from '../game/inventory.js';
 import { blockTarget } from '../game/terrain.js';
 import { materialAt } from '../game/grid.js';
-import { creature } from '../game/encounters.js';
+import { creature, health } from '../game/encounters.js';
 import { tickArena, arenaFloor } from '../game/boss-fight.js';
 import { drawSparkLights } from '../game/common-talents.js';
 
@@ -89,10 +90,10 @@ test('reach adds eight pixels only to the third sword hit in either direction',(
     g.slimes=[m];
     run(g,108,{slash:true});
     assert.equal(g.h.combo,2);
-    assert.equal(m.hp,5);
+    assert.equal(m.hp,health('boar'));
     run(g,35,{slash:true});
     assert.equal(g.h.combo,3);
-    assert.equal(m.hp<5,hit);
+    assert.equal(m.hp<health('boar'),hit);
   }
   for (const [kind,reach] of [['spear',16],['dagger',-8],['sword',8]]) {
     const g=scene('reach');
@@ -112,6 +113,7 @@ test('build extends actual placement to four cells, preserving sight, mining and
     Object.assign(g.h,{x,tool:1});
     g.map.baseAt=(u,y)=>y>=208 || (wall && u===528)?'stone':null;
     addStock(g,'dirt',1);
+    hold(g,'dirt');
     const block={x:560,y:192,place:true,material:'dirt'};
     assert.equal(blockTarget(g,{...block,place:false}),null);
     assert.equal(blockTarget(g,{...block,material:'paint',finish:'red'}),null);
@@ -131,7 +133,7 @@ test('glow stays at Spark contact for two seconds without a second hit',()=>{
     g.slimes=[m];
     tick(g,STEP,{cast:{x:580,y:192}});
     for (let i=0;i<90 && g.sparks.length;i++) tick(g,STEP);
-    assert.equal(m.hp,4);
+    assert.equal(m.hp,health('boar')-10);
     assert.equal(g.sparks.length,0);
     if (!id) {assert.equal(g.sparkLights,undefined);continue;}
     assert.equal(g.sparkLights.length,1);
@@ -148,7 +150,7 @@ test('glow stays at Spark contact for two seconds without a second hit',()=>{
     assert.equal(g.sparkLights.length,1);
     tick(g,STEP);
     assert.equal(g.sparkLights.length,0);
-    assert.equal(m.hp,4);
+    assert.equal(m.hp,health('boar')-10);
   }
 });
 

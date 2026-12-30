@@ -1,3 +1,4 @@
+import { equipForVein } from './ore-loadout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, tick, STEP, snapshot } from '../game/world.js';
@@ -5,7 +6,6 @@ import { ORES } from '../game/ore-veins.js';
 import { mine } from '../game/grid.js';
 import { blockTarget } from '../game/terrain.js';
 import { itemName, stockCount, addStock, removeStock, stockRoom } from '../game/inventory.js';
-import { selectSlot } from '../game/pack-controls.js';
 import { deposit, take } from '../game/chest-transfer.js';
 import { RECIPES, makeFixture } from '../game/craft.js';
 import { craftIcon } from '../game/discovery-art.js';
@@ -43,10 +43,10 @@ for(const [id,[x,y]] of Object.entries(routes))test(id+' through cover, full pac
   let g=createGame({...snapshot(setup),x:x-24,y:y+16,chests:[{id:1,x:x-24,y:y+16,slots:[]}]});
   assert.equal(at(g,x,y),id);
   assert.ok(g.h.grounded && at(g,x-16,y));
-  assert.ok(selectSlot(g,{},1));assert.equal(g.h.tool,1);
+  equipForVein(g,id);assert.equal(g.h.tool,1);
   const strike=()=>{
     tick(g,STEP,{block:{x,y}});
-    for(let i=0;i<70;i++)tick(g,STEP);
+    for(let i=0;i<105;i++)tick(g,STEP);
   };
   assert.equal(blockTarget(g,{x,y}).ok,false);
   strike();

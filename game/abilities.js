@@ -1,6 +1,7 @@
-import { CELL, materialAt } from './grid.js';
-import { blockTarget, editBlock, solid } from './terrain.js';
-import { canAddStock } from './inventory.js';
+import { CELL, gridRevision, materialAt } from './grid.js';
+import { blockTarget, editBlock, solidOnRay } from './terrain.js';
+import { insert } from './stock.js';
+import { ORES } from './ore-veins.js';
 
 export function remainingLives(value) {
   if (value === undefined) return 9; // Earlier saves predate the counter.
@@ -20,16 +21,15 @@ const origin = x => Math.floor(x/CELL)*CELL;
 // Commit only complete slices. A blocked cell or full inventory must
 // stop the tunnel before it can leave an impassable half-height gap.
 function excavate(g, cells) {
-  const targets = [], amounts = {};
+  const targets = [], draft = {cells:g.pack.cells.slice()};
   for (const cell of cells) {
     if (!front(g,cell.x,cell.y)) continue;
     const target = blockTarget(g,cell);
     if (!target?.ok || target.part || target.decor) return false;
-    const id = target.material;
-    amounts[id] = (amounts[id] ?? 0) + 1;
+    const species=g.materials?.wood.get(target.x+','+target.y);
+    if (!insert(draft,target.material,1,species)) return false;
     targets.push(target);
   }
-  if (!canAddStock(g, amounts)) return false;
   for (const target of targets) editBlock(g,target);
   return true;
 }
@@ -71,25 +71,49 @@ export function behindWall(g,x,y) {
   const dx=x-g.h.x, dy=y-(g.h.y-CELL);
   const distance=Math.hypot(dx,dy);
   if (distance>8*CELL) return false;
-  for (let i=1;i<distance;i+=2)
-    if (solid(g,g.h.x+dx*i/distance,g.h.y-CELL+dy*i/distance)) return true;
-  return false;
+  return solidOnRay(g,g.h.x,g.h.y-CELL,dx,dy,distance);
 }
 
-export function closestOre(g) {
-  const x=g.h.x, y=g.h.y-CELL, radius=8*CELL;
+// Both levels of Rabbit hearing use the same old and generated deposits.
+const oreBlocks=new Set(['ore','rareOre',...ORES]);
+export const sensesOre=id=>oreBlocks.has(id);
+const nearestDeposits=new WeakMap();
+function nearestCell(g,x,y,radius) {
+  const revision=gridRevision(g.grid), base=g.map.baseAt;
+  const last=nearestDeposits.get(g);
   let best=null, limit=radius*radius;
+  if(last && last.revision===revision && last.base===base) {
+    if(last.x===x && last.y===y)return last;
+    // The old deposit still exists. Use only its distance as an upper
+    // bound so an earlier equal-distance cell can still win the scan.
+    if(last.best)limit=Math.min(limit,(last.best.x-x)**2+(last.best.y-y)**2);
+  }
   // Row-major traversal resolves ties consistently, also west of the origin.
   for (let cy=origin(y-radius)+CELL/2;cy<=y+radius;cy+=CELL)
     for (let cx=origin(x-radius)+CELL/2;cx<=x+radius;cx+=CELL) {
       const d=(cx-x)**2+(cy-y)**2;
       if (d>limit || (best && d===limit)) continue;
       const id=front(g,cx,cy);
-      if (id==='ore' || id==='rareOre') {
+      if (sensesOre(id)) {
         best={x:cx,y:cy};
         limit=d;
       }
     }
+  const result=last ?? {};
+  result.revision=revision;
+  result.base=base;
+  result.x=x;
+  result.y=y;
+  result.best=best;
+  result.limit=limit;
+  if(!last)nearestDeposits.set(g,result);
+  return result;
+}
+
+export function closestOre(g) {
+  const x=g.h.x, y=g.h.y-CELL;
+  let {best,limit}=nearestCell(g,x,y,8*CELL);
+  // Surface ore can respawn without any changes to the terrain.
   for (const node of g.nodes) {
     if (node.kind!=='ore' || node.respawn>0) continue;
     const d=(node.x-x)**2+(node.y-8-y)**2;
@@ -98,5 +122,5 @@ export function closestOre(g) {
       limit=d;
     }
   }
-  return best;
+  return best && {x:best.x,y:best.y};
 }

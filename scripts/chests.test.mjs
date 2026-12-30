@@ -5,7 +5,8 @@ import { stash, take } from '../game/chest-transfer.js';
 import { createGame, snapshot, tick, STEP } from '../game/world.js';
 import { CELL } from '../game/grid.js';
 import { editPack } from '../game/pack-controls.js';
-import { stockCount } from '../game/inventory.js';
+import { addStock, stockCount } from '../game/inventory.js';
+import { placeChest, placeStation, placeWorkbench } from '../game/chest-placement.js';
 
 test('Nearby storage uses both coordinates, includes the edge and preserves original order',()=>{
   const g=createGame();
@@ -123,4 +124,23 @@ for(const version of [1,2]) test('Legacy eight slots migrate to forty and the la
   assert.equal(stockCount(loaded,'wood'),2);
   assert.equal(loaded.chests[0].slots[39],null);
   assert.equal(saved.chests[0].slots[39].count,2);
+});
+
+test('only chest placement needs a free chest ID after loading',()=>{
+  for(const id of [1,Number.MAX_SAFE_INTEGER]) for(const item of ['chest','workbench','furnace']) {
+    const start=createGame();
+    Object.assign(start.h,{x:264,y:208,grounded:true,face:1});
+    start.chests.push({id,x:200,y:208,slots:Array(CHEST_SIZE).fill(null)});
+    assert.equal(addStock(start,item,1),1);
+    const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
+    const g=reload(start);
+    const allowed=item!=='chest' || id===1;
+    const place={chest:placeChest,workbench:placeWorkbench,furnace:placeStation}[item];
+    assert.equal(place(g,item),allowed,item+' · '+id);
+    const result=reload(g);
+    assert.equal(stockCount(result,item),allowed?0:1);
+    assert.deepEqual(result.chests.map(c=>c.id),item==='chest'&&allowed?[1,2]:[id]);
+    assert.equal(result.workbenches.length,item==='workbench'?1:0);
+    assert.equal(result.stations.filter(s=>s.item==='furnace').length,item==='furnace'?1:0);
+  }
 });

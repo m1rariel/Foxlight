@@ -22,8 +22,8 @@ function setup(generated = false, n = 1) {
 
 function bar(g) {
   const screen = surface(512, 288);
-  hud(screen, g, 0, {mode:'quest'});
-  const start = 228 * 512 + 217;
+  hud(screen, g, 0, {mode:'quest',skillsOpen:true});
+  const start = 149 * 512 + 217;
   return screen.data.slice(start, start + 78).filter(pixel => pixel === c('ffcb62')).length;
 }
 

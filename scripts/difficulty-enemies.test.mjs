@@ -29,7 +29,7 @@ test('every creature starts at scaled max HP; standard creature calls keep their
     assert.equal(m.maxHp,m.hp,id);
     assert.equal(creature(id,576,208,'valley').hp,health(id),id);
   }
-  assert.equal(g.slimes[0].hp,5);assert.equal(g.slimes[0].maxHp,5);
+  assert.equal(g.slimes[0].hp,45);assert.equal(g.slimes[0].maxHp,45);
 });
 
 test('saved remaining HP is absolute and repeated reloads never apply a second multiplier',()=>{
@@ -37,7 +37,7 @@ test('saved remaining HP is absolute and repeated reloads never apply a second m
   for(let i=0;i<4;i++) {
     g=reload(g);
     assert.equal(g.slimes[0].hp,4);
-    assert.equal(g.slimes[0].maxHp,5);
+    assert.equal(g.slimes[0].maxHp,45);
     assert.equal(g.rules.hp,150);
   }
   const normal=createGame(undefined,'fox',spec);
@@ -59,11 +59,11 @@ test('mini-bosses start with scaled max HP and preserve partial health through r
   assert.ok(site);
   Object.assign(g.h,{x:site.x,y:site.y,grounded:true});
   assert.equal(summonMini(g),true);
-  assert.equal(g.miniBoss.hp,18);assert.equal(g.miniBoss.maxHp,18);
+  assert.equal(g.miniBoss.hp,225);assert.equal(g.miniBoss.maxHp,225);
   damageMini(g,g.miniBoss,2);
   for(let i=0;i<3;i++) {
     g=reload(g);
-    assert.equal(g.miniBoss.hp,16);assert.equal(g.miniBoss.maxHp,18);
+    assert.equal(g.miniBoss.hp,223);assert.equal(g.miniBoss.maxHp,225);
   }
 });
 
@@ -81,45 +81,47 @@ test('Mimic phases and its health bar use scaled maximum HP',()=>{
 
 for(const id of Object.keys(bossNames))test(id+' arena preserves scaled HP and changes phase at half maximum',()=>{
   let g=fresh(),s=arena(g,id);
-  assert.equal(s.boss.hp,27);assert.equal(s.boss.maxHp,27);
-  s.boss.hp=22;s.boss.intro=0;
+  const max={valley:480,mushroom:840,desert:1080,frost:1350,jungle:720,crystal:1680,depths:1920,sky:2160}[id];
+  const half=Math.floor(max/2);
+  assert.equal(s.boss.hp,max);assert.equal(s.boss.maxHp,max);
+  s.boss.hp=max-5;s.boss.intro=0;
   g=reload(g);s=g.expedition;
-  assert.equal(s.boss.hp,22);assert.equal(s.boss.maxHp,27);assert.equal(s.boss.phase,1);
+  assert.equal(s.boss.hp,max-5);assert.equal(s.boss.maxHp,max);assert.equal(s.boss.phase,1);
   // A saved half-health state recovers the correct phase for every arena.
-  restoreFight(s,{hp:13,intro:0},g);
+  restoreFight(s,{hp:half,intro:0},g);
   assert.equal(s.boss.phase,2);
-  assert.equal(s.boss.maxHp,27);
+  assert.equal(s.boss.maxHp,max);
   g=reload(g);
-  assert.equal(g.expedition.boss.hp,13);assert.equal(g.expedition.boss.maxHp,27);
+  assert.equal(g.expedition.boss.hp,half);assert.equal(g.expedition.boss.maxHp,max);
   assert.equal(g.expedition.boss.phase,2);
 });
 
 test('a real arrow crossing half maximum advances the boss phase and bars reflect the new maximum',()=>{
   const g=fresh(),s=arena(g,'valley');
-  Object.assign(s.boss,{hp:14,intro:0});
+  Object.assign(s.boss,{hp:250,intro:0});
   s.arrows=[{x:bossX-15,y:-16,dx:1,dy:0,remaining:1,power:1,kind:'arrow'}];
   tickArena(g,s,{},STEP);
-  assert.equal(s.boss.hp,13);assert.equal(s.boss.phase,2);
+  assert.equal(s.boss.hp,240);assert.equal(s.boss.phase,2);
   const b=new Screen();drawArena(b,g,s);
-  const start=b.w/2-90,width=Math.round(180*13/27);
+  const start=b.w/2-90,width=Math.round(180*240/480);
   for(let x=0;x<180;x++)assert.equal(b.data[50*b.w+start+x],c(x<width?'ff8756':'251729'));
 });
 
 test('jungle healing reaches the scaled ceiling without overflowing it',()=>{
   const g=fresh(),s=arena(g,'jungle');
-  Object.assign(s.boss,{hp:26,intro:0,plant:true,heal:1.999});
+  Object.assign(s.boss,{hp:719,intro:0,plant:true,heal:1.999});
   tickArena(g,s,{},STEP);
-  assert.equal(s.boss.hp,27);
+  assert.equal(s.boss.hp,720);
   tickArena(g,s,{},2);
-  assert.equal(s.boss.hp,27);
+  assert.equal(s.boss.hp,720);
 });
 
 test('boss strikes scale enemy damage while arena lava remains environmental damage',()=>{
   const g=fresh(),s=arena(g,'desert');
   Object.assign(s,{x:0,y:0});
-  Object.assign(s.boss,{intro:0,time:2.5,target:0,hit:false,inv:0});
+  Object.assign(s.boss,{intro:0,time:1.25,target:0,hit:false,inv:0});
   tickArena(g,s,{},STEP);
-  assert.equal(g.h.hp,82);
+  assert.equal(g.h.hp,55);
   const fire=fresh(),pit=arena(fire,'depths');
   Object.assign(pit,{x:-60,y:0});
   Object.assign(pit.boss,{intro:0,phase:2,change:1,time:0,inv:0});

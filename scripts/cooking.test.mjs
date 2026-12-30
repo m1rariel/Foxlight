@@ -20,8 +20,8 @@ function kitchen(crops, spec) {
 
 function cookingBar(g) {
   const screen = surface(512, 288);
-  hud(screen, g, 0, {mode:'quest'});
-  const start = 228 * 512 + 313;
+  hud(screen, g, 0, {mode:'quest',skillsOpen:true});
+  const start = 149 * 512 + 313;
   return screen.data.slice(start, start + 78).filter(pixel => pixel === c('ffcb62')).length;
 }
 

@@ -38,3 +38,7 @@ export function shellDamage(m,power) {
   m.shellRemainder=total%100;
   return Math.floor(total/100);
 }
+
+// Keep the low-health escape threshold consistent in targeting and movement.
+export const birdRetreats=m=>(m.id==='magpie' || m.id==='vulture') &&
+  m.hp<=Math.max(1,(m.maxHp??3)/(m.id==='vulture'?6:3));

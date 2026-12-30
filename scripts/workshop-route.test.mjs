@@ -36,7 +36,7 @@ test('All eleven workshop sites can be targeted on each map size',()=>{
           Math.abs(u+8-site.x)===16 && Math.abs(v-site.y)<=16));
         continue;
       }
-      const zone={mushroom:'mushroom',crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
+      const zone={farmer:'jungle',herbalist:'jungle',mushroom:'mushroom',crystal:'crystal',altar:'crystal',sand:'desert',sample:'depths',forgeRuin:'depths'};
       assert.equal(g.map.biomeAt(site.x,site.y),zone[site.item]??'valley');
     }
   }
@@ -105,14 +105,16 @@ test('Craft and install seven kits by a workbench, reload and use only their own
     } else if (item==='enchanting') {
       assert.deepEqual(entries.map(e=>e.recipe.id),['R160','R163']);
     } else if(item==='jeweler'){
-      assert.deepEqual(all.map(e=>e.recipe.id).sort(),['R037',...Array.from({length:15},(_,i)=>'R'+(109+i))]);
+      assert.deepEqual(all.map(e=>e.recipe.id).sort(),['R037',...Array.from({length:15},(_,i)=>'R'+(109+i)),
+        'R176','R177','R180','R182','R205','R206','R207','R208','R209','R212','R213','R214','R217',
+        'R218','R221','R223','R224','R225','R226','R230','R231','R232','R233','R234']);
     } else if (item==='forge' || item==='alchemy') {
-      const ids=['R021','R172','R055','R056','R057','R058','R075','R076','R077','R078','R103','R104','R105','R106','R107','R108'];
-      assert.deepEqual(all.map(e=>e.recipe.id).sort(),item==='forge'?ids.sort():['R124','R125','R126','R127','R128','R173']);
+      const ids=['R021','R172','R055','R056','R057','R058','R075','R076','R077','R078','R103','R104','R105','R106','R107','R108',
+        'R198','R199','R200','R201'];
+      assert.deepEqual(all.map(e=>e.recipe.id).sort(),item==='forge'?ids.sort():['R124','R125','R126','R127','R128','R173','R244','R245','R246','R247']);
       assert.equal(all.find(e=>e.recipe.id===(item==='forge'?'R172':'R173')).known,false);
-    } else if (item==='kitchen') {
-      assert.deepEqual(all.map(e=>e.recipe.id),['R129','R130','R131','R132','R133']);
-    } else assert.deepEqual(all.map(e=>e.recipe.id),['R031','R146','R147']);
+    } else assert.deepEqual(all.map(e=>e.recipe.id),item==='loom'?['R031','R146','R147','R185']:
+      ['R129','R130','R131','R132','R133','R235','R236','R237','R238','R239','R240','R241','R242']);
     const {recipe}=item==='forge'?all.find(e=>e.recipe.id==='R021'):entries[0];
     g.knownRecipes.add(recipe.id);
     for(const cost of recipe.inputs) assert.ok(addStock(g,cost.item,cost.count));

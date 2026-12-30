@@ -1,6 +1,7 @@
 import { machines, machineNames } from './machines.js';
 import { transportFloor } from './transport.js';
 import { CELL } from './grid.js';
+import { treasureSpace } from './treasure-space.js';
 import { doorAt, setDoorOpen } from './house.js';
 import { minutesAt } from './calendar.js';
 import { mod } from './art.js';
@@ -132,8 +133,8 @@ function signal(g,n,inputs,dt) {
   }
   const h=g.h;
   switch (n.kind) {
-    case 'motion': return Math.hypot(n.x+8-h.x,n.y+8-(h.y-16))<=n.value*CELL;
-    case 'pressure': return h.grounded && h.x>=n.x && h.x<n.x+CELL && Math.abs(h.y-n.y-CELL)<1;
+    case 'motion': return (g.party??[h]).some(hero=>Math.hypot(n.x+8-hero.x,n.y+8-(hero.y-16))<=n.value*CELL);
+    case 'pressure': return (g.party??[h]).some(hero=>hero.grounded && hero.x>=n.x && hero.x<n.x+CELL && Math.abs(hero.y-n.y-CELL)<1);
     case 'time': return mod(Math.floor(minutesAt(g.clock)),1440)===n.value;
     case 'button':
       n.elapsed=Math.max(0,n.elapsed-dt);
@@ -152,28 +153,55 @@ function signal(g,n,inputs,dt) {
   }
 }
 
+// Only the wiring is stable. Keep live node references and sample their
+// current levels on every step, including editor updates with dt === 0.
+const schedules=new WeakMap();
+
+function matches(c,plan) {
+  if (c.nodes.length!==plan.nodes.length || c.links.length!==plan.links.length) return false;
+  for (let i=0;i<c.nodes.length;i++) {
+    if (c.nodes[i]!==plan.nodes[i] || c.nodes[i].kind!==plan.kinds[i]) return false;
+  }
+  for (let i=0;i<c.links.length;i++) {
+    const {from,to}=c.links[i];
+    if (from!==plan.links[i].from || to!==plan.links[i].to) return false;
+  }
+  return true;
+}
+
+function schedule(c) {
+  const cached=schedules.get(c);
+  if (cached && matches(c,cached)) return cached.steps;
+  const inputs=new Map(), seen=new Set(), steps=[];
+  for (const {from,to} of c.links) {
+    if (!inputs.has(to)) inputs.set(to,[]);
+    inputs.get(to).push(from);
+  }
+  function visit(n) {
+    if (seen.has(n)) return;
+    const sources=inputs.get(n) ?? [];
+    for (const source of sources) visit(source);
+    steps.push({n,sources,levels:[]});
+    seen.add(n);
+  }
+  // Sample sensors before transport moves the hero. Water runs last so a
+  // simultaneous harvest never spends water on a cleared bed.
+  for (const n of c.nodes) if (!terminal(n)) visit(n);
+  for (const n of c.nodes) if (terminal(n) && n.kind!=='water') visit(n);
+  for (const n of c.nodes) if (n.kind==='water') visit(n);
+  schedules.set(c,{nodes:c.nodes.slice(),kinds:c.nodes.map(n=>n.kind),
+    links:c.links.map(({from,to})=>({from,to})),steps});
+  return steps;
+}
+
 export function tickCircuit(g,dt) {
   const c=g.circuit;
   if (!c?.nodes.length) return;
   if (c.nodes.some(n=>n.kind==='door' && doorAt(g,n.x,n.y)?.y!==n.y)) prune(g);
-  const inputs=new Map(), seen=new Set();
-  for (const l of c.links) {
-    if (!inputs.has(l.to)) inputs.set(l.to,[]);
-    inputs.get(l.to).push(l.from);
+  for (const {n,sources,levels} of schedule(c)) {
+    for (let i=0;i<sources.length;i++) levels[i]=sources[i].on;
+    n.on=signal(g,n,levels,dt);
   }
-  // connect rejects cycles. Memoize so a shared timer advances exactly once per step.
-  function read(n) {
-    if (!seen.has(n)) {
-      n.on=signal(g,n,(inputs.get(n) ?? []).map(read),dt);
-      seen.add(n);
-    }
-    return n.on;
-  }
-  // Read sensors before transport moves the hero. Water runs last so a
-  // simultaneous harvest never spends water on a cleared bed.
-  for (const n of c.nodes) if (!terminal(n)) read(n);
-  for (const n of c.nodes) if (terminal(n) && n.kind!=='water') read(n);
-  for (const n of c.nodes) if (n.kind==='water') read(n);
 }
 
 export function circuitPrompt(g) {
@@ -282,7 +310,8 @@ export function clickCircuit(g,app,x,y,secondary,hitId) {
     else if (n || door) {
       s.selected=n;
       if (door) s.hint='Подключи провод от источника к двери';
-    } else if (c.nodes.length>=maxNodes) s.hint='Достигнут предел устройств';
+    } else if (treasureSpace(g,cell.x,cell.y)) s.hint='Сначала открой сундук';
+    else if (c.nodes.length>=maxNodes) s.hint='Достигнут предел устройств';
     else {
       const next=node({...cell,kind:s.tool});
       const error=machines[next.kind]?.init(g,next,{});

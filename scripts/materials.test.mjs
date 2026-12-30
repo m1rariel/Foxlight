@@ -106,3 +106,39 @@ test('legacy valley stays dry until the first melt and reloads only the actual m
   assert.ok(wet(g,288,176));
   assert.equal(reload(g).water.cells.size,1);
 });
+
+test('#449 · loading deltas uses the saved front and wakes loose neighbours in order',()=>{
+  let reads=0;
+  const cells={'-1,0':{front:null},'-1,-1':{front:'sand'},'-1,1':{back:'wood'},
+    '-1,-2':{front:'wood'},'-1,2':{front:'ice'}};
+  const chunk=new Proxy(cells,{get(target,id){reads++;return target[id];}});
+  const g={grid:{chunks:{'-1':chunk}},map:{baseAt:()=>null}};
+  loadMaterials(g,{'-16,-32':'maple'});
+  assert.equal(reads,9); // Five entries, plus the four cells above changed fronts.
+  assert.deepEqual([...g.materials.active.keys()],['-16,-16','-16,-32','-16,32']);
+  assert.deepEqual([...g.materials.wood],[['-16,-32','maple']]);
+});
+
+test('#457 · all campfires heat the same diamond and skip distant ground queries',()=>{
+  const g=createGame();
+  let reads=0;
+  g.map={...g.map,baseAt:()=>null,ground:()=>{reads++;return 208;}};
+  for(const fire of g.fires)for(const item of ['wood','ice','snow']){
+    const range=item==='wood'?1:2;
+    for(let dx=-3;dx<=3;dx++)for(let dy=-3;dy<=3;dy++){
+      const x=(Math.floor(fire/16)+dx)*16,y=192+dy*16;
+      g.grid.chunks={};
+      g.water={cells:new Map()};
+      assert.ok(place(g.grid,x,y,item,'front',g.map.baseAt).ok);
+      loadMaterials(g);
+      reads=0;
+      tickMaterials(g,.1);
+      const id=x+','+y;
+      assert.equal(reads,Number(Math.abs(dx)<=range));
+      const hot=Math.abs(dx)+Math.abs(dy)<=range;
+      assert.equal(g.materials.burning.has(id),hot && item==='wood');
+      assert.equal(wet(g,x,y),hot && item!=='wood');
+      assert.equal(at(g,x,y),hot && item!=='wood'?null:item);
+    }
+  }
+});

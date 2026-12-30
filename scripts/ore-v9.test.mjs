@@ -83,3 +83,24 @@ test('v9 titanium rejects a fluid source even when there is enough standing room
   }
   assert.ok(exposed>0,'the fixture must exercise real seams');
 });
+
+test('#272 · a sector samples rock once per candidate and survives eviction at negative x',()=>{
+  const counts=new Map();
+  const rock=(x,y)=>{
+    const key=x+','+y;
+    counts.set(key,(counts.get(key)??0)+1);
+    return true;
+  };
+  const ore=oreVeins(42,()=> 'valley',()=>0,rock);
+  const sector=()=>Array.from({length:100},(_,i)=>ore(-10+i%10,30+Math.floor(i/10)));
+  const first=sector();
+  assert.ok(first.includes('copperOre'));
+  assert.ok([...counts.values()].every(n=>n===1));
+  assert.deepEqual(sector(),first);
+  assert.ok([...counts.values()].every(n=>n===1));
+  for(let n=0;n<512;n++)ore(n*10,30);
+  counts.clear();
+  assert.deepEqual(sector(),first);
+  assert.ok(counts.size>0);
+  assert.ok([...counts.values()].every(n=>n===1));
+});

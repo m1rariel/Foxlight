@@ -17,16 +17,16 @@ import { armorStep, armorContact } from './jungle-armor.js';
 import { marshStep, marshContact } from './jungle-marsh.js';
 import { shoot } from './jungle-shots.js';
 import { mobWidth as width, mobHeight as height, mobGravity as gravity,
-  ceilingGrip, climb, checkProgress, dropAhead, iceUnderfoot, jumpVelocity, waypoint } from './mob-navigation.js';
+  ceilingGrip, climb, checkProgress, dropAhead, floorAhead, iceUnderfoot, jumpVelocity, waypoint } from './mob-navigation.js';
 import { airStep, airContact } from './valley-air.js';
 import { forestStep, forestContact } from './valley-forest.js';
 import { thornStep, thornContact } from './valley-thorn.js';
 import { vulnerable, wallStun } from './poise.js';
 import { observeHero } from './mob-observation.js';
-import { aim, defensiveMove, pursuitPace, rushPace, runSpeed, strideLength } from './mob-tactics.js';
+import { birdRetreats, aim, defensiveMove, pursuitPace, rushPace, runSpeed, strideLength } from './mob-tactics.js';
 import { CELL } from './grid.js';
 import { eliteSpeed, eliteTempo, eliteDodge } from './elite.js';
-import { blocked, horizontal, vertical, solid } from './terrain.js';
+import { blocked, horizontal, vertical } from './terrain.js';
 import { BEACON } from './valley.js';
 import { updateMobPerception, healMobOutOfCombat, mobProtected, mobLineOfSight } from './mob-perception.js';
 
@@ -44,8 +44,18 @@ const rows = {
   ibex:[5,.8,'charge',5], owl:[3,.6,'dive',4,true], golem:[6,1.1,'slam',3,false,'sound'],
   leopard:[4,.6,'jump',4], bat:[2,.6,'sweep',4,true,'sound'], centipede:[4,.7,'stretch',3],
 };
+// The original pools in rows also determined combat classes. Keep those
+// classes stable when tuning the number of hits with each biome's equipment.
+const pools={
+  boar:7,
+  leech:3, crab:10, dragonfly:3, doll:5,
+  amanita:4, snail:16, jelly:4, mantis:7, mole:4, puffball:4,
+  scorpion:7, cobra:5, vulture:6, scarab:12, hound:7,
+  ibex:15, owl:5, golem:13, leopard:9, bat:5, centipede:11,
+};
 export const mobStats = Object.freeze({...Object.fromEntries(Object.entries(rows).map(([id,r]) => [id,Object.freeze({
-  hp:r[0], windup:r[1], action:r[2], reach:r[3]*CELL, fly:!!r[4], sense:r[5] || 'sight',
+  hp:id==='mimic'?3*pools.scarab:pools[id]??r[0], legacyHp:r[0],
+  windup:r[1], action:r[2], reach:r[3]*CELL, fly:!!r[4], sense:r[5] || 'sight',
   heavy:r[0]>=5, damage:id==='mimic'?1.75:r[0]>=5?2:1, cooldown:id==='puffball' ? 1.8 : r[1]<=.4 ? .6 : r[1]>=.7 ? 1.5 : 1,
 })])),...biomeMobStats});
 
@@ -68,8 +78,7 @@ function move(g,m,dx,dy,step=false,ledge=false) {
     m.y-=CELL;
     next=horizontal(g,m,clamp(m.x+dx,g.map.west+width,g.map.east-width),width,height);
   }
-  if(ledge && !solid(g,next+Math.sign(dx)*width,m.y+2) &&
-      (m.id==='ibex' || !solid(g,next+Math.sign(dx)*width,m.y+CELL+2))) next=oldX;
+  if(ledge && !floorAhead(g,next+Math.sign(dx)*width,m.y,m.id==='ibex'?2:CELL+2)) next=oldX;
   if(!safe(g,m,next) || safe(g,m,oldX)) m.x=next;
   if(safe(g,m,m.x) && !safe(g,m,oldX)) m.x=oldX;
   if(!safe(g,m,oldX) && g.lit && (oldX-BEACON)*(m.x-BEACON)<0) m.x=oldX;
@@ -222,7 +231,7 @@ function advance(g,m,s,dt,night) {
     completeMotion(g,m,s,dt);
     return false;
   }
-  const retreat=visible && ['magpie','vulture'].includes(m.id) && m.hp<=1;
+  const retreat=visible && birdRetreats(m);
   a.defenseDelay=Math.max(0,(a.defenseDelay||0)-dt);
   if(!perception.engaged) a.defenseDelay=0;
   if(retreat && a.state==='warning') stage(m,'idle');

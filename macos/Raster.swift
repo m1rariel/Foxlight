@@ -51,6 +51,26 @@ private struct Plane {
     let pixels: [UInt32]
     let width: Int
     let height: Int
+    struct Row {
+        let left, right: Int
+        let opaque: Bool
+    }
+    let rows: [Row]
+
+    init(pixels: [UInt32], width: Int, height: Int) {
+        self.pixels = pixels
+        self.width = width
+        self.height = height
+        rows = (0..<height).map { row in
+            let start = row * width
+            var l = 0, r = width
+            while l < r && pixels[start + l] >> 24 == 0 { l += 1 }
+            while r > l && pixels[start + r - 1] >> 24 == 0 { r -= 1 }
+            var i = l
+            while i < r && pixels[start + i] >> 24 == 255 { i += 1 }
+            return Row(left: l, right: r, opaque: i == r)
+        }
+    }
 }
 
 private func mixColor(_ a: UInt32, _ b: UInt32, _ weight: Double) -> UInt32 {
@@ -63,7 +83,63 @@ private func mixColor(_ a: UInt32, _ b: UInt32, _ weight: Double) -> UInt32 {
     return pixel
 }
 
+// For byte alpha, round n/255 as (t + (t >> 8)) >> 8 where t = n + 128.
+// Each channel stays below 65536 even after rounding, so red and blue
+// can share a word. Mask the shifted pair before adding to avoid cross-talk.
+private func mixAlpha(_ a: UInt32, _ b: UInt32, _ alpha: UInt32) -> UInt32 {
+    let inverse = 255 - alpha
+    let mask: UInt32 = 0xff00ff
+    let pair = (a & mask) * inverse + (b & mask) * alpha + 0x800080
+    let green = ((a >> 8) & 255) * inverse + ((b >> 8) & 255) * alpha + 128
+    let rb = ((pair + ((pair >> 8) & mask)) >> 8) & mask
+    return 0xff000000 | rb | ((green + (green >> 8)) & 0xff00)
+}
+
+// The valley fades into generated terrain in steps of 16/64. Each channel
+// needs ten bits for a weighted sum plus rounding. Red and blue fit in
+// separate 16-bit lanes, so the two sums never carry into each other.
+// With q in 0...4, each lane is bounded by 4 * 255 + 2. The unchecked
+// arithmetic below has the same result as checked addition and multiplication.
+private func mixQuarters(_ a: UInt32, _ b: UInt32, _ q: UInt32) -> UInt32 {
+    let rb: UInt32 = 0xff00ff, green: UInt32 = 0xff00
+    let r = 4 - q
+    let pair = (a & rb) &* r &+ (b & rb) &* q &+ 0x020002
+    let middle = (a & green) &* r &+ (b & green) &* q &+ 0x0200
+    return 0xff000000 | ((pair >> 2) & rb) | ((middle >> 2) & green)
+}
+
 func installRaster(_ context: JSContext) {
+    // Scale through a single reusable buffer. JSCore can relocate the source
+    // when borrowing the destination, so their pointers must never overlap.
+    var scaled = [UInt32]()
+    let resize: @convention(block) (JSValue, Int, Int, JSValue, Int, Int) -> Bool = {
+        source, sw, sh, destination, dw, dh in
+        guard (1...16384).contains(sw), (1...16384).contains(sh),
+              (1...16384).contains(dw), (1...16384).contains(dh),
+              dw * dh <= 4_194_304 else { return false }
+        let count = dw * dh
+        var sampled = false
+        withPixels(source, sw * sh) { input in
+            if scaled.count < count { scaled = [UInt32](repeating: 0, count: count) }
+            let columns = (0..<dw).map { (2 * $0 + 1) * sw / (2 * dw) }
+            scaled.withUnsafeMutableBufferPointer { output in
+                for y in 0..<dh {
+                    let row = (2 * y + 1) * sh / (2 * dh) * sw
+                    let start = y * dw
+                    for x in 0..<dw { output[start + x] = input[row + columns[x]] }
+                }
+            }
+            sampled = true
+        }
+        guard sampled else { return false }
+        var written = false
+        withPixels(destination, count) { output in
+            scaled.withUnsafeBufferPointer { output.update(from: $0.baseAddress!, count: count) }
+            written = true
+        }
+        return written
+    }
+    context.setObject(resize, forKeyedSubscript: "nativeResize" as NSString)
     let creatureSheet: @convention(block) (String, JSValue) -> Bool = { id, dst in
         let ctx = dst.context.jsGlobalContextRef
         guard JSValueGetTypedArrayType(ctx, dst.jsValueRef, nil) == kJSTypedArrayTypeUint32Array,
@@ -90,7 +166,7 @@ func installRaster(_ context: JSContext) {
         }
         return id
     }
-    let blit: @convention(block) (JSValue, Int, Int, Int, Int, Int) -> Void = { dst, width, height, id, x, y in
+    let blit: @convention(block) (JSValue, Int, Int, Int, Int, Int, Bool) -> Void = { dst, width, height, id, x, y, flip in
         guard planes.indices.contains(id) else { return }
         let src = planes[id]
         let x1 = max(0, -x), x2 = min(src.width, width - x)
@@ -99,11 +175,22 @@ func installRaster(_ context: JSContext) {
         withPixels(dst, width * height) { ptr in
             for row in y1..<y2 {
                 let base = (row + y) * width + x
-                for i in x1..<x2 {
-                    let s = src.pixels[row * src.width + i]
+                let start = row * src.width
+                let span = src.rows[row]
+                let left = max(x1, flip ? src.width - span.right : span.left)
+                let right = min(x2, flip ? src.width - span.left : span.right)
+                guard left < right else { continue }
+                if span.opaque && !flip {
+                    src.pixels.withUnsafeBufferPointer { source in
+                        ptr.advanced(by: base + left).update(from: source.baseAddress! + start + left, count: right - left)
+                    }
+                    continue
+                }
+                for i in left..<right {
+                    let s = src.pixels[start + (flip ? src.width - 1 - i : i)]
                     let a = s >> 24
                     if a == 255 { ptr[base + i] = s }
-                    else if a > 0 { ptr[base + i] = mixColor(ptr[base + i], s, Double(a) / 255) }
+                    else if a > 0 { ptr[base + i] = mixAlpha(ptr[base + i], s, a) }
                 }
             }
         }
@@ -116,17 +203,69 @@ func installRaster(_ context: JSContext) {
         let src = planes[id]
         guard (0..<src.width).contains(u), (0..<src.height).contains(v) else { return false }
         guard x > -16, y > -16, x < width, y < height else { return true }
+        let quarters = UInt32(exactly: weight * 4)
         var painted = false
         withPixels(dst, width * height) { ptr in
+            let left = max(0,-x), right = min(16,width-x)
             for j in max(0,-y)..<min(16,height-y) {
-                let row = (v+j) % src.height * src.width
+                let sy = (v+j) % src.height
+                let row = sy * src.width
                 let base = (j+y)*width+x
-                for i in max(0,-x)..<min(16,width-x) {
-                    let color = src.pixels[row + (u+i) % src.width]
-                    if color != 0 {
-                        ptr[base+i] = weight == 1 ? color : mixColor(ptr[base+i], color, weight)
+                // Normal terrain cells are aligned inside the sheet. Copy only
+                // the visible span when it is entirely inside a solid run.
+                if weight == 1 && u + right <= src.width {
+                    let span = src.rows[sy]
+                    if span.opaque && u + left >= span.left && u + right <= span.right {
+                        src.pixels.withUnsafeBufferPointer { source in
+                            ptr.advanced(by: base + left).update(from: source.baseAddress! + row + u + left, count: right - left)
+                        }
+                        continue
                     }
                 }
+                // Aligned quarter blends never wrap inside the visible span.
+                if weight != 1, let q = quarters, u + right <= src.width {
+                    for i in left..<right {
+                        let color = src.pixels[row + u + i]
+                        if color != 0 { ptr[base+i] = mixQuarters(ptr[base+i], color, q) }
+                    }
+                    continue
+                }
+                for i in left..<right {
+                    let color = src.pixels[row + (u+i) % src.width]
+                    if color != 0 {
+                        if weight == 1 { ptr[base+i] = color }
+                        else if let q = quarters { ptr[base+i] = mixQuarters(ptr[base+i], color, q) }
+                        else { ptr[base+i] = mixColor(ptr[base+i], color, weight) }
+                    }
+                }
+            }
+            painted = true
+        }
+        return painted
+    }
+    // PixelFX composite with a transparent background and lightK=1.
+    // MIT, Patch and Hugo Duprez (2026), see pixelfx/LICENSE and pixelfx/src/core/fx.js.
+    let weatherLight: @convention(block) (JSValue, JSValue) -> Bool = { colors, light in
+        let count = 320 * 180
+        var glow = [UInt32]()
+        withPixels(light, count) { glow = Array(UnsafeBufferPointer(start: $0, count: count)) }
+        guard glow.count == count else { return false }
+        var painted = false
+        withPixels(colors, count) { pixels in
+            for i in 0..<count {
+                let l = glow[i] & 0xffffff
+                if l == 0 { continue }
+                let c = pixels[i], alpha = c >> 24
+                let r = l & 255, g = (l >> 8) & 255, b = l >> 16
+                let next = max(alpha, r, g, b)
+                let a = Double(alpha) / 255, opacity = Double(next) / 255
+                // Match Uint8ClampedArray, including half-way values.
+                func channel(_ color: UInt32, _ amount: UInt32) -> UInt32 {
+                    let value = (Double(color & 255) * a + Double(amount)) / opacity
+                    return UInt32(min(255, value).rounded(.toNearestOrEven))
+                }
+                pixels[i] = channel(c, r) | channel(c >> 8, g) << 8
+                    | channel(c >> 16, b) << 16 | next << 24
             }
             painted = true
         }
@@ -141,16 +280,29 @@ func installRaster(_ context: JSContext) {
         withPixels(source, 320*180) { frame = Array(UnsafeBufferPointer(start: $0, count: 320*180)) }
         withPixels(limits, width) { surface = Array(UnsafeBufferPointer(start: $0, count: width)) }
         guard frame.count == 320*180, surface.count == width else { return false }
+        // Sample pixel centres as in drawWeather. Keep the output contiguous
+        // and calculate the source row only once per scanline.
+        let columns = (0..<width).map { (2 * $0 + 1) * 160 / width }
+        // Rows above the highest terrain need no per-pixel clipping.
+        let top = min(height, Int(surface.min() ?? 0))
+        let bottom = min(height, Int(surface.max() ?? 0))
         var painted = false
         withPixels(dst, width*height) { ptr in
-            for x in 0..<width {
-                let sx = (2*x+1)*160/width
-                for y in 0..<min(height,Int(surface[x])) {
-                    let color = frame[(2*y+1)*90/height*320+sx]
-                    let alpha = color >> 24
-                    if alpha == 0 { continue }
-                    let i = y*width+x
-                    ptr[i] = alpha == 255 ? color : mixColor(ptr[i], color, Double(alpha)/255)
+            @inline(__always) func paint(_ i: Int, _ color: UInt32) {
+                let alpha = color >> 24
+                if alpha == 255 { ptr[i] = color }
+                else if alpha > 0 { ptr[i] = mixAlpha(ptr[i], color, alpha) }
+            }
+            for y in 0..<top {
+                let row = (2*y+1)*90/height*320
+                for x in 0..<width {
+                    paint(y*width+x, frame[row+columns[x]])
+                }
+            }
+            for y in top..<bottom {
+                let row = (2*y+1)*90/height*320
+                for x in 0..<width where y < surface[x] {
+                    paint(y*width+x, frame[row+columns[x]])
                 }
             }
             painted = true
@@ -162,6 +314,24 @@ func installRaster(_ context: JSContext) {
         let l = max(0,x), r = min(width, x+w), t = max(0,y), b = min(height,y+h)
         guard r > l, b > t, (0...1).contains(amount) else { return }
         withPixels(dst, width * height) { ptr in
+            // The tint is constant across the rectangle. For large overlays
+            // precompute all 256 possible input levels for each channel.
+            if (r-l)*(b-t) >= 2048 {
+                withUnsafeTemporaryAllocation(of: UInt32.self, capacity: 256) { table in
+                    for i in 0..<256 {
+                        table[i] = mixColor(UInt32(i) * 0x010101, color, amount)
+                    }
+                    for j in t..<b {
+                        for i in (j*width+l)..<(j*width+r) {
+                            let p = ptr[i]
+                            ptr[i] = (table[Int(p & 255)] & 0xff0000ff)
+                                | (table[Int((p >> 8) & 255)] & 0xff00)
+                                | (table[Int((p >> 16) & 255)] & 0xff0000)
+                        }
+                    }
+                }
+                return
+            }
             for j in t..<b {
                 for i in (j*width+l)..<(j*width+r) { ptr[i] = mixColor(ptr[i], color, amount) }
             }
@@ -191,6 +361,7 @@ func installRaster(_ context: JSContext) {
     }
     context.setObject(upload, forKeyedSubscript: "nativeUpload" as NSString)
     context.setObject(strata, forKeyedSubscript: "nativeStrata" as NSString)
+    context.setObject(weatherLight, forKeyedSubscript: "nativeWeatherLight" as NSString)
     context.setObject(weather, forKeyedSubscript: "nativeWeather" as NSString)
     context.setObject(blit, forKeyedSubscript: "nativeBlit" as NSString)
     context.setObject(light, forKeyedSubscript: "nativeLight" as NSString)

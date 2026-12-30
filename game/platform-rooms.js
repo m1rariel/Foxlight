@@ -1,7 +1,8 @@
+import { drawInterior } from './expedition-art.js';
+import { mix } from './art.js';
 import { heroNumber } from './combat-numbers.js';
 import { airCapacity, tickBreath } from './breath.js';
 import { jumpVelocity } from './mimic-loot.js';
-import { practiceRate } from './professions.js';
 import { contactFluid } from './water.js';
 
 const rect=(x,y,w,h,cloud=false)=>({x,y,w,h,cloud});
@@ -22,7 +23,6 @@ const valid=s=>layouts[s?.portal?.room];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const overlap=(s,r)=>s.x+6>r.x && s.x-6<r.x+r.w && s.y>r.y && s.y-32<r.y+r.h;
 const wet=s=>s.portal?.room===130 && s.x>=-112 && s.x<144 && s.y-6>=-16 && s.y-6<64;
-const inLava=s=>s.portal?.room===137 && s.x>=-116 && s.x<120 && s.y-6>=24;
 
 export function platformWater(s) {
   const cells=new Map();
@@ -30,6 +30,7 @@ export function platformWater(s) {
     cells.set(x+','+y,[x,y]);
   return {cells};
 }
+const inLava=s=>s.portal?.room===137 && s.x>=-116 && s.x<120 && s.y-6>=24;
 function liquid(s) {
   const w=platformWater(s);
   if(inLava(s)) {
@@ -52,7 +53,10 @@ function fluids(s,g,dt) {
     g.h.barrierRemainder=h.barrierRemainder;
   }
   g.h.hp=Math.max(0,g.h.hp-damage);
-  if(damage>0){g.heroHitAt=g.t;heroNumber(g,damage,'periodic');}
+  if(damage>0) {
+    g.heroHitAt=g.t;
+    heroNumber(g,damage,'periodic');
+  }
   s.airSeconds=g.h.airSeconds=h.airSeconds;
   s.fluidDelay=h.contactDelay??0;s.contactType=h.contactType;
   if(local.lastBubbleAt!==undefined)g.lastBubbleAt=local.lastBubbleAt;
@@ -84,6 +88,7 @@ function vertical(s,blocks,dy) {
     }
   }
 }
+import { practiceRate } from './professions.js';
 import { walkingRate } from './vitals.js';
 export function tickPlatformRoom(s,input={},dt,g) {
   const layout=valid(s);
@@ -133,16 +138,14 @@ export function drawPlatformRoom(b,s,t=0) {
   const room=s.portal.room,cx=Math.floor(b.w/2),base=Math.floor(b.h/2)+64;
   const colors={130:['102735','43757d','91c9bf'],134:['171b30','53556c','a3a0b8'],
     135:['20334e','758dba','d9edfa'],137:['291722','6c4143','cb7e59']}[room];
-  b.r(0,-b.offsetY,b.w,b.h,colors[0]);
-  for(let i=0;i<11;i++) {
-    const x=cx-208+i*40;
-    if(room===134) {b.line(x,base-144,x+12,base-120,'545068');b.star(x+9,base-112-(i%4)*11,1,'a9a2cf');}
-    else if(room===130) {b.r(x,base-112,8,192,'29434f');b.r(x-3,base-112,14,5,'536975');}
-    else if(room===135) b.oval(x,base-108+(i%3)*12,23,7,'344963');
-    else b.line(x,base-140,x+13,base-97,'512b37',2);
-  }
+  drawInterior(b,room,cx,base);
+  b.r(0,base+112,b.w,b.h-base-112,colors[0]);
   if(room===130) {
     b.r(cx-112,base-16,256,80,'255373');
+    for(let i=0;i<32;i++) {
+      const x=cx-110+(i*47)%240,y=base+58-(i*17+Math.floor(t*9))%70;
+      b.r(x,y,1+i%3,1,'51889e');
+    }
     for(let i=0;i<16;i++)b.line(cx-112+i*16,base-16+Math.sin(t*2+i)*2,cx-103+i*16,base-16+Math.sin(t*2+i)*2,'80bec8');
   }
   if(room===137) {
@@ -155,8 +158,13 @@ export function drawPlatformRoom(b,s,t=0) {
       b.oval(x+r.w/2,y+3,r.w/2,5,'b8d4e8');b.oval(x+14,y,13,5,'edf6ef');
       b.oval(x+r.w-14,y+1,14,5,'d9edf0');
     } else {
-      b.r(x,y,r.w,r.h,colors[1]);b.r(x,y,r.w,3,colors[2]);
-      for(let u=0;u<r.w;u+=16)b.r(x+u,y+7,10,2,colors[0]);
+      b.r(x,y,r.w,r.h,colors[0]);
+      b.r(x,y,r.w,6,colors[1]);b.r(x,y,r.w,2,colors[2]);
+      for(let u=3;u<r.w-3;u+=16)b.r(x+u,y+3,2,1,colors[2]);
+      for(let v=8;v<r.h;v+=13)for(let u=0;u<r.w;u+=22) {
+        const w=Math.min(r.w-u,21),h=Math.min(12,r.h-v);
+        b.r(x+u,y+v,w,h,mix(colors[1],colors[0],.4+(u+v)%5*.08));
+      }
     }
   }
   const o=layout.object,x=cx+o.x,y=base+o.y;

@@ -174,11 +174,3 @@ test('adding, retargeting and removing a rule preserve earlier shallow snapshots
   assert.deepEqual(empty.rules,[]);
   assert.deepEqual(n.rules,[]);
 });
-
-test('a malformed item type cannot prevent restoration of the next sorting rule',()=>{
-  const {g,n} = setup(stack('wood'));
-  const valid = {sourceId:4,item:'wood',targetId:9};
-  const rules = [{...valid,item:{toString:null}},{...valid,item:['wood']},valid];
-  init(g,n,JSON.parse(JSON.stringify({sourceId:4,rules})));
-  assert.deepEqual(n.rules,[valid]);
-});

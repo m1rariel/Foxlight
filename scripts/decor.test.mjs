@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, snapshot } from '../game/world.js';
 import { addStock, stockCount } from '../game/inventory.js';
 import { CELL, place, materialAt } from '../game/grid.js';
-import { editBlock, blockTarget } from '../game/terrain.js';
+import { editBlock, blockTarget, bucketTarget } from '../game/terrain.js';
 import { decorFits, decorAt, decorDelta, signText, restoreDecor } from '../game/decor.js';
 import { putDisplay, takeDisplay } from '../game/display.js';
 
@@ -71,6 +71,10 @@ for (const spec of specs) {
     near(g,x,y);
     assert.ok(editBlock(g,{x,y}));
     assert.equal(g.finishes.has([x,y,'front'].join(',')),false);
+    const loaded=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+    assert.ok(loaded.used);
+    assert.equal(loaded.finishes.size,0);
+    assert.equal(materialAt(loaded.grid,x,y,'back',loaded.map.baseAt),'stone');
     assert.deepEqual(g.professions,before, 'redecorating or removing a placed wall cannot farm mining XP');
   });
 
@@ -129,6 +133,23 @@ test('placement checks every cell of wide and tall decor, map bounds, grid align
   assert.equal(decorAt(h,-49,95),table);
   assert.equal(decorAt(h,-48,80),undefined);
   assert.equal(decorAt(h,-80,96),undefined);
+});
+
+test('#613 · both halves of a raised table are removable without intercepting the block above', () => {
+  for (const x of [-76,-52]) {
+    const g=game();
+    furnish(g,'table');
+    near(g,x,80);
+    assert.equal(blockTarget(g,{x,y:73})?.ok,false);
+    assert.deepEqual(bucketTarget(g,x,74),{x:Math.floor(x/CELL)*CELL,y:64});
+    addStock(g,'stone',1);
+    assert.ok(editBlock(g,{x,y:74,place:true,material:'stone'}));
+    assert.equal(editBlock(g,{x,y:74}).material,'stone');
+    assert.equal(g.decor.length,1);
+    assert.equal(editBlock(g,{x,y:74}).material,'table');
+    assert.equal(stockCount(g,'table'),1);
+    assert.equal(g.decor.length,0);
+  }
 });
 
 test('unavailable, distant, obstructed and overlapping placements preserve resources and XP', () => {

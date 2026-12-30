@@ -2,6 +2,12 @@ import AppKit
 
 // Runs inside the signed executable. Never touches a player's real save.
 func selfTest() throws {
+    try checkWorldLibrary()
+    try checkExitRequests()
+    // Unlike the AppKit run loop, the command-line smoke test does not
+    // drain autoreleased JavaScriptCore objects between independent games.
+    try autoreleasepool { try checkMainMenu() }
+    try autoreleasepool { try checkDiagnosticsMenu() }
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }
     var store = SaveStore(dir)
@@ -45,11 +51,25 @@ func selfTest() throws {
     try check(!GameView.needsAim("KeyK", modifiers: .shift) &&
               GameView.needsAim("KeyK", modifiers: []) &&
               GameView.needsAim("KeyI", modifiers: .shift), "Only parry Spark is cursor independent")
-    try check(GameView.keys[43] == "Comma", "Mythic blade key")
-    try check(GameView.keys[9] == "KeyV" && GameView.keys[6] == "KeyZ", "Physical bow keys")
-    try check(GameView.keys[24] == "Equal", "Physical wiring key")
+    try check(GameView.keys[27] == "Minus" && GameView.keys[24] == "Equal", "Building keys")
+    let keypad: [UInt16] = [82, 83, 84, 85, 86, 87, 88, 89, 91, 92]
+    for (digit, code) in keypad.enumerated() {
+        try check(GameView.keys[code] == "Digit\(digit)", "Keypad digit \(digit)")
+    }
+    try check(GameView.keys[76] == "Enter" && GameView.keys[36] == "Enter", "Keypad and main Enter")
+    game.send("keyDown", "Minus")
+    _ = try step()
+    try check(game.send("status").forProperty("mode").toString() == "blueprint", "Blueprint editor")
+    try check(!game.needsTimedFrame, "Idle blueprint")
+    game.send("point", 301, 171)
+    try check(game.needsTimedFrame, "Blueprint pointer")
+    _ = try step()
+    try check(!game.needsTimedFrame, "Blueprint after pointer")
+    game.send("keyDown", "Escape")
     game.send("keyDown", "Equal")
     try check(game.send("status").forProperty("mode").toString() == "play", "Circuit needs door")
+    try check(GameView.keys[43] == "Comma", "Mythic blade key")
+    try check(GameView.keys[9] == "KeyV" && GameView.keys[6] == "KeyZ", "Physical bow keys")
     _ = try step()
     try check(game.send("point", 437, 260).isUndefined, "No demo button")
     game.send("keyDown", "KeyV")
@@ -86,7 +106,7 @@ func selfTest() throws {
     let created = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
     try check(created["version"] as? Int == 1 && created["lives"] as? Int == 9, "Preserve legacy character")
     try check(created["hp"] as? Int == 100 && created["hpUnit"] as? String == "hp", "Legacy health migrated to HP")
-    do {
+    try autoreleasepool {
         let slot = SaveStore(dir.appendingPathComponent("spell-book"))
         var trained = created
         for field in ["lit","knowsSpark","grimoire","knowsIce","knowsBarrier","knowsHeal","knowsSummon"] {
@@ -107,13 +127,14 @@ func selfTest() throws {
             for _ in 0..<3 { now += 40; _ = try player.frame(now) }
             if code == 37 && now < 200 {
                 try check(player.send("status").forProperty("mode").toString() == "grimoire", "Open grimoire")
+                try check(!player.needsTimedFrame, "Idle grimoire")
             }
         }
         player.send("save")
         let result = try JSONSerialization.jsonObject(with: Data(slot.read("valley").utf8)) as! [String:Any]
         try check(result["mana"] as? Int == 1 && result["hp"] as? Int == 95, "Cast lance and heal")
     }
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("sword-charge"))
         try check(GameView.keys[5] == "KeyG" && GameView.keys[7] == "KeyX" && GameView.keys[3] == "KeyF", "Physical sword keys")
         try check(isolated.write("valley", store.read("valley")), "Prepare charged sword")
@@ -127,7 +148,7 @@ func selfTest() throws {
         let released = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
         try check(released["stamina"] as? Int == 3, "Charged sword spends two on release")
     }
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("quiet-approach"))
         try check(isolated.write("valley", store.read("valley")), "Prepare Option input")
         let runner = try Engine(store: isolated, silent: true)
@@ -183,7 +204,7 @@ func selfTest() throws {
         let rested = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
         try check(rested["stamina"] as? Int == 5, "Dash recovery after reload")
     }
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("noclip"))
         try check(isolated.write("valley", store.read("valley")), "Prepare noclip")
         let player = try Engine(store: isolated, silent: true)
@@ -201,7 +222,7 @@ func selfTest() throws {
         try check((saved["y"] as! Double) < (created["y"] as! Double) - 10, "Held flight")
     }
     // Both targets are within reach, so the active slot decides which one is hit.
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("tools"))
         var initial = created
         initial["x"] = 418
@@ -226,7 +247,7 @@ func selfTest() throws {
         }
     }
     // Collect both materials before building in a negative chunk.
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("building"))
         var initial = created
         initial["x"] = -96
@@ -241,8 +262,9 @@ func selfTest() throws {
                 _ = try player.frame(now)
             }
         }
-        func click(_ x: Int, _ y: Int, place: Bool = false) throws {
+        func click(_ x: Int, _ y: Int, place: Bool = false, mine: Bool = false) throws {
             player.send("pointerDown", 0, x, y, place, false)
+            if mine { try advance(17) }
             player.send("release", 0)
             try advance(14)
         }
@@ -252,11 +274,33 @@ func selfTest() throws {
         try advance(30)
         player.send("release", "KeyJ")
         try advance(12)
-        try click(248, 200)
-        try click(232, 200)
-        try click(113, 104)
+        try click(248, 200, mine: true)
+        try click(232, 200, mine: true)
+        func selectMaterial(_ item: String) throws {
+            player.send("save")
+            let saved = try JSONSerialization.jsonObject(with: Data(isolated.read("valley").utf8)) as! [String:Any]
+            let inventory = saved["inventory"] as? [String:Any]
+            let cells = inventory?["cells"] as? [Any]
+            guard let slot = cells?.firstIndex(where: { ($0 as? [String:Any])?["item"] as? String == item })
+            else { throw GameError("Missing mined material " + item) }
+            player.send("keyDown", "KeyB")
+            player.send("release", "KeyB")
+            try advance(1)
+            let x = 44 + (slot % 10) * 27, y = 83 + (slot / 10) * 25
+            try check(player.send("point", x, y).forProperty("id").toString() == "cell:" + String(slot), "Building cell")
+            try click(x, y)
+            try click(455, 257)
+            player.send("keyDown", "KeyB")
+            player.send("release", "KeyB")
+            try advance(1)
+            player.send("keyDown", "Digit0")
+            player.send("release", "Digit0")
+            try advance(1)
+        }
+        try click(280, 184, place: true) // A pickaxe cannot place the mined dirt.
+        try selectMaterial("stone")
         try click(280, 184, place: true)
-        try click(43, 104)
+        try selectMaterial("dirt")
         try click(296, 184, place: true)
         try click(280, 184, place: true)
         player.send("save")
@@ -273,7 +317,7 @@ func selfTest() throws {
                   "Adjacent materials and rejected replacement after reload")
     }
     // Craft and install a discovered recipe through native input, then restart.
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("discovery"))
         var initial = created
         initial["x"] = 264
@@ -303,11 +347,11 @@ func selfTest() throws {
         let stations = saved["stations"] as? [[String:Any]]
         try check(stations?.count == 1 && stations?.first?["item"] as? String == "furnace" &&
                   saved["bag"] as? [Int] == [0,0,0,0] &&
-                  (saved["knownRecipes"] as? [String])?.sorted() == ["R003","R005","R006","R007","R029","R030","R034","R149"] &&
+                  (saved["knownRecipes"] as? [String])?.sorted() == ["R003","R005","R006","R007","R029","R030","R034","R149","R243"] &&
                   (saved["chests"] as? [[String:Any]])?.compactMap { ($0["slots"] as? [Any])?.first is NSNull }.filter { $0 }.count == 2, "Recipe migration and furnace")
     }
     // R001 and R002 share one stock of ten wood.
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("workshop"))
         var initial = created
         initial["x"] = 264
@@ -377,7 +421,7 @@ func selfTest() throws {
                   stack?["count"] as? Int == 1, "Workshop and chest after restart")
     }
     // Isolate storage input from the world's chest acquisition rules.
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("chests"))
         var initial = created
         initial["bag"] = [0, 999, 999, 0]
@@ -433,7 +477,7 @@ func selfTest() throws {
                   "Chest remainder and favorite after reload")
     }
     // Use real inventory tools. Ring slots remain empty until rings have a source.
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("gear"))
         try check(isolated.write("valley", store.read("valley")), "Prepare equipment")
         let player = try Engine(store: isolated, silent: true)
@@ -464,7 +508,7 @@ func selfTest() throws {
                   "Equipment after rejected change and reload")
     }
     // Exercise the tenth shortcut through ordinary input in an isolated valley.
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("backpack"))
         var initial = created
         initial["hp"] = 60
@@ -539,7 +583,7 @@ func selfTest() throws {
         try check(apple?["item"] as? String == "apple" && apple?["count"] as? Int == 1 && apple?["favorite"] as? Bool == true &&
                   tenth?["slot"] as? Int == 0, "Sorted favorite and tenth shortcut after reload")
     }
-    do {
+    try autoreleasepool {
         let isolated = SaveStore(dir.appendingPathComponent("wallet"))
         var initial = created
         initial["x"] = 315
@@ -719,6 +763,8 @@ func selfTest() throws {
         for row in 13...15 { cells["\(column),\(row)"] = ["front": NSNull()] }
     }
     pit["grid"] = ["version": 1, "chunks": ["0": cells]] as [String:Any]
+    // Illuminate the landing so this sprite check measures the fall even underground.
+    pit["decor"] = [["item": "torch", "x": 320, "y": 240] as [String:Any]]
     let pitData = try JSONSerialization.data(withJSONObject: pit)
     try check(store.write("valley", String(decoding: pitData, as: UTF8.self)), "Prepare slime shaft")
     let falling = try Engine(store: store, silent: true)
@@ -753,18 +799,19 @@ func selfTest() throws {
     digger.send("point", 256, 232)
     clock += 16
     try capture(digger.frame(clock), "mining-blocked")
+    // 840 ms completes an exact dig, but not a fallback that starts after 300 ms.
     digger.send("pointerDown", 0, 256, 232, false, false)
-    digger.send("release", 0)
     for _ in 0..<14 {
         clock += 60
         _ = try digger.frame(clock)
     }
+    digger.send("release", 0)
     digger.send("save")
     let blockedMine = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
     try check(blockedMine["dirt"] as? Int == 0 && blockedMine["y"] as? Int == 208, "Mining through ground")
     // Hold the native pointer bridge across successive targets, then release.
     // An unreachable initial click must still select accessible ground on hold.
-    do {
+    try autoreleasepool {
         let holdStore = SaveStore(dir.appendingPathComponent("mining-hold"))
         try check(holdStore.write("valley", String(decoding: mineData, as: UTF8.self)), "Prepare held mining")
         let heldMiner = try Engine(store: holdStore, silent: true)
@@ -793,6 +840,10 @@ func selfTest() throws {
     }
     for aim in [216, 200, 184, 168, 168, 168, 168] {
         digger.send("pointerDown", 0, 256, aim, false, false)
+        for _ in 0..<14 {
+            clock += 60
+            _ = try digger.frame(clock)
+        }
         digger.send("release", 0)
         for _ in 0..<14 {
             clock += 60
@@ -828,8 +879,8 @@ func selfTest() throws {
     _ = try underground.frame(120)
     underground.send("keyDown", "Digit2")
     underground.send("pointerDown", 0, 280, 216, false, false)
+    for i in 1...17 { _ = try underground.frame(120 + Double(i) * 50) }
     underground.send("release", 0)
-    for i in 1...14 { _ = try underground.frame(120 + Double(i) * 50) }
     underground.send("save")
     let worldKey = "foxlight.world.v2"
     let mapSave = try JSONSerialization.jsonObject(with: Data(store.read(worldKey).utf8)) as! [String:Any]
@@ -840,15 +891,20 @@ func selfTest() throws {
     try check(store.read("valley") == priorValley && store.read("foxlight.active") == worldKey, "Independent valley")
     try checkPackMigration(store.directory, "foxlight.valley.v1", created)
     try checkPackMigration(store.directory, worldKey, mapSave)
+    // These fixtures predate portals and use different terrain. Generate their
+    // own lake where supported and never transplant routes from the v9 profile.
+    var alternateTerrain = mapSave
+    for field in ["water", "greenPortal", "gates", "forestWins", "miniSites", "treasureSites", "treasureLoot"] {
+        alternateTerrain.removeValue(forKey: field)
+    }
     // Exercise breath through the native bridge in a generated lake, away from player saves.
-    do {
+    try autoreleasepool {
         let lakeStore = SaveStore(dir.appendingPathComponent("lake-breath"))
-        var save = mapSave
+        var save = alternateTerrain
         save["mapSpec"] = ["seed": 42, "size": "small", "generatorVersion": 7]
         save["species"] = "fox"
         save["x"] = 2152
         save["y"] = 208
-        save.removeValue(forKey: "water")
         save.removeValue(forKey: "airSeconds")
         let data = try JSONSerialization.data(withJSONObject: save)
         try check(lakeStore.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare lake breath")
@@ -867,6 +923,9 @@ func selfTest() throws {
         }
         try lakeSteps(20)
         let submerged = try lakeSave()
+        let lakeSpec = submerged["mapSpec"] as? [String:Any]
+        try check(lakeSpec?["seed"] as? Int == 42 && lakeSpec?["generatorVersion"] as? Int == 7 &&
+                  submerged["gates"] == nil && submerged["greenPortal"] == nil, "Load the v7 lake without v9 routes")
         let air = submerged["airSeconds"] as? Double ?? 12
         try check(air > 0 && air < 12, "Underwater breath drains in native engine")
         swimmer.send("keyDown", "Escape")
@@ -923,30 +982,31 @@ func selfTest() throws {
     }
     // Mature regional ground cover in v7, both while scrolling and on reload.
     for (region, x, y) in [("frost", -8992, 144), ("mushroom", -3280, 208), ("desert", 4192, 224)] {
-        let slot = SaveStore(dir.appendingPathComponent("rim-" + region))
-        var save = mapSave
-        save["mapSpec"] = ["seed": 42, "size": "small", "generatorVersion": 7]
-        save["clock"] = 840
-        save["x"] = x + 8
-        save["y"] = y
-        save.removeValue(forKey: "water")
-        let data = try JSONSerialization.data(withJSONObject: save)
-        try check(slot.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare " + region)
-        let walker = try Engine(store: slot, silent: true)
-        _ = try walker.frame(1)
-        walker.send("keyDown", "KeyD")
-        walker.send("keyDown", "Space")
-        for i in 1...12 { _ = try walker.frame(1 + Double(i) * 50) }
-        walker.send("release", "Space")
-        walker.send("release", "KeyD")
-        walker.send("save")
-        let moved = try JSONSerialization.jsonObject(with: Data(slot.read(worldKey).utf8)) as! [String:Any]
-        try check((moved["x"] as? Double ?? 0) > Double(x+24), "Scroll across " + region)
-        let reopened = try Engine(store: slot, silent: true)
-        _ = try reopened.frame(1)
-        reopened.send("save")
-        let restored = try JSONSerialization.jsonObject(with: Data(slot.read(worldKey).utf8)) as! [String:Any]
-        try check(restored["x"] as? Double == moved["x"] as? Double, "Reload " + region)
+        try autoreleasepool {
+            let slot = SaveStore(dir.appendingPathComponent("rim-" + region))
+            var save = alternateTerrain
+            save["mapSpec"] = ["seed": 42, "size": "small", "generatorVersion": 7]
+            save["clock"] = 840
+            save["x"] = x + 8
+            save["y"] = y
+            let data = try JSONSerialization.data(withJSONObject: save)
+            try check(slot.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare " + region)
+            let walker = try Engine(store: slot, silent: true)
+            _ = try walker.frame(1)
+            walker.send("keyDown", "KeyD")
+            walker.send("keyDown", "Space")
+            for i in 1...12 { _ = try walker.frame(1 + Double(i) * 50) }
+            walker.send("release", "Space")
+            walker.send("release", "KeyD")
+            walker.send("save")
+            let moved = try JSONSerialization.jsonObject(with: Data(slot.read(worldKey).utf8)) as! [String:Any]
+            try check((moved["x"] as? Double ?? 0) > Double(x+24), "Scroll across " + region)
+            let reopened = try Engine(store: slot, silent: true)
+            _ = try reopened.frame(1)
+            reopened.send("save")
+            let restored = try JSONSerialization.jsonObject(with: Data(slot.read(worldKey).utf8)) as! [String:Any]
+            try check(restored["x"] as? Double == moved["x"] as? Double, "Reload " + region)
+        }
     }
     // Load real trees in isolated slots and swing the axe through normal mouse input.
     for (kind, version, seed, x, y) in [
@@ -956,38 +1016,40 @@ func selfTest() throws {
         ("palm", 6, 0, 2436, 144), ("wide", 6, 0, 1844, 160), ("tall", 6, 147, 1796, 160),
         ("fungus", 6, 147, -804, 208), ("violet", 6, 0, -836, 208)
     ] {
-        let name = "tree-" + kind
-        let sample = SaveStore(dir.appendingPathComponent(name))
-        var save = mapSave
-        save["mapSpec"] = ["seed": seed, "size": "small", "generatorVersion": version]
-        save["x"] = x
-        save["y"] = y
-        save["bag"] = [0, 0, 0, 0]
-        let data = try JSONSerialization.data(withJSONObject: save)
-        try check(sample.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare " + name)
-        let engine = try Engine(store: sample, silent: true)
-        try capture(engine.frame(1), name)
-        engine.send("keyDown", "Digit3")
-        engine.send("release", "Digit3")
-        for hit in 0..<3 {
-            engine.send("pointerDown", 0, 256, y - 20, false, false)
-            engine.send("release", 0)
-            for i in 1...9 { _ = try engine.frame(1 + Double(hit * 9 + i) * 75) }
+        try autoreleasepool {
+            let name = "tree-" + kind
+            let sample = SaveStore(dir.appendingPathComponent(name))
+            var save = alternateTerrain
+            save["mapSpec"] = ["seed": seed, "size": "small", "generatorVersion": version]
+            save["x"] = x
+            save["y"] = y
+            save["bag"] = [0, 0, 0, 0]
+            let data = try JSONSerialization.data(withJSONObject: save)
+            try check(sample.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare " + name)
+            let engine = try Engine(store: sample, silent: true)
+            try capture(engine.frame(1), name)
+            engine.send("keyDown", "Digit3")
+            engine.send("release", "Digit3")
+            for hit in 0..<3 {
+                engine.send("pointerDown", 0, 256, y - 20, false, false)
+                engine.send("release", 0)
+                for i in 1...9 { _ = try engine.frame(1 + Double(hit * 9 + i) * 75) }
+            }
+            engine.send("save")
+            let resumed = try Engine(store: sample, silent: true)
+            try capture(resumed.frame(1), name + "-cut")
+            resumed.send("save")
+            let restored = try JSONSerialization.jsonObject(with: Data(sample.read(worldKey).utf8)) as! [String:Any]
+            let timer = kind == "valley" ? (restored["timers"] as? [Double])?[3]
+                : (restored["treeTimers"] as? [String:Double])?[String(x)]
+            try check((restored["bag"] as? [Int])?[2] == 1 && (timer ?? 0) > 51, "Axe and reload " + name)
         }
-        engine.send("save")
-        let resumed = try Engine(store: sample, silent: true)
-        try capture(resumed.frame(1), name + "-cut")
-        resumed.send("save")
-        let restored = try JSONSerialization.jsonObject(with: Data(sample.read(worldKey).utf8)) as! [String:Any]
-        let timer = kind == "valley" ? (restored["timers"] as? [Double])?[3]
-            : (restored["treeTimers"] as? [String:Double])?[String(x)]
-        try check((restored["bag"] as? [Int])?[2] == 1 && (timer ?? 0) > 51, "Axe and reload " + name)
     }
     // Dig from the desert surface into a natural sandstone chamber.
     // Keep this long sequence in the capture run, with a separate store.
     if ProcessInfo.processInfo.environment["FOX_CAPTURE"] != nil {
         let sandStore = SaveStore(dir.appendingPathComponent("sandstone"))
-        var sand = mapSave
+        var sand = alternateTerrain
         sand["mapSpec"] = ["seed":147, "size":"small", "generatorVersion":6]
         sand["x"] = 7000
         sand["y"] = 256
@@ -997,9 +1059,9 @@ func selfTest() throws {
         try capture(miner.frame(1), "sandstone-surface")
         func digFloor(_ engine: Engine, _ step: Int) throws {
             engine.send("pointerDown", 0, 256, 168, false, false)
-            engine.send("release", 0)
-            for frame in 1...(step == 26 ? 20 : 11) {
-                let stamp = 1 + Double((step-1)*11+frame)*75
+            for frame in 1...(step == 26 ? 28 : 19) {
+                if frame == 12 { engine.send("release", 0) }
+                let stamp = 1 + Double((step-1)*19+frame)*75
                 let image = try engine.frame(stamp)
                 if step == 11 && frame == 11 { try capture(image, "sandstone-shaft") }
                 if step == 26 && frame == 20 { try capture(image, "sandstone-hall") }
@@ -1019,7 +1081,7 @@ func selfTest() throws {
         next.send("save")
         let mined = try JSONSerialization.jsonObject(with: Data(sandStore.read(worldKey).utf8)) as! [String:Any]
         try check(mined["y"] as? Int == 864 && mined["ore"] as? Int == 3, "Sandstone ore after reload")
-        try capture(next.frame(850), "sandstone-mined")
+        try capture(next.frame(1450), "sandstone-mined")
     }
     // Natural ore floors on seed 147. Use isolated saves
     // and the real pick input; the regular world slot remains unchanged.
@@ -1029,24 +1091,26 @@ func selfTest() throws {
                                    ("desert", 5552, 208, ""), ("jungle", 2464, 176, ""),
                                    ("sandstone", 7000, 848, "ore"), ("sandstone-edge", 3720, 1136, ""),
                                    ("sandstone-deep", 4584, 1056, "")] {
-        let caveStore = SaveStore(dir.appendingPathComponent(name))
-        var chamber = mapSave
-        chamber["mapSpec"] = ["seed":147, "size":"small", "generatorVersion":6]
-        chamber["x"] = x
-        chamber["y"] = y
-        let data = try JSONSerialization.data(withJSONObject: chamber)
-        try check(caveStore.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare " + name)
-        let miner = try Engine(store: caveStore, silent: true)
-        try capture(miner.frame(1), "cave-" + name)
-        if resource.isEmpty { continue }
-        miner.send("keyDown", "Digit2")
-        miner.send("release", "Digit2")
-        miner.send("pointerDown", 0, 256, 168, false, false)
-        miner.send("release", 0)
-        for i in 1...14 { _ = try miner.frame(1 + Double(i) * 50) }
-        miner.send("save")
-        let saved = try JSONSerialization.jsonObject(with: Data(caveStore.read(worldKey).utf8)) as! [String:Any]
-        try check(saved[resource] as? Int == 1, "Mining " + resource + " in " + name)
+        try autoreleasepool {
+            let caveStore = SaveStore(dir.appendingPathComponent(name))
+            var chamber = alternateTerrain
+            chamber["mapSpec"] = ["seed":147, "size":"small", "generatorVersion":6]
+            chamber["x"] = x
+            chamber["y"] = y
+            let data = try JSONSerialization.data(withJSONObject: chamber)
+            try check(caveStore.write(worldKey, String(decoding: data, as: UTF8.self)), "Prepare " + name)
+            let miner = try Engine(store: caveStore, silent: true)
+            try capture(miner.frame(1), "cave-" + name)
+            if resource.isEmpty { return }
+            miner.send("keyDown", "Digit2")
+            miner.send("release", "Digit2")
+            miner.send("pointerDown", 0, 256, 168, false, false)
+            for i in 1...17 { _ = try miner.frame(1 + Double(i) * 50) }
+            miner.send("release", 0)
+            miner.send("save")
+            let saved = try JSONSerialization.jsonObject(with: Data(caveStore.read(worldKey).utf8)) as! [String:Any]
+            try check(saved[resource] as? Int == 1, "Mining " + resource + " in " + name)
+        }
     }
     // Sample the same seeded scenery in all three sizes without editing a player's slot.
     if ProcessInfo.processInfo.environment["FOX_CAPTURE"] != nil {
@@ -1054,7 +1118,7 @@ func selfTest() throws {
                                       ("large", 999999, 4400, 304)] {
             let name = "seam-\(seed)"
             let sample = SaveStore(dir.appendingPathComponent(name))
-            var save = mapSave
+            var save = alternateTerrain
             save["mapSpec"] = ["seed": seed, "size": size, "generatorVersion": 6]
             save["x"] = edge - 40
             save["y"] = y
@@ -1087,7 +1151,7 @@ func selfTest() throws {
             let region = x < 0 ? "frost" : "jungle"
             let name = "\(region)-\(size)-\(seed)"
             let sample = SaveStore(dir.appendingPathComponent(name))
-            var save = mapSave
+            var save = alternateTerrain
             save["mapSpec"] = ["seed": seed, "size": size, "generatorVersion": 6]
             save["x"] = x
             save["y"] = y
@@ -1121,7 +1185,7 @@ func selfTest() throws {
                                    ("large", 147, 11064, 176), ("large", 876, 11096, 256)] {
             let name = "desert-\(size)-\(seed)"
             let sample = SaveStore(dir.appendingPathComponent(name))
-            var save = mapSave
+            var save = alternateTerrain
             save["mapSpec"] = ["seed": seed, "size": size, "generatorVersion": 6]
             save["x"] = x
             save["y"] = y
@@ -1143,7 +1207,7 @@ func selfTest() throws {
     let back = try JSONSerialization.jsonObject(with: Data(store.read("valley").utf8)) as! [String:Any]
     try check(store.read("foxlight.active") == "foxlight.valley.v1" && back["y"] as? Int == 320, "Return to valley")
     try checkCombatRaster()
-    try checkCombatRoute(dir)
+    try autoreleasepool { try checkCombatRoute(dir) }
     print("PASS · 3456 creature frames, independent world slots, seed, shaft, slime landing, camera, hero selection, native frames, input, pause, beacon, no demo, spell and reserves after reload")
 }
 
@@ -1197,4 +1261,237 @@ private func checkPackMigration(_ dir: URL, _ key: String, _ original: [String:A
             previous = pack
         }
     }
+}
+
+private func checkMainMenu() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = SaveStore(dir)
+    let game = try Engine(store: store, silent: true, library: true)
+    let clock = FrameClock {}
+    game.onFrameDemandChange = { [weak clock] in clock?.requested = $0 }
+    clock.active = true
+    @discardableResult
+    func expect(_ mode: String, timed: Bool = true) throws -> CGImage {
+        guard game.needsTimedFrame, clock.running else { throw GameError("No redraw on entry to " + mode) }
+        let frame = try game.frame(100)
+        guard game.send("status").forProperty("mode").toString() == mode else {
+            throw GameError("Main menu expected " + mode)
+        }
+        let commands = ["KeyH", "KeyQ", "KeyB", "KeyM", "Minus", "Equal", "KeyN"]
+        let enabled = commands.filter { game.send("commandEnabled", $0).toBool() }
+        let expected: [String]
+        switch mode {
+        case "play": expected = commands
+        case "help", "quest", "journey", "talents": expected = ["KeyH", "KeyQ", "KeyM"]
+        case "pack": expected = ["KeyB"]
+        default: expected = []
+        }
+        guard enabled == expected else { throw GameError("Menu commands in " + mode + ": " + enabled.description) }
+        guard game.needsTimedFrame == timed, clock.running == timed else { throw GameError("Unexpected frame clock in " + mode) }
+        if !timed && ["quest", "help", "pack", "talents", "journey", "combat"].contains(mode) {
+            game.send("wheel", 1)
+            guard !game.needsTimedFrame, !clock.running else { throw GameError("Ignored wheel restarted " + mode) }
+        }
+        return frame
+    }
+    func click(_ x: Int, _ y: Int) {
+        game.send("pointerDown", 0, x, y, false, false)
+        game.send("release", 0, x, y)
+    }
+    do {
+        let title = try expect("title")
+        guard let data = title.dataProvider?.data, let bytes = CFDataGetBytePtr(data),
+              CFDataGetLength(data) == title.bytesPerRow * title.height else { throw GameError("Title pixels") }
+        let original = Data(bytes: bytes, count: CFDataGetLength(data))
+        game.send("keyDown", "Tab", "", true)
+        game.send("keyDown", "Enter")
+        let settings = try expect("settings", timed: false)
+        guard let previous = title.dataProvider?.data, let current = settings.dataProvider?.data,
+              previous as Data == original, current as Data != original else { throw GameError("Frame lifetime") }
+    }
+    clock.active = false
+    guard !game.movePointer(CGPoint(x: 10, y: 10)), !game.needsTimedFrame,
+          game.movePointer(CGPoint(x: 160, y: 72)) else { throw GameError("Settings pointer entry") }
+    guard clock.requested, !clock.running else { throw GameError("Background frame demand") }
+    clock.active = true
+    try expect("settings", timed: false)
+    clock.active = false
+    clock.active = true
+    guard !clock.running else { throw GameError("Unexpected timer on static settings") }
+    guard game.movePointer(CGPoint(x: 340, y: 74)), !game.needsTimedFrame,
+          !game.movePointer(CGPoint(x: -1, y: -1)) else { throw GameError("Settings pointer exit") }
+    try expect("settings", timed: false)
+    game.send("keyDown", "Tab")
+    try expect("settings", timed: false)
+    game.movePointer(CGPoint(x: 12, y: 11))
+    try expect("settings", timed: false)
+    game.send("keyDown", "Tab")
+    game.movePointer(CGPoint(x: 14, y: 11))
+    try expect("settings", timed: false)
+    game.send("keyDown", "Escape")
+    try expect("title")
+    click(380, 134)
+    try expect("library", timed: false)
+    game.send("release", 0, 380, 134)
+    game.send("keyDown", "ShiftLeft")
+    game.send("release", "ShiftLeft")
+    game.send("wheel", 1)
+    guard !game.needsTimedFrame, !clock.running,
+          game.send("status").forProperty("mode").toString() == "library"
+        else { throw GameError("Ignored menu input restarted the clock") }
+    game.send("keyDown", "Tab")
+    game.send("release", "Tab")
+    game.send("keyDown", "KeyA")
+    game.send("wheel", -1)
+    try expect("library", timed: false)
+    game.send("keyDown", "Escape")
+    try expect("title")
+    click(380, 161)
+    try expect("setup")
+    click(120, 205)
+    try expect("difficulty", timed: false)
+    game.send("keyDown", "Escape")
+    try expect("setup")
+    click(340, 190)
+    try expect("abilities", timed: false)
+    click(80, 24)
+    try expect("difficulty", timed: false)
+    game.send("keyDown", "Escape")
+    game.send("keyDown", "Enter")
+    try expect("setup")
+    guard (try store.slots()).isEmpty else { throw GameError("Closing nested difficulty created a world") }
+    click(340, 190)
+    try expect("abilities", timed: false)
+    game.send("keyDown", "Escape")
+    try expect("setup")
+    guard let cat = GameView.keys[84], let four = GameView.keys[86],
+          let five = GameView.keys[87], let enter = GameView.keys[76] else {
+        throw GameError("Missing keypad mapping")
+    }
+    // Focus Fox, choose Cat on the keypad, then confirm the current choice.
+    for _ in 0..<8 { game.send("keyDown", "Tab") }
+    game.send("keyDown", cat, "2")
+    game.send("keyDown", enter)
+    try expect("setup")
+    click(120, 125)
+    guard !GameView.allowsRepeat("Backspace", in: game) else { throw GameError("Repeated deletion of selected seed") }
+    game.send("keyDown", four, "4")
+    game.send("keyDown", five, "5")
+    guard GameView.allowsRepeat("Backspace", in: game),
+          !GameView.allowsRepeat(enter, in: game),
+          !GameView.allowsRepeat(cat, in: game) else { throw GameError("Draft repeat policy") }
+    game.send("keyDown", "Backspace")
+    click(120, 125)
+    game.send("blur")
+    game.send("keyDown", five, "5")
+    game.send("keyDown", enter)
+    try expect("setup")
+    guard (try store.slots()).isEmpty else { throw GameError("Focus loss created a world") }
+    click(350, 245)
+    try expect("play")
+    guard let key = (try store.slots()).first,
+          let save = try JSONSerialization.jsonObject(with: Data(store.read(key).utf8)) as? [String:Any],
+          let spec = save["mapSpec"] as? [String:Any], spec["seed"] as? Int == 45,
+          save["species"] as? String == "cat" else { throw GameError("Draft after focus loss") }
+    game.send("keyDown", "KeyQ")
+    try expect("quest", timed: false)
+    click(256, 249)
+    try expect("talents", timed: false)
+    game.send("keyDown", "Escape")
+    try expect("play")
+    game.send("keyDown", "KeyQ")
+    try expect("quest", timed: false)
+    game.send("keyDown", "KeyT")
+    try expect("journey", timed: false)
+    game.send("keyDown", "Escape")
+    try expect("play")
+    game.send("keyDown", "Tab")
+    try expect("pack", timed: false)
+    guard game.movePointer(CGPoint(x: 40, y: 80)), game.needsTimedFrame else {
+        throw GameError("Pack cell hover")
+    }
+    _ = try game.frame(100)
+    guard game.movePointer(CGPoint(x: 48, y: 83)), !game.needsTimedFrame, !clock.running else {
+        throw GameError("Pack redrew inside the same cell")
+    }
+    game.send("point", 44, 83)
+    guard game.needsTimedFrame else { throw GameError("Pack hover did not invalidate") }
+    _ = try game.frame(100, width: 768, height: 432)
+    guard !game.needsTimedFrame else { throw GameError("Pack redraw after resize") }
+    _ = try game.frame(100)
+    game.send("pointerDown", 1, 44, 83, true, false)
+    try expect("pack")
+    game.send("release", 1, 44, 83)
+    try expect("pack", timed: false)
+    game.send("keyDown", "Tab")
+    try expect("play")
+    guard game.send("blur").toBool() else { throw GameError("Save before quit") }
+    try expect("help", timed: false)
+    game.send("keyDown", "KeyC")
+    try expect("combat", timed: false)
+    game.send("keyDown", "Escape")
+    try expect("help", timed: false)
+    guard !game.movePointer(CGPoint(x: 455, y: 20)), !game.needsTimedFrame, !clock.running,
+          game.movePointer(CGPoint(x: 256, y: 275)), game.needsTimedFrame, clock.running
+        else { throw GameError("Pause hover did not follow active controls") }
+    _ = try game.frame(125)
+    guard game.movePointer(CGPoint(x: 260, y: 275)), !game.needsTimedFrame, !clock.running
+        else { throw GameError("Pause hover inside the same button restarted the clock") }
+    _ = try game.frame(150, width: 768, height: 432)
+    guard !game.needsTimedFrame else { throw GameError("Pause redraw after resize") }
+    game.send("keyDown", "Escape")
+    guard game.needsTimedFrame else { throw GameError("Resume did not invalidate") }
+    try expect("play")
+    guard game.needsTimedFrame else { throw GameError("Play clock stopped") }
+    game.send("keyDown", "Escape")
+    try expect("help", timed: false)
+    guard !game.needsTimedFrame else { throw GameError("Keyboard pause redraw") }
+    click(256, 275)
+    try expect("title")
+    guard game.needsTimedFrame else { throw GameError("Title clock stopped") }
+    click(380, 161)
+    try expect("library", timed: false)
+    game.send("keyDown", "Escape")
+    try expect("title")
+    guard (try store.slots()).count == 1, store.read("valley").isEmpty,
+          store.read("foxlight.world.v2").isEmpty else { throw GameError("World slot isolation") }
+    let other = SaveStore(dir.appendingPathComponent("other"))
+    guard (try other.slots()).isEmpty, other.read(key).isEmpty else { throw GameError("Profile isolation") }
+    // Exercise the real Swift/JS bridge with a UTF-8 signature. Both windows
+    // below must open the same revision and only the first may publish.
+    guard store.write(key, "\u{FEFF}" + store.read(key)) else { throw GameError("Prepare UTF-8 world") }
+    // Make the isolated folder temporarily inaccessible, then restore its original slot.
+    let moved = dir.appendingPathExtension("offline")
+    try FileManager.default.moveItem(at: dir, to: moved)
+    defer { try? FileManager.default.removeItem(at: moved) }
+    try Data("offline".utf8).write(to: dir, options: .withoutOverwriting)
+    click(380, 161)
+    try expect("library", timed: false)
+    guard !store.available, game.send("status").forProperty("error").toString() == "Не удалось открыть список миров"
+        else { throw GameError("Unreadable library appeared empty") }
+    try FileManager.default.removeItem(at: dir)
+    try FileManager.default.moveItem(at: moved, to: dir)
+    game.send("keyDown", "Enter")
+    try expect("library", timed: false)
+    guard store.available, game.send("status").forProperty("error").toString() == "",
+          (try store.slots()) == [key] else { throw GameError("Library retry") }
+    game.send("keyDown", "Enter")
+    try expect("play")
+    guard game.send("status").forProperty("species").toString() == "cat"
+        else { throw GameError("Retry lost the original hero") }
+    let next = try Engine(store: store, silent: true, library: true)
+    _ = try next.frame(1)
+    next.send("keyDown", "Enter")
+    _ = try next.frame(17)
+    guard next.send("status").forProperty("species").toString() == "cat" else { throw GameError("World resume") }
+    // Both engines opened the same revision. Only the first may update it.
+    _ = try game.frame(200)
+    game.send("keyDown", "KeyD")
+    _ = try game.frame(275)
+    game.send("release", "KeyD")
+    guard game.send("blur").toBool() else { throw GameError("First world writer") }
+    let updated = store.read(key)
+    guard !next.send("blur").toBool(), next.send("status").forProperty("saveConflict").toBool(),
+          store.read(key) == updated else { throw GameError("Stale world writer") }
 }

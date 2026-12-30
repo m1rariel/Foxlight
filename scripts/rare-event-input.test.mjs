@@ -7,7 +7,7 @@ import { dailyRareEvent, rareEventAt } from '../game/rare-event.js';
 import { BEACON, ground } from '../game/valley.js';
 import { clockAtMinute } from '../game/calendar.js';
 import { characters } from '../game/characters.js';
-import { beaconMenuTarget } from '../game/rare-event-call.js';
+import { hollowStar } from '../game/ancient-items.js';
 
 const spec={seed:42,size:'small',generatorVersion:7};
 
@@ -51,12 +51,13 @@ function playSave(save) {
 
 const atHour=(day,hour)=>clockAtMinute(day*1440+hour*60);
 function beaconSave({clock=atHour(1,12),species='cat',coins=40,magic=90,
-                     lit=true,knowsSpark=true,fire=true,lens=false,generatorVersion=9,seed=spec.seed}={}) {
+                     lit=true,knowsSpark=true,fire=true,lens=false,bossWins=[],generatorVersion=9,seed=spec.seed}={}) {
   const g=createGame(undefined,species,generatorVersion===null?undefined:{...spec,seed,generatorVersion});
   Object.assign(g,{clock,coins,lit,knowsSpark});
   Object.assign(g.h,{x:BEACON,y:ground(BEACON)});
   g.professions.magic.xp=magic;
   if(g.encounters)g.encounters.initial=0;
+  for(const boss of bossWins)g.bossWins.add(boss);
   if(fire)g.knownRecipes.add('R157');
   if(lens)addStock(g,'lens',1);
   return snapshot(g);
@@ -240,7 +241,7 @@ test('reserved dates, error states and cancellation spend no coins through the b
   assert.equal(p.saved().rareCall,undefined);
 });
 
-test('E preserves Spark, lens and fire actions before a paid call at the beacon',()=>{
+test('E preserves Spark, lens and fire actions before the beacon and its ready reward',()=>{
   const p=playSave(beaconSave({knowsSpark:false,fire:false,lens:true}));
   p.press('KeyE',12);
   assert.equal(p.status().mode,'play');
@@ -251,21 +252,65 @@ test('E preserves Spark, lens and fire actions before a paid call at the beacon'
   assert.ok(p.saved().knownRecipes.includes('R157'));
   openEvents(p);
   p.press('Escape');
+  p.click(256,111,'beacon:rewards');
+  p.click(256,121,'reward:select:'+hollowStar);
+  p.click(256,204,'reward:take');
+  assert.ok(p.saved().ancientRewards.includes(hollowStar));
+  assert.equal(p.saved().coins,40);
+  p.press('Escape');
   p.click(256,137,'beacon:events');
   summon(p,2,'magicFog');
 });
 
-test('beacon targeting keeps a single fire accessible and makes room at the center between two fires',()=>{
-  const g=createGame(beaconSave({seed:147,clock:0}));
-  const fire={type:'fire'};
-  g.decor=[{item:'campfire',x:832,y:144}];
-  assert.equal(beaconMenuTarget(g,fire),null);
-  g.decor.push({item:'campfire',x:800,y:144});
-  assert.equal(beaconMenuTarget(g,fire)?.type,'beaconMenu');
-  assert.equal(beaconMenuTarget(g,{type:'studyLens'}),null);
-  for(const item of g.decor) {
-    Object.assign(g.h,{x:item.x+8,y:item.y+16});
-    assert.equal(beaconMenuTarget(g,fire),null);
+test('first E completes #158, and a loaded finale still gives access to a paid event',()=>{
+  const p=playSave(beaconSave({bossWins:['valley','mushroom','sky']}));
+  p.press('KeyE',12);
+  assert.equal(p.status().mode,'play');
+  assert.equal(p.saved().finale.completed,true);
+  assert.equal(p.saved().coins,40);
+  const after=playSave(p.saved());
+  openEvents(after);
+  const save=summon(after,2,'magicFog');
+  assert.equal(save.finale.completed,true);
+  assert.equal(save.coins,20);
+  assert.equal(rareEventAt(createGame(save)).id,'magicFog');
+});
+
+test('a nearby campfire keeps its E prompt even when the hero is closer to the beacon',()=>{
+  const save=beaconSave();
+  save.decor=[{item:'campfire',x:832,y:ground(840)-16}];
+  save.mana=0;
+  assert.equal(createGame(save).decor.length,1);
+  const p=playSave(save);
+  p.press('KeyE',12);
+  assert.equal(p.status().mode,'play');
+  assert.ok(p.saved().mana>0);
+  assert.equal(p.saved().rareCall,undefined);
+});
+
+test('two campfires covering the beacon preserve both tabs at its center and rest at each fire',()=>{
+  const save=beaconSave({seed:147,clock:0});
+  save.decor=[{item:'campfire',x:800,y:144},{item:'campfire',x:832,y:144}];
+  save.mana=0;
+  assert.deepEqual(createGame(save).decor,save.decor);
+  const atBeacon=playSave(save);
+  atBeacon.press('KeyE',12);
+  assert.equal(atBeacon.status().mode,'beacon');
+  assert.equal(atBeacon.saved().mana,0);
+  atBeacon.click(256,111,'beacon:rewards');
+  atBeacon.click(256,121,'reward:select:'+hollowStar);
+  atBeacon.press('Escape');
+  atBeacon.click(256,137,'beacon:events');
+  const event=summon(atBeacon,1,'eclipse');
+  assert.equal(event.coins,20);
+  assert.equal(rareEventAt(createGame(event))?.id,'eclipse');
+
+  for(const fire of save.decor) {
+    const atFire=playSave({...save,x:fire.x+8,y:fire.y+16});
+    atFire.press('KeyE',12);
+    assert.equal(atFire.status().mode,'play');
+    assert.equal(atFire.saved().mana,5);
+    assert.equal(atFire.saved().coins,40);
   }
 });
 

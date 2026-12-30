@@ -34,7 +34,8 @@ for(const t of trials)test(t.id+' needs three successful casts near its own spir
     assert.equal(learnTrial(g,t.id),false);
     g=reload(g);
   }
-  g.stations=[{item:'enchanting',x:x+32,y}];
+  // Spirit sites may sit on a tile edge. Tables occupy a cell centre.
+  g.stations=[{item:'enchanting',x:Math.floor(x/16)*16+24,y}];
   assert.equal(learnTrial(g,t.id),true);
   assert.equal(learnTrial(g,t.id),false);
   assert.ok(reload(g).trials[t.id].learned);
@@ -46,12 +47,12 @@ test('four upgraded sparks deal five integral damage; ice, wind and wall gain 25
     Object.assign(g.h,{x:500,y:208,grounded:true});
     g.map={...g.map,ground:()=>208,baseAt:(_,y)=>y>=208?'stone':null};
     const m=creature('slime',608,208,'valley');
-    Object.assign(m,{hp:10,freeze:60});
+    Object.assign(m,{hp:100,maxHp:100,freeze:60});
     g.slimes=[m];
     for(let i=0;i<(kind==='spark'?4:1);i++)cast(g,kind,kind==='earth'?552:608);
     if(kind==='earth')assert.ok(Math.abs(g.spikes.remaining+STEP-3.75)<1e-6);
     for(let i=0;i<60 && !(kind==='wind' && m.knock>0);i++)tick(g,STEP);
-    if(kind==='spark')assert.equal(m.hp,5);
+    if(kind==='spark')assert.equal(m.hp,50);
     if(kind==='ice')assert.equal(m.chillRate,.5);
     if(kind==='wind')assert.ok(Math.abs(m.knock*Math.exp(STEP*8.6)-525)<1e-6);
   }

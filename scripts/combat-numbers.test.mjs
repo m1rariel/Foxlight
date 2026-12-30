@@ -1,6 +1,4 @@
 import {tickPlatformRoom} from "../game/platform-rooms.js";
-import {applyCondition} from '../game/conditions.js';
-import {victoryHeal} from '../game/mimic-loot.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,tick,STEP} from '../game/world.js';
@@ -28,32 +26,16 @@ test('sword contact, critical and protected hits carry combat colors and start H
     assert.ok(m.lastCombatAt>=m.damagedAt);
   }
 });
-test('contact, healing and poison create separate numbers that expire',()=>{
-  const g=duel('slime',8);
-  tick(g,STEP);
-  assert.ok(g.texts.some(n=>n.combat && n.col==='ff665f' && n.str==='-10'));
-  g.slimes=[];
-  g.h.mimicNecklace=true;
-  g.combatSeed=1972;
-  assert.equal(victoryHeal(g),10);
-  assert.ok(g.texts.some(n=>n.combat && n.col==='91ffc0' && n.str==='+10'));
-  applyCondition(g.h,'poison');
-  for(let i=0;i<125;i++)tick(g,STEP);
-  assert.ok(g.texts.some(n=>n.combat && n.col==='cc91ff' && n.str==='-3'));
-  for(let i=0;i<600;i++)tick(g,STEP);
-  assert.ok(!g.texts.some(n=>n.combat));
-});
-
 test('contact damage and healing use actual HP changes, poison expires and respawn clears timers',()=>{
   const g=duel('slime',8),m=g.slimes[0];
   tick(g,STEP);
-  assert.ok(g.texts.some(n=>n.combat && n.col==='ff665f' && n.str==='-10'));
+  assert.ok(g.texts.some(n=>n.combat && n.col==='ff665f' && n.str==='-6'));
   g.knowsHeal=true;
   tick(g,STEP,{cast:{kind:'heal',x:608,y:192}});
-  assert.ok(g.texts.some(n=>n.combat && n.col==='91ffc0' && n.str==='+10'));
+  assert.ok(g.texts.some(n=>n.combat && n.col==='91ffc0' && n.str==='+6'));
   m.arrowPoison=STEP;
   tick(g,STEP);
-  assert.ok(g.texts.some(n=>n.combat && n.col==='cc91ff' && n.str==='-1'));
+  assert.ok(g.texts.some(n=>n.combat && n.col==='cc91ff' && n.str==='-10'));
   assert.ok(showMobBar(m,g.t));
   m.respawn=STEP;
   g.h.x=900;

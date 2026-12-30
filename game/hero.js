@@ -1,3 +1,9 @@
+import { heldRegalia } from './regalia-art.js';
+import { battleHelm, battleCloak, battleCoat, battleGlove, battleBoots, battleGreaves } from './regalia-worn.js';
+import { activeWeapon } from './series.js';
+import { packItem } from './item-art.js';
+import { heldMaterial } from './inventory.js';
+import { placementTool } from './placement.js';
 import { scarfPalette } from './tailor.js';
 import { surface, round, abs, floor, cos, sin, TAU, max, min, mod, limit, lerp } from './art.js';
 import { characterFor } from './characters.js';
@@ -287,13 +293,24 @@ function drawTail(b, id, u, v, tail, ax, ay) {
 
 
 // Leave room below the feet for the falling strike's 31 px blade.
-const sprite = surface(121, 109);
-export function drawHero(b, h, x, y, t, world, flashes=true) {
+const sprite = surface(121, 109), polearmSprite=surface(145,141);
+export function drawHero(b, h, x, y, t, world, flashes = true) {
+  const long=activeWeapon(h)?.kind==='spear';
+  const frame=long?polearmSprite:sprite, X=long?72:60, Y=long?87:75;
+  paintHero(frame, h, X, Y, t, world);
+  b.blit(frame, x - X, y - Y, h.face < 0, flashes && h.hurt > 0.21);
+}
+
+// Menu portraits face right and use the panel itself as the clipping boundary.
+export function drawPortrait(panel, h, t, x = 16) {
+  paintHero(panel, h, x, 56, t);
+}
+
+function paintHero(q, h, X, Y, t, world) {
   const id = characterFor(h.species).id;
   const { height, width, coat, sleeve, scarf:defaultScarf } = outfits[id];
   const cosmeticScarf=scarfPalette(h.cosmeticScarf);
   const scarf=cosmeticScarf ?? defaultScarf;
-  const q = sprite;
   q.data.fill(0);
   const a = h.charge ? {tool:h.tool===6?6:0,t:.11,strong:true} : h.action,
     swimming = world && submerged(world,h),
@@ -344,15 +361,15 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
     squat = 2;
   }
   if (h.land > 0 && ground && !a) squat += h.land * 27;
-  const X = 60,
-    Y = 75,
-    u = round(X + lean),
+  const u = round(X + lean),
     v = round(Y + squat),
     shoulder = v - 17 + height;
   const tail = round(v - 10 + sin(phase * TAU) * 2 + sin(t * 3.7) * 1.3);
   const ax = u - (run || !ground ? 20 : 17),
     ay = tail - (ground ? 5 : 3) + air * 4;
   drawTail(q, id, u, v, tail, ax, ay);
+  const armor=h.regaliaArmor;
+  if(armor?.cloak)battleCloak(q,armor.cloak,u,shoulder,run || !ground,round(sin(t*6+phase)*1.5));
   // Scarf ribbons follow acceleration. Draw both before the silhouette.
   const length = run || !ground || a ? 25 : 18;
   for (let j = 1; j >= 0; j--) {
@@ -386,6 +403,7 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
     q.r(fx - 2, fy - 4, 4, 3, h.springBoots ? '296787' : front ? 'a95339' : '7c3640');
     q.r(fx, fy - 3, 4, 2, h.springBoots ? '65d8d1' : front ? 'd88540' : 'a45338');
     q.r(fx - 2, fy - 5, 5, 1, 'f6a449');
+    if(armor?.feet || armor?.legs)battleBoots(q,armor,kneeX,kneeY,fx,fy);
   }
   foot(false);
   foot(true);
@@ -393,10 +411,12 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
   q.poly(dark, u - 6 - width, shoulder - 2, u + 6 + width, shoulder - 2, u + 8 + width, v - 6, u - 2, v - 4, u - 10 - width, v - 7);
   q.poly(coat[0], u - 5 - width, shoulder - 2, u + 5 + width, shoulder - 2, u + 6 + width, v - 7, u - 2, v - 6, u - 8 - width, v - 8);
   q.poly(coat[1], u, shoulder - 2, u + 4 + width, shoulder - 2, u + 6 + width, v - 8, u, v - 7);
+  if(armor?.body)battleCoat(q,armor.body,u,shoulder,v-10,width);
   q.r(u - 6, v - 11, 13, 3, '4c2536');
   q.r(u + 1, v - 11, 4, 3, 'ffd05b');
   q.p(u + 2, v - 10, '982f2b');
   q.line(u - 7, v - 8, u - 3, v - 6, '53cdc1');
+  if(armor?.legs)battleGreaves(q,armor.legs,u,v-8,width);
   const handX = X + round(hx),
     handY = Y + round(hy);
   function arm() {
@@ -408,7 +428,8 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
     q.line(elbowX, elbowY - 1, handX, handY - 1, 'de7335', 2);
     const ancient=held===0 && activeAncient(h);
     if (ancient) drawAncientWeapon(q,ancient,handX,handY,ang);
-    else if (held < 3) equipment(q, handX, handY, ang, held, 1, h.fangBlade);
+    else if (held < 3 && !(held===0 && heldRegalia(q,handX,handY,ang,activeWeapon(h)?.item)))
+      equipment(q, handX, handY, ang, held, 1, h.fangBlade && !h.starterSword && !activeWeapon(h));
     if(h.goldGlove)q.oval(handX,handY,2,2,'ffcd53');
     if (held === 6) drawBow(q, handX, handY, (h.charge || 0) / .7);
     if (h.charge) {
@@ -419,6 +440,11 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
     q.oval(handX, handY, 3, 3, dark);
     q.oval(handX, handY, 2, 2, 'a15738');
     q.r(handX - 1, handY - 2, 3, 2, 'fbc468');
+    if(armor?.gloves)battleGlove(q,armor.gloves,handX,handY,elbowX,elbowY);
+    if (held===placementTool && world) {
+      const item=heldMaterial(world);
+      if (item) packItem(q,handX+3,handY-7,item);
+    }
     if (held === 4) {
       q.oval(handX + 1, handY - 4, 4, 4, 'f54443');
       q.r(handX, handY - 9, 3, 2, 'b1d83b');
@@ -438,6 +464,7 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
   } else {
     q.blit(animalHead(id, blink), u - 15 + round(lean * 0.24), shoulder - 32);
   }
+  if(armor?.head)battleHelm(q,armor.head,u+round(lean*.24),id==='fox'?v-30:shoulder-15);
   q.r(u - 9 - width, collar, 17 + 2 * width, 5, dark);
   q.r(u - 8 - width, collar + 1, 16 + 2 * width, 3, scarf[0]);
   q.r(u - 7 - width, collar, 10, 2, scarf[1]);
@@ -446,5 +473,4 @@ export function drawHero(b, h, x, y, t, world, flashes=true) {
   q.r(u - 8 - width, collar, 3, 2, 'ffe363');
   if (hx >= 0) arm();
   if (world) tintUnderwater(q,world,h,X,Y);
-  b.blit(q, x - X, y - Y, h.face < 0, flashes && h.hurt > 0.21);
 }

@@ -57,6 +57,13 @@ for(const [zone,targets] of Object.entries(goals)){
 // Compare only contiguous warning → attack → recovery cycles. Series links,
 // interrupted attacks and standalone openings remain in the raw observation.
 const moves=new Map();
+const deviations=[];
+const labels={
+  chain:'продолжение атаки без паузы',comboPending:'ожидание повторной атаки',
+  offBalance:'потеря равновесия после промаха',tongueMiss:'промах языком',
+  ceilingReturn:'возврат под свод после базовой паузы',
+  light:'свет перед уходом в раковину',shadow:'заряд в тени',sun:'солнце в Пустыне',
+};
 for(const r of data.runs)for(const [i,w] of r.windows.entries()){
   if(w.status!=='complete' || !['warning','recover','opening'].includes(w.phase))continue;
   const key=r.id+' / '+(w.move??'?')+(w.venomHeavy?' (тяж.)':'');
@@ -70,9 +77,21 @@ for(const r of data.runs)for(const [i,w] of r.windows.entries()){
     Math.abs(w.start-prep.start-prep.seconds-attack.seconds)>.002)continue;
   stats.paired++;
   const eps=data.step+.001;
-  if(!bands.some(([a,b,c,d])=>within(prep.seconds,a,b,eps) && within(w.seconds,c,d,eps)))stats.out++;
+  if(!bands.some(([a,b,c,d])=>within(prep.seconds,a,b,eps) && within(w.seconds,c,d,eps))){
+    stats.out++;
+    const tags=new Set([...(prep.context??[]),...(w.context??[])]);
+    // The previous phase is also present in reports made before context was recorded.
+    if(prep.from==='attack')tags.add('chain');
+    const notes=[...tags].filter(tag=>Object.hasOwn(labels,tag)).map(tag=>labels[tag]);
+    deviations.push([key,r.policy,prep.start,prep.seconds,w.seconds,notes.join(', ')||'нет данных']);
+  }
 }
 console.log('\n| Вид / приём | Подготовка, с | Восстановление, с | Открытие, с | Полных пар | Вне диапазонов |');
 console.log('|---|---:|---:|---:|---:|---:|');
 for(const [key,m] of moves)
   console.log('| '+[key,range(m.warning),range(m.recover),range(m.opening),m.paired,m.out].join(' | ')+' |');
+if(deviations.length){
+  console.log('\n| Вид / приём | Управление | Начало, с | Подготовка, с | Восстановление, с | Условия отклонения |');
+  console.log('|---|---|---:|---:|---:|---|');
+  for(const row of deviations)console.log('| '+row.join(' | ')+' |');
+}

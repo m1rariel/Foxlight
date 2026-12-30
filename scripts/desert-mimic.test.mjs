@@ -1,17 +1,18 @@
 import test from 'node:test';
+import {hasStoryVictory} from '../game/finale.js';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, tick, STEP } from '../game/world.js';
 import { tickMob, mobStats } from '../game/mob-ai.js';
-import { creature, recordDefeat, tickEncounters } from '../game/encounters.js';
+import { creature, health, recordDefeat, tickEncounters } from '../game/encounters.js';
 import { availableRuin, mimicDay, mimicPhase } from '../game/desert-mimic.js';
 import { perceptionSettings } from '../game/mob-perception.js';
 import { poiseLimit } from '../game/poise.js';
 import { renderer } from '../game/render.js';
 import { sample } from '../game/audio.js';
 
-function arena(hp=15,gap=28) {
+function arena(hp=36,gap=28) {
   const g=createGame(),m=creature('mimic',520,208,'desert');
-  m.hp=hp;g.slimes=[m];g.map={...g.map,baseAt:(_,y)=>y>=208?'stone':null,ground:()=>208};
+  m.hp=Math.round(m.maxHp*hp/36);g.slimes=[m];g.map={...g.map,baseAt:(_,y)=>y>=208?'stone':null,ground:()=>208};
   Object.assign(g.h,{x:520+gap,y:208,grounded:true,face:-1});
   function advance(){g.t+=STEP;return tickMob(g,m,STEP);}
   function until(fn,max=1500) {
@@ -42,13 +43,14 @@ test('real v7 ruins admit one mimic, preserve cache and sleep for a day after vi
   assert.ok(actor.awake && actor.elite);assert.equal(actor.hp,9);assert.equal(actor.ruin,m.ruin);
   actor.hp=0;actor.respawn=24;recordDefeat(loaded,actor,actor.y);
   const next=createGame(snapshot(loaded));
+  assert.equal(hasStoryVictory(next),false);
   next.clock+=mimicDay-.01;assert.equal(availableRuin(next,m.x),undefined);
   next.clock+=.01;assert.equal(availableRuin(next,m.x),4659);
   next.chests.push({x:m.x,y:m.y});assert.equal(availableRuin(next,m.x),undefined);
   assert.equal(availableRuin(next,256),undefined);
 });
 test('sleeping mimic stays in disguise until approached, wakes with a unique cue and a visible tell',()=>{
-  const {g,m,h,advance,until}=arena(15,72);
+  const {g,m,h,advance,until}=arena(36,72);
   const draw=renderer();g.cam=300;
   for(let i=0;i<180;i++)advance();
   assert.ok(!m.awake && !m.warning);assert.equal(m.x,520);
@@ -59,9 +61,9 @@ test('sleeping mimic stays in disguise until approached, wakes with a unique cue
   until(hit=>hit);assert.ok(g.sounds.includes('snap'));
   for(const id of ['snap','rattle'])assert.ok(sample(id).some(x=>Math.abs(x)>.05));
 });
-test('15 HP, 35 damage, 10 poise, 65-cell leash, running and rushing speeds',()=>{
+test('biome-scaled HP, 35 damage, 10 poise, 65-cell leash, running and rushing speeds',()=>{
   const {g,h,m,advance,until}=arena();
-  assert.equal(m.hp,15);assert.equal(mobStats.mimic.damage,1.75);
+  assert.equal(m.hp,health('mimic'));assert.equal(m.maxHp,health('mimic'));assert.equal(mobStats.mimic.damage,1.75);
   assert.equal(poiseLimit(m,mobStats.mimic),10);
   m.awake=true;h.x=m.x+160;
   assert.equal(perceptionSettings(g,m,false).chase,65*16);
@@ -72,7 +74,7 @@ test('15 HP, 35 damage, 10 poise, 65-cell leash, running and rushing speeds',()=
 });
 test('tongue connects to the shared grab or exposes a 1.2 s opening after a miss',()=>{
   for(const evade of [true,false]) {
-    const {g,m,h}=arena(15,44);
+    const {g,m,h}=arena(36,44);
     m.awake=true;m.ai={state:'idle',time:0,phase:1,cycle:2};
     for(let i=0;i<110 && !h.grab && m.ai.state!=='recover';i++)tick(g,STEP,{right:evade,dash:evade&&i===5});
     assert.equal(!!h.grab,!evade);
@@ -84,10 +86,11 @@ test('tongue connects to the shared grab or exposes a 1.2 s opening after a miss
 });
 test('60% and 30% thresholds, three committed jumps, feint and mandatory recovery after enraged combo',()=>{
   assert.deepEqual([15,10,9,5,4.5,4].map(hp=>mimicPhase({hp})),[1,1,2,2,2,3]);
-  for(const [hp,kind,n] of [[9,'triple',3],[4,'combo',4]]) {
+  assert.deepEqual([36,22,21,11,10].map(hp=>mimicPhase({hp,maxHp:36})),[1,1,2,2,3]);
+  for(const [hp,kind,n] of [[21,'triple',3],[10,'combo',4]]) {
     const {m,until,h,advance}=arena(hp);
     m.awake=true;
-    if(hp===4)m.ai={state:'idle',time:0,phase:3,cycle:2};
+    if(hp===10)m.ai={state:'idle',time:0,phase:3,cycle:2};
     for(let i=0;i<n;i++) {
       until(()=>m.warning);assert.equal(m.ai.mimicMove,kind);
       until(()=>m.attacking);assert.ok(m.vy<0);
@@ -95,7 +98,7 @@ test('60% and 30% thresholds, three committed jumps, feint and mandatory recover
       until(()=>!m.attacking);
     }
     assert.equal(m.ai.state,'recover');
-    if(hp===4) {
+    if(hp===10) {
       for(let i=0;i<175;i++)advance();
       assert.equal(m.ai.state,'recover');
     } else {

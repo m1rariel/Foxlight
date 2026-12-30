@@ -6,7 +6,7 @@ import { names } from '../game/biomes.js';
 import { award } from '../game/progression.js';
 import { choose } from '../game/talents.js';
 import { addStock, stockRoom } from '../game/inventory.js';
-import { place } from '../game/grid.js';
+import { place, mine } from '../game/grid.js';
 import { drawSenses } from '../game/sense-art.js';
 import { sensedOres, rabbitGravity } from '../game/rabbit-talents.js';
 import { hop } from '../game/slime-motion.js';
@@ -38,7 +38,7 @@ function rectangles(g,color) {
   return count;
 }
 function enemy(g,x) {
-  return {...g.slimes[0],x,home:x,y:208,phase:0,respawn:0,hp:3,maxHp:3,freeze:10,grounded:true};
+  return {...g.slimes[0],x,home:x,y:208,phase:0,respawn:0,hp:30,maxHp:30,freeze:10,grounded:true};
 }
 
 test('10a marks distinct nearest veins and includes exactly eight cells',()=>{
@@ -160,17 +160,17 @@ test('30b hits at 1 and 4 seconds only, respects walls and radius, expires at 8'
   const grid=JSON.stringify(g.grid);
   assert.ok(rectangles(g,'b6ffcf')>0);
   run(g,119);
-  assert.equal(edge.hp,3);
+  assert.equal(edge.hp,30);
   tick(g,STEP);
-  assert.equal(edge.hp,2);
+  assert.equal(edge.hp,20);
   assert.equal(edge.poiseDamage??0,0);
   run(g,359);
-  assert.equal(edge.hp,2);
+  assert.equal(edge.hp,20);
   tick(g,STEP);
-  assert.equal(edge.hp,1);
+  assert.equal(edge.hp,10);
   assert.ok(edge.freeze<6.01);
-  assert.equal(far.hp,3);
-  assert.equal(covered.hp,3);
+  assert.equal(far.hp,30);
+  assert.equal(covered.hp,30);
   assert.equal(JSON.stringify(g.grid),grid);
   run(g,479);
   assert.ok(g.rabbitEffect);
@@ -183,11 +183,11 @@ test('30b cannot attack from the safe house or strike buried targets',()=>{
   g.slimes=[m];
   g.h.x=256;
   run(g,120);
-  assert.equal(m.hp,3);
+  assert.equal(m.hp,30);
   g.h.x=336;
   m.ai={buried:true};
   run(g,360);
-  assert.equal(m.hp,3);
+  assert.equal(m.hp,30);
 });
 
 test('physical Space, S and Enter activate the landing and persist its cooldown',()=>{
@@ -236,5 +236,62 @@ test('both improved tunnels stop before protected or partially affordable slices
     assert.equal(at(full,240,208),'dirt');
     assert.equal(at(full,256,208),'dirt');
     assert.equal(full.rabbitPreview,null);
+  }
+});
+
+test('#549 · a cached vein follows edits, surface respawn and terrain changes at negative coordinates',()=>{
+  const g=rabbit('a');
+  let reads=0;
+  g.map={...g.map,baseAt:(x,y)=>{
+    reads++;
+    return y===192 && (x===-32 || x===-16)?'ironOre':null;
+  }};
+  g.h.x=-24;g.h.y=216;
+  g.nodes=[{kind:'ore',x:-40,y:208,respawn:1}];
+  const initial=sensedOres(g);
+  assert.deepEqual(initial,[{x:-24,y:200}]);
+  const first=reads;
+  assert.ok(first>0);
+  initial[0].x=0;
+  g.h.x=-22;
+  g.nodes[0].respawn=0;
+  assert.deepEqual(sensedOres(g),[{x:-24,y:200},{x:-40,y:200}]);
+  assert.equal(reads,first);
+  assert.ok(mine(g.grid,-24,200,'front',g.map.baseAt).ok);
+  assert.deepEqual(sensedOres(g),[{x:-8,y:200},{x:-40,y:200}]);
+  assert.ok(reads>first+1);
+  g.map={...g.map,baseAt:()=>null};
+  assert.deepEqual(sensedOres(g),[{x:-40,y:200}]);
+});
+
+test('#551 · starting Rabbit and hearing 10b mark one nearest deposit of every modern ore',()=>{
+  const spec={size:'small',seed:42,generatorVersion:9};
+  // Standing positions in the generated terrain, not a route from spawn.
+  const positions=[
+    [-8856,720,-8904,728,'silverOre'],[-8824,1168,-8856,1144,'cobaltOre'],
+    [-8200,1568,-8088,1544,'titaniumOre'],[-2552,800,-2600,776,'tinOre'],
+    [-24,208,-56,248,'copperOre'],[600,736,584,712,'ironOre'],[4744,864,4712,888,'goldOre']
+  ];
+  for(const improved of [false,true]){
+    const g=createGame(undefined,'rabbit',spec);
+    if(improved){
+      for(let i=126;i<=137;i++)award(g,'room',i);
+      for(const id of Object.keys(names))award(g,'biome',id);
+      assert.ok(choose(g,10,'b'));
+    }
+    for(const [x,y,u,v,id] of positions){
+      Object.assign(g.h,{x,y});
+      assert.equal(at(g,u,v),id);
+      assert.deepEqual(sensedOres(g),[{x:u,y:v}]);
+      assert.equal(rectangles(g,'72ffdc'),8);
+    }
+    const [{x,y}]=sensedOres(g);
+    assert.ok(mine(g.grid,x,y,'front',g.map.baseAt).ok);
+    const after=sensedOres(g);
+    assert.notDeepEqual(after,[{x,y}]);
+    const loaded=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+    assert.ok(loaded.used);
+    assert.equal(loaded.h.choices[10],improved?'b':undefined);
+    assert.deepEqual(sensedOres(loaded),after);
   }
 });

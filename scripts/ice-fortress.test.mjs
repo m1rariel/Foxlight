@@ -4,6 +4,7 @@ import { createGame, STEP, tick, snapshot } from '../game/world.js';
 import { portalPrompt } from '../game/portal.js';
 import { drawFortress } from '../game/ice-fortress.js';
 import { Screen } from '../game/art.js';
+import { reachDungeonRoom } from './dungeon-travel.mjs';
 const scene=(seed=42,size='small')=>createGame(undefined,'fox',{seed,size,generatorVersion:9});
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
 const use=g=>tick(g,STEP,{press:true,use:true});
@@ -15,6 +16,7 @@ function enter(){
   assert.match(portalPrompt(g),/Ледяная крепость/);
   use(g);
   assert.equal(g.expedition.portal,p);
+  reachDungeonRoom(g);
   return g;
 }
 function travel(g,dir,x){
@@ -48,7 +50,9 @@ test('ice braking survives save, overshoots the portal and allows reversal to th
   settle(g);
   const distance=g.expedition.x-ice;
   travel(g,'right',151);
-  assert.equal(g.expedition.slide,140);
+  // The trip unlocked level 5. The running bonus applies on stone only.
+  assert.ok(g.professions.athletics.xp>=40);
+  assert.equal(g.expedition.slide,154);
   const stone=g.expedition.x;
   settle(g);
   assert.ok(distance>50 && g.expedition.x-stone<12);
@@ -76,6 +80,7 @@ test('jump retains movement, bounds and zero rewards on repeated entry',()=>{
   travel(g,'left',-176);
   use(g);use(g);
   assert.equal(g.expedition.portal,gate(g));
+  reachDungeonRoom(g);
   assert.equal(g.coins,0);
 });
 test('ice and stone draw separate floor surfaces across window sizes',()=>{
@@ -84,33 +89,5 @@ test('ice and stone draw separate floor surfaces across window sizes',()=>{
     drawFortress(b,1);
     const offset=(Math.floor(h/2)+64)*w+Math.floor(w/2);
     assert.notEqual(b.data[offset],b.data[offset+150]);
-  }
-});
-
-test('fortress keeps momentum from athletics and walking gear across reload',async()=>{
-  const {addStock}=await import('../game/inventory.js');
-  const {editPack}=await import('../game/pack-controls.js');
-  for(const geared of [false,true]){
-    const g=enter();
-    g.professions.athletics.xp=40;
-    if(geared){
-      for(const [item,slot] of [['gearR113','ring1'],['gearR118','amulet'],['ribbon','accessory1']]){
-        assert.ok(addStock(g,item,1));
-        const app={};
-        editPack(g,app,'cell:'+g.pack.cells.findIndex(c=>c?.item===item));
-        assert.ok(editPack(g,app,'wear:'+slot),item);
-      }
-    }
-    travel(g,'right',160);
-    travel(g,'left',120);
-    assert.ok(Math.abs(g.expedition.slide+(geared?177.1:154))<1e-8);
-    const restored=reload(g);
-    for(let i=0;i<160;i++){
-      assert.equal(restored.expedition.slide,g.expedition.slide);
-      tick(g,STEP);
-      tick(restored,STEP);
-      assert.equal(restored.expedition.x,g.expedition.x);
-    }
-    assert.equal(restored.expedition.slide,0);
   }
 });

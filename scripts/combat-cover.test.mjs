@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,tick,snapshot,STEP} from '../game/world.js';
-import {creature} from '../game/encounters.js';
+import {creature,health} from '../game/encounters.js';
 import {shoot} from '../game/jungle-shots.js';
 import {cloud} from '../game/spores.js';
 import {BEACON} from '../game/valley.js';
@@ -26,7 +26,7 @@ for(const weapon of ['sword','spark']) {
       tick(g,STEP,fire(m));
       if(weapon==='spark')h.x+=14;
       run(g,50);
-      assert.equal(m.hp,x===282||x===BEACON+93?5:4,String(x));
+      assert.equal(m.hp,x===282||x===BEACON+93?m.maxHp:m.maxHp-14,String(x));
     }
   });
   test(weapon+' and an incoming shot respect a full wall and pass through an open gap',()=>{
@@ -34,7 +34,7 @@ for(const weapon of ['sword','spark']) {
       const {m,g,h}=scene(500,height);
       shoot(g,m,'venom',h.x,h.y-16);
       run(g,60,fire(m));
-      assert.equal(m.hp,height?5:4);
+      assert.equal(m.hp,height?m.maxHp:m.maxHp-14);
       assert.equal(h.hp,height?100:80);
       assert.equal(g.enemyShots.length,0);
     }
@@ -70,7 +70,7 @@ test('a shot stops at protected ground, an ordinary swing cannot turn it around'
     const {g,h,m}=scene(x);
     shoot(g,m,'bubble',h.x,h.y-16);
     run(g,42,{slash:true});assert.ok(g.enemyShots[0].vx<0);
-    run(g,55);assert.equal(g.enemyShots.length,0);assert.equal(h.hp,x===500?80:100);
+    run(g,55);assert.equal(g.enemyShots.length,0);assert.equal(h.hp,x===500?86:100);
   }
 });
 
@@ -81,7 +81,7 @@ test('walking after casting a vertical Spark does not move the impact to a vulne
     Object.assign(m,creature('centipede',540,208,'frost'),{freeze:3});
     tick(g,STEP,{ability:true,cast:{x:540,y:192}});
     for(let i=0;i<48;i++)tick(g,STEP,{right});
-    assert.equal(m.hp,1);assert.equal(m.shellRemainder,0);
+    assert.equal(m.hp,m.maxHp-30);assert.equal(m.shellRemainder,0);
     if(right)assert.ok(h.x>555);
   }
 });

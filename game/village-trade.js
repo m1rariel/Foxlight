@@ -6,8 +6,8 @@ import { blocked } from './terrain.js';
 const quotes=new WeakMap();
 const sellerFor={common:'architect',rare:'merchant',unique:'architect'};
 const people={
-  architect:{name:'Архитектор',near:'carpenter',offset:9},
-  merchant:{name:'Странствующий торговец',near:'dyer',offset:-34},
+  architect:{name:'Архитектор',x:153},
+  merchant:{name:'Странствующий торговец',x:-284},
 };
 export const tradeConditions=Object.freeze([
   Object.freeze({id:'R154',label:'Повернуть стрелку старика'}),
@@ -23,8 +23,8 @@ export function sellerOnDuty(g,role) {
 
 export function villageSeller(g,role) {
   if (!Object.hasOwn(people,role)) return null;
-  const {name,near,offset}=people[role];
-  const x=g.recipeSites[near].x+offset, y=g.map.ground(x);
+  const {name,x}=people[role];
+  const y=g.map.ground(x);
   return {role,name,x,y,offers:houseProjects.filter(offer=>sellerFor[offer.kind]===role)};
 }
 
@@ -49,8 +49,9 @@ export function villageTradeTargets(g,candidate) {
   }
 }
 
-export function villageSellersPresent(g) {
-  return Object.keys(people).map(role=>villageSeller(g,role)).filter(seller=>present(g,seller));
+export function villageSellersPresent(g, visible) {
+  return Object.keys(people).map(role=>villageSeller(g,role))
+    .filter(seller=>(!visible || visible(seller)) && present(g,seller));
 }
 
 export function openVillageTrade(g,role) {

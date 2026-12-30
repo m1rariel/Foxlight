@@ -25,6 +25,11 @@ export function mix(a, b, t) {
     round(lerp((a >>> 16) & 255, (b >>> 16) & 255, t)),
   );
 }
+// A panel over the world blends each pixel. A flat menu needs just one mix.
+export function panelBackdrop(b, tint, amount, base) {
+  if (base === undefined) b.shade(0, 0, b.w, b.h, tint, amount);
+  else b.data.fill(mix(base, tint, amount));
+}
 export function random(seed) {
   let a = seed | 0;
   return (lo = 0, hi = 1) => {
@@ -53,6 +58,18 @@ export class Screen {
   r(x, y, w, h, col) {
     x = round(x);
     y = round(y) + this.offsetY;
+    // Scenery details and scarf ribbons use single pixels and thin columns.
+    if (w === 1 && Number.isInteger(y)) {
+      if (x < 0 || x >= this.w || y >= this.h) return;
+      if (h === 1) {
+        if (y >= 0) this.data[x + y * this.w] = c(col);
+        return;
+      }
+      const end = min(this.h, y + round(h));
+      for (let row = max(0, y), k = c(col); row < end; row++)
+        this.data[x + row * this.w] = k;
+      return;
+    }
     const l = max(0, x),
       u = min(this.w, x + round(w)),
       e = min(this.h, y + round(h));
@@ -74,9 +91,20 @@ export class Screen {
     ry = round(ry);
     x = round(x);
     y = round(y);
-    for (let dy = -ry; dy <= ry; dy++) {
-      const u = floor((rx + 0.45) * sqrt(1 - (dy * dy) / (ry + 0.35) ** 2));
-      this.r(x - u, y + dy, u * 2 + 1, 1, col);
+    const cy = y + this.offsetY;
+    if (rx < 0 || ry < 0 || x + rx < 0 || x - rx >= this.w || cy + ry < -1 || cy - ry >= this.h) return;
+    // Integer camera offsets allow a single clipped span per row. Preserve
+    // rectangle rounding for fractional offsets used by animated sprites.
+    const direct = Number.isInteger(cy), color = c(col), square = (ry + 0.35) ** 2;
+    const first = direct ? max(-ry, -cy) : -ry;
+    const last = direct ? min(ry, this.h - 1 - cy) : ry;
+    for (let dy = first; dy <= last; dy++) {
+      const u = floor((rx + 0.45) * sqrt(1 - (dy * dy) / square));
+      if (!direct) this.r(x - u, y + dy, u * 2 + 1, 1, color);
+      else if (x + u >= 0 && x - u < this.w) {
+        const row = (cy + dy) * this.w;
+        this.data.fill(color, row + max(0, x - u), row + min(this.w, x + u + 1));
+      }
     }
   }
   poly(col, ...pts) {
@@ -87,14 +115,22 @@ export class Screen {
       y1 = min(y1, pts[i]);
       y2 = max(y2, pts[i]);
     }
+    const cuts = [];
     for (let y = max(-this.offsetY, Math.ceil(y1)); y < min(y2, this.h - this.offsetY); y++) {
-      const cuts = [];
+      let count = 0;
       for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
         const a = pts[j + 1],
           b = pts[i + 1];
         if ((a <= y && y < b) || (b <= y && y < a))
-          cuts.push(round(lerp(pts[j], pts[i], (y - a) / (b - a))));
+          cuts[count++] = round(lerp(pts[j], pts[i], (y - a) / (b - a)));
       }
+      // Most scanlines cover one span, in either winding direction.
+      if (count === 2) {
+        this.r(min(cuts[0], cuts[1]), y, abs(cuts[1] - cuts[0]) + 1, 1, col);
+        continue;
+      }
+      if (!count) continue;
+      cuts.length = count;
       cuts.sort((a, b) => a - b);
       for (let k = 0; k < cuts.length; k += 2) this.r(cuts[k], y, cuts[k + 1] - cuts[k] + 1, 1, col);
     }
@@ -107,13 +143,36 @@ export class Screen {
   // Only immutable scenery is uploaded once to the desktop compositor.
   freezeLayer() {
     this.plane = globalThis.nativeUpload?.(this.data, this.w, this.h);
+    if (this.plane >= 0 || this.w < 128) return;
+    this.cacheRows();
+  }
+  // Also usable by a mutable animation tile after each change of pose.
+  cacheRows() {
+    const spans = this.rowSpans ??= new Int32Array(this.h * 3);
+    spans.fill(0);
+    for (let y = 0; y < this.h; y++) {
+      const row = y * this.w;
+      let left = 0, right = this.w;
+      while (left < right && !(this.data[row + left] >>> 24)) left++;
+      if (left === right) continue;
+      while (!(this.data[row + right - 1] >>> 24)) right--;
+      spans[3 * y] = left;
+      spans[3 * y + 1] = right;
+      let i = left;
+      while (i < right && (this.data[row + i] >>> 24) === 255) i++;
+      if (i === right) spans[3 * y + 2] = 1;
+    }
   }
   glow(x, y, r, col, strength = 1) {
-    if (r >= 10 && globalThis.nativeLight)
-      return globalThis.nativeLight(this.data, this.w, this.h, round(x), round(y) + this.offsetY, r, c(col), strength);
-    col = c(col);
+    // JavaScriptCore converts the native radius to Int. Fractional loop
+    // indices would write to no pixels during an animated attack warning.
+    r = Math.trunc(r);
     x = round(x);
     y = round(y) + this.offsetY;
+    if (r < 1 || x+r<0 || y+r<0 || x-r>=this.w || y-r>=this.h) return;
+    col = c(col);
+    if (r >= 3 && strength >= 0 && globalThis.nativeLight)
+      return globalThis.nativeLight(this.data, this.w, this.h, x, y, r, col, strength);
     const R = (col & 255) * strength,
       G = ((col >> 8) & 255) * strength,
       B = ((col >> 16) & 255) * strength;
@@ -134,8 +193,11 @@ export class Screen {
   }
   shade(x, y, w, h, col, amt) {
     y += this.offsetY;
-    if (globalThis.nativeShade)
-      return globalThis.nativeShade(this.data, this.w, this.h, round(x), round(y), round(w), round(h), c(col), amt);
+    if (globalThis.nativeShade) {
+      x=round(x); y=round(y); w=round(w); h=round(h);
+      if (x>=this.w || y>=this.h || x+w<=0 || y+h<=0 || w<=0 || h<=0) return;
+      return globalThis.nativeShade(this.data, this.w, this.h, x, y, w, h, c(col), amt);
+    }
     const k = c(col),
       x2 = min(this.w, round(x + w)),
       y2 = min(this.h, round(y + h));
@@ -146,16 +208,29 @@ export class Screen {
   blit(src, x = 0, y = 0, flip = false, flash = false) {
     x = round(x);
     y = round(y) + this.offsetY;
-    if (src.plane >= 0 && !flip && !flash)
-      return globalThis.nativeBlit(this.data, this.w, this.h, src.plane, x, y);
+    if (x>=this.w || y>=this.h || x+src.w<=0 || y+src.h<=0) return;
+    if (src.plane >= 0 && !flash)
+      return globalThis.nativeBlit(this.data, this.w, this.h, src.plane, x, y, flip);
     const left = max(-x, 0),
       right = min(src.w, this.w - x),
       bottom = min(src.h, this.h - y);
     if (left >= right) return;
+    const spans = src.rowSpans;
     for (let j = max(0, -y); j < bottom; j++) {
       let d = (y + j) * this.w + x,
         ss = j * src.w;
-      for (let i = left; i < right; i++) {
+      let lo = left, hi = right;
+      if (spans) {
+        const start = spans[3 * j], end = spans[3 * j + 1];
+        lo = max(lo, flip ? src.w - end : start);
+        hi = min(hi, flip ? src.w - start : end);
+        if (lo >= hi) continue;
+        if (spans[3 * j + 2] && !flip && !flash) {
+          this.data.set(src.data.subarray(ss + lo, ss + hi), d + lo);
+          continue;
+        }
+      }
+      for (let i = lo; i < hi; i++) {
         const s = src.data[ss + (flip ? src.w - 1 - i : i)],
           a = s >>> 24;
         if (!a) continue;

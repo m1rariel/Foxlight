@@ -16,7 +16,7 @@ export function shoot(g,m,kind,tx,ty) {
 }
 
 export function tickShots(g,dt,onHit) {
-  const h=g.h;
+  const players=[g,...(g.guests??[])];
   g.enemyShots=g.enemyShots.filter(p=>{
     for(let left=Math.min(dt,p.life);left>1e-9;) {
       const step=Math.min(left,1/120);
@@ -27,9 +27,12 @@ export function tickShots(g,dt,onHit) {
       p.vy+=p.gravity*step;
       if(p.x<g.map.west || p.x>g.map.east || mobProtected(g,p.x,3) ||
           blocked(g,p.x,p.y+3,3,6)) return false;
-      if(!g.noclip && h.hp>0 && Math.abs(h.x-p.x)<9 && p.y>h.y-35 && p.y<h.y+3) {
-        onHit(g,p);
-        return false;
+      for(const player of players) {
+        const h=player.h;
+        if(!player.noclip && h.hp>0 && Math.abs(h.x-p.x)<9 && p.y>h.y-35 && p.y<h.y+3) {
+          onHit(player,p);
+          return false;
+        }
       }
     }
     return p.life>1e-9;

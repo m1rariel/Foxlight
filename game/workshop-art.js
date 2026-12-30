@@ -1,3 +1,5 @@
+import { flowerIcons } from './breeding-art.js';
+
 // Original 14 px workshop sprites. Symbols shared with discovery-art use its
 // wood, stone and outline colours. Keep the footing on the bottom row.
 export const workshopColors = {
@@ -131,6 +133,23 @@ const bottleNeck = [
   '....#iilb#....',
 ];
 export const workshopIcons = {
+  ...flowerIcons,
+  hoe:[
+    '..............',
+    '........####..',
+    '.......#iiBb#.',
+    '......#iw#Bb#.',
+    '......#wh##b#.',
+    '.....#wh#.##..',
+    '....#wh#......',
+    '...#wh#.......',
+    '..#wh#........',
+    '.#wh#.........',
+    '.#h#..........',
+    '..#...........',
+    '..............',
+    '..............',
+  ],
   ...workshopStations,
   mushroom: [
     '..............',

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,snapshot,tick,STEP} from '../game/world.js';
 import {presets} from '../game/difficulty.js';
-import {creature} from '../game/encounters.js';
+import {creature,health} from '../game/encounters.js';
 import {coordinatePack} from '../game/mob-pack.js';
 import {perceptionSettings,updateMobPerception} from '../game/mob-perception.js';
 import {observeHero} from '../game/mob-observation.js';
@@ -25,14 +25,14 @@ for(const [i,rules] of presets.entries()){
   const rate=[.8,1,1.15,1.25][i];
   test('mode '+i+' same hound after reload: health, damage and time to first bite',()=>{
     const {g,add}=scene(rules),m=add('hound',20);
-    assert.equal(m.hp,[3,4,6,7][i]);
+    assert.equal(m.hp,Math.round(health('hound')*rules.hp/100));
     tick(g,STEP);
     assert.ok(m.warning);
-    assert.ok(Math.abs(m.ai.windup-.35/rate)<1e-9);
+    assert.ok(Math.abs(m.ai.windup-.4/rate)<1e-9);
     assert.ok(Math.abs(perceptionSettings(g,m,true).reaction-.85/rate)<1e-9);
     let n=0;
     while(g.h.hp===100 && n<100){tick(g,STEP);n++;}
-    assert.ok(Math.abs(n*STEP-.35/rate)<=STEP+1e-8);
+    assert.ok(Math.abs(n*STEP-.4/rate)<=STEP+1e-8);
     assert.equal(g.h.hp,100-[10,20,30,40][i]);
   });
   test('mode '+i+' reserve replaces a disabled front exactly on time',()=>{
@@ -79,8 +79,8 @@ test('independent combat overrides keep hardcore decision speed',()=>{
   const {g,add}=scene({...presets[3],hp:75,damage:50,wear:100});
   const m=add('hound',20);
   tick(g,STEP);
-  assert.equal(m.hp,3);
-  assert.equal(m.ai.windup,.35/1.25);
+  assert.equal(m.hp,Math.round(health('hound')*.75));
+  assert.equal(m.ai.windup,.4*(1/1.25));
   for(let n=0;n<40;n++)tick(g,STEP);
   assert.equal(g.h.hp,90);
 });

@@ -1,10 +1,11 @@
 import { woodSpecies } from './backpack.js';
-import { CELL, materialAt, mine, place } from './grid.js';
+import { CELL, chunkOf, materialAt, mine, place } from './grid.js';
 import { filled, fluidLimit, loadWater } from './water.js';
 import { decorAt } from './decor.js';
 
-import { reactionProducts } from './mixtures.js';
-export const buildingMaterials = ['sand','gravel','wood','ice','snow',...reactionProducts];
+import { buildingMaterials } from './placement.js';
+import { treasureSpace } from './treasure-space.js';
+export { buildingMaterials };
 const loose = item => item==='sand' || item==='gravel';
 const frozen = item => item==='ice' || item==='snow';
 const at = (g,x,y) => materialAt(g.grid,x,y,'front',g.map.baseAt);
@@ -14,13 +15,30 @@ const align = v => Math.floor(v/CELL)*CELL;
 // Only changed cells and their direct dependents need to wake on an edit.
 export function wakeMaterial(g,x,y) {
   if (!g.materials) return;
+  wakeCell(g,x,y,at(g,x,y));
+}
+
+function wakeCell(g,x,y,item) {
   const {active,burning}=g.materials;
   const id=key(x,y);
-  const item=at(g,x,y);
   if (buildingMaterials.includes(item)) active.set(id,{x,y});
   else active.delete(id);
   if (item!=='wood') {burning.delete(id);g.materials.wood.delete(id);}
   if (loose(at(g,x,y-CELL))) active.set(key(x,y-CELL),{x,y:y-CELL});
+}
+
+// Marks use pixel origins, while the saved grid uses cell coordinates.
+export function readablePlacedWood(saved,grid) {
+  if (saved===undefined) return true;
+  if (!saved || typeof saved!=='object' || Array.isArray(saved)) return false;
+  for (const [id,species] of Object.entries(saved)) {
+    if (!woodSpecies({item:'wood',species})) return false;
+    const [x,y]=id.split(',').map(Number);
+    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) ||
+        x%CELL || y%CELL || key(x,y)!==id ||
+        grid?.chunks?.[chunkOf(x)]?.[key(x/CELL,y/CELL)]?.front!=='wood') return false;
+  }
+  return true;
 }
 
 export function loadMaterials(g,saved) {
@@ -28,11 +46,14 @@ export function loadMaterials(g,saved) {
   for (const chunk of Object.values(g.grid.chunks)) {
     for (const [id,delta] of Object.entries(chunk)) {
       if (delta.front===undefined) continue;
-      const [cx,cy]=id.split(',').map(Number);
-      const k=key(cx*CELL,cy*CELL);
-      const species=woodSpecies({item:'wood',species:saved?.[k]});
-      if(delta.front==='wood' && species)g.materials.wood.set(k,species);
-      wakeMaterial(g,cx*CELL,cy*CELL);
+      const comma=id.indexOf(',');
+      const x=Number(id.slice(0,comma))*CELL, y=Number(id.slice(comma+1))*CELL;
+      if (delta.front==='wood' && saved) {
+        const k=key(x,y);
+        const species=woodSpecies({item:'wood',species:saved[k]});
+        if (species) g.materials.wood.set(k,species);
+      }
+      wakeCell(g,x,y,delta.front);
     }
   }
 }
@@ -44,11 +65,15 @@ export function icyFloor(g) {
 function occupied(g,x,y) {
   const here = s=>s.x>=x && s.x<x+CELL && s.y===y+CELL;
   return g.chests.some(here) || g.stations.some(here) || g.workbenches.some(here) ||
-    decorAt(g,x,y) || filled(g,x,y);
+    decorAt(g,x,y) || treasureSpace(g,x,y) || filled(g,x,y);
 }
 
 function nearFire(g,x,y,range) {
-  return g.fires.some(f=>Math.abs(align(f)-x)+Math.abs(g.map.ground(f)-CELL-y)<=range);
+  for (const fire of g.fires) {
+    const dx=Math.abs(align(fire)-x);
+    if (dx<=range && dx+Math.abs(g.map.ground(fire)-CELL-y)<=range) return true;
+  }
+  return false;
 }
 
 export function tickMaterials(g,dt) {

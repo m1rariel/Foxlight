@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { award, level, points, xp, loadProgress, progressDelta } from '../game/progression.js';
+import { award, level, points, xp, loadProgress, progressDelta, readableProgression } from '../game/progression.js';
 import { createGame } from '../game/world.js';
 import { RECIPES } from '../game/craft.js';
 import { mobStats } from '../game/mob-ai.js';
@@ -92,6 +92,10 @@ test('only actual recipes count, limited to 30 unique crafts across saves', () =
   assert.equal(award(next,...events[29]), 10);
   assert.equal(award(next,...events[30]), 0);
   assert.deepEqual(totals(next), [300,4,3]);
+  const saved = progressDelta(next);
+  assert.ok(readableProgression(saved));
+  saved.progression.events.push(events[30]);
+  assert.equal(readableProgression(saved), false);
   assert.deepEqual(totals(restore({progression:{events}})), [300,4,3]);
 });
 
@@ -107,12 +111,16 @@ test('level 10 example uses distinct real species and independent crafts', () =>
   assert.deepEqual(totals(g), [900,10,9]);
 });
 
-test('v8 seed 42 provides 3080 XP without crafts or ordinary enemies, capped at 2900', () => {
+test('v8 seed 42 has eight arenas and offers 3080 XP without crafts or ordinary enemies, capped at 2900', () => {
   const g = createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:8});
   const rooms = g.gates.filter(p => p.room);
   const arenas = g.gates.filter(isArena);
   assert.equal(rooms.length, 12);
   assert.equal(arenas.length, 8);
+  const mirror = arenas.find(p => p.biome === 'crystal');
+  assert.ok(mirror);
+  assert.ok(!unlocked(g,mirror));
+  const otherArenas = arenas.filter(p => p !== mirror);
   assert.equal(g.miniSites.length, 8);
   award(g,'beacon');
   for (const {biome} of g.miniSites) {
@@ -126,10 +134,9 @@ test('v8 seed 42 provides 3080 XP without crafts or ordinary enemies, capped at 
   }
   assert.deepEqual(totals(g), [1880,19,18]);
   for (const p of arenas) assert.ok(unlocked(g,p));
-  for (const p of arenas.slice(0,-2)) assert.equal(award(g,'boss',p.biome), 150);
+  for (const p of otherArenas.slice(0,-1)) assert.equal(award(g,'boss',p.biome), 150);
   assert.deepEqual(totals(g), [2780,28,27]);
-  const last = arenas.at(-2).biome;
-  assert.equal(award({},'boss','crystal'), 150);
+  const last = otherArenas.at(-1).biome;
   const edge = restore(progressDelta(g));
   award(edge,'enemy','slime');
   for (const {id} of RECIPES.slice(0,10)) award(edge,'recipe',id);
@@ -142,8 +149,17 @@ test('v8 seed 42 provides 3080 XP without crafts or ordinary enemies, capped at 
   const capped = restore(save);
   assert.deepEqual(totals(capped), [2900,30,29]);
   assert.equal(award(capped,'boss',last), 0);
-  assert.equal(award(capped,'boss',arenas.at(-1).biome), 0);
+  assert.equal(award(capped,'boss',mirror.biome), 0);
   assert.equal(award(capped,'enemy','slime'), 0);
   assert.equal(award(capped,'recipe','R001'), 0);
   assert.deepEqual(progressDelta(capped), save);
+  assert.ok(readableProgression(save));
+  save.progression.events.push(['enemy','slime']);
+  assert.equal(readableProgression(save), false);
+
+  const mirrorFirst = {};
+  assert.equal(award(mirrorFirst,'boss',mirror.biome), 150);
+  const savedMirror = restore(progressDelta(mirrorFirst));
+  assert.deepEqual(totals(savedMirror), [150,2,1]);
+  assert.equal(award(savedMirror,'boss',mirror.biome), 0);
 });

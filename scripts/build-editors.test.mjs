@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, snapshot } from '../game/world.js';
-import { addStock } from '../game/inventory.js';
+import { createGame, snapshot, promptFor, STEP, tick } from '../game/world.js';
+import { addStock, stockCount } from '../game/inventory.js';
 import { editBlock } from '../game/terrain.js';
 import { doorAt } from '../game/house.js';
 import { session } from '../game/session.js';
@@ -37,13 +37,39 @@ function play(g) {
     app.save();
     return createGame(JSON.parse(files.get('foxlight.world.v2')));
   }
-  return {key,button,frames,load,at:(x,y)=>click(x-cam.x,y-cam.y),mode:()=>app.status().mode};
+  return {key,button,frames,load,needsTimedFrame:app.needsTimedFrame,commandEnabled:app.commandEnabled,at:(x,y)=>click(x-cam.x,y-cam.y),mode:()=>app.status().mode};
 }
+
+test('Minus selects, saves and reopens a door preview across sessions',()=>{
+  const g=world(), a=play(g);
+  a.key('Minus');
+  assert.equal(a.mode(),'blueprint');
+  assert.equal(a.needsTimedFrame(),false);
+  a.at(296,184);
+  a.at(296,200);
+  a.button('blueprint-save');
+  a.key('Escape');
+  assert.equal(a.mode(),'play');
+  assert.equal(a.needsTimedFrame(),true);
+  const saved=a.load();
+  assert.ok(saved.blueprint);
+  assert.deepEqual(saved.grid,g.grid);
+  assert.equal(stockCount(saved,'door'),0);
+  const b=play(saved);
+  b.key('Minus');
+  b.button('blueprint-new');
+  b.key('Escape');
+  assert.deepEqual(b.load().blueprint,saved.blueprint);
+});
 
 test('Equal connects lever to top half, E opens door across sessions',()=>{
   const a=play(world());
   a.key('Equal');
   assert.equal(a.mode(),'circuit');
+  assert.equal(a.needsTimedFrame(),false);
+  assert.equal(a.commandEnabled('Equal'),true);
+  assert.equal(a.commandEnabled('Minus'),false);
+  assert.equal(a.commandEnabled('KeyB'),false);
   a.at(248,200);
   a.button('wire');
   a.at(248,200);
@@ -56,6 +82,19 @@ test('Equal connects lever to top half, E opens door across sessions',()=>{
   b.key('KeyE');
   b.frames(12);
   assert.ok(doorAt(b.load(),288,192)?.open);
+});
+
+test('E reads the desk, dismantles it and finds the lens after reload',()=>{
+  let g=world();
+  for (const action of ['read','dismantle','tile']) {
+    Object.assign(g.h,action==='tile'?g.scribe.tiles[2]:g.scribe.desk);
+    assert.equal(promptFor(g)?.entity,action);
+    tick(g,STEP,{press:true,use:true});
+    for(let i=0;i<40;i++) tick(g,STEP);
+    g=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+  }
+  assert.ok(g.scribe.dismantled && g.scribe.opened);
+  assert.deepEqual(['lens','plank','nail'].map(k=>stockCount(g,k)),[1,2,1]);
 });
 
 test('Equal accepts an installed machine or chest without a door',()=>{

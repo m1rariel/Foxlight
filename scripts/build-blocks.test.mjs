@@ -1,3 +1,4 @@
+import { takeFromPack } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { session } from '../game/session.js';
@@ -35,15 +36,14 @@ function savedSession(initial) {
         frame();
       },
       select(material) {
-        const id = 'block-' + material;
-        for (let y = 94; y < 120; y += 8) for (let x = 14; x < 145; x += 8) {
-          if (play.point(x, y)?.id !== id) continue;
-          play.pointerDown(0, x, y, false, false);
-          play.release(0);
-          frame();
-          return;
-        }
-        assert.fail('Missing material selector ' + id);
+        const button=id=>{
+          for(let y=0;y<288;y+=5) for(let x=0;x<512;x+=5) {
+            if(play.point(x,y)?.id!==id) continue;
+            play.pointerDown(0,x,y,false,false);play.release(0);frame();return;
+          }
+          assert.fail('Missing '+id);
+        };
+        takeFromPack({key:k=>this.press(k),button,load:game},material);
       },
       block(x, y, secondary = false) {
         const g = game();
@@ -54,6 +54,7 @@ function savedSession(initial) {
         assert.ok(sx >= 0 && sx < 512 && sy >= 0 && sy < 288);
         assert.equal(play.point(sx, sy), undefined, 'World click must avoid HUD');
         play.pointerDown(0, sx, sy, secondary, false);
+        if (!secondary) advance(14);
         play.release(0);
         advance();
       },
@@ -84,6 +85,9 @@ for (const version of [1, 2]) for (const order of [['dirt', 'stone'], ['stone', 
     assert.equal(p.read().dirt, 2);
     assert.deepEqual(p.read().bag, [0, 1, 0, 0]);
 
+    p.block(-80,176,true);
+    assert.equal(at(p.game(),-80,176),null);
+    assert.equal(p.read().dirt,2);
     for (const material of order) {
       p.select(material);
       const before = p.read();
@@ -115,12 +119,12 @@ for (const version of [1, 2]) for (const order of [['dirt', 'stone'], ['stone', 
   });
 }
 
-test('pickaxe layer switch builds and removes a passable wall without mining the foreground',()=>{
+test('held dirt builds and removes a passable wall without mining the foreground',()=>{
   const launch=savedSession({...snapshot(createGame()),x:-96});
   const p=launch();
   p.press('Digit2');
   p.block(-112,192);p.block(-128,192);
-  p.toggleLayer();
+  p.select('dirt');p.toggleLayer();
   p.block(-80,176,true);
   const wall=g=>materialAt(g.grid,-80,176,'back',g.map.baseAt);
   assert.equal(wall(p.game()),'dirt');
@@ -135,7 +139,7 @@ test('pickaxe layer switch builds and removes a passable wall without mining the
   assert.equal(wall(q.game()),null);
   assert.equal(at(q.game(),-80,176),'dirt');
   assert.equal(q.read().dirt,1);
-  q.block(-80,176,true);q.toggleLayer();q.block(-80,176);
+  q.select('dirt');q.block(-80,176,true);q.press('Digit2');q.toggleLayer();q.block(-80,176);
   assert.equal(at(q.game(),-80,176),null);
   assert.equal(wall(q.game()),'dirt');
   q.press('KeyD',6);

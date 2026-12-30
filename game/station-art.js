@@ -1,7 +1,7 @@
 import { cos, floor, mix, mod, round, sin } from './art.js';
 
-// World sprites occupy one cell, with the feet on row 15. The work surface
-// and the tool above it share a silhouette even without the inventory label.
+// A wider work surface overhangs the original cell. The feet stay on the
+// same 16 px support, including for stations placed in older saves.
 const colors = {
   '#':'261d35', d:'503044', r:'8d4435', w:'c87340', h:'eda652',
   b:'9c5a32', g:'e6a735', y:'ffe58a', u:'efc78a', k:'fff4cc',
@@ -10,24 +10,35 @@ const colors = {
   p:'63418c', v:'b57ae0', V:'edbbff',
 };
 
+const worktop = [
+  '.######################.',
+  '#kyyhhhyhhhhhhyhhhhhhyg#',
+  '#hwwrrwwwrrwwwwrrwwwwwb#',
+  '.##dggr##########rggd##.',
+  '...#ygb#........#bgy#...',
+  '....#wr#........#rw#....',
+  '....#hr#........#wr#....',
+  '....#wr##########rw#....',
+  '....#wrwhwhwwwwwrrd#....',
+  '....#rd##########dr#....',
+  '....#hr#........#wr#....',
+  '....#bd#........#db#....',
+  '....####........####....',
+];
 const stations = {
   workbench: [
-    '................',
-    '................',
-    '..........####..',
-    '.........#illi#.',
-    '.###.....#ssmm#.',
-    '.#l#..##..#w##..',
-    '.#s###l#..#r#...',
-    '##mlll##########',
-    '#hissmyhhhhwhhw#',
-    '#wmsmawwrrwwrrr#',
-    '##gb########bg##',
-    '.#wr#d....d#rw#.',
-    '.#wr########rw#.',
-    '.#rrwhwwwwwwrd#.',
-    '.#rd########dr#.',
-    '.###........###.',
+    '..............#######...',
+    '.............#illllli#..',
+    '.............#lsssssl#..',
+    '.............#msmmmmm#..',
+    '...####.......##hw###...',
+    '...#il#..###...#wr#.....',
+    '...#ls#..#i#...#wr#.....',
+    '...#ss####l#...#wr#.....',
+    '..##mssllss#...#br#.....',
+    '.#ilssmmmam#..##rd###...',
+    '..##aa#######yhwrrrww#..',
+    ...worktop,
   ],
   furnace: [
     '........#####...',
@@ -102,22 +113,18 @@ const stations = {
     '#####......#####',
   ],
   alchemy: [
-    '..####..........',
-    '..#hg#..........',
-    '..#ii#.....###..',
-    '..#ln#.....#w#..',
-    '.#iTtl#....#l#..',
-    '.#lttn#...#ilv#.',
-    '#iTtttn#.#lVvv#.',
-    '#Tttttn#.#vvvp#.',
-    '.#nnnn#...#pp#..',
-    '################',
-    '#yhhwhhhhhwhhhg#',
-    '##gb########bg##',
-    '.#wr#......#rw#.',
-    '.#rr#......#rd#.',
-    '.#rd#......#dd#.',
-    '.####......####.',
+    '.....#####..............',
+    '.....#yhg#..............',
+    '.....#wbr#......####....',
+    '.....#iil#......#hg#....',
+    '....#illnl#.....#il#....',
+    '...#ilTTtnl#...#ilvV#...',
+    '..#iTTttttn#..#iVvvvp#..',
+    '..#lTttTttn#..#Vvvvvp#..',
+    '..#lttttttn#..#vvvpvp#..',
+    '...#nnnnnn#....#pppp#...',
+    '....######......####....',
+    ...worktop,
   ],
   kitchen: [
     '............##..',
@@ -138,40 +145,44 @@ const stations = {
     '.####......####.',
   ],
   jeweler: [
-    '...####.........',
-    '..#gyyg#........',
-    '.#giiTTg#.......',
-    '.#yiTTtt#.......',
-    '.#gTTttn#..###..',
-    '..#gttb#..#iTl#.',
-    '...###gb#.#Ttn#.',
-    '......#gb#.#n#..',
-    '..####.#b######.',
-    '################',
-    '#yhhwhhhhhhwhhg#',
-    '##gb########bg##',
-    '.#wr#rrgbrr#rw#.',
-    '.#rr########rd#.',
-    '.#rd#......#dd#.',
-    '.####......####.',
+    '.....######.............',
+    '....#gyyyyg#............',
+    '...#giiTTTtg#...........',
+    '...#yiTTTttg#...........',
+    '...#yiTTttng#...####....',
+    '...#gTtttnng#..#iTtl#...',
+    '....#gttnng#..#iTTttn#..',
+    '.....####ygb#..#Tttn#...',
+    '.........#ygb#..#tn#....',
+    '...######.#ygb######....',
+    '..#hwwrrb#.#gbhwwrrr#...',
+    ...worktop,
   ],
   enchanting: [
-    '................',
-    '................',
-    '................',
-    '..#####..#####..',
-    '.#ikkkk##kkkku#.',
-    '.#kurrukkuuruu#.',
-    '.#kkuukukuuuku#.',
-    '.#uuuuugguuuuu#.',
-    '.#pppvvggvvppp#.',
-    '################',
-    '#gygggpVVpgggyb#',
-    '##bb##pttp##bb##',
-    '.#pm#..##..#mp#.',
-    '.#pa#......#ap#.',
-    '.#gb#......#bg#.',
-    '.####......####.',
+    '........................',
+    '........................',
+    '........................',
+    '....######....######....',
+    '...#ikkkkk####kkkkku#...',
+    '...#kuuuukkyykkurrru#...',
+    '...#kurruukggkuruuuu#...',
+    '..#kuurrukkggkkurruuu#..',
+    '..#kkkkkkkuugukkkkkku#..',
+    '..#uuuuuuuugguyuuuuuu#..',
+    '..#pppppvvvggvvvppppp#..',
+    '.######################.',
+    '#gyyygggggpVVpgggggyyyg#',
+    '#gbbbpppppViiVpppppbbbg#',
+    '.##pggp##pVTTVp##pggp##.',
+    '...#ygb#.#pTTp#.#bgy#...',
+    '....#vm#..#pp#..#mv#....',
+    '....#pm#...##...#mp#....',
+    '....#pm#........#mp#....',
+    '....#pa#........#ap#....',
+    '....#pa#........#ap#....',
+    '....#pm#........#mp#....',
+    '....#gb#........#bg#....',
+    '....####........####....',
   ],
   forge: [
     '.###........###.',
@@ -196,14 +207,25 @@ const stations = {
 // A highlight travels along a stationary edge. Moving the tool itself would
 // imply an active crafting job, but the workshop has no such timed state.
 const edges = {
-  workbench:[10, 3, 4], anvil:[7, 3, 7], sawmill:[6, 2, 5],
-  loom:[4, 6, 8], jeweler:[3, 2, 4],
+  workbench:[14, 1, 7], anvil:[7, 3, 7], sawmill:[6, 2, 5],
+  loom:[4, 6, 8], jeweler:[5, 2, 6],
 };
+// Only painted pixels outside the base cell can extend a right-click target.
+export function stationPixelAt(station, x, y) {
+  const item = station.item ?? 'workbench';
+  if (!Object.hasOwn(stations, item)) return false;
+  const map = stations[item];
+  const u = floor(x) - floor(station.x) + map[0].length / 2;
+  const v = floor(y) - floor(station.y) + map.length;
+  return !!colors[map[v]?.[u]];
+}
+
 export function drawStation(b, item, x, feet, t = 0) {
   if (!Object.hasOwn(stations, item)) return;
   const map = stations[item];
-  const left = floor(x) - 8, top = floor(feet) - 16;
-  if (left <= -16 || left >= b.w || top + b.offsetY <= -16 || top + b.offsetY >= b.h) return;
+  const width = map[0].length, height = map.length;
+  const left = floor(x) - width / 2, top = floor(feet) - height;
+  if (left <= -width || left >= b.w || top + b.offsetY <= -height || top + b.offsetY >= b.h) return;
   b.stamp(left, top, map, colors);
   const edge = edges[item];
   if (edge) {
@@ -231,13 +253,13 @@ export function drawStation(b, item, x, feet, t = 0) {
   } else if (item === 'alchemy') {
     for (let i = 0; i < 2; i++) {
       const phase = mod(t * 0.76 + i * 0.5, 1);
-      b.p(left + 3 + i, top + 7 - floor(phase * 4), mix(colors.t, colors.i, sin(phase * Math.PI)));
+      b.p(left + 6 + i, top + 8 - floor(phase * 4), mix(colors.t, colors.i, sin(phase * Math.PI)));
     }
   } else if (item === 'enchanting') {
     const light = 0.5 + 0.5 * sin(t * 2.7);
-    b.glow(left + 8, top + 7, 4, 'bc87ff', 0.1 + light * 0.25);
-    b.p(left + 7, top + 2 - round(light), mix(colors.v, colors.V, light));
-    b.p(left + 8, top + 1 + round(light), colors.v);
+    b.glow(left + 12, top + 8, 4, 'bc87ff', 0.1 + light * 0.25);
+    b.p(left + 11, top + 2 - round(light), mix(colors.v, colors.V, light));
+    b.p(left + 12, top + 1 + round(light), colors.v);
   }
 }
 

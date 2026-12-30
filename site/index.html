@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1518">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Foxlight — Лисий огонь</title>
+  <meta name="description" content="Скачайте тестовую версию пиксельной RPG Foxlight для macOS или Windows. В вики найдёте рецепты, шансы добычи и порталы по зерну мира.">
+  <link rel="icon" href="art/fox.svg">
+  <link rel="preload" href="art/valley.jpg" as="image">
+  <link rel="preload" href="fonts/serif.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="reader.css">
+  <link rel="stylesheet" href="mobile.css">
+  <link rel="stylesheet" href="experience.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="home.js"></script>
+  <script defer src="wiki.js"></script>
+  <script defer src="info.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="navigation.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#home" aria-label="Foxlight, главная"><img src="art/fox.svg" width="44" height="44" alt="">Foxlight</a>
+  <nav id="nav" aria-label="Разделы сайта">
+    <a href="#world">Об игре</a><a href="#heroes">Герои</a><a href="#guides">Гайды</a><a href="#wiki">Вики</a>
+  </nav>
+  <div class="tools">
+    <button id="sound" aria-label="Звуки леса" title="Звуки леса" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></button>
+    <div class="downloads" role="group" aria-label="Скачать тестовую версию Foxlight">
+      <a class="download" data-platform="macos" href="https://github.com/m1rariel/Foxlight/releases/download/fox2-2026-12-30/Foxlight-macOS.zip" rel="noreferrer" aria-label="Скачать для macOS 13+, Intel и Apple Silicon, тестовая версия Foxlight, ZIP" title="macOS 13+ · Intel и Apple Silicon · тестовая версия · ZIP"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.8 1a5.5 5.5 0 0 1-4.9 5.6A5.6 5.6 0 0 1 16.8 1ZM20.8 8.4a5.25 5.25 0 0 0 .6 9.1c-.9 2.4-2.8 5.4-4.8 5.4-1.4 0-2.1-.9-4.1-.9-1.8 0-2.8.9-4 .9-2.5 0-5.9-5.5-5.9-10 0-3.9 2.6-6.6 5.9-6.6 1.5 0 2.8 1 3.9 1 1 0 2.5-1.1 4.3-1.1 1.8 0 3.2.9 4.1 2.2Z"/></svg><span>Скачать для </span>macOS</a>
+      <a class="download" data-platform="windows" href="https://github.com/m1rariel/Foxlight/releases/download/fox2-2026-12-30/Foxlight-Windows-x64.zip" rel="noreferrer" aria-label="Скачать для Windows 10/11 x64, тестовая версия Foxlight, ZIP" title="Windows 10/11 x64 · тестовая версия · ZIP"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4.6 10.4 3.4V11H2ZM11.8 3.2 22 1.7V11H11.8ZM2 12.4H10.4V20L2 18.8ZM11.8 12.4H22V21.7L11.8 20.2Z"/></svg><span>Скачать для </span>Windows</a>
+    </div>
+    <button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Меню" data-icon="menu"></button>
+  </div>
+</header>
+<main id="home">
+  <section class="hero" aria-label="Панорамы мира">
+    <div class="scenes">
+      <img class="active" src="art/valley.jpg" alt="Рыжий лис смотрит на огни маяка над долиной" fetchpriority="high">
+      <img src="art/forest.jpg" alt="Сияющий портал в Грибном лесу" aria-hidden="true" fetchpriority="low">
+      <img src="art/lake.jpg" alt="На берегу озера под снежными вершинами" aria-hidden="true" fetchpriority="low">
+    </div>
+    <div class="sparks" aria-hidden="true"></div>
+    <div class="intro">
+      <div class="eyebrow ornament">Лисий огонь</div>
+      <h1>Foxlight</h1>
+      <p>Пиксельная RPG с открытым миром. Исследуй восемь биомов, сражайся с боссами и зажги первый маяк.</p>
+      <div class="actions">
+        <a class="btn primary" href="#world"><span data-icon="compass"></span>Исследовать мир</a>
+        <a class="btn" href="#wiki"><span data-icon="book"></span>Открыть вики</a>
+      </div>
+    </div>
+    <div class="scene-controls">
+      <button class="round" data-icon="prev" id="prev" aria-label="Предыдущая панорама"></button>
+      <button class="round" data-icon="next" id="next" aria-label="Следующая панорама"></button>
+      <div class="location" aria-live="polite"><span id="place">Лисья долина</span><div class="steps"></div></div>
+    </div>
+    <a class="scroll" href="#world" aria-label="Прокрутить к описанию игры"><span data-icon="down"></span></a>
+    <button class="round panorama" data-icon="expand" aria-label="Смотреть панораму" aria-haspopup="dialog" aria-controls="panorama-view" title="Смотреть панораму"></button>
+  </section>
+  <section id="world" class="block">
+    <div class="eyebrow ornament">Об игре</div>
+    <h2>За пределами долины</h2>
+    <p class="sub">Отправляйся на запад за грибными деревьями, ищи древние руины на востоке или копай прямо под домом. Зерно мира меняет ландшафт и расположение порталов.</p>
+    <div id="regions"></div>
+    <a class="map-link" href="#atlas"><span data-icon="compass"></span><span>Найти порталы по зерну мира</span><span data-icon="next"></span></a>
+  </section>
+  <section id="heroes" class="block">
+    <div class="eyebrow ornament">Герои</div>
+    <h2>Кем ты станешь?</h2>
+    <div class="hero-stage"><div id="party"></div><div id="bio" aria-live="polite"></div></div>
+  </section>
+  <section id="guides" class="block">
+    <div class="eyebrow ornament">Путевые заметки</div>
+    <h2>Гайды в картинках</h2>
+    <div id="stories"></div>
+  </section>
+  <section id="library" class="block">
+    <div class="eyebrow ornament">Энциклопедия</div>
+    <h2>Вики Foxlight</h2>
+    <form class="search" id="quick"><span data-icon="search"></span><input type="search" aria-label="Поиск по вики" placeholder="Предмет, противник, рецепт…" required><button data-icon="next" aria-label="Найти"></button></form>
+    <div class="shortcuts"><a href="#wiki/portals">Поиск порталов</a><a href="#wiki/mob-mimic">Мимик</a><a href="#wiki/item-hunt-valley">Лесная пряжка</a><a href="#wiki">Все статьи ↗</a></div>
+  </section>
+</main>
+<main id="reader" hidden></main>
+<footer>
+  <div class="foot-top">
+    <a class="brand" href="#home"><img alt="" src="art/fox.svg" width="40" height="40">Foxlight</a>
+    <div class="foot-links builds">
+      <span>Тестовая версия · ZIP</span>
+      <a href="https://github.com/m1rariel/Foxlight/releases" target="_blank" rel="noopener noreferrer">Все выпуски ↗</a>
+      <a data-platform="macos" href="https://github.com/m1rariel/Foxlight/releases/download/fox2-2026-12-30/Foxlight-macOS.zip" rel="noreferrer" aria-label="Скачать для macOS 13+, Intel и Apple Silicon, тестовая версия Foxlight, ZIP">macOS 13+ ↓ <small>Intel и Apple Silicon</small></a>
+      <a data-platform="windows" href="https://github.com/m1rariel/Foxlight/releases/download/fox2-2026-12-30/Foxlight-Windows-x64.zip" rel="noreferrer" aria-label="Скачать для Windows 10/11 x64, тестовая версия Foxlight, ZIP">Windows 10/11 ↓ <small>x64</small></a>
+    </div>
+    <div class="foot-links"><a href="#wiki/controls">Управление</a><a href="#wiki/saves">Сохранения</a>
+      <a href="https://github.com/m1rariel/Foxlight" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div>
+    <button type="button" class="motion-switch" aria-pressed="true" aria-label="Анимации сайта"><i aria-hidden="true"></i><span>Анимации</span></button>
+  </div>
+  <div class="foot-bottom">
+    <span>© 2026 Команда Foxlight</span>
+    <div class="foot-links"><a href="#terms">Условия использования</a><a href="#privacy">Конфиденциальность</a><a href="#credits">Права и лицензии</a></div>
+    <a class="round" href="#home" aria-label="На главную" data-icon="up"></a>
+  </div>
+</footer>
+<dialog id="panorama-view" aria-label="Панорама мира">
+  <div class="scene-controls">
+    <button class="round" data-icon="prev" aria-label="Предыдущая панорама"></button>
+    <button class="round" data-icon="next" aria-label="Следующая панорама"></button>
+  </div>
+  <button class="round panorama" autofocus data-icon="close" aria-label="Вернуть интерфейс"></button>
+</dialog>
+<dialog id="guide" aria-labelledby="story-title"><button class="round close" aria-label="Закрыть" data-icon="close"></button><div id="chapter"></div></dialog>
+</body></html>

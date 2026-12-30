@@ -193,3 +193,16 @@ test('Selecting the prepared rod and clicking to cast and hook saves fish and XP
   assert.equal(stockCount(result,'fish'),1);
   assert.equal(result.professions.fishing.xp,FISHING_XP);
 });
+
+test('#443 · after a death the same session can fish again at the real lake',()=>{
+  const g=create();
+  g.h.hp=0;
+  tick(g,STEP);
+  assert.ok(g.respawn>0);
+  assert.equal(castFishing(g,aim),false);
+  for(let i=0;i<180;i++)tick(g,STEP);
+  assert.ok(g.h.hp>0);
+  Object.assign(g.h,{x:2000,y:160,grounded:true});
+  assert.ok(selectSlot(g,{},quick));
+  cast(g);
+});

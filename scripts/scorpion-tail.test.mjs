@@ -18,7 +18,7 @@ function setup(dir,cycle,wounded=false) {
   g.map={...g.map,ground:()=>208,baseAt:(_,py)=>py>=208?'stone':null};
   const m=creature('scorpion',500,208,'desert');
   g.slimes=[m];
-  m.hp=wounded?2:4;
+  m.hp=wounded?m.maxHp/2:m.maxHp;
   m.ai={state:'idle',time:0,venomCycle:cycle};
   Object.assign(g.h,{x:m.x+dir*(cycle===2?108:48),y:208,grounded:true,face:-dir});
   function until(check) {
@@ -128,8 +128,7 @@ test('showing the health bar keeps every pixel of a winding scorpion tail visibl
       m.hp=m.maxHp;
       until(()=>m.warning && m.ai.time>=phase*m.ai.windup);
       const full=draw(g,app).data.slice();
-      m.hp--;
-      m.damagedAt=g.t;
+      m.hp--;m.damagedAt=g.t;
       const b=draw(g,app);
       const u=Math.round(m.x-app.cam), v=Math.round(m.y-hop(m))+app.viewTop;
       const tail=new Screen(b.w,b.h);

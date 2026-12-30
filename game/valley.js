@@ -56,6 +56,7 @@ const heights = [
   [1442, 196],
   [1530, 180],
 ];
+export const fires = [-511, 311, 1031, 1466];
 export const beds = [179, 201, 223];
 
 export function ground(x) {
@@ -266,12 +267,20 @@ export function makeSky() {
     sky.r(0, i, W, 1, mix(base[floor(a)], base[floor(a) + 1], a % 1));
   }
   const rng = random(0x1213);
-  const ripples = Array.from({ length: 325 }, () => [rng(0, W), rng(159, 205), rng(0.1, 6), rng(1, 10)]);
+  const ripples = Array.from({ length: 325 }, () => {
+    const x = rng(0, W), y = rng(159, 205);
+    return [x, y, rng(0.1, 6), rng(1, 10), round(y)];
+  });
   for (const layer of [sky, ...ridges, ...pines]) layer.freezeLayer();
   return function skyDraw(b, cam, t, night, islands = false, showOrb = true) {
+    // Only the near pines extend below the distant forest.
+    if (-b.offsetY >= pines[0].h) {
+      if (-b.offsetY < pines[1].h) repeatScenery(b, pines[1], -370 - cam * 0.47);
+      return;
+    }
     const sx = round(295 - cam * 0.037),
       sy = 87 + round(sin(t * 0.011) * 7);
-    for (let y = -b.offsetY; y < 0; y++)
+    for (let y = -b.offsetY; y < Math.min(0,b.h-b.offsetY); y++)
       b.r(0, y, b.w, 1, mix('383775', base[0], limit(1 + y / 135)));
     if (islands && b.offsetY > 0) {
       // High-altitude cloud banks and starlight above the valley skyline.
@@ -333,12 +342,19 @@ export function makeSky() {
         b.line(x, y, x + 3, y - 2 + h, '573963');
       }
     }
-    for (let y = 158; y < 210; y++) b.r(0, y, b.w, 1, mix('e4a6ad', '429ba9', limit((y - 158) / 34)));
-    for (let [x, y, p, l] of ripples) {
-      for (let u = mod(x + sin(t * 0.9 + p) * 4 - cam * 0.251, W); u < b.w; u += W) {
-        const warm = abs(u - sx) < 8 + (y - 155) * 0.52 + 9 * sin(t * 1.2 + p * 4);
-        const color = warm ? (p > 2 ? 'ffea9c' : 'ffbd7e') : p > 4 ? '89c7c7' : p < 2 ? 'bfa4c5' : '7799b5';
-        b.r(u, y, l, 1, color);
+    // The distant lake is below the camera during the climb to the islands.
+    if (158 + b.offsetY < b.h) {
+      for (let y = Math.max(158, Math.ceil(-b.offsetY)); y < Math.min(210, b.h-b.offsetY); y++)
+        b.r(0, y, b.w, 1, mix('e4a6ad', '429ba9', limit((y - 158) / 34)));
+      for (const ripple of ripples) {
+        const y = ripple[1], row = ripple[4] + b.offsetY;
+        if (row < 0 || row >= b.h) continue;
+        const x = ripple[0], p = ripple[2], l = ripple[3];
+        for (let u = mod(x + sin(t * 0.9 + p) * 4 - cam * 0.251, W); u < b.w; u += W) {
+          const warm = abs(u - sx) < 8 + (y - 155) * 0.52 + 9 * sin(t * 1.2 + p * 4);
+          const color = warm ? (p > 2 ? 'ffea9c' : 'ffbd7e') : p > 4 ? '89c7c7' : p < 2 ? 'bfa4c5' : '7799b5';
+          b.r(u, ripple[4], l, 1, color);
+        }
       }
     }
     if (night > 0) {
@@ -797,6 +813,7 @@ export function makeLand() {
   });
   for (const layer of [land, back, deep]) layer.freezeLayer();
   return function world(b, t, cam, generated = false) {
+    if (generated && -b.offsetY >= H) return;
     const off = WEST - cam;
     b.blit(back, off - margin, 0);
     for (const u of [-300, 1113, 1495])

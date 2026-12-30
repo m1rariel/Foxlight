@@ -53,7 +53,7 @@ test('R001–011 require only hand or bench, and R030–038 have the catalogue p
   assert.deepEqual(new Set(built),new Set(Object.keys(stationNames)));
   for(const [id,item,costs,count=1,station=id==='R001'?undefined:'workbench'] of [...kits,...parts]) {
     const rows=RECIPES.filter(r=>r.id===id || r.output.item===item);
-    assert.equal(rows.length,1,id);
+    assert.deepEqual(rows.map(r=>r.id),id==='R036' ? ['R036','R185'] : [id],id);
     const [r]=rows;
     assert.equal(r.id,id);
     assert.equal(r.station,stationNames[station],id);

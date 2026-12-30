@@ -1,0 +1,118 @@
+@media(max-width:1240px){
+  .download span{display:none}
+  .download:after{content:'↓';color:var(--gold);margin-left:8px}
+}
+@media(max-width:1120px){
+  :root{--gutter:4.7vw}
+  .intro{width:50vw}
+  .scenes img{object-position:67% 50%}
+  .tools{gap:12px}
+  .download{padding-inline:12px}
+  .listing{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #regions{grid-template-columns:repeat(2,1fr)}
+  .hero-stage{grid-template-columns:1fr 1fr}
+  #party .pixel{height:92px}
+  .btn{font-size:14px;padding-inline:19px}
+}
+@media(max-width:900px){
+  .brand{font-size:30px}
+  .brand img{width:36px;height:36px}
+  .intro{width:54vw;margin-left:var(--gutter)}
+  .intro p{max-width:24em}
+  .scenes img{object-position:69% center}
+  .actions{gap:10px}
+  .actions .btn{padding-inline:14px}
+  .hero-stage{grid-template-columns:1fr;gap:34px}
+  #party{max-width:610px}
+  #bio p{min-height:0}
+  #stories{gap:12px}
+  #stories button{padding:18px}
+  .eyebrow{letter-spacing:.15em}
+  header{height:84px}
+  #menu{display:grid;place-items:center;width:37px;height:44px}
+  #menu svg{width:26px;height:26px}
+  nav{display:none;position:absolute;top:76px;right:var(--gutter);width:min(290px,90vw);border:1px solid var(--line);background:#091618fa;border-radius:10px;box-shadow:0 18px 48px #0005}
+  nav.open{display:grid;gap:0}
+  nav a{padding:16px 24px}
+  nav .current:after{left:10px;top:48%}
+  .heading{gap:15px}
+  .heading>.pixel{width:88px;height:88px}
+  #reader{padding-top:32px}
+}
+@media(max-width:760px){
+  :root{--gutter:5.5vw}
+  .hero{align-items:flex-end;height:100svh;min-height:690px}
+  .scenes{height:76%}
+  .scenes img{object-position:77% center}
+  .scenes:after{background:linear-gradient(#06121999,transparent 27%,transparent 46%,#0715184d 62%,#091316 100%)}
+  .intro{width:100%;margin:0 var(--gutter) 116px}
+  .intro .ornament{font-size:11px}
+  h1{font-size:clamp(82px,21vw,116px);line-height:1;margin:.01em 0 .11em -.035em}
+  .intro p{font-size:15px;line-height:1.55;max-width:30em;text-shadow:0 1px 5px #041215}
+  .actions{margin-top:22px;gap:9px}
+  .actions .btn{padding:0 12px;height:49px;gap:8px;font-size:13px}
+  .actions svg{width:18px}
+  .scene-controls,.panorama{bottom:30px}
+  .round{width:43px;height:43px}
+  .location{margin-left:4px;font-size:14px}
+  .scroll{display:none}
+  #stories,.listing{grid-template-columns:1fr}
+  #stories button{height:255px;padding:24px}
+  #stories strong{font-size:33px}
+  #regions a{flex-direction:column;text-align:center;gap:8px;font-size:14px;padding:18px 8px}
+  #regions svg{display:none}
+  #regions .pixel{width:70px}
+  .map-link{font-size:15px;padding:16px;gap:12px}
+  .map-link svg{width:21px}
+  #party button{font-size:13px}
+  #party .pixel{height:72px}
+  .wiki-top,.heading{align-items:flex-start;flex-direction:column}
+  .wiki-top .search{width:100%}
+  .wiki-top{margin-bottom:24px}
+  .search{height:54px;padding-inline:14px}
+  .entry{min-height:80px}
+  .filters{gap:8px}
+  .filters select{max-width:100%;padding:11px 8px;font-size:14px;min-width:0;flex:1 1 43%}
+  .filters button{font-size:14px}
+  .recipe-head{gap:10px}
+  .heading{margin-top:10px}
+  .heading>.pixel{width:80px;height:80px}
+  th,td{font-size:13px;padding:10px 8px}
+  td:has(.tag){min-width:126px}
+  .tag{font-size:14px}
+  td .tag{font-size:13px;gap:5px}
+  .tag .pixel{width:24px;height:24px}
+  #seed-form label{width:calc(50% - 8px)}
+  #seed-form label>*{width:100%;padding:10px}
+  .chart{height:290px}
+  .chart button{width:9px;height:9px}
+}
+@media(max-width:580px){
+  header{height:124px;padding-bottom:56px}
+  .downloads{position:absolute;inset:auto var(--gutter) 12px}
+  .download{flex:1;padding:8px;font-size:13px}
+  nav{top:120px}
+}
+@media(max-width:480px){
+  .brand{gap:6px;font-size:26px}
+  .brand img{width:30px;height:30px}
+  .tools{gap:5px}
+  #sound{gap:2px}
+  .actions .btn{flex:auto;padding-inline:6px;gap:6px}
+  .intro p{font-size:14px}
+  .sub,article p,#bio p{font-size:15px}
+  .ornament:before,.ornament:after{width:35px}
+  .shortcuts{gap:10px}
+  .lesson p{font-size:15px}
+}
+@media(max-width:370px){
+  .actions .btn{font-size:12px}
+  .actions .btn svg{display:none}
+  #sound{width:33px}
+  .brand{font-size:23px}
+  .scene-controls{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*:before,*:after{transition:none!important;animation:none!important}
+}

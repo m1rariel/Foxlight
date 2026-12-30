@@ -1,4 +1,6 @@
-import { series } from './series.js';
+import { hybrids } from './seeds.js';
+import { placementTool, isPlacementMaterial } from './placement.js';
+import { seriesOrRegalia } from './series.js';
 import { ancientItem, isAncient } from './ancient-items.js';
 import { isRelic, relicNames } from './relics.js';
 import { isFang } from './fang.js';
@@ -6,10 +8,10 @@ import { syncBow, bowTool, selectedBow, durability, wearBow } from './bow.js';
 import { spend, syncRingBonuses } from './vitals.js';
 import { gearItems } from './gear.js';
 import { workshopNames } from './workshop.js';
-import { fishingItems, fishingRod, fishingTool } from './fishing-items.js';
 import { discoverMaterial } from './recipe-discovery.js';
 import { ITEMS } from './catalog.js';
-import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
+import { fishingItems, fishingRod, fishingTool } from './fishing-items.js';
+import { unifyLayout, createBackpack, expand, move, assignQuick, copyStack, validBowData, validWoodData, QUICK_SLOTS, BASE_SLOTS, MAX_SLOTS, MAX_STACK } from './backpack.js';
 import { materials, canStore, stockCount, insert, withdraw } from './stock.js';
 export { materials, canStore, stockCount, stockRoom, canAddStock } from './stock.js';
 
@@ -20,10 +22,14 @@ const pendingApple = new WeakSet();
 const names = { ...fishingItems, ...relicNames, ...workshopNames, sword:'Меч', pickaxe:'Кирка', axe:'Топор', seeds:'Семена',
   plank:'Доска', furnace:'Печь', anvil:'Наковальня', ironOre:'Железная руда', iron:'Железо', nail:'Гвозди',
   fence:'Забор', paving:'Мощение', campfire:'Костёр', apple:'Яблоко', dirt:'Земля', ore:'Руда', rareOre:'Редкая руда', chest:'Сундук', workbench:'Верстак' };
-const tools = { [fishingRod]:fishingTool, bow:bowTool, fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, mintSeeds:3, apple:4, dirt:1, stone:1 };
+const tools = { [fishingRod]:fishingTool, bow:bowTool, fangBlade:0, sword:0, pickaxe:1, axe:2, seeds:3, mintSeeds:3, hoe:3, apple:4 };
+for (const {seed} of hybrids) tools[seed]=3;
 export const itemSection = id => equipment.includes(id) ? 'equipment' : canStore(id) ? 'materials' : null;
 export const packSection = id => Object.hasOwn(gearItems,id)?'equipment':itemSection(id);
 const fields = {dirt:'dirt',ore:'ore',rareOre:'rareOre',apple:'fruit',chest:'chestKits',workbench:'workbenchKits'};
+// The old format can only contain counters from these two tables. Preserve
+// catalog order when reconstructing cells and checking compact snapshots.
+const legacyMaterials = materials.filter(item => Object.hasOwn(ITEMS,item) || Object.hasOwn(fields,item));
 const starter = item => ({item,count:1,instanceId:'starter:'+item});
 
 function validRef(pack, ref) {
@@ -61,41 +67,68 @@ function bindCounters(g) {
   for (const [item,key] of Object.entries(fields)) Object.defineProperty(g,key,descriptor(item));
 }
 
+function legacyCount(g,item) {
+  return Object.hasOwn(ITEMS,item) ? g.bag?.[ITEMS[item].slot] : g[fields[item]];
+}
+
 function legacyStock(g,item) {
-  const n=Object.hasOwn(ITEMS,item) ? g.bag?.[ITEMS[item].slot] : g[fields[item]];
+  const n=legacyCount(g,item);
   return Number.isSafeInteger(n) && n>0 ? n : 0;
 }
 
 function requiredCells(g) {
-  return materials.reduce((sum,item)=>sum+Math.ceil(legacyStock(g,item)/MAX_STACK),0);
+  let total=0;
+  for (const item of legacyMaterials) {
+    const n=legacyCount(g,item);
+    // Missing counters predate some items. An invalid counter cannot be
+    // represented by any pack and must not be silently imported as zero.
+    if (n===undefined) continue;
+    if (!Number.isSafeInteger(n) || n<0) return Infinity;
+    total+=Math.ceil(n/MAX_STACK);
+  }
+  return total;
+}
+
+function validCell(cell,section,ids) {
+  if (cell===null) return true;
+  const type=itemSection(cell?.item);
+  if (!type || (section && type!==section) || !Number.isInteger(cell.count) || cell.count<1 || cell.count>MAX_STACK) return false;
+  if (type==='materials') {
+    if (!validWoodData(cell) || (cell.item==='bow' && !validBowData(cell))) return false;
+    if (ancientItem(cell.item) && !isAncient(cell)) return false;
+    if (Object.hasOwn(relicNames,cell.item) && !isRelic(cell)) return false;
+    if (cell.instanceId===undefined) return true;
+    if (cell.item==='fangBlade' ? !isFang(cell) :
+        !Number.isInteger(cell.rarity) || cell.rarity<0 || cell.rarity>6) return false;
+  }
+  if (cell.count!==1 || typeof cell.instanceId!=='string' || !cell.instanceId || cell.instanceId.length>96 ||
+      ids?.has(cell.instanceId)) return false;
+  ids?.add(cell.instanceId);
+  return true;
+}
+
+// A chest can outlive a damaged counter. Never admit an instance that would
+// invalidate the next save or displace a displayed item on reload.
+export function canReceiveStack(g,cell,sourceDisplay) {
+  const id=cell.instanceId;
+  return id===undefined || (validCell(cell) &&
+    !g.pack.cells.some(c=>c?.instanceId===id) &&
+    !g.decor?.some(d=>d!==sourceDisplay && d.display?.instanceId===id));
 }
 
 // A damaged or newer layout must not be overwritten with a partial inventory.
-export function readableInventory(save) {
+export function readableInventory(save, ids) {
   const layout=save.inventory;
-  if (!layout || layout.version===1) return requiredCells(save)+equipment.length<=MAX_SLOTS;
-  if (![BASE_SLOTS,MAX_SLOTS].includes(layout.capacity)) return false;
-  const ids=new Set();
-  function valid(cell,section) {
-    if (cell===null) return true;
-    const type=itemSection(cell?.item);
-    if (!type || (section && type!==section) || !Number.isInteger(cell.count) || cell.count<1 || cell.count>MAX_STACK) return false;
-    if (type==='materials') {
-      if (ancientItem(cell.item) && !isAncient(cell)) return false;
-      if (Object.hasOwn(relicNames,cell.item) && !isRelic(cell)) return false;
-      if (cell.instanceId===undefined) return true;
-      if (cell.item==='fangBlade' ? !isFang(cell) :
-          !Number.isInteger(cell.rarity) || cell.rarity<0 || cell.rarity>6) return false;
-    }
-    if (cell.count!==1 || typeof cell.instanceId!=='string' || !cell.instanceId || cell.instanceId.length>96 ||
-        ids.has(cell.instanceId)) return false;
-    ids.add(cell.instanceId);
-    return true;
+  if (layout===undefined || layout?.version===1) {
+    if(ids) for(const item of equipment)ids.add(starter(item).instanceId);
+    return requiredCells(save)+equipment.length<=MAX_SLOTS;
   }
+  if (![BASE_SLOTS,MAX_SLOTS].includes(layout?.capacity)) return false;
+  ids??=new Set();
   if (layout.version===3) return Array.isArray(layout.cells) && layout.cells.length===layout.capacity &&
-    layout.cells.every(cell=>valid(cell));
+    layout.cells.every(cell=>validCell(cell,undefined,ids));
   return layout.version===2 && sections.every(section=>Array.isArray(layout[section]) &&
-    layout[section].length===layout.capacity/2 && layout[section].every(cell=>valid(cell,section)));
+    layout[section].length===layout.capacity/2 && layout[section].every(cell=>validCell(cell,section,ids)));
 }
 
 export function restoreInventory(g, saved) {
@@ -133,7 +166,7 @@ export function restoreInventory(g, saved) {
     return stack && toolFor(stack.item)!==null ? {slot:ref.slot} : null;
   });
   if (markers) {
-    for (const item of materials) {
+    for (const item of legacyMaterials) {
       const remaining=legacyStock(g,item)-(seen.has(item) ? MAX_STACK : 0);
       if (remaining>0) insert(pack,item,remaining);
     }
@@ -150,7 +183,7 @@ export function restoreInventory(g, saved) {
   return syncInventory(g);
 }
 
-export function syncInventory(g) {
+export function syncInventory(g,scanRecipes=true) {
   if (!g.pack) return restoreInventory(g);
   if(g.gear){
     const hadBow=g.equippedBowId;
@@ -158,8 +191,9 @@ export function syncInventory(g) {
     if(hadBow && !g.equippedBowId && g.h?.tool===bowTool)resetSelection(g);
     syncRingBonuses(g);
   }
-  if (g.knownRecipes) for (const cell of g.pack.cells) if (cell) discoverMaterial(g, cell.item);
+  if (scanRecipes && g.knownRecipes) for (const cell of g.pack.cells) if (cell) discoverMaterial(g, cell.item);
   if (pendingApple.has(g) && !g.pack.quick[4]) g.pack.quick[4]=refFor(g.pack,'apple');
+  if (g.directPlacement && !heldMaterial(g)) resetSelection(g);
   if (g.h && g.quickSlot>=0 && !g.pack.quick[g.quickSlot]) resetSelection(g);
   return g.pack;
 }
@@ -171,9 +205,9 @@ export function addStock(g,item,n,species) {
   return moved;
 }
 
-export function removeStock(g,item,n,slot) {
+export function removeStock(g,item,n,slot,scanRecipes=true) {
   const moved=withdraw(g.pack,item,n,slot,g.quickSlot);
-  if (moved) syncInventory(g);
+  if (moved) syncInventory(g,scanRecipes);
   return moved;
 }
 
@@ -195,8 +229,12 @@ export function spendArrow(g,kind,charged=false){
 }
 
 export function activateTool(g, item) {
+  delete g.directPlacement;
   g.h.tool = toolFor(item);
-  if ((series[g.gear?.mainHand] || ancientItem(g.gear?.mainHand)) && item===g.gear.offHand) g.h.offHandTool=item;
+  // Both blades share tool 0. Keep the equipped Fang separate from the selected sword.
+  if(item==='sword' && g.h.fangBlade)g.h.starterSword=true;
+  else delete g.h.starterSword;
+  if ((seriesOrRegalia(g.gear?.mainHand) || ancientItem(g.gear?.mainHand)) && item===g.gear.offHand) g.h.offHandTool=item;
   else delete g.h.offHandTool;
   g.quickSlot = g.pack.quick.findIndex((ref,i)=>quickItem(g,i)===item &&
     (item!=='bow' || g.pack.cells[ref.slot].bowId===g.equippedBowId) &&
@@ -232,8 +270,10 @@ export function saveInventory(g) {
 export function inventoryDelta(g) {
   const layout=saveInventory(g);
   if (layout.capacity!==BASE_SLOTS || !layout.appleDefault) return layout;
-  if (layout.cells.some(c => c && !c.instanceId && !Object.hasOwn(ITEMS,c.item) && !Object.hasOwn(fields,c.item))) return layout;
-  const ids=[...materials.filter(item=>stockCount(g,item)>0),...equipment];
+  // Legacy totals cannot distinguish wood species, even in the default order.
+  if (layout.cells.some(c => c && (c.species || (!c.instanceId &&
+      !Object.hasOwn(ITEMS,c.item) && !Object.hasOwn(fields,c.item))))) return layout;
+  const ids=[...legacyMaterials.filter(item=>stockCount(g,item)>0),...equipment];
   if (layout.cells.some((cell,i)=>cell?.item!==ids[i] || cell?.favorite || (cell?.instanceId &&
       (cell.instanceId!=='starter:'+cell.item || cell.rarity!==undefined || cell.properties || cell.flags)))) return layout;
   for (const [i,ref] of layout.quick.entries()) {
@@ -249,9 +289,21 @@ export function stackName(stack) {
   return Object.hasOwn(woodNames,stack.species) ? name+' · '+woodNames[stack.species] : name;
 }
 export function itemName(id) { return Object.hasOwn(ITEMS, id) ? ITEMS[id].name : Object.hasOwn(names, id) ? names[id] : ancientItem(id)?.name ?? String(id ?? ''); }
-export function toolFor(id) { return Object.hasOwn(tools, id) ? tools[id] : series[id]?.tool ?? ancientItem(id)?.tool ?? null; }
+export function toolFor(id) { return isPlacementMaterial(id) ? placementTool : Object.hasOwn(tools, id) ? tools[id] : seriesOrRegalia(id)?.tool ?? ancientItem(id)?.tool ?? null; }
 
 // A hot-path read: do not normalize or change layout here.
+export function placementSlot(g) {
+  return g.directPlacement?.slot ?? g.pack.quick[g.quickSlot]?.slot;
+}
+
+export function heldMaterial(g) {
+  if (g.h.tool!==placementTool) return null;
+  const direct=g.directPlacement;
+  const item=direct ? g.pack.cells[direct.slot]?.item : quickItem(g,g.quickSlot);
+  if (direct && direct.item!==item) return null;
+  return isPlacementMaterial(item) ? item : null;
+}
+
 export function quickItem(g, index) {
   if (!Number.isInteger(index) || index < 0 || index >= QUICK_SLOTS || !g.pack) return null;
   const ref = g.pack.quick?.[index];

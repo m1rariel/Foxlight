@@ -10,7 +10,8 @@ export const materials = ['dirt','stone','wood','crop','spark','ore','rareOre','
   'plank','furnace','anvil','ironOre','iron','nail','fence','paving','campfire'];
 for (const item of Object.keys(workshopNames)) if (!materials.includes(item)) materials.push(item);
 materials.push(...Object.keys(fishingItems));
-export const canStore = item => typeof item==='string' && (materials.includes(item) || Object.hasOwn(relicNames,item) || !!ancientItem(item));
+export const canStore = item => typeof item==='string' &&
+  (materials.includes(item) || Object.hasOwn(relicNames,item) || !!ancientItem(item));
 const valid = (item,n) => materials.includes(item) && Number.isSafeInteger(n) && n > 0;
 
 export function stockCount(g,item) {
@@ -40,7 +41,7 @@ export function insert(pack,item,n,species) {
 }
 
 export function withdraw(pack,item,n,slot,selected) {
-  if (!valid(item,n) && !(typeof item==='string' && (Object.hasOwn(relicNames,item) || ancientItem(item)) && n===1)) return 0;
+  if (!valid(item,n) && !((Object.hasOwn(relicNames,item) || ancientItem(item)) && n===1)) return 0;
   const cells=pack.cells;
   let left=n;
   function consume(i) {

@@ -1,9 +1,12 @@
+import { guideEvent } from './guide.js';
+import { canInstall } from './placement.js';
 import { heroNumber } from './combat-numbers.js';
-import { series } from './series.js';
+import { seriesOrRegalia } from './series.js';
+import { isFang } from './fang.js';
 import { ancientItem, isAncient } from './ancient-items.js';
 import { editProperties } from './property-panel.js';
 import { locateRecipe, markRecipesRead, navigateBook, recipePageEntries, resetBook } from './recipe-book.js';
-export { markRecipesRead, recipePageEntries } from './recipe-book.js';
+export { markRecipesRead, recipePage, recipePageEntries } from './recipe-book.js';
 import { isStationKit } from './workshop.js';
 import { activeEffect, consumable, descriptionOfEffect, startEffect } from './consumables.js';
 import { clampVitals, vitalLimit, syncRingBonuses } from './vitals.js';
@@ -13,7 +16,7 @@ import { makeFixture, RECIPES, repairBow, nearWorkbench } from './craft.js';
 import { placeChest, placeWorkbench, placeStation } from './chest-placement.js';
 import { chestBulk } from './chest-bulk.js';
 import { assignPersonal, remoteAction } from './raccoon-talents.js';
-import { chestName, nearbyChests, personalChest } from './chests.js';
+import { chestName, nearbyChests, isPersonalChest, personalChest } from './chests.js';
 import { cursorClick } from './stack-cursor.js';
 import { stash } from './chest-transfer.js';
 import { changeGear, gearItems } from './gear.js';
@@ -24,21 +27,39 @@ import { activateTool, packSection, itemName, bindQuick, quickItem, resetSelecti
 export function selectSlot(g, app, index) {
   const id = quickItem(g, index);
   if (!id) return false;
+  if (id === 'fangBlade') {
+    const blade = g.pack.cells[g.pack.quick[index].slot];
+    if (!isFang(blade)) return false;
+    const hand = g.gear.offHand === id ? 'offHand' : 'mainHand';
+    if (g.gear[hand] !== id || g.equippedFangId !== blade.instanceId) {
+      g.gear = changeGear(g.gear, hand, id);
+      g.equippedFangId = blade.instanceId;
+      syncBow(g);
+      syncRingBonuses(g);
+    }
+    activateTool(g, id);
+    g.quickSlot = index;
+    return true;
+  }
   const starter=['sword','pickaxe','axe'].includes(id);
-  const ancient=ancientItem(id) && g.pack.cells[g.pack.quick[index].slot];
+  const ancient = ancientItem(id) && g.pack.cells[g.pack.quick[index].slot];
   if (ancientItem(id) && !isAncient(ancient)) return false;
-  const swapAncient=ancient && g.equippedAncientId!==ancient.instanceId;
-  const equip=series[id]?.tool!=null || ancient || (starter && (series[g.gear?.mainHand] || ancientItem(g.gear?.mainHand)));
+  const swapAncient = ancient && g.equippedAncientId!==ancient.instanceId;
+  const equip = seriesOrRegalia(id)?.tool!=null || ancient || (starter && (seriesOrRegalia(g.gear?.mainHand) || ancientItem(g.gear?.mainHand)));
   if (equip && (g.gear.mainHand!==id || swapAncient)) {
     g.gear=changeGear(g.gear,'mainHand',id);
     if (ancient) g.equippedAncientId=ancient.instanceId;
     syncBow(g);
     syncRingBonuses(g);
   }
-  delete g.h.offHandTool;
+  if(id==='sword')activateTool(g,id);
+  else {
+    delete g.h.offHandTool;
+    delete g.h.starterSword;
+    g.h.tool = toolFor(id);
+  }
+  delete g.directPlacement;
   g.quickSlot = index;
-  g.h.tool = toolFor(id);
-  if (id === 'stone' || id === 'dirt') app.blockMaterial = id;
   return true;
 }
 
@@ -128,7 +149,11 @@ function editChest(g, app, id, secondary, modifiers) {
       return false;
     }
     if (id.startsWith('make')) {
+      if(!info.stationReady)guideEvent(g,'station',info.recipe.id);
       const made = info.ready && makeFixture(g,product,info.batches,info.recipe.id);
+      if(made && gearItems[product])guideEvent(g,'equip');
+      if(made && product==='copper')guideEvent(g,'smelt');
+      if(!made && info.stationReady && !info.missingTool && !info.costs.some(c=>c.missing))guideEvent(g,'full');
       if (made) locateRecipe(g,app,info.recipe.id);
       if (made && app.recipeFilter === 'ready') {
         for (const entry of viewed) if (entry.known) g.newRecipes?.delete(entry.recipe.id);
@@ -136,6 +161,7 @@ function editChest(g, app, id, secondary, modifiers) {
       const shortage = info.costs.find(cost => cost.missing);
       app.packHint = made ? (product === 'workbench' ? 'Верстак готов' : product === 'chest' ? 'Сундук готов' : itemName(product) + ' · готово' + (info.batches>1 ? ' '+info.recipe.output.count : ''))
         : !info.stationReady ? 'Нужна станция · ' + info.recipe.station
+        : info.missingTool ? info.missingTool
         : shortage ? 'Не хватает · ' + itemName(shortage.item) + ' ' + shortage.missing : 'Нет места в рюкзаке';
       return made;
     }
@@ -165,7 +191,7 @@ function editChest(g, app, id, secondary, modifiers) {
   if (app.chestId != null && chest.id !== app.chestId &&
       ['moveChest','renameChest','lootAll','depositAll','restock','sortChest'].includes(id)) return false;
   if (id === 'assignChest') {
-    if (g.h.species !== 'raccoon' || chest.id !== app.chestId || chest.personal || secondary) return false;
+    if (g.h.species !== 'raccoon' || chest.id !== app.chestId || isPersonalChest(g,chest) || secondary) return false;
     assignPersonal(g,chest);
     app.packHint = '';
     return true;
@@ -282,6 +308,14 @@ export function editPack(g, app, id, secondary, modifiers = {}) {
     app.packHint = message;
     return true;
   };
+  if (id==='install') {
+    if (secondary || !canInstall(from?.item) || from.chestId!==undefined ||
+        g.pack.cells[from.slot]?.item!==from.item || g.h.hp<=0 || g.respawn) return false;
+    activateTool(g,from.item);
+    g.quickSlot=-1;
+    g.directPlacement={slot:from.slot,item:from.item};
+    return done('');
+  }
   if(id==='repairBow'){
     if(secondary || from?.item!=='bow' || from.chestId!==undefined || g.h.hp<=0 || g.respawn)return false;
     const bow=g.pack.cells[from.slot];

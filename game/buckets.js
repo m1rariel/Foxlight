@@ -4,13 +4,14 @@ import { syncInventory } from './inventory.js';
 import { fluidAt, fluidLimit, fluidPoint, fluidTypes, loadWater } from './water.js';
 import { transferBucket } from './plumbing.js';
 
-export const buckets = ['bucket',...fluidTypes.map(t=>t+'Bucket')];
+import { buckets } from './placement.js';
+export { buckets };
 export const bucketOf = type => type ? type+'Bucket' : 'bucket';
 
 // Exchange the item and liquid together, even when a full pack has no spare slot.
 function exchange(g,item,next) {
   const pack={...g.pack,cells:g.pack.cells.slice()};
-  if (!withdraw(pack,item,1) || !insert(pack,next,1)) return false;
+  if (!withdraw(pack,item,1,undefined,g.quickSlot) || !insert(pack,next,1)) return false;
   g.pack=pack;
   syncInventory(g);
   return true;

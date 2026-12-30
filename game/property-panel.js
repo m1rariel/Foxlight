@@ -7,6 +7,9 @@ import { syncInventory } from './inventory.js';
 import { text } from './type.js';
 import { editScarf } from './tailor.js';
 import { drawTailor } from './tailor-ui.js';
+import { capacityDescription, upgradeDescription } from './gear-limits.js';
+import { beginGearUpgrade, confirmGearUpgrade } from './gear-upgrade.js';
+import { drawGearUpgrade } from './gear-upgrade-ui.js';
 
 const order=Object.keys(bonuses);
 export function dewBonus(blade,id) {
@@ -74,6 +77,20 @@ export function editProperties(g,app,id,secondary) {
     if (id.startsWith('property:scarf-claim:')) return editScarf(g,app,'claim',id.slice(21));
     return false;
   }
+  if (p?.mode==='gearUpgrade') {
+    if (id!=='property:gear-confirm' || !confirmGearUpgrade(g,p)) return false;
+    delete app.properties;
+    return true;
+  }
+  if (!p && id.startsWith('property:gear:')) {
+    const upgrade=beginGearUpgrade(g,selection,id.slice('property:gear:'.length));
+    if (upgrade) {
+      app.properties=upgrade;
+      app.packSelection=null;
+      app.packHint='';
+    }
+    return false;
+  }
   const slot=p?.slot??selection?.slot, blade=g.pack.cells[slot];
   if (!isFang(blade) || !blade.properties.length) return false;
   if (!p) {
@@ -116,6 +133,7 @@ export function editProperties(g,app,id,secondary) {
 }
 
 export function drawProperties(b,g,app,button,panel) {
+  if (app.properties.mode==='gearUpgrade') return drawGearUpgrade(b,g,app,button,panel);
   if (app.properties.mode==='scarf') return drawTailor(b,g,app,button,panel);
   const p=app.properties, blade=g.pack.cells[p.slot], paws=p.mode==='paws';
   const x=Math.floor((b.w-462)/2),y=Math.floor((b.h-254)/2);
@@ -127,7 +145,7 @@ export function drawProperties(b,g,app,button,panel) {
     text(b,str,x+u+w/2,y+v+6,active?mint:ink,.5);
     if(active)b.r(x+u+4,y+v+18,w-8,1,mint);
   }
-  btn('dew','Звёздная роса',12,10,139,!paws);
+  btn('dew','Перековка росой',12,10,139,!paws);
   if(g.h.species==='raccoon')btn('paws','Очумелые лапки',156,10,140,paws);
   btn('cancel','Назад',369,10,80);
   if(!isFang(blade) || blade.instanceId!==p.instanceId)return;
@@ -157,7 +175,9 @@ export function drawProperties(b,g,app,button,panel) {
     label('Пустое ведро вернётся',244,106);
     label('в рюкзак',244,118);
   }
-  b.r(x+15,y+170,430,1,'876352');
+  label('Улучшение '+upgradeDescription(blade),16,161,mint);
+  label(capacityDescription(blade),226,161,mint);
+  b.r(x+15,y+175,430,1,'876352');
   if(plan.next)label(bonuses[p.replace]+'  >  '+bonuses[plan.next],16,181,mint);
   label(plan.error || (paws?'Первый клинок исчезнет вместе с остальными бонусами':'Редкость и особые свойства сохранятся'),16,199,paws||plan.error?'ffab91':cream);
   if(plan.next && !plan.error)btn('apply',paws?'Разобрать и перенести':'Смыть свойство',242,222,203);

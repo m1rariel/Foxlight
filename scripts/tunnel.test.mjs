@@ -1,3 +1,4 @@
+import { hold } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, STEP, tick } from '../game/world.js';
@@ -30,7 +31,8 @@ function enter(g, x, y) {
 }
 
 function edit(g, x, y, material) {
-  advance(g, 0.9, { block: { x, y, place: !!material, material } });
+  if (material) hold(g,material); else g.h.tool=1;
+  advance(g, material ? 0.9 : 1.45, { block: { x, y, place: !!material, material } });
 }
 
 function visible(app, x, y, width = 512, height = 288) {
@@ -130,6 +132,7 @@ test('Digging down, exploring horizontally and jumping onto placed blocks return
   for (let y = floor; y > surface; y -= CELL) {
     const material = g.bag[1] > 0 ? 'stone' : 'dirt';
     const count = g.bag[1] + g.dirt;
+    hold(g,material);
     advance(g, 0.9, { jump: true, block: { x, y: y - CELL, place: true, material } });
     assert.equal(at(g, x, y - CELL), material);
     assert.equal(g.bag[1] + g.dirt, count - 1);

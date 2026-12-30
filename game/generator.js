@@ -13,21 +13,36 @@ export const SIZES = { small: [1200, 500], medium: [2400, 900], large: [4800, 18
 const VALLEY_WEST = -656, VALLEY_EAST = 1664;
 const SEGMENT = 16, MIN_ROW = 6, MAX_ROW = 21;
 
-export function generateMap(parameters) {
-  if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) return null;
+export function supportedMap(parameters) {
+  if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) return false;
   const { seed, size, generatorVersion } = parameters;
   if (!Number.isInteger(seed) || seed < 0 || seed > 999999 ||
       typeof size !== 'string' || !Object.hasOwn(SIZES, size) ||
-      !(generatorVersion === 1 && size === 'small' || [2, 3, 4, 5, 6, 7, 8, GENERATOR_VERSION].includes(generatorVersion))) return null;
+      !(generatorVersion === 1 && size === 'small' || [2, 3, 4, 5, 6, 7, 8, GENERATOR_VERSION].includes(generatorVersion))) return false;
+  return true;
+}
 
-  const [WIDTH, HEIGHT] = SIZES[size];
+// Directory previews need the same limits without building terrain.
+export function mapBounds(size, generatorVersion) {
+  const half = SIZES[size][0] * CELL / 2;
+  const top = generatorVersion >= 3 ? SKY_TOP : 0;
+  return {west:SPAWN-half,east:SPAWN+half,top,bottom:top + SIZES[size][1] * CELL};
+}
 
-  const west = SPAWN - WIDTH * CELL / 2;
-  const zones = generatorVersion >= 3 ? regions(seed, VALLEY_WEST, VALLEY_EAST) : null;
-  const top = zones ? SKY_TOP : 0;
-  const east = west + WIDTH * CELL, bottom = top + HEIGHT * CELL;
+// The library can verify the biome of a saved entrance without generating terrain.
+export function mapRegions(seed) {
+  return regions(seed, VALLEY_WEST, VALLEY_EAST);
+}
+
+export function generateMap(parameters) {
+  if (!supportedMap(parameters)) return null;
+  const { seed, size, generatorVersion } = parameters;
+  const [WIDTH] = SIZES[size];
+
+  const {west,east,top,bottom} = mapBounds(size, generatorVersion);
+  const zones = generatorVersion >= 3 ? mapRegions(seed) : null;
   const tunnels = generatorVersion >= 5 ? excavations(seed, west/CELL, WIDTH, bottom/CELL, generatorVersion >= 6) : null;
-  const bedrock = generatorVersion >= 4 ? strata(seed, zones.biomeAt, bottom / CELL - 2, tunnels) : null;
+  const bedrock = generatorVersion >= 4 && generatorVersion < 7 ? strata(seed, zones.biomeAt, bottom / CELL - 2, tunnels) : null;
   const rows = new Uint8Array(WIDTH);
   const first = (VALLEY_WEST - west) / CELL;
   const last = (VALLEY_EAST - west) / CELL - 1;
@@ -112,12 +127,12 @@ export function generateMap(parameters) {
     return rock;
   }
 
-  // v7 changes only solid rock resources; preserve the v6 cave network and
-  // the uninterrupted surface/bottom bands, including the old save versions.
+  // From v7 onward, only the holes in the v6 layout matter here.
+  // The old vein type is discarded in favour of the current resources.
   function rockAt(cx, cy) {
     const x = cx * CELL, y = cy * CELL;
     return x >= west && x < east && y >= ground(x) + 2 * CELL && y < bottom - CELL &&
-      (y < 26 * CELL || y >= bottom - CELL || !!bedrock(cx, cy));
+      (cy < 26 || !tunnels(cx, cy));
   }
   function baseAt(x,y,layer) { return terrainAt(x,y,layer,true); }
   // Resources replace rock without changing its outline. Find fluid sources on

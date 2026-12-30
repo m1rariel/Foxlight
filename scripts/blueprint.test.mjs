@@ -25,8 +25,8 @@ function home() {
   g.materials.wood.set('48,96','maple');
   g.finishes.set('-16,80,back',{x:-16,y:80,layer:'back',color:'teal',texture:'boards'});
   g.decor.push({item:'table',x:16,y:80},{item:'sign',x:48,y:64,text:'Уют'},
-    {item:'rack',x:64,y:80,display:{item:'sword',instanceId:'secret'}},
-    {item:'tank',x:80,y:80,amount:4,fluid:'water'});
+    {item:'rack',x:64,y:80,display:{item:'sword',count:1,instanceId:'secret'}},
+    {item:'tank',x:80,y:80,amount:4,liquid:'water'});
   g.chests.push({x:56,y:96,id:1,slots:[{item:'gold',count:4}]});
   return g;
 }
@@ -41,7 +41,7 @@ test('Слои, отделка, положение дверей и скосов,
   assert.equal(plan.parts.find(p=>p.item==='sign').text,'Уют');
   assert.equal(plan.parts.find(p=>p.item==='wood').species,'maple');
   assert.deepEqual(plan.parts.filter(p=>p.item.startsWith('slope')).map(p=>p.item),['slopeLeft','slopeRight']);
-  assert.doesNotMatch(JSON.stringify(plan),/gold|slots|secret|display|amount|fluid/);
+  assert.doesNotMatch(JSON.stringify(plan),/gold|slots|secret|display|amount|fluid|liquid/);
   assert.equal(g.chests.at(-1).slots[0].count,4);
 });
 
@@ -178,6 +178,9 @@ test('Подтверждение строит весь показанный до
   assert.equal(g.decor.find(d=>d.item==='rack' && d.x>288).display,undefined);
   for (const world of [g,createGame(JSON.parse(JSON.stringify(snapshot(g))))]) {
     assert.deepEqual(captureBlueprint(world,{...area,x:18}),g.blueprint);
+    const originalTank=world.decor.find(d=>d.item==='tank' && d.x===80);
+    assert.equal(originalTank.amount,4);
+    assert.equal(originalTank.liquid,'water');
     assert.deepEqual(world.chests[1],copy);
     assert.deepEqual(world.chests[0].slots[0],source.slots[0]);
   }
@@ -212,7 +215,7 @@ test('Купленный проект загружается отдельно, �
 });
 
 test('Minus → выбор ранее купленного проекта → фиксация → кнопка строительства → автосохранение',()=>{
-  const g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:8});
+  const g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:9});
   Object.assign(g.h,{x:256,y:208,grounded:true});
   g.used=true;
   g.blueprint={width:1,height:1,parts:[{x:0,y:0,layer:'front',item:'stone'}]};

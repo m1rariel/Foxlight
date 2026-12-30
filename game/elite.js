@@ -6,7 +6,7 @@ const has=(m,id)=>m?.modifiers?.includes(id);
 const limit=m=>m.zone==='frost' && m.id!=='mimic'?2:1;
 
 // Branch the existing encounter roll without changing the next site or species.
-export function rollElite(m,seed,mimicRoll) {
+export function rollElite(m,seed,mimicRoll,escalation=false) {
   if(m.tutorial) return [];
   let state=seed>>>0;
   function draw() {
@@ -15,7 +15,8 @@ export function rollElite(m,seed,mimicRoll) {
     x=Math.imul(x^(x>>>15),0x735a2d97);
     return ((x^(x>>>15))>>>0)/4294967296;
   }
-  if(m.id==='mimic'?(mimicRoll??draw())>=.1:draw()>=(chances[m.zone]??0))return [];
+  const chance=(chances[m.zone]??0)*(escalation?1.5:1);
+  if(m.id==='mimic'?(mimicRoll??draw())>=.1:draw()>=chance)return [];
   const first=names[Math.floor(draw()*names.length)];
   if(limit(m)===1 || draw()>=.25)return [first];
   return [first,names.filter(id=>id!==first)[Math.floor(draw()*(names.length-1))]];

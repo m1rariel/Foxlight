@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { width } from '../game/type.js';
 import { Screen, c } from '../game/art.js';
 import { hud } from '../game/ui.js';
 import { session } from '../game/session.js';
@@ -125,7 +126,7 @@ test('Exhausting an assigned apple or block resets the active tool and all its l
     const app={};
     assert.ok(bindQuick(g,9,{slot:0}));
     assert.ok(selectSlot(g,app,9));
-    const input=id==='apple'?{press:true,attack:true}:{block:{x:288,y:176,place:true,material:app.blockMaterial}};
+    const input=id==='apple'?{press:true,attack:true}:{block:{x:288,y:176,place:true,material:quickItem(g,g.quickSlot)}};
     tick(g,STEP,input);
     for(let i=0;i<100;i++) tick(g,STEP);
     assert.equal(id==='apple'?g.fruit:g.bag[1],0);
@@ -570,7 +571,9 @@ for(const version of [1,2]) test('Chest actions, text isolation and atomic reloc
   p.click('chests');
   p.click('renameChest');
   p.play.keyDown('KeyB','и');
+  assert.equal(p.play.commandEnabled('Backspace'),true);
   p.press('Escape');
+  assert.equal(p.play.commandEnabled('Backspace'),false);
   assert.equal(p.read().chests[0].name,undefined);
   p.click('renameChest');
   p.play.point(-1,-1);
@@ -583,9 +586,12 @@ for(const version of [1,2]) test('Chest actions, text isolation and atomic reloc
   p.click('sortChest');
   p.click('lootAll');
   p.click('moveChest');
+  p.play.wheel(1);
+  assert.equal(p.play.status().mode,'pack');
   p.press('Escape');
   assert.equal(p.read().chests[0].x,296);
   p.click('moveChest');
+  p.play.wheel(-1);
   for(const x of [272,256,480,288]) {
     p.play.pointerDown(0,x,200,false,false);
     p.play.release(0);
@@ -675,6 +681,36 @@ test('Recipe return restores the selected world chest and backpack filter',()=>{
   assert.equal(p.play.point(71,83)?.id,'cell:1');
 });
 
+test('#613 · workbench tool and lip open crafting, with priority for an adjacent station and no extra reach',()=>{
+  const p=launch({...snapshot(createGame()),x:264,bag:[0,0,6,0],knownRecipes:['R012'],
+    workbenches:[{x:296,y:208},{x:328,y:208}],stations:[{x:280,y:208,item:'furnace'}]});
+  p.press('Digit2');
+  for (const [x,y,id] of [[285,185],[332,185],[300,185,'R002'],[307,196,'R002'],[285,196,'R012']]) {
+    p.play.pointerDown(1,x-8,y,true,false);
+    p.play.release(1);
+    p.advance();
+    assert.equal(p.play.status().mode,id?'pack':'play',x+','+y);
+    if (id) {
+      p.click('recipe:'+id);
+      p.press('Escape');
+    }
+  }
+});
+
+test('#613 · overlapping tools select the last painted station, with workbenches drawn on top',()=>{
+  const alchemy={x:280,y:208,item:'alchemy'}, jeweler={x:296,y:208,item:'jeweler'};
+  for (const [stations,workbenches,id] of [
+    [[alchemy,jeweler],[],'R037'], [[jeweler,alchemy],[],'R124'],
+    [[alchemy],[{x:296,y:208}],'R002'],
+  ]) {
+    const p=launch({...snapshot(createGame()),x:264,knownRecipes:['R037','R124'],stations,workbenches});
+    p.play.pointerDown(1,287-8,189,true,false);
+    p.play.release(1);
+    p.advance();
+    p.click('recipe:'+id);
+  }
+});
+
 test('Right click isolates adjacent stations and the backpack reopens the whole book',()=>{
   const p=launch({...snapshot(createGame()),x:264,bag:[0,0,6,0],knownRecipes:['R035','R012'],
     workbenches:[{x:296,y:208}],stations:[{x:248,y:208,item:'anvil'},{x:280,y:208,item:'furnace'}]});
@@ -702,4 +738,76 @@ test('Right click isolates adjacent stations and the backpack reopens the whole 
   p.click('recipe:R002');
   p.click('makeChest');
   assert.equal(p.read().chestKits,1);
+});
+
+test('long nearby chest numbers use the full selector and withdraw from the selected chest',()=>{
+  const max=Number.MAX_SAFE_INTEGER;
+  const chests=[9999,max-1,max].map((id,i)=>({id,x:256+i,y:208,slots:[{item:'wood',count:10+i}]}));
+  const g=createGame({...snapshot(createGame()),chests,x:256});
+  const app={mode:'pack',chestOpen:true,chestId:max};
+  hud(new Screen(),g,0,app);
+  const arrows=app.hits.filter(h=>h.id.startsWith('chest:'));
+  assert.deepEqual(arrows.map(h=>h.id),['chest:'+(max-1),'chest:9999']);
+  assert.ok(arrows[1].x-arrows[0].x-arrows[0].w>=width('Сундук '+max)+6);
+  const p=launch(snapshot(g));
+  p.press('KeyB');
+  p.click('chests');
+  p.click('chest:'+max);
+  p.click('take:0',false,{shiftKey:true});
+  assert.equal(p.read().bag[2],12);
+  assert.equal(p.read().chests[1].slots[0].count,11);
+  assert.equal(p.read().chests[2].slots[0],null);
+});
+
+test('wheel starts at either end when the current tool has no shortcut',()=>{
+  const g=createGame();
+  assert.ok(bindQuick(g,0,null));
+  assert.ok(bindQuick(g,9,g.pack.quick[2]));
+  for(const [direction,expected] of [[-1,9],[1,1]]){
+    let state;
+    const raw=JSON.stringify(snapshot(g));
+    const play=session({
+      storage:{probe(){},getItem:k=>k==='foxlight.valley.v1'?raw:null,setItem(){}},
+      sound:{enable(){},play(){}},
+      draw(game){state=game;return {bytes:[]};}
+    });
+    play.frame(1);
+    assert.equal(state.quickSlot,-1);
+    play.wheel(direction);
+    assert.equal(state.quickSlot,expected);
+    play.wheel(-direction);
+    assert.equal(state.quickSlot,direction<0?1:9);
+  }
+});
+
+for (const digit of ['install','1','2','3','4','5','6','7','8','9','0']) test('#577 · crafted bench aimed from '+digit,()=>{
+  const p=launch({...snapshot(createGame()),x:264,bag:[0,0,4,0]});
+  p.press('KeyB');
+  p.click('craft');
+  p.click('recipe:R001');
+  p.click('makeWorkbench');
+  p.press('Escape');
+  const g=createGame(p.read());
+  const slot=g.pack.cells.findIndex(c=>c?.item==='workbench');
+  p.click('cell:'+slot,digit==='install');
+  if (digit==='install') p.click('install');
+  else {
+    p.press('Digit'+digit);
+    p.press('KeyB');
+    p.press('Digit'+digit);
+  }
+  assert.equal(p.play.status().mode,'play');
+  const aim=x=>{
+    p.play.point(x-8,200);
+    p.play.pointerDown(1,x-8,200,true,false);
+    p.play.release(1);
+    p.advance();
+  };
+  aim(264);
+  assert.equal(p.read().workbenchKits,1);
+  aim(248);
+  const loaded=createGame(p.read());
+  assert.deepEqual(loaded.workbenches,[{x:248,y:208}]);
+  assert.equal(loaded.workbenchKits,0);
+  if (digit==='install') assert.deepEqual(loaded.pack.quick,g.pack.quick);
 });

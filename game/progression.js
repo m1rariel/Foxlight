@@ -4,6 +4,7 @@ import { names } from './biomes.js';
 import { rates } from './encounter-rates.js';
 import { bossNames } from './gates.js';
 import { workshopRecipes } from './workshop.js';
+import { readableTalents } from './talents.js';
 
 const rewards = { beacon:100, biome:60, enemy:15, room:60, mini:80, boss:150, recipe:10 };
 const cap = 2900;
@@ -33,8 +34,12 @@ function valid(kind, id) {
 export function award(g, kind, id) {
   if (!valid(kind, id) || xp(g) >= cap) return 0;
   const p = g.progression ??= { xp:0, points:0, events:[] };
-  if (p.events.some(([k, value]) => k === kind && value === id)) return 0;
-  if (kind === 'recipe' && p.events.filter(([k]) => k === kind).length >= 30) return 0;
+  let recipes = 0;
+  for (const event of p.events) {
+    if (event[0] !== kind) continue;
+    if (event[1] === id) return 0;
+    if (kind === 'recipe' && ++recipes >= 30) return 0;
+  }
   const before = level(g);
   const gain = Math.min(rewards[kind], cap - p.xp);
   p.events.push(kind === 'beacon' ? [kind] : [kind, id]);
@@ -47,6 +52,23 @@ export function progressDelta(g) {
   const p = g.progression;
   if (!p?.events.length) return {};
   return { progression:{ xp:p.xp, points:p.points, events:p.events.map(event => [...event]) } };
+}
+
+function eventShape(event) {
+  return Array.isArray(event) && event.length === (event[0] === 'beacon' ? 1 : 2);
+}
+
+// Unlike the tolerant restore below, a writable world must account for every
+// event and every point. Replay also checks duplicates, caps and partial gains.
+export function readableProgression(save) {
+  const data = save.progression;
+  if (data === undefined) return save.talents === undefined;
+  if (!Array.isArray(data?.events) || !Number.isSafeInteger(data.points) || data.points < 0) return false;
+  const replay = {};
+  for (const event of data.events) {
+    if (!eventShape(event) || !award(replay, event[0], event[1])) return false;
+  }
+  return data.xp === xp(replay) && readableTalents(save, level(replay), points(replay) - data.points);
 }
 
 export function loadProgress(g, save) {
@@ -65,7 +87,7 @@ export function loadProgress(g, save) {
   // Rebuild XP from unique events so a forged total cannot grant levels.
   if (!Array.isArray(data.events)) return;
   for (const event of data.events) {
-    if (!Array.isArray(event) || event.length !== (event[0] === 'beacon' ? 1 : 2)) continue;
+    if (!eventShape(event)) continue;
     award(g, event[0], event[1]);
     if (xp(g) === cap) break;
   }

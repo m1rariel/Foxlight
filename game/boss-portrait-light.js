@@ -37,13 +37,13 @@ function fleck(b,id,x,y,hue,rim,f) {
   } else b.star(x,y,2,rim);
 }
 
-export function drawBossLight(b,id,x,y,t,m) {
+export function drawBossLight(b,id,x,y,t,m,flashes=true,particles='high') {
   const palette=colors[id];
   if(!palette)return;
   const a=bossPose(t,m.phase,1-(m.intro??0)/1.4,false,m);
   const [day,night,rim]=palette;
   const hue=mix(day,night,a.change);
-  const energy=.43*a.wind+.7*a.strike+.54*a.flare;
+  const energy=.43*a.wind+(flashes?.7:.32)*a.strike+.54*a.flare;
   const light=.19+.05*a.wave(2.6)+energy;
   const scale=bossScale(id);
   const radius=Math.min(Math.round(39*scale),Math.floor((y-69)/2));
@@ -54,8 +54,9 @@ export function drawBossLight(b,id,x,y,t,m) {
     b.glow(u,v,radius,hue,light*.88);
     b.glow(u+d*7,v-3,Math.round(radius*.53),rim,light*.29);
   }
+  if(particles==='off')return;
   const span=Math.min(74*scale,y-87);
-  for(let i=0;i<12;i++) {
+  for(let i=0;i<(particles==='low'?5:12);i++) {
     const f=mod(t*(id==='depths' ? .55 : .27)+i*.618,1);
     const d=i%2?1:-1;
     const u=Math.round(x+d*(27+(i*17)%23+6*a.wave(3,i)+4*a.snap)*scale);

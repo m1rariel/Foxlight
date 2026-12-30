@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, snapshot, tick, STEP, useFurnishing } from '../game/world.js';
 import { session } from '../game/session.js';
 import { addStock, stockCount } from '../game/inventory.js';
+import { editPack } from '../game/pack-controls.js';
 import { editBlock } from '../game/terrain.js';
 import { presets } from '../game/difficulty.js';
 import { healthLimit } from '../game/vitals.js';
@@ -282,5 +283,85 @@ test('every lethal hit or periodic damage path charges the same rules once',()=>
     assert.equal(g.coins,50,source);
     assert.ok(!g.expedition && !g.h.grab,source);
     assert.equal(reload(g).coins,50,source);
+  }
+});
+
+test('#353 · a previous write failure must not delay a newly spent rescue',()=>{
+  for(const config of [undefined,spec])for(const mode of [0,1,2,3])for(const species of ['fox','cat']){
+    const g=stocked(config,mode,species),key=config?worldKey:valleyKey;
+    const reserve=species==='fox'?'wisps':'lives';
+    g[reserve]=species==='fox'?5:1;
+    poison(g);
+    let raw=JSON.stringify(snapshot(g)),attempts=0;
+    const play=session({
+      storage:{probe(){},getItem:k=>k===key?raw:null,setItem(k,v){
+        assert.equal(k,key);
+        if(++attempts===1)throw Error('offline');
+        raw=v;
+      }},
+      draw(){return {bytes:[]};},sound:{enable(){},play(){}}
+    });
+    play.frame(1,512,288);
+    play.save();
+    assert.equal(play.status().persistence,false);
+    play.frame(51,512,288);
+    assert.equal(attempts,2,[key,mode,species].join(' '));
+    assert.equal(play.status().persistence,true);
+    const saved=createGame(JSON.parse(raw));
+    assert.ok(saved.used && !saved.fallen);
+    assert.equal(saved[reserve],0);
+    assert.equal(saved.coins,100);
+    assert.equal(saved.h.hp,species==='fox'?Math.ceil(healthLimit(saved.h)/2):1);
+  }
+});
+
+test('#353 · sustained failures retry a spent rescue on the timer, not every frame',()=>{
+  const g=stocked(spec,3,'cat');
+  g.lives=2;
+  poison(g);
+  g.h.conditions.poison.remaining=.1;
+  let raw=JSON.stringify(snapshot(g)),attempts=0,writable=false;
+  const play=session({
+    storage:{probe(){},getItem:k=>k===worldKey?raw:null,setItem(k,v){
+      attempts++;
+      if(!writable)throw Error('offline');
+      raw=v;
+    }},
+    draw(){return {bytes:[]};},sound:{enable(){},play(){}}
+  });
+  play.frame(1,512,288);
+  play.save();
+  for(let n=1;n<=18;n++)play.frame(1+n*50,512,288);
+  assert.equal(attempts,2);
+  assert.equal(play.status().persistence,false);
+  writable=true;
+  for(let n=19;n<=25;n++)play.frame(1+n*50,512,288);
+  assert.equal(attempts,3);
+  assert.equal(play.status().persistence,true);
+  assert.equal(JSON.parse(raw).lives,1);
+});
+
+test('#443 · revival ends at 1.25 seconds with an exact zero and unlocks backpack actions',()=>{
+  for(const [dt,steps] of [[STEP,150],[.01,125],[.05,25],[.03,42]]){
+    const g=stocked(undefined,1);
+    poison(g);
+    tick(g,STEP);
+    assert.equal(g.respawn,1.25);
+    for(let i=1;i<steps;i++)tick(g,dt);
+    assert.ok(g.respawn>0);
+    assert.equal(g.h.hp,0);
+    tick(g,dt);
+    assert.equal(g.respawn,0);
+    assert.equal(g.h.hp,healthLimit(g.h));
+    assert.equal(g.coins,75);
+    assert.equal(g.defeatRevision,1);
+    const app={};
+    const slot=g.pack.cells.findIndex(c=>c?.item==='soup');
+    editPack(g,app,'cell:'+slot);
+    assert.ok(editPack(g,app,'consume'));
+    assert.equal(stockCount(g,'soup'),7);
+    tick(g,STEP);
+    assert.equal(g.respawn,0);
+    assert.equal(g.defeatRevision,1);
   }
 });

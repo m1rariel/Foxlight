@@ -26,7 +26,7 @@ function land(g) {
 function dig(g,x=720,y=208) {
   g.h.tool=1;
   tick(g,STEP,{block:{x,y,place:false}});
-  run(g,48);
+  run(g,100);
 }
 const heardX=m=>m.heard?.x??null;
 

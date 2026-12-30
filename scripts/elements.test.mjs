@@ -42,14 +42,14 @@ test('fire damage, ice chill, wind knockback and earth barrier stay distinct',()
   assert.deepEqual(Object.keys(elements),['spark','ice','wind','earth']);
   for(const kind of ['spark','ice','wind']){
     const g=scene(),m=creature('slime',608,208,'valley');
-    Object.assign(m,{hp:6,freeze:60});
+    Object.assign(m,{hp:60,freeze:60});
     g.slimes=[m];
     cast(g,kind);
     assert.equal(g.sparks[0].kind??'spark',kind);
     run(g,60);
     assert.equal(g.professions.magic.xp,1);
     assert.equal(g.sparkHits,kind==='spark'?1:0);
-    assert.equal(m.hp,kind==='spark'?5:kind==='ice'?4:6);
+    assert.equal(m.hp,kind==='spark'?50:kind==='ice'?40:60);
     assert.equal(m.chill>0,kind==='ice');
     if(kind==='wind')assert.ok(m.knock>0 || m.x>608);
   }

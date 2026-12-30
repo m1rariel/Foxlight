@@ -1,3 +1,4 @@
+import { hold } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, STEP, tick } from '../game/world.js';
@@ -9,8 +10,9 @@ import { activateTool, addStock, bindQuick, stockRoom } from '../game/inventory.
 
 const at = (g, x, y, layer = 'front') => materialAt(g.grid, x, y, layer, baseAt);
 function swing(g, x, y, material) {
+  if (material && g.h.tool===1 && g.pack.cells.some(c=>c?.item===material)) hold(g,material);
   tick(g, STEP, { block: { x, y, place: !!material, material } });
-  for (let i = 0; i < 80; i++) tick(g, STEP);
+  for (let i = 0; i < (material ? 80 : 146); i++) tick(g, STEP);
 }
 
 test('Pick opens exactly one cell, keeps its background, restores it without duplicating stock', () => {
@@ -30,6 +32,7 @@ test('Pick opens exactly one cell, keeps its background, restores it without dup
   swing(g, x, y, 'dirt');
   assert.equal(at(g, x, y), 'dirt');
   assert.equal(g.dirt, 0);
+  activateTool(g,'pickaxe');
   swing(g, x, y);
   const restored = createGame(JSON.parse(JSON.stringify(snapshot(g))));
   assert.equal(restored.dirt, 1);
@@ -102,6 +105,7 @@ test('Real resized mouse input mines, selects stone, places a wall and reopens t
   frames(1);
   function click(x, y, secondary = false) {
     play.pointerDown('mouse', x, y, secondary, false);
+    if (!secondary) frames(14);
     play.release('mouse');
     frames(11);
     play.save();
@@ -109,7 +113,16 @@ test('Real resized mouse input mines, selects stone, places a wall and reopens t
   }
   const x = SPAWN + 24, y = ground(x);
   assert.equal(click(x + 64, y + 36).dirt, 1);
-  click(100, 103);
+  play.keyDown('KeyB');frames(1);
+  for (const id of ['cell:0','slot9']) {
+    let hit;
+    for(let v=0;v<360 && !hit;v+=5) for(let u=0;u<640;u+=5)
+      if(play.point(u,v)?.id===id) {hit={u,v};break;}
+    assert.ok(hit,id);
+    click(hit.u,hit.v);
+  }
+  play.keyDown('KeyB');frames(1);
+  play.keyDown('Digit0');frames(1);
   let g = click(x + 64, y + 35, true);
   assert.equal(g.bag[1], 1);
   assert.equal(at(g, x, y - 1), 'stone');
@@ -120,6 +133,7 @@ test('Real resized mouse input mines, selects stone, places a wall and reopens t
   play.release('KeyD');
   play.save();
   assert.ok(JSON.parse(saved).x <= x - 8 - 6);
+  play.keyDown('Digit2');frames(1);
   g = click(335, y + 35);
   assert.equal(g.bag[1], 2);
   assert.equal(at(g, x, y - 1), null);

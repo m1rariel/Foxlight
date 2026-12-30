@@ -1,4 +1,6 @@
-import { floor, sin } from './art.js';
+import { caps, drawVista, horizon, peaks, stars } from './expedition-art.js';
+import { floor, sin, mix, random, limit } from './art.js';
+import { defeatPose } from './boss-exit.js';
 export { drawBoss } from './boss-portrait.js';
 
 const realms = {
@@ -12,59 +14,131 @@ const realms = {
   sky: ['8cbbcf','b0d3d2','d7e4ce','586d8e','faf0bd'],
 };
 
-export function drawRealm(b,biome,t,phase) {
-  const palette = realms[biome];
-  if(!palette) return;
-  const [sky,far,middle,ground,edge] = biome==='sky' && phase===2
-    ? ['211e3a','37314e','514568','33324b','a69ac2'] : palette;
-  const floorY = floor(b.h/2)+64;
-  b.r(0,0,b.w,b.h,sky);
-  b.r(0,floorY-44,b.w,44,far);
-  for(let i=0;i<11;i++) {
-    const x=floor(i*b.w/10)-18, h=20+(i*37%59);
-    if(biome==='valley' || biome==='jungle') {
-      b.r(x,floorY-h-38,11,h+38,far);
-      for(let j=0;j<4;j++) b.r(x-15+j*3,floorY-h-50+j*6,39-j*4,8,far);
-      if(biome==='jungle') b.line(x+17,0,x+9,62+i%3*19,middle,2);
-    } else if(biome==='mushroom') {
-      b.r(x+7,floorY-h,8,h,middle);
-      b.oval(x+10,floorY-h,24,9,far);
-      b.r(x-9,floorY-h,39,3,middle);
-      b.r(x+3,floorY-h-7,4,2,edge);
-    } else if(biome==='desert') {
-      b.r(x,floorY-h,18,h,far); b.r(x-3,floorY-h,24,4,middle);
-      for(let j=0;j<3;j++) b.r(x+3,floorY-h+8+j*15,2,8,middle);
-    } else if(biome==='frost') {
-      for(let j=0;j<6;j++)b.r(x+15-j*5,floorY-h-38+j*10,8+j*10,11,far);
-      b.r(x-6,floorY-18,36,18,middle);
-      b.r(x-6,floorY-20,36,3,edge);
-      b.line(x+13,floorY-15,x+17,floorY-4,far,2);
-    } else if(biome==='crystal') {
-      const peak=floorY-h-20, facet=phase===2?'7869a6':middle;
-      b.poly(far,x-14,floorY,x+4,peak,x+32,peak+18,x+38,floorY);
-      b.poly(facet,x+4,peak,x+17,peak+30,x+20,floorY,x-3,floorY);
-      b.line(x+4,peak,x+17,peak+30,phase===2?'b2a2d5':edge);
-    } else if(biome==='depths') {
-      for(let j=0;j<6;j++) b.r(x-j*2,0,8+j*4,6+j*5,far);
-      b.r(x,floorY-h/2,23,h/2,middle);
-    } else {
-      const drift=floor(sin(t*.2+i)*4);
-      b.r(x+drift,65+i%3*24,39,5,far);
-      b.r(x+7+drift,60+i%3*24,19,5,far);
-      if(phase===2) { b.r((i*79+13)%b.w,14+i%4*13,2,2,edge); }
+function grove(b,y,jungle,sky,far,middle) {
+  const rand=random(jungle?15:31);
+  for(let x=-28;x<b.w+70;x+=Math.floor(rand(35,83))) {
+    const v=y-rand(86,161),w=rand(7,14);
+    b.poly(far,x-w*2,y,x-w,v,x+6,v-58,x+w+3,v,x+w,y);
+    for(let i=0;i<7;i++)b.oval(x+rand(-43,43),v+rand(-20,21),rand(16,43),rand(10,21),far);
+  }
+  for(const d of [-1,1]) {
+    const x=floor(b.w/2)+d*201;
+    b.poly(sky,x+d*102,y,x-d*45,y,x-d*7,y-42,x-d*34,y-139,x-d*97,0,x+d*83,0);
+    for(let j=0;j<5;j++) {
+      const u=x+d*(j*11-21);
+      b.line(u-37*d,0,u,y-83,far,4);
+      b.line(u,y-83,u-5*d,y-37,far,3);
+      b.line(u-5*d,y-37,u-54*d,y,far,4);
+    }
+    for(let i=0;i<24;i++) {
+      const u=x+rand(-117,117),v=rand(-15,45);
+      b.oval(u,v,33,16,sky);
+      if(jungle) {
+        const h=rand(19,98);
+        b.line(u,v,u+4,v+h,sky,2);
+        b.poly(middle,u+4,v+h,u-4,v+h-13,u+3,v+h-9);
+      }
     }
   }
-  if(biome==='sky') {
-    const sunX=floor(b.w*.7), sunY=floor(b.h*.2);
-    b.oval(sunX,sunY,20,20,phase===2?'d0c5dd':'fff0ba');
-    if(phase===2) b.oval(sunX-3,sunY-2,18,18,sky);
+}
+
+function paintRealm(b,biome,night,palette) {
+  const [sky,far,middle,ground,edge]=palette;
+  const y=floor(b.h/2)+64,c=floor(b.w/2),rand=random(118);
+  horizon(b,y-58,sky,mix(middle,edge,.24));
+  switch(biome) {
+    case 'valley': case 'jungle':
+      grove(b,y,biome==='jungle',sky,far,middle);break;
+    case 'mushroom':
+      stars(b,y,131,'936aa4');
+      caps(b,y,far,'53365d','aa6e9a');break;
+    case 'frost':
+      stars(b,y,32,'7493ab');
+      for(let x=0;x<b.w;x+=3) {
+        const v=52+sin(x*.024)*15+sin(x*.042)*7;
+        for(let i=0;i<7;i++)b.r(x,v-i*6,3,6,mix('659ea1',sky,i/7));
+      }
+      peaks(b,y-14,middle,far,edge,71);
+      peaks(b,y+9,far,sky,middle,81);break;
+    case 'desert':
+      b.oval(c-71,y-126,34,34,'d09368');b.glow(c-71,y-126,76,'fead61',.27);
+      for(const [x,h] of [[c+40,128],[c-103,79],[c+169,65]]) {
+        b.poly(far,x-h,y,x,y-h,x+h,y);
+        b.poly('664451',x,y-h,x+h,y,x+16,y);
+        b.line(x-25,y-h+25,x,y-h,'d29a6d');
+      }
+      for(const d of [-1,1])for(let i=0;i<2;i++) {
+        const x=c+d*(155+i*59),v=y-106-i*63;
+        b.r(x-13,v,26,y-v,sky);b.r(x-d*9,v,4,y-v,far);
+        for(const h of [0,7,28,66])b.r(x-18,v+h,36,4,far);
+        b.r(x-20,v,40,2,middle);
+      }
+      break;
+    case 'depths':
+      peaks(b,y,'733843',far,'bc5d3d',137);
+      for(let x=-18;x<b.w;x+=floor(rand(21,62))) {
+        const v=rand(24,92);
+        b.poly(sky,x-24,0,x+40,0,x+12,v-14,x,v);
+        b.line(x,v,x+12,v-14,far,3);
+        b.poly(far,x-14,y,x,y-rand(18,84),x+26,y);
+      }
+      break;
+    case 'crystal':
+      stars(b,y,128,'807da1');
+      for(let x=-20;x<b.w+50;x+=floor(rand(24,68))) {
+        const v=y-rand(49,151),u=x+rand(-49,49);
+        b.poly(far,x-24,y,u-18,v+28,u,v,u+18,v+33,x+15,y);
+        b.poly(mix(middle,'7869a6',night),u,v,u+18,v+33,x+15,y,x,y);
+        b.line(u,v,u+18,v+33,mix(edge,'b2a2d5',night));
+        b.line(u-18,v+28,u+18,v+33,middle);
+      }
+      break;
+    case 'sky':
+      if(night)stars(b,y,72,mix(sky,edge,night));
+      for(let x=-17;x<b.w+40;x+=23) {
+        const v=y-rand(15,77);
+        b.oval(x,v,41,20,far);b.r(x-40,v,80,y-v,far);
+      }
+      break;
   }
-  b.r(0,floorY,b.w,b.h-floorY,ground);
-  b.r(0,floorY,b.w,3,edge);
-  b.r(0,floorY+3,b.w,3,middle);
-  for(let i=0;i<floor(b.w/17)+1;i++) {
-    const x=i*17;
-    b.r(x+2,floorY+9+(i%3)*7,7,2,middle);
-    b.r(x+7,floorY+30+(i%2)*9,2,5,far);
+  for(let i=0;i<12;i++)b.shade(0,y-96+i*8,b.w,8,sky,i*.055);
+  b.r(0,y,b.w,b.h-y,ground);
+  b.r(0,y,b.w,3,edge);b.r(0,y+3,b.w,3,middle);
+  for(let v=y+6;v<b.h;v+=17)for(let x=-33;x<b.w;x+=34) {
+    const u=x+(v%2)*17;
+    b.r(u,v,33,16,mix(ground,sky,rand(.1,.55)));
+    b.r(u+2,v,rand(12,30),1,mix(ground,middle,.42));
+    b.line(u+26,v,u+32,v+6,ground,2);
+  }
+}
+
+const eclipse=['211e3a','37314e','514568','33324b','a69ac2'];
+
+export function drawRealm(b,biome,t,phase,s) {
+  const palette=realms[biome];
+  if(!palette)return;
+  let night=0;
+  if(biome==='sky' || biome==='crystal'){
+    const end=s && !s.boss ? defeatPose(s,t) : undefined;
+    if((end?.pose.phase??phase)===2) {
+      const progress=limit(((end?.pose??s?.boss)?.change??1)*2);
+      night=progress*progress*(3-2*progress);
+      if(end)night*=1-(end.age/.8)**2*(3-2*end.age/.8);
+    }
+  }
+  const colors=biome==='sky' && night?palette.map((v,i)=>mix(v,eclipse[i],night)):palette;
+  // Keep the two stable views cached normally. During a dissolve, repaint
+  // directly on the destination instead of caching every intermediate hue.
+  if(night>0 && night<1)paintRealm(b,biome,night,colors);
+  else drawVista(b,biome+night,layer=>paintRealm(layer,biome,night,colors));
+  if(biome==='sky') {
+    const x=floor(b.w*.7),y=floor(b.h*.2);
+    b.glow(x,y,52,mix('fff0ba','c291dd',night),.4);
+    b.oval(x,y,20,20,mix('fff0ba','d0c5dd',night));
+    if(night)b.oval(x-3,y-2,18*night,18*night,colors[0]);
+    for(let i=0;i<7;i++) {
+      const u=i*b.w/6+sin(t*.2+i)*6,v=y+34+i%3*13;
+      b.oval(u,v,30,3,colors[1]);b.oval(u+8,v-3,13,4,colors[1]);
+    }
   }
 }

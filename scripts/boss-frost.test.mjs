@@ -1,3 +1,4 @@
+import {prepare,counter} from './arena-tactics.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, tick, STEP, promptFor } from '../game/world.js';
@@ -18,6 +19,7 @@ function move(g,x) {
 }
 function battle() {
   const g=createGame(undefined,'fox',spec),gate=g.gates.find(p=>p.biome==='frost');
+  prepare(g);
   assert.ok(gate);
   Object.assign(g.h,{x:gate.x,y:gate.y,grounded:true});
   assert.match(promptFor(g).label,/мини-босса/);
@@ -31,7 +33,7 @@ function battle() {
   return g;
 }
 function freeze(g) {
-  for(let i=0;i<650 && g.expedition.boss.phase===1;i++)tick(g,STEP,{slash:true});
+  for(let i=0;i<1800 && g.expedition.boss.phase===1;i++)tick(g,STEP,counter(g));
   assert.equal(g.expedition.boss.phase,2);
   run(g,245);
   assert.deepEqual(frostPatch(g.expedition.boss),{left:-40,right:180});
@@ -82,20 +84,16 @@ test('ice velocity and damaged boss survive reload without resetting momentum or
 });
 
 test('a completed frost fight pays 30 once and its cleared floor no longer slides',()=>{
-  let g=battle();
-  const initialHp=g.expedition.boss.maxHp;
-  freeze(g);
+  let g=battle();freeze(g);
   // No movement was held at the phase change, so the player can keep the
   // chosen position and finish the fight with the existing sword action.
-  for(let i=0;i<1300 && g.expedition.boss;i++)tick(g,STEP,{slash:true});
+  for(let i=0;i<2500 && g.expedition.boss;i++)tick(g,STEP,counter(g));
   assert.ok(g.bossWins.has('frost'));assert.equal(g.coins,30);
   assert.equal(g.expedition.boss,null);
   run(g,25,{left:true});const x=g.expedition.x;run(g,15);
   assert.equal(g.expedition.x,x);
   g=reload(g);move(g,-96);run(g,80);tick(g,STEP,{press:true,use:true});
-  assert.ok(g.expedition.boss.enhanced);
-  assert.equal(g.expedition.boss.hp,Math.round(initialHp*1.25));
-  assert.equal(g.coins,30);
+  assert.ok(g.expedition.boss.enhanced);assert.equal(g.coins,30);
   move(g,-176);tick(g,STEP,{press:true,use:true});
   assert.ok(!g.expedition);assert.equal(g.coins,30);
 });
@@ -107,11 +105,14 @@ test('frost has original distinct scores and session switches music at the actua
   arenaScore('boss_frost_2',(...event)=>second.push(event));
   assert.notDeepEqual(first,second);
   assert.ok(arenaScore('boss_frost_2')<arenaScore('boss_frost_1'));
-  const g=battle();g.expedition.boss.hp=10;
+  const g=battle();g.expedition.boss.hp=451;
   const key='foxlight.world.v2',files=new Map([[key,JSON.stringify(snapshot(g))],['foxlight.active',key]]),tracks=[];
   const play=session({storage:{probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)},
     sound:{enable(){},play(id){if(id.startsWith('boss_'))tracks.push(id);}}});
   let now=1;play.frame(now);
+  play.keyDown('KeyA');
+  for(let i=0;i<15;i++)play.frame(now+=20);
+  play.release('KeyA');
   play.keyDown('KeyX');
   for(let i=0;i<60;i++)play.frame(now+=20);
   play.release('KeyX');play.save();

@@ -106,3 +106,14 @@ test('drawing offsets both Alpha and ghosts vertically without mutating coordina
   assert.ok(plain.data.some(v=>v!==0));
   for(let y=0;y<185;y++)assert.deepEqual(plain.data.slice(y*256,(y+1)*256),shifted.data.slice((y+35)*256,(y+36)*256));
 });
+
+test('#490 · both ghosts bite every 108 steps and retain their waits on reload',()=>{
+  const g=scene(),target={x:100,y:120,hp:100,id:'arenaBoss'};
+  const arena={x:100,y:120,target},hits=[];
+  for(let n=0;n<360;n++){
+    tickWolves(g,1/120,n===0,()=>hits.push(n),arena);
+    if(n===60)restoreWolves(g,JSON.parse(JSON.stringify(wolfDelta(g))));
+  }
+  assert.equal(hits.length,8);
+  assert.deepEqual(hits.map(n=>n-hits[0]),[0,0,108,108,216,216,324,324]);
+});

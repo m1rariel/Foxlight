@@ -37,6 +37,7 @@ test('scorpion hides with an exposed tail, then signals each distinct attack tow
     a.g.h.x=a.m.x-20;assert.equal(venomContact(a.g,a.m),false);
     a.g.h.x=a.m.x+32;assert.equal(venomContact(a.g,a.m),move!=='arc');
     a.until(()=>a.m.ai.state==='recover');
+    if(move==='claw') {a.step(119);assert.equal(a.m.ai.state,'recover');a.step();assert.equal(a.m.ai.state,'idle');}
     if(cycle===4) {assert.equal(a.m.ai.stuck,true);a.step(155);assert.equal(a.m.ai.state,'recover');a.step();assert.equal(a.m.ai.state,'idle');}
   }
 });

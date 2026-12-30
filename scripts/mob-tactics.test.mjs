@@ -84,18 +84,18 @@ test('Sword series prompts a shell, then a punishable opening. A single swing is
   const {g,h,m}=scene('crab',30);
   for(let i=0;i<160 && m.ai?.state!=='shell';i++)tick(g,STEP,{slash:true});
   assert.equal(m.ai.state,'shell');
-  assert.equal(m.hp,4);
+  assert.equal(m.hp,m.maxHp-6);
   for(let i=0;i<120 && m.ai.state==='shell';i++)tick(g,STEP,{slash:true});
   assert.equal(m.ai.state,'opening');
-  assert.equal(m.hp,4);
-  assert.equal(m.shellRemainder,15);
-  for(let i=0;i<90 && m.hp===4;i++)tick(g,STEP,{slash:true});
+  assert.equal(m.hp,m.maxHp-7);
+  assert.equal(m.shellRemainder,20);
+  for(let i=0;i<90 && m.hp===m.maxHp-7;i++)tick(g,STEP,{slash:true});
   // Opening removes directional armor. Slash resistance still applies:
-  // 1 + 1 + 2 source damage becomes 1 + 1 + 1 before shell protection.
-  assert.equal(m.hp,3);
+  // Scaled sword contacts preserve the slash and shell fractional remainders.
+  assert.equal(m.hp,m.maxHp-18);
   assert.equal(m.damageRemainders.slash,0);
-  assert.equal(m.shellRemainder,15);
-  assert.equal(m.armorRemainder,-30);
+  assert.equal(m.shellRemainder,20);
+  assert.equal(m.armorRemainder,-40);
   assert.equal(m.ai.state,'opening');
   assert.equal(h.hp,100);
   const shell={ai:{state:'shell'}};
@@ -111,9 +111,9 @@ test('Wounded birds withdraw, the hermit defends, and a leopard rages only below
   }
   const crab=scene('crab');crab.m.hp=2;crab.run(1);
   assert.equal(crab.m.ai.state,'shell');
-  const cat=scene('leopard',145);cat.m.hp=2;cat.run(12);
+  const cat=scene('leopard',145);cat.m.hp=cat.m.maxHp/3;cat.run(12);
   close(cat.m.x-500,14*1.08);
-  cat.m.hp=1;const x=cat.m.x;cat.run(12);
+  cat.m.hp=cat.m.maxHp*.2;const x=cat.m.x;cat.run(12);
   close(cat.m.x-x,14*1.25);
 });
 
@@ -151,13 +151,13 @@ test('Reload keeps shell damage but discards the observed sequence and pending m
   g.slimes=[m];
   Object.assign(g.h,{x:1634,y:176,face:1});
   for(let i=0;i<150 && !m.shellRemainder;i++)tick(g,STEP,{slash:true});
-  assert.equal(m.shellRemainder,15);
+  assert.equal(m.shellRemainder,20);
   assert.ok(m.observation.flurry);
   const save=JSON.parse(JSON.stringify(snapshot(g)));
   const reload=()=>createGame(save).slimes.find(v=>v.id==='crab');
   const next=reload();
-  assert.equal(next.shellRemainder,15);
-  assert.equal(next.hp,4);
+  assert.equal(next.shellRemainder,20);
+  assert.equal(next.hp,next.maxHp-7);
   assert.ok(!next.observation && !next.ai);
   save.encounters.live.find(v=>v.id==='crab').shellRemainder=150;
   assert.equal(reload().shellRemainder,undefined);

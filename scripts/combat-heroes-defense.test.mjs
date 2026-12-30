@@ -52,11 +52,11 @@ for(const {id:species} of characters)for(const ring of [false,true]) {
   test(label+': open hit, held block, released/repressed parry and direction change use real combat input',()=>{
     const cap=ring?10:5;
     const open=scene(species,ring);strike(open);tick(open,STEP,{});
-    assert.equal(open.h.hp,80);assert.equal(open.h.stamina,cap);
+    assert.equal(open.h.hp,88);assert.equal(open.h.stamina,cap);
 
     const block=scene(species,ring);
     advance(block,.2,{guard:true});strike(block);tick(block,STEP,{guard:true});
-    assert.equal(block.h.hp,94,'Holding beyond the parry window blocks 70% of the same attack');
+    assert.equal(block.h.hp,96,'Holding beyond the parry window blocks 70% of the same attack');
     assert.equal(block.h.stamina,cap-2);
     savedReserves(block,ring);
 
@@ -71,7 +71,7 @@ for(const {id:species} of characters)for(const ring of [false,true]) {
     const turn=scene(species,ring);
     advance(turn,.2,{guard:true});strike(turn,-1);
     tick(turn,STEP,{guard:true,left:true});
-    assert.equal(turn.h.hp,94,'Changing direction brings the left-hand attack in front of the guard');
+    assert.equal(turn.h.hp,96,'Changing direction brings the left-hand attack in front of the guard');
     assert.equal(turn.h.stamina,cap-2);
   });
 
@@ -88,7 +88,7 @@ for(const {id:species} of characters)for(const ring of [false,true]) {
     assert.equal(g.h.stamina,1);
     savedReserves(g,ring);
     strike(g);tick(g,STEP,{guard:true});
-    assert.equal(g.h.hp,80);assert.equal(g.h.stamina,0);
+    assert.equal(g.h.hp,88);assert.equal(g.h.stamina,0);
     savedReserves(g,ring);
     const exhausted=createGame(JSON.parse(JSON.stringify(snapshot(g))));
     exhausted.slimes=[];

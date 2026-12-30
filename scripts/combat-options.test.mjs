@@ -29,6 +29,10 @@ test('Invalid fields fall back independently and an unreadable preference leaves
   data.set(key, '{');
   const play = open(data, true);
   assert.deepEqual(play.status().combatOptions, defaults);
+  play.keyDown('Digit2');
+  // The selected slot has a marker immediately above the belt.
+  const marker = () => play.frame(1,512,288).slice(4*(238*512+156),4*(238*512+394));
+  const selected = marker();
   play.keyDown('Escape');
   play.keyDown('KeyC');
   play.keyDown('Digit1');

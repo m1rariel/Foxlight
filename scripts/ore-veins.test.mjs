@@ -1,3 +1,5 @@
+import { equipForVein } from './ore-loadout.mjs';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateMap, SIZES } from '../game/generator.js';
@@ -52,7 +54,7 @@ test('v7: seven connected ore types on twelve maps, repeatable and preserving v6
   }
 });
 
-test('each natural vein yields exactly one own ore through starter pickaxe input and reload', () => {
+test('each natural vein yields exactly one own ore through matching pickaxe input and reload', () => {
   const parameters = spec(42), m = generateMap(parameters), found = new Map();
   // Start nearest the valley; carve two cells for the mining fixture when
   // necessary. This checks tool input, not a walked route from surface spawn.
@@ -73,6 +75,7 @@ test('each natural vein yields exactly one own ore through starter pickaxe input
     mine(base.grid,hx, y,'front',base.map.baseAt);
     mine(base.grid,hx, y-CELL,'front',base.map.baseAt);
     const g=createGame({...snapshot(base),x:hx,y:feet});
+    equipForVein(g,id);
     assert.deepEqual([g.h.x,g.h.y],[hx,feet]);
     assert.equal(stockCount(g,id),0);
     assert.ok(blockTarget(g,{x,y}).ok);
@@ -102,6 +105,7 @@ test('veins behind an intervening solid block cannot be mined', () => {
   }
   assert.ok(fixture);
   const {x,y,dx}=fixture, id=get(m,x,y);
+  equipForVein(g,id);
   g.h.x=x+dx*2+CELL/2; g.h.y=y+CELL;
   assert.ok(blockTarget(g,{x,y}).ok);
   assert.ok(place(g.grid,x+dx,y,'stone','front',m.baseAt).ok);
@@ -109,4 +113,26 @@ test('veins behind an intervening solid block cannot be mined', () => {
   assert.equal(editBlock(g,{x,y}),null);
   assert.equal(stockCount(g,id),0);
   assert.equal(at(g,x,y),id);
+});
+
+// Surface, ore bands and the lowest 80 rows before dropping the legacy vein lookup.
+test('#359 · terrain and deposits keep their exact positions in v7–9',()=>{
+  const codes=new Map([null,'dirt','stone','ice','sand','snow','gravel','ore','rareOre',...ORES]
+    .map((material,i)=>[material,i]));
+  for(const [version,expected] of [
+    [7,'b2d5e5a1222b83a27b02647f211a2b0f369e734438c384207843519d432823b4'],
+    [8,'b06d6b30d4810b6b64e19fa42728250e3178a60ece0e7f42a7df6c4aa59980da'],
+    [9,'0260afdaf5f592982d15ec4936cf799ddb421c86b8203d6c8b498ae580f30f3c'],
+  ]){
+    const map=generateMap(spec(42,'small',version));
+    const cells=new Uint8Array((map.east-map.west)/CELL*240);
+    let at=0;
+    for(let x=map.west;x<map.east;x+=CELL)for(let row=0;row<240;row++){
+      const y=row<160 ? row*CELL : map.bottom-(240-row)*CELL;
+      const code=codes.get(get(map,x,y));
+      assert.notEqual(code,undefined);
+      cells[at++]=code;
+    }
+    assert.equal(createHash('sha256').update(cells).digest('hex'),expected,'v'+version);
+  }
 });

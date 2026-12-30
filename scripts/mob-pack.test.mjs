@@ -34,7 +34,7 @@ for(const [zone,cap] of Object.entries({valley:2,jungle:3,mushroom:3,desert:4,fr
     }
     assert.equal(peak,cap);
     assert.equal(g.slimes.length,8);
-    assert.ok(g.slimes.every(m=>m.hp===3));
+    assert.ok(g.slimes.every(m=>m.hp===m.maxHp));
   });
 }
 
@@ -109,7 +109,7 @@ test('Spacing preserves solid walls, hero-only targeting and transient roles',()
   assert.equal(a.ai.targetX,g.h.x);
   assert.equal(b.ai.targetX,g.h.x);
   assert.ok(!JSON.stringify(snapshot(g)).includes('"pack":'));
-  assert.ok(a.hp===3 && b.hp===3);
+  assert.ok(a.hp===a.maxHp && b.hp===b.maxHp);
 });
 
 test('Crowds spread outwards on both sides; solid rock cannot be crossed',()=>{

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,tick,STEP,snapshot} from '../game/world.js';
+import {ordinaryPower} from '../game/biome-damage.js';
 import {mobStats} from '../game/mob-ai.js';
 import {creature} from '../game/encounters.js';
 import {blocked} from '../game/terrain.js';
@@ -15,11 +16,11 @@ function scene(id='slime',dx=8,terrain=(_,y)=>y>=208) {
   return {g,h:g.h,m};
 }
 
-test('All 30 living bodies deal half their primary hit, including from behind',()=>{
+test('All 48 living bodies deal half their primary hit, including from behind',()=>{
   for(const id of ['slime',...Object.keys(mobStats)]) {
     const {g,h,m}=scene(id);
     tick(g,STEP);
-    assert.equal(h.hp,id==='mimic'?82:mobStats[id]?.heavy?80:90,id);
+    assert.equal(h.hp,100-Math.round(ordinaryPower(id)*(mobStats[id]?.damage??1)/2),id);
     assert.ok(h.knock>0 && h.vy<0 && !m.didHit,id);
     assert.equal(h.hurt,0,id);
     tick(g,STEP,{jump:true});
@@ -34,7 +35,7 @@ test('Body damage returns at precisely 0.7 seconds, even without a new attack',(
     for(let i=1;i<=Math.round(.7/dt);i++) {
       Object.assign(h,{x:m.x+5,y:208,vx:0,vy:0,knock:0});
       tick(g,dt);
-      assert.equal(h.hp,i*dt<.7-1e-9?90:80,String(i));
+      assert.equal(h.hp,i*dt<.7-1e-9?94:88,String(i));
     }
     assert.ok(!m.didHit);
   }
@@ -46,10 +47,10 @@ test('A sword swing offers no shield and a surviving target trades damage on the
     for(let i=0;i<frames;i++) tick(g,STEP,{slash:true,press:i===0});
     h.x=m.x-8;
     tick(g,STEP,{slash:true,press:!frames});
-    assert.equal(h.hp,90);
-    assert.equal(m.hp,frames?2:3);
+    assert.equal(h.hp,94);
+    assert.equal(m.hp,frames?20:30);
     assert.ok(h.action && h.knock<0);
-    assert.equal(createGame(snapshot(g)).h.hp,90);
+    assert.equal(createGame(snapshot(g)).h.hp,94);
   }
 });
 
@@ -71,7 +72,7 @@ test('Attack wins over touch, including a heavy charge, with measured recoil',()
     const {g,h,m}=scene(kind==='charge'?'boar':'slime',kind==='charge'?32:8);
     if(kind==='jump')m.phase=.9;
     for(let i=0;i<200 && h.hp===100;i++)tick(g,STEP);
-    assert.equal(h.hp,{touch:90,jump:80,charge:60}[kind]);
+    assert.equal(h.hp,{touch:94,jump:88,charge:76}[kind]);
     assert.equal(!!m.didHit,kind!=='touch');
     const x=h.x, y=h.y;
     let apex=y;
@@ -79,7 +80,7 @@ test('Attack wins over touch, including a heavy charge, with measured recoil',()
     const distance=(h.x-x)/CELL, rise=(y-apex)/CELL;
     assert.ok(kind==='charge'?distance>=2 && distance<=3:distance>=.8 && distance<=1.3,String(distance));
     assert.ok(rise>=.3 && rise<=.5,String(rise));
-    assert.equal(h.hp,{touch:90,jump:80,charge:60}[kind]);
+    assert.equal(h.hp,{touch:94,jump:88,charge:76}[kind]);
   }
 });
 
@@ -103,11 +104,11 @@ test('A sword and an attacking jump both land on the first tick after contact im
   // Step back in after the initial knock and time the sword for the incoming jump.
   for(let i=0;i<84;i++)
     tick(g,STEP,{right:i>40 && i<70,slash:i>=63,press:i===63});
-  assert.equal(g.h.hp,90);
-  assert.equal(m.hp,3);
+  assert.equal(g.h.hp,94);
+  assert.equal(m.hp,30);
   assert.ok(m.attacking && !m.didHit);
   tick(g,STEP,{slash:true});
   assert.ok(m.didHit);
-  assert.equal(g.h.hp,70);
-  assert.equal(m.hp,2);
+  assert.equal(g.h.hp,82);
+  assert.equal(m.hp,20);
 });

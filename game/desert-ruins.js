@@ -1,7 +1,8 @@
 import { blade } from './mob-attack-art.js';
 import { CELL } from './grid.js';
-import { aim, runSpeed } from './mob-tactics.js';
-import { solid, vertical } from './terrain.js';
+import { birdRetreats, aim, runSpeed } from './mob-tactics.js';
+import { mobSupported } from './mob-navigation.js';
+import { vertical } from './terrain.js';
 import { rollBall, ballOrigin } from './desert-ball.js';
 import { inStorm } from './desert-weather.js';
 
@@ -45,7 +46,7 @@ export function ruinsStep(g,m,s,dt,p,seen,ops) {
   const a=m.ai,h=g.h,bird=m.id==='vulture';
   if(p.returning || a.state==='return' || a.jump) return false;
   // A wounded bird breaks even an already committed approach, then gains height.
-  if(bird && p.visible && m.hp<=1) {
+  if(p.visible && birdRetreats(m)) {
     if(a.state!=='evade') {a.away=Math.sign(m.x-h.x)||-m.dir||1;ops.stage(m,'evade');}
     a.ruinsMove='retreat';
     ops.travel(g,m,s,dt,m.x+a.away*3*CELL,m.y-CELL,p,false,true,true);
@@ -91,12 +92,12 @@ export function ruinsStep(g,m,s,dt,p,seen,ops) {
   }
   const gap=Math.abs(h.x-m.x),height=Math.abs(h.y-m.y);
   if(!bird) {
-    if(solid(g,m.x,m.y+1) && height<=CELL && gap<=6*CELL) {
+    if(mobSupported(g,m) && height<=CELL && gap<=6*CELL) {
       const cycle=a.ruinsCycle||0;
       const kind=gap<=2.25*CELL?(cycle%2?'legs':'head'):'ball';
       tell(g,m,s,p,seen,ops,kind);return true;
     }
-    ops.travel(g,m,s,dt,h.x,h.y,p,false,solid(g,m.x,m.y+1),false);
+    ops.travel(g,m,s,dt,h.x,h.y,p,false,mobSupported(g,m),false);
     return true;
   }
   a.ruinsWait=(a.ruinsWait||0)+dt;

@@ -1,4 +1,5 @@
 import { level, points } from './level.js';
+import { characterFor } from './characters.js';
 
 export const talents = {
   breath: ['Передышка', 'После рывка отдых 0,65 с вместо 0,8'],
@@ -23,6 +24,24 @@ export function choose(g,rank,side) {
       (side!=='a' && side!=='b')) return false;
   g.h.choices[rank]=side;
   return true;
+}
+
+export function readableTalents(save, heroLevel, spent) {
+  const data = save.talents;
+  if (data === undefined) return spent === 0;
+  if (!data || data.species !== save.species || data.species !== characterFor(save.species).id) return false;
+  const { learned, choices, cooldown } = data;
+  if (!Array.isArray(learned) || learned.length !== spent || new Set(learned).size !== spent) return false;
+  for (const id of learned) {
+    if (typeof id !== 'string' || !Object.hasOwn(talents,id) ||
+        (id === 'glow' && !(save.lit === true && save.knowsSpark === true))) return false;
+  }
+  if (!choices || typeof choices !== 'object' || Array.isArray(choices)) return false;
+  for (const [key, side] of Object.entries(choices)) {
+    if (!ranks.some(rank => key === String(rank) && heroLevel >= rank) ||
+        (side !== 'a' && side !== 'b')) return false;
+  }
+  return Number.isFinite(cooldown) && cooldown >= 0 && cooldown <= 30 && (cooldown === 0 || !!choices[30]);
 }
 
 export function loadTalents(g,save) {

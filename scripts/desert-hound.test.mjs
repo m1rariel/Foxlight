@@ -75,9 +75,11 @@ test('a double bite warns twice, allows retreat after the first and ends with re
   for(const dodge of [false,true]) {
     const g=scene(20),m=g.slimes[0];
     until(g,()=>m.warning);assert.equal(m.ai.houndMove,'bite');
+    assert.equal(m.ai.windup,.4);
     until(g,()=>m.attacking);
     assert.equal(g.h.hp,80);
     until(g,()=>m.warning);assert.ok(m.ai.second);
+    assert.equal(m.ai.windup,.35);
     until(g,()=>m.ai.state==='recover',{left:dodge});
     assert.equal(g.h.hp,dodge?80:60);
     const x=m.x;run(g,20);assert.ok(m.x>x+15);

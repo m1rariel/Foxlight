@@ -1,0 +1,31 @@
+import {build} from 'esbuild';
+import {execFileSync as run} from 'node:child_process';
+import {copyFileSync, mkdirSync, renameSync, writeFileSync, existsSync, readFileSync, rmSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {diagnosticsEndpoint} from '../scripts/diagnostics-config.mjs';
+const endpoint = diagnosticsEndpoint();
+const file = 'electron-v45.8.1-win32-x64.zip';
+const zip = 'work/windows/'+file;
+mkdirSync('work/windows',{recursive:true});
+if (!existsSync(zip)) run('curl',['-fLSs','--retry','3','https://github.com/electron/electron/releases/download/v45.8.1/'+file,'-o',zip]);
+if (createHash('sha256').update(readFileSync(zip)).digest('hex') !== '79952d052efe63056a11e868b1261585222a2bad42591d92ee90e7c0e10d1178')
+  throw Error('Invalid Electron SHA256');
+mkdirSync('outputs',{recursive:true});
+const root = 'work/windows/Foxlight';
+rmSync(root,{recursive:true,force:true});
+run('unzip',['-oq',zip,'-d',root]);
+renameSync('work/windows/Foxlight/electron.exe','work/windows/Foxlight/Foxlight.exe');
+rmSync('work/windows/Foxlight/resources/default_app.asar',{force:true});
+const app = 'work/windows/Foxlight/resources/app/';
+mkdirSync(app,{recursive:true});
+for(const f of ['index.html','main.cjs','preload.cjs','store.cjs','net.cjs']) copyFileSync('windows/'+f,app+f);
+writeFileSync(app+'package.json',JSON.stringify({name:'foxlight',productName:'Foxlight',version:'1.0.0',main:'main.cjs',endpoint}));
+await build({entryPoints:['windows/diagnostics.mjs'],bundle:true,platform:'node',format:'cjs',outfile:app+'diagnostics.cjs'});
+await build({entryPoints:['windows/play.js'],bundle:true,format:'iife',charset:'utf8',legalComments:'inline',outfile:app+'game.js'});
+for(const f of ['LICENSE','NOTICE.md']) copyFileSync('pixelfx/'+f,app+'PixelFX-'+f);
+copyFileSync('game/assets/SOURCES.md',app+'Superpowers-SOURCES.md');
+copyFileSync('windows/README.txt','work/windows/Foxlight/README.txt');
+const archive = 'outputs/Foxlight-Windows-x64.zip';
+run('zip',['-q','-r','-FS','-X','../../'+archive,'Foxlight','-x','*/.DS_Store','*/._*'],
+  {cwd:'work/windows',env:{...process.env,COPYFILE_DISABLE:'1'}});
+run('unzip',['-tq',archive],{stdio:'inherit'});

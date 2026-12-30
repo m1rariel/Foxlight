@@ -1,3 +1,5 @@
+import { countdown } from './countdown.js';
+
 // Rage mechanic for Wolf's "Охотничий азарт" ability
 // State: valor, last hit timestamp, series size
 // Companion data for "Alpha" companion
@@ -53,7 +55,7 @@ export function tickRage(rage, dt, freezeDecay = false) {
   if (rage.series > 0) {
     const remaining = Number.isFinite(rage.seriesRemaining) ? rage.seriesRemaining : SERIES_WINDOW;
     const protectedTime = Math.min(dt, Math.max(0, remaining));
-    rage.seriesRemaining = Math.max(0, remaining - dt);
+    rage.seriesRemaining = countdown(remaining, dt);
     decayTime -= protectedTime;
     if (rage.seriesRemaining === 0) rage.series = 0;
   }
@@ -121,7 +123,7 @@ export function restore(data, window = SERIES_WINDOW) {
     rage.series = Number.isInteger(rageData.series) ? Math.max(0, rageData.series) : 0;
     rage.lastHit = Number.isFinite(rageData.lastHit) ? Math.max(0, rageData.lastHit) : 0;
     rage.seriesRemaining = rage.series > 0
-      ? (Number.isFinite(rageData.seriesRemaining) ? Math.max(0, Math.min(window, rageData.seriesRemaining)) : window)
+      ? (Number.isFinite(rageData.seriesRemaining) ? countdown(Math.min(window, rageData.seriesRemaining), 0) : window)
       : 0;
     if (rage.seriesRemaining === 0) rage.series = 0;
   }

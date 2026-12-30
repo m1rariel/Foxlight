@@ -1,5 +1,6 @@
 import { presets, labels, deathMaterialPercent } from './difficulty.js';
 import { text } from './type.js';
+import { panelBackdrop } from './art.js';
 
 const cream='fff1c8', amber='ffcb62', tan='c99b73';
 const itemLabels=['Нет',deathMaterialPercent+'% материалов','Всё'];
@@ -13,8 +14,19 @@ export function ruleValue(rules,key) {
   if(key==='special')return rules.special?'Да':'Нет';
   return rules[key]+'%';
 }
-const storageLoss=rules=>'Хранилища и ключ '+(rules.permanent?'теряются':'сохраняются');
-const deathOutcome=rules=>ruleValue(rules,'permanent')+(rules.items===2?' · '+storageLoss(rules):'');
+const chestAndKeyLoss=rules=>rules.permanent?'Сундуки пустеют, ключ исчезает':'Сундуки и ключ сохраняются';
+const deathOutcome=rules=>ruleValue(rules,'permanent')+(rules.items===2?' · '+chestAndKeyLoss(rules):'');
+
+export const worldDifficulty=rules=>labels[rules.mode]+(customRules(rules)?' · своё':'');
+export const respawnLabel=rules=>rules.permanent?'Без возрождения':'Возрождение';
+
+export function deathPreview(rules) {
+  const items=rules.items===2?'Всё переносимое':rules.items===1?itemLabels[1]:'Вещи остаются';
+  return [
+    'Потери при смерти · Монеты '+rules.coins+'% · '+items+' · '+respawnLabel(rules),
+    (rules.items===2?chestAndKeyLoss(rules)+' · ':'')+rescue,
+  ];
+}
 
 export function difficultySummary(rules=presets[1]) {
   const items=rules.items===2?'Всё переносимое':'Предметы '+itemLabels[rules.items];
@@ -34,9 +46,9 @@ export function drawDifficultySummary(b,app,x,y,compact=false) {
   } else for(const [i,line] of lines.entries())text(b,line,x,y+i*10,i?cream:amber);
 }
 
-export function drawDifficulty(b,app,button,panel) {
+export function drawDifficulty(b,app,button,panel,base) {
   const x=Math.floor(b.w/2)-240,y=Math.floor((b.h-288)/2)+10,rules=rulesFor(app);
-  b.shade(0,0,b.w,b.h,'21182d',.78);
+  panelBackdrop(b,'21182d',.78,base);
   panel(b,x,y,480,268);
   text(b,'Сложность мира',x+240,y+11,amber,.5,2);
   for(const [i,label] of labels.entries()) {
@@ -54,7 +66,7 @@ export function drawDifficulty(b,app,button,panel) {
   }
   text(b,'Особая добыча · Только настройка, предметы не добавлены',x+240,y+208,tan,.5);
   text(b,rescue,x+240,y+218,tan,.5);
-  if(rules.items===2)text(b,'Всё переносимое · '+storageLoss(rules),x+240,y+228,tan,.5);
+  if(rules.items===2)text(b,'Всё переносимое · '+chestAndKeyLoss(rules),x+240,y+228,tan,.5);
   const color=button(b,app,'difficulty-close',x+150,y+238,180,20);
   text(b,'Готово · ESC',x+240,y+245,color,.5);
 }

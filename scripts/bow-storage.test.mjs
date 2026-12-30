@@ -6,11 +6,35 @@ import { CHEST_SIZE, chestDelta, restoreChests, validChestStack } from '../game/
 import { deposit, take, stash } from '../game/chest-transfer.js';
 import { chestBulk } from '../game/chest-bulk.js';
 import { cursorClick } from '../game/stack-cursor.js';
+import { identifyBow, restoreBowIds } from '../game/bow.js';
 
 const worn=(count=1)=>({item:'bow',count,durability:0,bowId:17});
 const game=()=>({pack:createBackpack(),quickSlot:-1});
 const chest=()=>({id:1,x:0,y:0,slots:Array(CHEST_SIZE).fill(null)});
 const all=(g,c)=>[...g.pack.cells,...(c?.slots??[])].filter(Boolean);
+
+test('#418 · first equip skips distant chest IDs and reuses gaps after duplicate recovery',()=>{
+  const g=game(),far=chest();
+  far.x=8000;
+  g.chests=[far];
+  const numbered=bowId=>({...worn(),bowId});
+  g.pack.cells[0]=numbered(1);
+  far.slots[0]=numbered(1);
+  far.slots[1]=numbered(4);
+  far.slots[39]=numbered(2);
+  restoreBowIds(g);
+  assert.equal(g.pack.cells[0].bowId,1);
+  assert.equal(far.slots[0].bowId,undefined);
+  const bow=g.pack.cells[1]=far.slots[0];
+  far.slots[0]=null;
+  assert.equal(identifyBow(g,bow),3);
+  assert.equal(identifyBow(g,{item:'bow',count:1}),5);
+  far.slots[39]=null;
+  assert.equal(identifyBow(g,bow),3);
+  assert.equal(identifyBow(g,{item:'bow',count:1}),2);
+  assert.equal(bow.durability,0);
+});
+
 function preserved(g,c,count=3) {
   const stacks=all(g,c).filter(s=>s.item==='bow');
   assert.equal(stacks.reduce((sum,s)=>sum+s.count,0),count);

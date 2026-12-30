@@ -1,3 +1,4 @@
+import { countdown } from './countdown.js';
 import { chosen } from './talents.js';
 import { seriesWindow, callDuration, ordinaryRate, onWolfHit, tickWolfTalents, bitePower,
   saveWolfTalents, restoreWolfTalents, drawWolfTalents } from './wolf-talents.js';
@@ -58,6 +59,18 @@ function follow(g,w,x,y,dt,ghost,arena) {
     w.x+=dx*step;w.y+=dy*step;
   }
 }
+export function tickWolfTimers(g,dt) {
+  const pack=g.wolves,h=g.h;
+  if(!pack)return;
+  tickWolfTalents(g,dt);
+  pack.cooldown=pack.cooldown<=dt+1e-8?0:pack.cooldown-dt;
+  pack.remaining=pack.remaining<=dt+1e-8?0:pack.remaining-dt;
+  if(!pack.remaining || h.hp<=0){pack.ghosts=[];pack.remaining=0;pack.large=false;pack.carry=0;}
+  for(const w of pack.ghosts){
+    w.wait=countdown(w.wait,dt);
+    w.bite=Math.max(0,w.bite-dt);
+  }
+}
 export function tickWolves(g,dt,ability,damageMob,arena) {
   const pack=g.wolves,h=g.h;
   if(!pack)return;
@@ -70,10 +83,7 @@ export function tickWolves(g,dt,ability,damageMob,arena) {
   }
   pack.arena=arena?{x:arena.x,y:arena.y}:null;
   const hero=arena?{...h,x:arena.x,y:arena.y}:h;
-  tickWolfTalents(g,dt);
-  pack.cooldown=pack.cooldown<=dt+1e-8?0:pack.cooldown-dt;
-  pack.remaining=pack.remaining<=dt+1e-8?0:pack.remaining-dt;
-  if(!pack.remaining || h.hp<=0){pack.ghosts=[];pack.remaining=0;pack.large=false;pack.carry=0;}
+  tickWolfTimers(g,dt);
   if(h.hp<=0 || g.noclip || g.respawn>0)return;
   if(ability && !pack.cooldown && !h.stun && !h.grab && !h.hurt) {
     pack.cooldown=20;pack.remaining=callDuration(h);
@@ -84,8 +94,6 @@ export function tickWolves(g,dt,ability,damageMob,arena) {
   }
   follow(g,pack.alpha,hero.x-h.face*23,hero.y,dt,false,arena);
   for(const [index,w] of pack.ghosts.entries()){
-    w.wait=Math.max(0,w.wait-dt);
-    w.bite=Math.max(0,w.bite-dt);
     let target=null,range=160;
     if(arena) {
       const m=arena.target;

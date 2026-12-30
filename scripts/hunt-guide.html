@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Foxlight · Добыча и рецепты</title>
+<style>
+:root{color-scheme:dark;--base:#171622;--ink:#fff2d6;--dim:#b8b2c7;--line:#393447;--mint:#8be3c5;--gold:#ffcb78}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;padding:44px 4vw 68px;max-width:1340px;background:var(--base);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+form,nav,.line,.actor,.heading{display:flex;align-items:center;gap:12px}
+.heading{justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.04em;line-height:1.13}
+h2{font-size:30px;letter-spacing:-.025em}
+.brand{font-size:12px;letter-spacing:.2em;color:var(--gold);font-weight:700;margin-bottom:12px}
+a{color:var(--mint);text-underline-offset:4px}a:hover{color:var(--gold)}
+p{color:var(--dim);margin:14px 0;max-width:95ch}
+nav{flex-wrap:wrap;gap:12px 26px;border-bottom:1px solid var(--line);padding:4px 0 16px}
+nav span{color:var(--ink);font-variant-numeric:tabular-nums}
+section{margin-top:32px;scroll-margin-top:16px}
+form{flex-wrap:wrap;margin:25px 0 16px}
+input,select,button{background:#272537;border:1px solid #49465b;border-radius:8px;padding:10px 12px;color:inherit;font:inherit;min-height:44px}
+input{flex:1 1 270px;min-width:0}select,button,summary{cursor:pointer}button:hover,select:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+output{color:var(--mint);font-variant-numeric:tabular-nums;min-width:72px;text-align:right}
+table{width:100%;border-spacing:0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:13px 15px;border-top:1px solid var(--line);width:29%}
+thead th{font-size:13px;letter-spacing:.03em;position:sticky;top:0;background:#302c41;color:#e3ddf2;z-index:1}
+th:nth-child(2),td:nth-child(2){width:13%}
+tbody tr{scroll-margin-top:78px}tbody tr:hover{background:#242133}tbody tr:target{background:#373044;box-shadow:inset 3px 0 var(--gold)}
+small{display:block;color:var(--dim);font-size:13px;font-weight:400;margin-top:4px}
+img{image-rendering:pixelated;object-fit:contain;flex:none}.mob{width:72px;height:60px}.item{width:24px;height:24px}
+.line{gap:9px;min-height:30px}.actor{margin-left:-10px}.actor small{color:#aba6c0}
+strong{margin-left:auto;color:var(--mint);font-weight:600}
+td:last-child strong,.heavy,summary,.sets b{color:var(--gold)}
+#mobs td:last-child small,.sets .line+small,#recipes .line+small{margin-left:33px}
+details small{margin-bottom:10px}summary{margin-top:5px}
+#empty{padding:18px 0}#recipes{margin-top:20px}
+.sets th,.sets td{width:26%}.sets :is(th,td):nth-child(2){width:25%}.sets :is(th,td):nth-child(3){width:30%}.sets :is(th,td):last-child{width:19%}
+.sets .portrait{width:100px;height:96px}#minis .portrait{width:80px;height:76px;margin:0 10px}
+.sets .chest{width:62px;height:56px}.partners{margin-top:8px;line-height:1.75}
+.treasures .actor{margin-left:0}.treasures .line span{overflow-wrap:anywhere}
+.sets td:nth-child(3) strong{color:var(--gold)}.sets td:last-child div{margin-top:4px}
+.or{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;margin:4px 0}
+.or:before,.or:after{content:'';flex:1;border-top:1px solid var(--line)}
+.fishery :is(th,td){width:27%;vertical-align:top}
+.fishery :is(th,td):last-child{width:46%}
+.fishery .line{font-weight:400}.fishery th .line{margin-top:5px}
+.meal{border-top:1px dashed var(--line);margin-top:8px;padding-top:4px}
+.meal .line{font-weight:600;color:var(--gold)}
+.odds{font-size:14px;text-align:right}
+.odds [role=row]{display:grid;grid-template-columns:1.2fr 1fr 1fr 1.3fr;align-items:baseline;gap:4px;padding:4px 0}
+.odds [role=row]+div{border-top:1px solid var(--line)}
+.odds span:first-child{text-align:left;color:var(--dim)}
+.odds [role=columnheader]{font-weight:600;color:var(--mint)}.odds small{margin-top:0}
+.odds [role=row]:nth-child(4),.odds [role=row]:nth-child(5){color:var(--gold)}
+@media(max-width:1050px){
+ body{padding-top:28px;font-size:14px}th,td{padding:12px 8px}.actor{gap:5px;margin-left:0}.mob{width:52px;height:46px}
+ .line{gap:5px}.item{width:22px;height:22px}.sets .actor{flex-direction:column;text-align:center}
+ .odds,.odds small{font-size:12px}
+ .fishery :is(th,td){width:25%}.fishery :is(th,td):last-child{width:50%}
+}
+@media(max-width:760px){
+ table,tbody,tr,th,td{display:block}
+ thead{display:none}tbody tr{border-top:1px solid #575066;padding:14px 7px;position:relative;scroll-margin-top:10px}
+ th,td,td:nth-child(2),.sets :is(th,td):nth-child(n),.fishery :is(th,td):nth-child(n){border:0;width:100%;padding:5px 0}
+ .actor,.sets .actor{margin-left:0;gap:10px;flex-direction:row;text-align:left}.mob{width:64px;height:54px}
+ #mobs th{padding-right:85px}#mobs td:nth-child(2){position:absolute;right:4px;top:21px;width:auto;text-align:right}
+ #mobs td:last-child,.sets td:last-child{padding-top:11px;margin-top:6px;border-top:1px dashed var(--line)}
+ .sets td:nth-child(2):before{content:'Гарантировано';color:var(--mint)}
+ .sets td:nth-child(3):before{content:'Ещё одна награда';color:var(--gold)}
+ .treasures td:nth-child(2):before{content:'Припасы'}
+ .treasures td:nth-child(3):before{content:'Украшение или деталь'}
+ .fishery td:nth-child(2):before{content:'Снасть или деталь';color:var(--gold)}
+ .odds,.odds small{font-size:clamp(11px,3.15vw,14px)}
+ #recipes td:nth-child(3):before{content:'Открывает рецепт';color:var(--gold)}
+ #recipes td:last-child{padding-top:0}#recipes td:nth-child(2){color:var(--mint)}
+ #recipes td:nth-child(2) small{display:inline;margin-left:8px}
+ form{gap:8px}input{flex-basis:100%}select{flex:1;min-width:0;max-width:50%}output{margin-left:auto}
+}
+</style>
+<header><div class="brand">FOXLIGHT &nbsp; / &nbsp; 8 БИОМОВ</div><h1>Добыча и рецепты</h1></header>
+<form role="search">
+<input type="search" aria-label="Поиск по противнику, сундуку, улову, материалу, вещи или рецепту" placeholder="Противник, сундук, улов, вещь или рецепт">
+<select aria-label="Биом"><option value="">Все биомы</option><!--zones--></select>
+<select aria-label="Класс"><option value="">Все классы</option><option>Мини-босс</option><option>Босс</option><option>Обычный</option><option>Тяжёлый</option><option>Особый</option><option>Сундук биома</option><option>Сундук подземелья</option><option>Рыбалка</option></select>
+<button type="reset">Сбросить</button><output aria-live="polite"></output>
+</form>
+<nav aria-label="Разделы">
+<a href="#minis">Мини-боссы <span></span></a>
+<a href="#bosses">Боссы <span></span></a>
+<a href="#creatures">Мобы <span></span></a>
+<a href="#fields">Сундуки биомов <span></span></a>
+<a href="#dungeons">Сундуки подземелий <span></span></a>
+<a href="#fishing">Рыбалка <span></span></a>
+<a href="#craft">Рецепты <span></span></a>
+</nav>
+<p id="empty" hidden>Совпадений нет. Измените запрос или сбросьте фильтры.</p>
+<p id="coins">Кольцо жадности добавляет 20% к указанным монетам за врагов. На монеты в сундуках бонус не действует.</p>
+<div id="rules">
+<p>За первую победу над мини-боссом или боссом вы получите одну вещь из пары и ещё одну награду. Это либо готовая вторая вещь, либо деталь для её изготовления. Результат задан зерном мира. Перезагрузка и повторный бой его не меняют.</p>
+<p>Вещи попадают в рюкзак. Если места не хватило или вы победили до обновления, откройте <b>Esc → Добыча</b>, нажмите <b>Tab</b> и заберите награду в разделе «Боссы» клавишей <b>Enter</b>.</p>
+</div>
+<section id="minis">
+<div class="heading"><h2>Мини-боссы</h2><a href="#">К началу ↑</a></div>
+<p>За победу дают 10 монет и открывают красный портал биома. Повторно вызвать мини-босса нельзя. Чтобы получить бонус пары, наденьте броню и возьмите соответствующее оружие в основную руку.</p>
+<table class="sets" aria-label="Добыча с мини-боссов"><thead><tr><th>Мини-босс и биом</th><th>Броня · всегда</th><th>Оружие или деталь</th><th>Вместе</th></tr></thead><tbody><!--minis--></tbody></table>
+</section>
+<section id="bosses">
+<div class="heading"><h2>Боссы</h2><a href="#">К началу ↑</a></div>
+<p>Первая победа даёт 30 монет. На том же алтаре можно бесплатно вызвать усиленного босса. Первая победа над ним приносит 60 монет, золотой портрет и бонус пары. Наденьте броню и возьмите оружие этой пары в основную руку. Дальнейшие победы не дают вещей и монет.</p>
+<table class="sets" aria-label="Добыча с боссов"><thead><tr><th>Босс и биом</th><th>Оружие · всегда</th><th>Броня или деталь</th><th>Вместе</th></tr></thead><tbody><!--bosses--></tbody></table>
+</section>
+<section id="creatures">
+<div class="heading"><h2>Мобы</h2><a href="#">К началу ↑</a></div>
+<p>Шансы указаны за одну победу. Материалы и трофей могут выпасть вместе. Каждый трофей можно получить только с указанного вида.</p>
+<p>У элиты с одним свойством шанс трофея выше в 1,5 раза, монет в 3 раза больше. С двумя свойствами множители равны 2 и 5. Мимик сохраняет свою награду. В Кровавую луну он получает дополнительный шанс заменить другую вещь редким или более ценным клинком.</p>
+<table id="mobs" aria-label="Добыча по видам"><thead><tr><th>Вид и биом</th><th>Класс</th><th>Материалы</th><th>Редкая вещь</th></tr></thead><tbody><!--mobs--></tbody></table>
+<p>Монеты указаны для открытого мира. В проходах подземелий монет за мобов нет. Добыча идёт в рюкзак, а излишки остаются снаружи у входа.</p>
+</section>
+<section id="fields">
+<div class="heading"><h2>Сундуки биомов</h2><a href="#">К началу ↑</a></div>
+<p>В новых мирах v8 и v9 есть по сундуку в каждом из восьми биомов. В старом сохранении сундук появится, если для него осталось свободное место.</p>
+<div id="chest-rules">
+<p>В игре нажмите <b>Esc → L → T</b>, выберите сундук стрелками и нажмите <b>H</b>. Подсказка укажет направление и расстояние до сундука или входа в подземелье. У самого сундука нажмите <b>E</b>.</p>
+<p>Каждый сундук открывается один раз за мир. Зерно мира определяет содержимое. Вы получите монеты и одну основную награду — украшение или его деталь. Оба исхода открывают рецепт. Первые припасы гарантированы, шансы остальных независимы. Все целые количества в диапазоне равновероятны.</p>
+<p>Если рюкзак полон, освободите место и откройте <b>Esc → Добыча → Сундуки</b>. Выберите сундук и нажмите <b>Enter</b>, чтобы забрать остаток. Так же можно получить новые вещи из Каменной пещеры, если вы забрали ключ до обновления.</p>
+<p>Для бонуса пары наденьте украшение из сундука биома и любое украшение из подземелья того же биома. Бонус действует один раз на биом. Ссылки в последнем столбце ведут к подходящим украшениям.</p>
+</div>
+<table class="sets treasures" aria-label="Сундуки биомов"><thead><tr><th>Сундук и биом</th><th>Припасы</th><th>Украшение или деталь</th><th>Вместе</th></tr></thead><tbody><!--fields--></tbody></table>
+</section>
+<section id="dungeons">
+<div class="heading"><h2>Сундуки подземелий</h2><a href="#">К началу ↑</a></div>
+<p>Нажмите <b>E</b> у сундука. В пяти цветных залах он справа. В Каменной пещере вы также получите Золотой ключ от Сокровищницы.</p>
+<p>В шахте пройдите правее вагонетки, а в крепости доберитесь до внутреннего двора. В храме, обсерватории, Небесном городе и Сердце вулкана осмотрите цель на дальней платформе и вернитесь немного влево. В остальных залах сундук стоит слева от последней точки осмотра на верхней полке.</p>
+<table class="sets treasures" aria-label="Сундуки подземелий"><thead><tr><th>Подземелье и биом</th><th>Припасы</th><th>Украшение или деталь</th><th>Вместе</th></tr></thead><tbody><!--dungeons--></tbody></table>
+</section>
+<section id="fishing">
+<div class="heading"><h2>Рыбалка</h2><a href="#">К началу ↑</a></div>
+<p>С первой доской откроется рецепт удочки <b>R174</b>. На верстаке соедините две доски и два волокна. Выберите удочку на поясе. Откройте «Улов и шансы» или нажмите <b>Esc → L → F</b>. Стрелки <b>← →</b> меняют биом, <b>H</b> показывает направление к воде.</p>
+<p>В новых мирах v9 есть пруды. В старых мирах с водой её можно перенести ведром. Встаньте на сухой берег и забросьте удочку в открытую воду. Лёд, лава, мёд, ядовитая жижа и звёздная роса для ловли не подходят. Биом определяет точка, где поплавок коснулся воды.</p>
+<p>До заброса выберите режим стрелками на панели удочки. Нажмите ЛКМ на воде и ещё раз при поклёвке. Редкую рыбу удерживайте в зелёной зоне клавишами A и D. Для легендарной зажимайте и отпускайте ЛКМ, следите за натяжением до самого берега.</p>
+<p>За успешный улов вы получите одну основную рыбу и 5 XP рыбалки до предела в 90 XP. Если для основной рыбы нет места, улов сорвётся. Чтобы забрать оставшиеся награды, освободите место, откройте <b>Esc → L → F</b>, выберите биом и нажмите <b>Enter</b>.</p>
+<p>Каждый успех даёт три независимых шанса. Первый — на местную рыбу для блюда, второй — на готовую снасть или её деталь, третий — на припасы. Снасть и деталь вместе не выпадают. В легендарном режиме всегда выпадает местная рыба. Вместе с ней вы получите снасть или две детали. Все количества припасов в указанном диапазоне равновероятны.</p>
+<p>Наденьте снасть, чтобы получить её бонусы. Первая деталь или готовая снасть откроет рецепт изготовления. Местная рыба откроет рецепт блюда на кухне. Бонусы к здоровью, мане и выносливости увеличивают их максимальный запас.</p>
+<table class="fishery" aria-label="Рыбалка по биомам"><thead><tr><th>Биом, местный вид и припасы</th><th>Снасть или деталь</th><th>Шансы за успешный улов</th></tr></thead><tbody><!--fisheries--></tbody></table>
+</section>
+<section id="craft">
+<div class="heading"><h2>Рецепты</h2><a href="#">К началу ↑</a></div>
+<p>Первый ингредиент открывает рецепт. Рецепт также откроется, если вы получите вторую вещь пары, украшение из сундука или рыбацкую снасть в готовом виде. Для восьми украшений охотника нужны особые детали мобов. Редкие трофеи остаются у вас.</p>
+<table id="recipes" aria-label="Рецепты добычи"><thead><tr><th>Изделие</th><th>Рецепт и станция</th><th>Открывает рецепт</th><th>Остальные материалы</th></tr></thead><tbody><!--crafts--></tbody></table>
+</section>
+<p><a href="#">К началу ↑</a></p>
+<script>
+const form=document.querySelector('form'), [query,zone,kind]=form.elements;
+const norm=value=>value.toLowerCase().replaceAll('ё','е').trim();
+const recipes=new Map(Array.from(document.querySelectorAll('#recipes tbody tr'),
+  row=>[row.id,{row,text:norm(row.id+' '+row.textContent)}]));
+const rows=Array.from(document.querySelectorAll('tr[data-kind]'),row=>{
+  // Partner links lead to another source. Only index rewards from this one.
+  const partners=row.querySelector('.partners');
+  const text=partners?row.closest('section').querySelector('h2').textContent+' '+
+    row.textContent.slice(0,-partners.textContent.length):row.textContent;
+  const crafts=row.dataset.crafts.split(' ').filter(Boolean).map(id=>recipes.get(id));
+  // A fishery links to two recipes. Match a recipe code only on its own row.
+  return {row,text:norm(row.dataset.kind+' '+(crafts.length>1?text.replace(/R\d{3}/g,''):text)),crafts};
+});
+const sections=Array.from(document.querySelectorAll('nav a'),link=>({link,section:document.querySelector(link.hash)}));
+function update(){
+  const words=norm(query.value).split(/\s+/);
+  const matches=text=>words.every(word=>text.includes(word));
+  let count=0;
+  for (const {row} of recipes.values()) row.hidden=true;
+  for (const {row,text,crafts} of rows) {
+    row.hidden=true;
+    if((zone.value&&row.dataset.zone!==zone.value)||(kind.value&&row.dataset.kind!==kind.value)) continue;
+    if(matches(text)) row.hidden=false;
+    for(const craft of crafts) {
+      if(matches(text+' '+craft.text)) {
+        row.hidden=false;
+        craft.row.hidden=false;
+      }
+    }
+    if(!row.hidden) count++;
+  }
+  for(const {link,section} of sections) {
+    const n=section.querySelectorAll('tbody tr:not([hidden])').length;
+    section.hidden=link.hidden=!n;
+    link.querySelector('span').textContent=n;
+  }
+  document.querySelector('#rules').hidden=document.querySelector('#minis').hidden&&document.querySelector('#bosses').hidden;
+  const fields=document.querySelector('#fields'), dungeons=document.querySelector('#dungeons');
+  const rules=document.querySelector('#chest-rules');
+  const firstTable=(fields.hidden?dungeons:fields).querySelector('table');
+  if(rules.nextElementSibling!==firstTable) firstTable.before(rules);
+  document.querySelector('#coins').hidden=count===0||count===document.querySelectorAll('#fishing tbody tr:not([hidden])').length;
+  document.querySelector('output').value=count+' из '+rows.length;
+  document.querySelector('#empty').hidden=count>0;
+}
+form.addEventListener('input',update);
+form.addEventListener('change',update);
+form.addEventListener('submit',e=>e.preventDefault());
+form.addEventListener('reset',()=>setTimeout(update,0));
+document.addEventListener('click',e=>{
+  const link=e.target.closest('.partners a, .fishery a');
+  if(!link||!document.querySelector(link.hash).hidden) return;
+  query.value='';
+  if(link.closest('.partners')) kind.value='';
+  update();
+});
+update();
+</script>
+</html>

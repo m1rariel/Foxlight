@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, STEP, snapshot, promptFor } from '../game/world.js';
-import { selectSlot, editPack } from '../game/pack-controls.js';
+import { createGame, snapshot } from '../game/world.js';
+import { editPack } from '../game/pack-controls.js';
 import { stockCount, itemName } from '../game/inventory.js';
-import { run, walk, act, craft } from './material-route.mjs';
+import { run, walk, act, craft, logs } from './material-route.mjs';
 
 test('from valley spawn: mine stone, harvest wood, craft only wood and reload both named stocks',()=>{
   let g=createGame();
@@ -27,19 +27,6 @@ test('from valley spawn: mine stone, harvest wood, craft only wood and reload bo
   assert.equal(g.workbenches.length,1);
   assert.equal(g.h.hp,100);
 });
-
-function logs(g,count){
-  walk(g,32);
-  const tree=g.nodes.find(n=>n.kind==='tree'&&n.x===32);
-  assert.ok(tree);
-  for(let log=0;log<count;log++) {
-    for(let t=0;tree.respawn>0&&t<55/STEP;t++)run(g,1);
-    assert.equal(tree.respawn,0);
-    assert.ok(selectSlot(g,{},2));assert.equal(promptFor(g,2)?.x,tree.x);
-    for(let hit=0;hit<3;hit++){run(g,1,{press:true,attack:true});run(g,90);}
-    assert.equal(stockCount(g,'wood'),log+1);
-  }
-}
 
 test('ten harvested logs buy a placed bench and chest, nine leave five logs intact',()=>{
   for(const count of [9,10]){

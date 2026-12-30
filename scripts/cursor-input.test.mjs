@@ -88,11 +88,13 @@ for (const stop of ['release', 'leave', 'other-cell', 'blur', 'close'])
     const p = launch();
     p.click(p.source);
     p.down(p.destination, true);
+    assert.equal(p.play.needsTimedFrame(),true);
     if (stop === 'release') p.play.release('mouse');
     if (stop === 'leave') p.play.point(-1, -1);
     if (stop === 'other-cell') p.play.point(...p.locate('cell:' + p.source));
     if (stop === 'blur') p.play.blur();
     if (stop === 'close') p.play.keyDown('Escape');
+    assert.equal(p.play.needsTimedFrame(),stop === 'close');
     p.advance();
     const cells = p.cells();
     assert.equal(cells[p.destination].count, 1);
@@ -127,4 +129,29 @@ test('Secondary deposit keeps repeating when an empty backpack cell changes its 
   p.play.release('mouse');
   assert.equal(p.cells()[p.destination].count, 3);
   assert.equal(p.read().chests[0].slots[0], null);
+});
+
+test('#315 · waking an idle backpack starts a fresh delay and stops after the last deposit',()=>{
+  const p=launch(2);
+  assert.equal(p.play.needsTimedFrame(),false);
+  p.click(p.source);
+  p.down(p.destination,true);
+  assert.equal(p.play.needsTimedFrame(),true);
+  for(const ms of [60000,60080,60160,60240,60320]){
+    p.play.frame(ms,512,288);
+    assert.equal(p.play.needsTimedFrame(),true);
+  }
+  p.play.frame(60360,512,288);
+  assert.equal(p.play.needsTimedFrame(),false);
+  assert.equal(p.cells()[p.destination].count,2);
+});
+
+test('#315 · holding on a fully reserved source stops the clock but keeps the selected items',()=>{
+  const p=launch(2);
+  p.down(p.source,true);
+  p.advance(8);
+  assert.equal(p.play.needsTimedFrame(),false);
+  p.play.release('mouse');
+  p.click(p.destination);
+  assert.equal(p.cells()[p.destination].count,2);
 });

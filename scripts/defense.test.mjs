@@ -24,7 +24,7 @@ test('frontal contact spends two, exhausted guard drains the remainder, rear hit
     const g=scene(n);
     touch(g,dir);
     tick(g,STEP,guard);
-    assert.equal(g.h.hp,dir===1&&n>=2?97:90);
+    assert.equal(g.h.hp,dir===1&&n>=2?98:94);
     assert.equal(g.h.stamina,dir===1?Math.max(0,n-2):n);
     assert.equal(g.h.parryFlash,0);
   }
@@ -38,7 +38,7 @@ test('an explicit strike parries on contact, no free immunity against another so
   assert.equal(g.stop,0);
   touch(g,-1);
   tick(g,STEP,guard);
-  assert.equal(g.h.hp,90);
+  assert.equal(g.h.hp,94);
 });
 test('press window does not refresh while held, late input never refunds a hit',()=>{
   for(const n of [21,22]){
@@ -46,19 +46,19 @@ test('press window does not refresh while held, late input never refunds a hit',
     for(let i=0;i<n;i++)tick(g,STEP,guard);
     touch(g,1,true);
     tick(g,STEP,guard);
-    assert.equal(g.h.hp,n===21?100:94);
+    assert.equal(g.h.hp,n===21?100:96);
   }
   const g=scene();
   touch(g,1,true);
   tick(g,STEP);
   tick(g,STEP,guard);
-  assert.equal(g.h.hp,80);
+  assert.equal(g.h.hp,88);
 });
 test('projectiles and area waves can be blocked but never parried or reflected',()=>{
   const g=scene();
   g.enemyShots.push({x:503,y:192,vx:-1,vy:0,gravity:0,life:.3,kind:'bubble'});
   tick(g,STEP,guard);
-  assert.equal(g.h.hp,94);
+  assert.equal(g.h.hp,96);
   assert.equal(g.h.stamina,3);
   assert.equal(g.enemyShots.length,0);
   assert.equal(g.h.parryFlash,0);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, STEP, tick, ready } from '../game/world.js';
-import { addStock, stockCount, stackName } from '../game/inventory.js';
+import { addStock, stockCount, stackName, moveItem } from '../game/inventory.js';
 import { makeFixture } from '../game/craft.js';
 import { editBlock } from '../game/terrain.js';
 import { BEACON } from '../game/valley.js';
@@ -72,4 +72,40 @@ test('old wood and new species both light the beacon once',()=>{
     assert.ok(g.lit);
     assert.equal(stockCount(reload(g),'wood'),0);
   }
+});
+
+test('#344 · compact inventory preserves log species, quick links and crafted planks',()=>{
+  for(const species of [undefined,'valley','woodland','shade','green','maple','jungle','mushroom']){
+    let g=workshop();
+    assert.equal(addStock(g,'wood',1,species),1);
+    // Rotate the newly collected log into the legacy material order via an empty cell.
+    for(const [from,to] of [[5,6],[4,5],[3,4],[2,3],[1,2],[0,1],[6,0]])
+      assert(moveItem(g,{slot:from},{slot:to}));
+    assert.equal(g.pack.cells[0].species,species);
+    if(!species)assert.equal(snapshot(g).inventory,undefined);
+    const before=g.pack;
+    g=reload(reload(g));
+    assert.deepEqual(g.pack.cells,before.cells);
+    assert.deepEqual(g.pack.quick,before.quick);
+    assert(makeFixture(g,'plank'));
+    g=reload(g);
+    assert.equal(stockCount(g,'wood'),0);
+    assert.equal(g.pack.cells.find(c=>c?.item==='plank'&&c.species===species)?.count,2);
+  }
+});
+
+test('#448 · placed timber survives reload at both sides of chunk boundaries',()=>{
+  const save=snapshot(createGame());
+  save.placedWood={};
+  const kinds=['valley','woodland','shade','green','maple','jungle','mushroom',undefined];
+  for(const [i,x] of [-528,-512,-16,0,496,512,1008,1024].entries()){
+    const chunk=save.grid.chunks[Math.floor(x/512)]??={};
+    chunk[x/16+',-2']={front:'wood'};
+    if(kinds[i])save.placedWood[x+',-32']=kinds[i];
+  }
+  const game=createGame(save);
+  assert.ok(game.used);
+  const again=snapshot(reload(game));
+  assert.deepEqual(again.placedWood,save.placedWood);
+  assert.deepEqual(again.grid,save.grid);
 });

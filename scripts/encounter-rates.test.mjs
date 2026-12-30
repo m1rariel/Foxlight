@@ -20,7 +20,7 @@ function withinFourSigma(actual,p,n,label) {
   assert.ok(Math.abs(actual/n-p)<=4*Math.sqrt(p*(1-p)/n),`${label}: ${actual}/${n}, expected ${p}`);
 }
 
-test('Approved species weights and original and local atlas IDs match the plan',()=>{
+test('Approved species weights and all 30 distinct atlas IDs and 18 new local IDs match the plan',()=>{
   assert.deepEqual(Object.keys(rates),[...Object.keys(expected),...Object.keys(biomeCreatures)]);
   for(const [zone,rows] of Object.entries(biomeCreatures))
     assert.deepEqual(Object.keys(rates[zone].weights),rows.map(([id])=>id));
@@ -41,8 +41,7 @@ test('Approved species weights and original and local atlas IDs match the plan',
 
 test('unsupported biomes and unavailable compositions consume no draws',()=>{
   const never=()=>assert.fail('unexpected random draw');
-  for(const zone of [...['crystal','depths','sky'].filter(zone=>!Object.hasOwn(biomeCreatures,zone)),
-    'sandstone','unknown','constructor','__proto__'])
+  for(const zone of ['sandstone','unknown','constructor','__proto__'])
     assert.equal(rollEncounter(zone,atlas.creatures.map(a=>a.id),never),null);
   for(const zone of Object.keys(rates)) {
     assert.equal(rollEncounter(zone,[],never),null);

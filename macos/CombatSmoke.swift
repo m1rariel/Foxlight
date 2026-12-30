@@ -74,7 +74,7 @@ func checkCombatRoute(_ dir: URL) throws {
         try key("Enter")
         try mode("play")
         let initial = try read()
-        try check(initial.encounters.slime?.id == "slime" && initial.encounters.slime?.hp == 3 &&
+        try check(initial.encounters.slime?.id == "slime" && initial.encounters.slime?.hp == 30 &&
                   initial.encounters.avoid.isEmpty, "live tutorial")
 
         game.send("keyDown", "KeyD")
@@ -85,12 +85,12 @@ func checkCombatRoute(_ dir: URL) throws {
         try frames(9)
         game.send("release", "KeyD")
         let approach = try read()
-        try check(approach.x > initial.x && approach.encounters.slime?.hp == 3 &&
+        try check(approach.x > initial.x && approach.encounters.slime?.hp == 30 &&
                   abs((approach.encounters.slime?.x ?? initial.x) - approach.x) <= 34, "approach")
         game.send("pointerDown", 0, 290, 191, false, false)
         try frames(4)
         let hit = try read()
-        try check(hit.encounters.slime?.hp == 2, "mouse strike")
+        try check(hit.encounters.slime?.hp == 20, "mouse strike")
         try key("KeyB")
         game.send("release", 0)
         try mode("pack")
@@ -98,7 +98,7 @@ func checkCombatRoute(_ dir: URL) throws {
         try mode("play")
         try frames(10)
         let returned = try read()
-        try check(returned.encounters.slime?.hp == 2, "no held strike after pack")
+        try check(returned.encounters.slime?.hp == 20, "no held strike after pack")
         game.send("keyDown", "KeyX")
         try frames(15)
         game.send("release", "KeyX")

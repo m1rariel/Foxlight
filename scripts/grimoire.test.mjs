@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Screen } from '../game/art.js';
+import { text, width } from '../game/type.js';
+import { interfaceLayer } from '../game/ui-scale.js';
 import { iceProgress, learnIce, learnAdvanced, drawGrimoire } from '../game/grimoire.js';
 import { createBackpack } from '../game/backpack.js';
 import { insert, stockCount, withdraw } from '../game/stock.js';
@@ -133,4 +136,28 @@ test('Earth rejects missing stone atomically and refreshes inventory discovery o
   assert.equal(stockCount(g,'crystal'),2);
   assert.equal(g.knowsEarth,true);
   assert.ok(g.knownRecipes.has('R003'));
+});
+
+test('#323 · elemental summary and both spell rows display the matching bracket keys',()=>{
+  const game=readyGame();
+  assert.ok(learnIce(game));
+  const rows=[
+    [51,'Воздух: Вихрь [ · Земля: Каменные шипы ]'],
+    [185,'[ · Воздух: отбрасывание · 2 маны'],
+    [217,'] · Земля: преграда · 2 маны'],
+  ];
+  for(const scale of [80,90,100]){
+    const b=new Screen(),expected=new Screen();
+    const app={scale,hits:[],px:-1,py:-1};
+    const overlay=interfaceLayer();
+    overlay(b,app,layer=>drawGrimoire(layer,game,app),false);
+    overlay(expected,{scale,hits:[]},layer=>{
+      layer.data.fill(0);
+      for(const [dy,label] of rows){
+        assert.ok(width(label)<334);
+        text(layer,label,Math.floor((layer.w-480)/2)+16,Math.floor((layer.h-264)/2)+dy,'fff1c8');
+      }
+    },false);
+    for(let i=0;i<b.data.length;i++)if(expected.data[i])assert.equal(b.data[i],expected.data[i],[scale,i].join(' '));
+  }
 });

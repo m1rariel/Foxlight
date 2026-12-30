@@ -88,3 +88,27 @@ test('Renderer follows hopping feet, retains mob HP, signals an invulnerability 
     Screen.prototype.glow = glow;
   }
 });
+
+test('#458 · vertical camera skips distant effects and preserves partly visible flames',()=>{
+  const screen=new Screen(128,96);
+  const blit=screen.blit.bind(screen);
+  let calls=0;
+  screen.blit=(...args)=>{calls++;blit(...args);};
+  for(const offset of [-1800,1200]){
+    screen.offsetY=offset;
+    effect(screen,'camp',64,180,.2);
+    assert.equal(calls,0);
+  }
+  for(const y of [8,105]){
+    const plain=new Screen(128,96);
+    effect(plain,'camp',64,y,.2);
+    assert.ok(plain.data.some(Boolean));
+    for(const offset of [-1800,1200]){
+      screen.offsetY=offset;
+      screen.data.fill(0);
+      effect(screen,'camp',64,y-offset,.2);
+      assert.deepEqual(screen.data,plain.data);
+    }
+  }
+  assert.equal(calls,4);
+});

@@ -52,11 +52,11 @@ function advance(shot,dt,x,y,floor) {
     if (Math.abs(u-x)<=13 && v>=y-36 && v<=y+1) return 'hit';
   }
 }
-export function reflectedIce(copy,x,after=0) {
+export function reflectedIce(copy,x,after=0,feet=0) {
   const age=Math.max(0,copy.age-windup+after);
   const origin=x+mirrorMuzzle.x;
-  const ray=direction(origin,mirrorMuzzle.y,copy.x,copy.y,-1);
-  return {x:origin+ray.dx*age*speed,y:mirrorMuzzle.y+ray.dy*age*speed,...ray,kind:'ice',age};
+  const ray=direction(origin,feet+mirrorMuzzle.y,copy.x,copy.y,-1);
+  return {x:origin+ray.dx*age*speed,y:feet+mirrorMuzzle.y+ray.dy*age*speed,...ray,kind:'ice',age};
 }
 export const mirrorPreparing=copy=>copy && copy.age<windup;
 
@@ -86,7 +86,7 @@ export function castAtMirror(g,s,m,cast,notify) {
   }
 }
 
-export function tickMirror(g,s,m,dt,bossX,floor,hitBoss,hitHero,notify) {
+export function tickMirror(g,s,m,dt,bossX,floor,hitBoss,hitHero,notify,feet=floor(bossX)) {
   const state=m.mirror;
   state.barrier=Math.max(0,state.barrier-dt);
   if (state.barrier<1e-8) state.barrier=0;
@@ -103,7 +103,7 @@ export function tickMirror(g,s,m,dt,bossX,floor,hitBoss,hitHero,notify) {
       } else g.sounds.push('rattle');
     }
     if (copy.kind==='ice' && copy.age>=windup) {
-      const shot=reflectedIce({...copy,age:before},bossX);
+      const shot=reflectedIce({...copy,age:before},bossX,0,feet);
       const elapsed=Math.min(copy.age-windup,reflectedLife)-Math.max(0,before-windup);
       const impact=advance(shot,elapsed,s.x,s.y,floor);
       if (impact==='hit' && !g.h.inv && !dashProtected(g.h)) {
@@ -118,7 +118,7 @@ export function tickMirror(g,s,m,dt,bossX,floor,hitBoss,hitHero,notify) {
   for (const shot of m.iceLances) {
     if (!s.boss) break;
     const elapsed=Math.min(dt,iceLife-shot.age);
-    const impact=advance(shot,elapsed,bossX,floor(bossX),floor);
+    const impact=advance(shot,elapsed,bossX,feet,floor);
     if (impact==='hit') hitBoss({...shot});
     const age=shot.age+elapsed;
     if (!impact && age<iceLife-1e-8) flying.push({...shot,age,

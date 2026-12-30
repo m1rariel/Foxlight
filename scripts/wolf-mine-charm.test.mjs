@@ -1,8 +1,10 @@
+import {equipForVein} from './ore-loadout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,tick,snapshot,STEP} from '../game/world.js';
 import {creature} from '../game/encounters.js';
-import {addStock,stockCount,removeStock} from '../game/inventory.js';
+import {addStock,stockCount,removeStock,itemName} from '../game/inventory.js';
+import {editPack} from '../game/pack-controls.js';
 import {session} from '../game/session.js';
 import {ORES} from '../game/ore-veins.js';
 
@@ -22,7 +24,7 @@ function enemy(g,x,hp){
 }
 test('R calls two ghosts, fight, save, expire and wait twenty seconds between calls',()=>{
   let g=scene();
-  const m=enemy(g,556,3);
+  const m=enemy(g,556,30);
   tick(g,STEP,{ability:true});
   assert.equal(g.wolves.ghosts.length,2);
   run(g,210);
@@ -70,23 +72,40 @@ test('R keyboard only calls wolves for the wolf',()=>{
   assert.equal(reload(createGame(JSON.parse(files.get(key)))).wolves.ghosts.length,2);
   assert.ok(!scene('cat').wolves);
 });
-for(const full of [false,true])test('forest mini-boss gives exactly one cat charm, full inventory='+full,()=>{
+for(const full of [false,true])for(const ring of [false,true])test('forest mini-boss gives exactly one cat charm, full inventory='+full+', greed ring='+ring,()=>{
   let g=scene('cat');
+  if(ring){
+    addStock(g,'greedRing',1);
+    const app={};
+    editPack(g,app,'cell:'+g.pack.cells.findIndex(c=>c?.item==='greedRing'));
+    assert.ok(editPack(g,app,'wear:ring1'));
+  }
+  const before=g.coins;
   const p=g.miniSites.find(p=>p.biome==='mushroom');
   Object.assign(g.h,{x:p.x,y:p.y});
   tick(g,STEP,{press:true,use:true});
   const m=g.miniBoss;
-  addStock(g,'bow',1);addStock(g,'arrow',13);
+  const shots=Math.ceil(m.maxHp/10);
+  addStock(g,'bow',1);addStock(g,'arrow',shots+1);
   if(full)addStock(g,'stone',99999);
-  for(let i=0;i<12;i++)tick(g,STEP,{cast:{kind:'arrow',x:m.x,y:m.y-12}});
+  for(let i=0;i<shots;i++)tick(g,STEP,{cast:{kind:'arrow',x:m.x,y:m.y-12}});
   run(g,45);
   assert.ok(g.miniWins.has('mushroom'));
+  const coins=ring?12:10;
+  assert.equal(g.coins-before,coins);
+  assert.ok(g.toast.includes('+'+coins+' монет'),g.toast);
+  assert.ok(g.toast.includes(itemName('mini-mushroom-armor')),g.toast);
+  assert.ok(g.toast.includes(itemName(g.victoryLoot['mini-mushroom'].second)),g.toast);
+  assert.match(g.toast,/Кошачий оберег/);
   if(full){
     assert.ok(g.pendingCharm);
+    assert.match(g.toast,/Добыча/);
     g=reload(g);
     removeStock(g,'arrow',1);
     tick(g,STEP);
-  }
+    assert.equal(g.toast,'Кошачий оберег в рюкзаке');
+    assert.equal(g.coins-before,coins);
+  } else assert.match(g.toast,/Открыт рецепт|Комплект собран/);
   assert.equal(stockCount(g,'catCharm'),1);
   g=reload(g);
   tick(g,STEP,{press:true,use:true});
@@ -98,13 +117,15 @@ test('mining level five gives 1.25x speed only for ore, across reload',()=>{
     for(const xp of [39,40,90]){
       let g=createGame();
       g.used=true;g.professions.mining.xp=xp;
+      if(ORES.includes(material))equipForVein(g,material);
       g=reload(g);
       g.map={...g.map,baseAt:(_,y)=>y>=208?material:null,ground:()=>208};
       Object.assign(g.h,{x:504,y:208,grounded:true,tool:1});
       tick(g,STEP,{block:{x:504,y:208}});
-      const rate=xp>=40 && !['stone','dirt'].includes(material)?1.25:1;
+      const tier=g.h.seriesTool?.tier ?? -1;
+      const rate=(xp>=40 && !['stone','dirt'].includes(material)?1.25:1)*(100/(100-10*(tier+1)));
       assert.equal(g.h.action.t,STEP*rate,material);
-      run(g,Math.ceil(.26/(rate*STEP))-1);
+      run(g,Math.ceil(.81/(rate*STEP))-1);
       assert.ok(stockCount(g,material)>0,material);
     }
   }

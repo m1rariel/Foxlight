@@ -1,3 +1,5 @@
+import { houseItem } from '../game/house.js';
+import { hold } from './held-material.mjs';
 import assert from 'node:assert/strict';
 import { tick, STEP, promptFor } from '../game/world.js';
 import { selectSlot, editPack, recipePageEntries } from '../game/pack-controls.js';
@@ -20,8 +22,10 @@ export function walk(g,x) {
   assert.fail(JSON.stringify({x:g.h.x,y:g.h.y,target:x}));
 }
 export function act(g,x,y,material,jump=false) {
-  assert.ok(selectSlot(g,{},1));
+  if (material) hold(g,houseItem(material) ?? material);
+  else assert.ok(selectSlot(g,{},1));
   run(g,1,{jump,block:{x,y,place:!!material,material}});run(g,128);
+  for(let i=0;!material && !g.h.grounded && i<120;i++) run(g,1);
   assert.equal(materialAt(g.grid,x,y,'front',g.map.baseAt),material??null,
     JSON.stringify({x,y,hero:{x:g.h.x,y:g.h.y,hp:g.h.hp},material}));
 }

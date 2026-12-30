@@ -12,6 +12,7 @@
 <key>CFBundleDevelopmentRegion</key><string>ru</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.adventure-games</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSLocalNetworkUsageDescription</key><string>Для совместной игры Foxlight подключается к хосту или принимает гостей в локальной сети.</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSHumanReadableCopyright</key><string>Foxlight · PixelFX (MIT) · Patch, Hugo Duprez, rehan-remade</string>
 </dict></plist>

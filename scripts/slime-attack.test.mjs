@@ -21,7 +21,7 @@ test('Idle and warning deal half damage without spending the attacking jump',()=
     m.phase=phase;
     tick(g,STEP);
     assert.equal(slimePose(m,g.t).state,phase?'tell':'idle');
-    assert.equal(g.h.hp,90);
+    assert.equal(g.h.hp,94);
     assert.ok(!m.didHit);
   }
   const {g,m}=setup();
@@ -29,10 +29,10 @@ test('Idle and warning deal half damage without spending the attacking jump',()=
   tick(g,STEP);
   assert.equal(slimePose(m,g.t).state,'attack');
   assert.ok(m.attacking && m.didHit && !m.grounded);
-  assert.equal(g.h.hp,80);
+  assert.equal(g.h.hp,88);
   run(g,70);
   assert.ok(m.grounded && !m.attacking);
-  assert.equal(g.h.hp,80);
+  assert.equal(g.h.hp,88);
 });
 
 test('A peaceful hop cannot turn into an attack mid-air',()=>{
@@ -43,7 +43,7 @@ test('A peaceful hop cannot turn into an attack mid-air',()=>{
   g.h.x=m.x;
   run(g,65);
   assert.ok(!m.didHit);
-  assert.equal(g.h.hp,90);
+  assert.equal(g.h.hp,94);
 });
 
 test('A late attacking jump deals full damage, after landing only body damage',()=>{
@@ -54,7 +54,7 @@ test('A late attacking jump deals full damage, after landing only body damage',(
     assert.equal(m.grounded,steps===176);
     Object.assign(g.h,{x:m.x,y:208});
     tick(g,STEP);
-    assert.equal(g.h.hp,steps===167?80:90);
+    assert.equal(g.h.hp,steps===167?88:94);
   }
 });
 

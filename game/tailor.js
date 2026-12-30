@@ -1,3 +1,4 @@
+import { settleResidents } from './residents.js';
 import { blocked } from './terrain.js';
 
 export const scarfColors = Object.freeze({
@@ -37,6 +38,11 @@ export function editScarf(g,app,action,color) {
   if (action==='claim' && !g.scarfGift && validScarf(color) && canVisitTailor(g)) {
     g.scarfGift=color;
     g.h.cosmeticScarf=color;
+    const moved=settleResidents(g);
+    if(moved) {
+      g.toast='Шарф надет'+moved;
+      g.toastTime=3;
+    }
   } else if (action==='toggle' && g.scarfGift) {
     if (g.h.cosmeticScarf) delete g.h.cosmeticScarf;
     else g.h.cosmeticScarf=g.scarfGift;

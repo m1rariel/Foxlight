@@ -56,9 +56,9 @@ export function defend(g,m,stats,attack,dx,damage) {
   if(attack && m && h.parryTime>=-1e-9 && melee(m)) {
     h.parryTime=-1;
     h.parryFlash=.2;
+    h.parryDir=h.face;
     const window=counterWindow(g.professions);
     if(window)h.counterUntil=g.t+window;
-    h.parryDir=h.face;
     m.didHit=true;
     m.hitAt=g.t;
     m.parriedUntil=g.t+.7;

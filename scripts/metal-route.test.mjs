@@ -1,3 +1,4 @@
+import { bronzePick } from './pickaxe-route.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, STEP, snapshot, promptFor } from '../game/world.js';
@@ -15,14 +16,15 @@ test('v7 small/42: walk from spawn, harvest fuel, mine iron, return, smelt and m
   assert.deepEqual(['wood','stone','ironOre','iron','nail'].map(id=>stockCount(g,id)),[0,0,0,0,0]);
   walk(g,32);
   const tree=g.nodes.find(n=>n.kind==='tree'&&n.x===32);assert.ok(tree);
-  for(let log=0;log<11;log++) {
+  for(let log=0;log<22;log++) {
     for(let t=0;tree.respawn>0&&t<55/STEP;t++)run(g,1);
     assert.equal(tree.respawn,0);assert.ok(selectSlot(g,{},2));assert.equal(promptFor(g,2)?.x,32);
     for(let hit=0;hit<3;hit++){run(g,1,{press:true,attack:true});run(g,90);}
     assert.equal(stockCount(g,'wood'),log+1);
   }
   walk(g,264);craft(g,'R001',true);
-  assert.equal(g.workbenches.length,1);assert.equal(stockCount(g,'wood'),7);
+  assert.equal(g.workbenches.length,1);assert.equal(stockCount(g,'wood'),18);
+  bronzePick(g);
   let lastOre;
   // The whole shaft is excavated from the surface. Side headings are mined
   // nearest first, preserving sight; no terrain or player coordinates are edited.
@@ -52,9 +54,7 @@ test('v7 small/42: walk from spawn, harvest fuel, mine iron, return, smelt and m
     act(g,264,y,'stone',true);assert.equal(g.h.y,y);
   }
   assert.equal(g.h.y,208);
-  // Face away from the existing bench through ordinary movement input.
-  run(g,1,{left:g.workbenches[0].x>g.h.x,right:g.workbenches[0].x<g.h.x});run(g,20);
-  craft(g,'R003',true);assert.equal(g.stations[0].item,'furnace');
+  assert.equal(g.stations[0].item,'furnace');
   g=reload(g);
   for(let ingot=0;ingot<5;ingot++)craft(g,'R014');
   assert.equal(stockCount(g,'iron'),5);assert.equal(stockCount(g,'ironOre'),ores-10);assert.equal(stockCount(g,'wood'),0);

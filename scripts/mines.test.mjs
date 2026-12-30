@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Screen } from '../game/art.js';
 import { createGame } from '../game/world.js';
 import { drawTerrain } from '../game/grid-art.js';
@@ -85,5 +86,24 @@ test('Scrolling past timber and crystal lights preserves the overlapping terrain
       const i = (row+85)*wide.w+93;
       assert.deepEqual(inset.data.subarray(row*inset.w,(row+1)*inset.w),wide.data.subarray(i,i+inset.w));
     }
+  }
+});
+
+// Fingerprints from before the spatial index (v6) and stroke reuse (v5). A changed
+// cell can strand an existing character or invalidate previous mining edits.
+test('#265 #358 · old and irregular shafts keep the exact saved terrain across all world sizes',()=>{
+  for(const [size,seed,hash,generatorVersion=6] of [
+    ['small',0,'5c2a77bb67b357cb47fd3e70b982afbfce4f85e5955b15d68423dbf9c377e399'],
+    ['medium',42,'a216299f80602005b2762bb65be1b9184fcce1b3435bc01dd3c91f17c8184889'],
+    ['large',999999,'5c82512362966d52bb03e89ebe937da98dbbf3209efe21049189b9203c0362c6'],
+    ['small',0,'db31a3c8992f055c1f8a46cf47c4c8fcefc2de4efbf04fb3f4ddf06ae3d862c5',5],
+    ['medium',42,'22c37589bd0f04f5d1b92ad02a980535dbc655ae94f17569c2eb047e9c77e25d',5],
+    ['large',999999,'136ea3b81549b3136ed20c35f6404d6f65dd0f0c96c012490a433febe3213a6b',5],
+  ]){
+    const map=generateMap({seed,size,generatorVersion});
+    const west=map.west/CELL, width=(map.east-map.west)/CELL, height=map.bottom/CELL;
+    const cells=new Uint8Array(width*height);
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++)cells[y*width+x]=map.tunnels(west+x,y);
+    assert.equal(createHash('sha256').update(cells).digest('hex'),hash,size);
   }
 });

@@ -12,7 +12,7 @@ function ease(x) {
 // The four clips share end keys. The limb follow-through starts at the end of
 // the stroke, before the rest of the body regains its neutral stance.
 function motion(m,now) {
-  const span=miniBossTimings(m.biome);
+  const span=miniBossTimings(m.biome,m.attack,m.read?.turn);
   const phase=Object.hasOwn(span,m.phase)?m.phase:'idle';
   const time=Number.isFinite(m.time)?m.time:0;
   const t=limit(time/span[phase]);
@@ -21,13 +21,14 @@ function motion(m,now) {
   // A small preparatory shift starts on the last idle beat, so the
   // warning is already readable on its very first frame.
   const tuck=warn ? .28+.72*ease(t/.92):live?1-release:rest?0:.28*ease((t-.76)/.24);
-  const drive=live?release:rest?1-ease(t/.43):0;
+  const accent=m.attack?.signature;
+  const drive=live?release*(accent?1-.62*ease((t-.35)/.65):1):rest?(accent ? .38 : 1)*(1-ease(t/.43)):0;
   const sag=rest?sin(Math.PI*ease(t/.87)):0;
   const beat=live?sin(Math.PI*t):0;
-  const cycle=(phase==='idle'?0:warn?1:live?2:3)+t;
+  const cycle=(phase==='idle'?0:warn?1:live?2:3)+t+(accent && live?ease(t):0);
   const age=now-m.hitAt;
   const hurt=age>=0 && age<.16?sin(Math.PI*ease(age/.16)):0;
-  return {t,live,rest,tuck,drive,sag,beat,hurt,wave:cycle*TAU,
+  return {t,live,rest,tuck,drive,sag,beat,hurt,wave:m.read?.walking ? m.read.stride*TAU/30 : cycle*TAU,
     blink:phase==='idle' && t>.73 && t<.86 || hurt>.55};
 }
 

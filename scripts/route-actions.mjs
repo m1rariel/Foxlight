@@ -1,3 +1,4 @@
+import { hold } from './held-material.mjs';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, STEP, tick } from '../game/world.js';
 import { CELL, materialAt } from '../game/grid.js';
@@ -23,9 +24,9 @@ export function reload(g) {
   return next;
 }
 export function act(g, x, y, material, jump = false) {
-  g.h.tool = 1;
+  if (material) hold(g,material); else g.h.tool = 1;
   tick(g, STEP, { jump, block: { x, y, place: !!material, material } });
-  for (let i = 0; i < 128; i++) tick(g, STEP);
+  for (let i = 0; i < (material ? 128 : 194); i++) tick(g, STEP);
   assert.equal(at(g, x, y), material ?? null, JSON.stringify({x,y,hx:g.h.x,hy:g.h.y,hp:g.h.hp,material}));
 }
 export function climb(g, x) {

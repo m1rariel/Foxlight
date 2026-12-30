@@ -64,7 +64,7 @@ export function venomStep(g,m,s,dt,p,seen,ops) {
     return true;
   }
   if(a.state==='recover') {
-    const delay=a.comboPending?.6:a.stuck?1.3:s.cooldown*(!scorpion && inSun(g,m) ? .9 : 1);
+    const delay=a.comboPending?.6:a.stuck?1.3:a.venomMove==='claw'?1:s.cooldown*(!scorpion && inSun(g,m) ? .9 : 1);
     if(a.time+1e-9>=delay) {
       if(a.comboPending && allowed(m,p) && Math.abs(g.h.x-m.x)<=(scorpion?5:6)*CELL && Math.abs(g.h.y-m.y)<=CELL) {
         a.comboPending=false;a.backstep=false;

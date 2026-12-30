@@ -7,9 +7,9 @@ import {addStock} from '../game/inventory.js';
 import {armorPoints} from '../game/armor.js';
 import {series} from '../game/series.js';
 import {defend} from '../game/defense.js';
-import {heartHP} from '../game/vitals.js';
+import {ordinaryPower} from '../game/biome-damage.js';
 import {mobStats} from '../game/mob-ai.js';
-import {rates} from '../game/encounter-rates.js';
+import { sampleRates as rates } from './combat-sample.mjs';
 import {perceptionSettings} from '../game/mob-perception.js';
 import {applyElite,eliteDamage,eliteIncoming} from '../game/elite.js';
 
@@ -27,7 +27,7 @@ function arena(zone) {
 // Repeat its loss against 100 HP separately from the mixed live duel.
 function directHits(g,m) {
   const stats=mobStats[m.id];
-  const power=(stats?.damage??1)*heartHP;
+  const power=(stats?.damage??1)*ordinaryPower(m.id);
   const suits=[null,...new Set(Object.values(series).filter(p=>p.kind==='head').map(p=>p.metal))];
   assert.equal(suits.length,6);
   return suits.map(metal=>{

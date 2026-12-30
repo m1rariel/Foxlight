@@ -1,6 +1,12 @@
-import { fishingRod } from './fishing-items.js';
+import { hybrids } from './seeds.js';
+import { regalia } from './regalia.js';
+import { regaliaParts, regaliaRows } from './regalia-table.js';
+import { treasureGear, treasureParts, treasureRows } from './treasure-table.js';
+import { anglerGear, anglerRows } from './angler-table.js';
+import { huntGear } from './hunt-gear.js';
+import { huntMaterials } from './hunt-loot.js';
 import { series } from './series.js';
-export const workshopPlans = ['R136','R137','R138','R139','R152','R171'];
+import { fishingRod } from './fishing-items.js';
 import { mimicItems } from './gear.js';
 // Canonical names double as station requirements in the recipe book.
 export const stationNames = Object.freeze({
@@ -14,6 +20,7 @@ const metals = [
   ['cobalt','Кобальт','Кобальтовая руда'], ['titanium','Титан','Титановая руда'],
 ];
 export const workshopNames = {
+  hoe:'Мотыга',
   starShard:'Звёздный осколок',
   clarityPotion:'Зелье ясности', staminaPotion:'Зелье бодрости', defensePotion:'Зелье защиты', windPotion:'Зелье ветра',
   bakedApple:'Печёное яблоко', stew:'Грибное рагу', berryPie:'Ягодный пирог', mintSalad:'Мятный салат',
@@ -33,6 +40,7 @@ export const workshopNames = {
   steel:'Сталь', deepAlloy:'Глубинный сплав', enchantBlank:'Заготовка для чар', catCharm:'Кошачий оберег',
 };
 export const workshopCategories = {
+  hoe:'weapons',
   clarityPotion:'alchemy', staminaPotion:'alchemy', defensePotion:'alchemy', windPotion:'alchemy',
   bakedApple:'produce', stew:'produce', berryPie:'produce', mintSalad:'produce',
   wall:'building', gate:'building', chair:'fixtures', wardrobe:'fixtures', frame:'fixtures', carpet:'fixtures',
@@ -50,13 +58,28 @@ export const workshopCategories = {
   brick:'building', thread:'building',
   coal:'ores', glass:'building', vial:'alchemy', floor:'building', cloth:'building', healingPotion:'alchemy',
   soup:'produce', lens:'building', steel:'ores', deepAlloy:'ores', enchantBlank:'alchemy', catCharm:'alchemy'};
+for (const {id,seed,name,seedName} of hybrids) {
+  workshopNames[id]=name;
+  workshopNames[seed]=seedName;
+  workshopCategories[id]=workshopCategories[seed]='produce';
+}
 for (const {item,name} of Object.values(series)) {
   workshopNames[item]=name;
   workshopCategories[item]='weapons';
 }
-for (const [id,item] of Object.entries(mimicItems)) {
+for (const [id,item] of Object.entries({...mimicItems,...huntGear,...regalia,...treasureGear,...anglerGear})) {
   workshopNames[id]=item.name;
   workshopCategories[id]='weapons';
+}
+for (const [id,name] of Object.entries({...huntMaterials,...regaliaParts,...treasureParts})) {
+  workshopNames[id]=name;
+  workshopCategories[id]='produce';
+}
+for (const r of anglerRows) {
+  workshopNames[r.fish]=r.species;
+  workshopNames[r.part]=r.material;
+  workshopNames[r.dish]=r.food.name;
+  for(const key of [r.fish,r.part,r.dish])workshopCategories[key]='produce';
 }
 for (const [id,label] of Object.entries(stationNames)) {
   workshopNames[id] = label[0].toUpperCase()+label.slice(1);
@@ -110,8 +133,6 @@ export const workshopRecipes = [
   recipe('R136','sawmill','window',1,{plank:2,glass:2}),
   recipe('R137','sawmill','door',1,{plank:4,nail:2}),
   recipe('R138','sawmill','ladder',3,{plank:3,nail:2}),
-  recipe('R151','workbench','gate',1,{plank:3,iron:1}),
-  recipe('R152','workbench','roof',4,{brick:2}),
   recipe('R139','sawmill','slope',2,{plank:2}),
   recipe('R140','sawmill','bed',1,{plank:5,cloth:3}),
   recipe('R141','sawmill','table',1,{plank:4,nail:2}),
@@ -123,6 +144,8 @@ export const workshopRecipes = [
   recipe('R147','loom','curtains',1,{cloth:2,thread:2}),
   recipe('R148','sawmill','lamp',1,{copper:1,glass:1,coal:1}),
   recipe('R149',null,'torch',1,{wood:1}),
+  recipe('R151','workbench','gate',1,{plank:3,iron:1}),
+  recipe('R152','workbench','roof',4,{brick:2}),
   recipe('R154','workbench','sign',1,{plank:2,coal:1}),
   recipe('R155','workbench','bench',1,{plank:4,nail:2}),
   recipe('R156','workbench','lantern',1,{iron:2,lamp:1}),
@@ -136,14 +159,35 @@ export const workshopRecipes = [
   recipe('R165','anvil','pipe',4,{iron:1}),
   recipe('R166','anvil','pump',1,{iron:3,nail:2}),
   recipe('R167','anvil','tank',1,{iron:2,glass:2}),
-  recipe('R171','sawmill','platform',4,{plank:2,nail:1}),
   recipe('R168','workbench','bow',1,{plank:4,fiber:2}),
   recipe('R169','workbench','arrow',10,{plank:1}),
   {...recipe('R170','workbench','poisonArrow',5,{arrow:5,poisonBucket:1}), returns:[{item:'bucket',count:1}]},
+  recipe('R171','sawmill','platform',4,{plank:2,nail:1}),
   {...recipe('R172','forge','steel',2,{iron:2,lavaBucket:1}),
     title:'Огненная закалка',returns:[{item:'bucket',count:1}]},
   {...recipe('R173','alchemy','healingPotion',1,{vial:1,mint:1,poisonBucket:1}),
     title:'Лечебная вытяжка',returns:[{item:'bucket',count:1}]},
   recipe('R174','workbench',fishingRod,1,{plank:2,fiber:2}),
+  // The first ingredient unlocks the recipe. No rare wearable is consumed.
+  recipe('R175','workbench','hunt-valley',1,{boarTusk:1,slimeGel:3,wildFur:2}),
+  recipe('R176','jeweler','hunt-jungle',1,{marshPearl:1,wingDown:2,shellChip:3}),
+  recipe('R177','jeweler','hunt-mushroom',1,{spiralShell:1,spiritDust:3,mushroom:2}),
+  recipe('R178','workbench','hunt-desert',1,{sunScute:1,shellChip:4,wildFur:2}),
+  recipe('R179','anvil','hunt-frost',1,{frostCore:1,wildFur:4,ice:2}),
+  recipe('R180','jeweler','hunt-crystal',1,{geodeHeart:1,spiritDust:4,crystal:2}),
+  recipe('R181','anvil','hunt-depths',1,{emberSeal:1,shellChip:4,coal:3}),
+  recipe('R182','jeweler','hunt-sky',1,{skySpring:1,wingDown:4,spiritDust:3}),
+  {...recipe('R183',null,'torch',4,{slimeGel:1,wood:1}),title:'Факелы со слизью'},
+  {...recipe('R184','workbench','arrow',25,{wingDown:1,plank:1}),title:'Оперённые стрелы'},
+  {...recipe('R185','loom','thread',4,{wildFur:2}),title:'Меховая пряжа'},
+  ...regaliaRows.map(r=>recipe(r.recipe,r.station,r.extra,1,{[r.part]:1,...r.costs})),
+  ...treasureRows.map(r=>recipe(r.recipe,r.station,r.item,1,{[r.part]:1,...r.costs})),
+  ...anglerRows.map(r=>recipe(r.recipe,r.station,r.item,1,r.costs)),
+  ...anglerRows.map(r=>recipe(r.food.recipe,'kitchen',r.dish,1,r.food.costs)),
+  recipe('R243','workbench','hoe',1,{stone:2,wood:1}),
+  // First ingredient discovery applies to the harvested flower, not its seed.
+  ...hybrids.map(({id,recipe:code,potion,title})=>({
+    ...recipe(code,'alchemy',potion,1,{[id]:1,vial:1}), title,
+  })),
   ...Object.values(series).map(({id,station,item,costs})=>recipe(id,station,item,1,costs)),
 ];

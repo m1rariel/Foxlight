@@ -8,16 +8,27 @@ const climbers = new Set(['snail', 'centipede']);
 const jumpers = new Set(['frog', 'amanita', 'leopard', 'hound', 'ibex', 'mimic']);
 const snap = x => Math.round(x / CELL) * CELL;
 
+// Match the footprint used by movement, including a single supported foot.
+export function mobSupported(g,m) {
+  return vertical(g,m,m.y,width,height)===m.y;
+}
+
 export function iceUnderfoot(g, m) {
   return g.map.biomeAt?.(m.x, m.y) === 'frost' &&
     materialAt(g.grid, m.x, m.y, 'front', g.map.baseAt) === 'stone';
 }
 
-// Check the leading foot before walking. A committed charge has its own rules.
+// A one-pixel probe at the leading foot must see platforms from above,
+// without counting the trailing foot when it is already at a cliff.
+export function floorAhead(g,x,y,depth) {
+  // The lower lip of an ascending ramp can already be above the feet.
+  if(solid(g,x,y+1)) return true;
+  const from=y%CELL===0?y-1:y;
+  return Number.isFinite(vertical(g,{x:Math.floor(x)+.5,y:from},y+depth,.5,height));
+}
+
 export function dropAhead(g, body, dir, depth = 3) {
-  const x = body.x + dir * width;
-  for (let i=0; i<=depth; i++) if (solid(g,x,body.y + i*CELL + 1)) return false;
-  return true;
+  return !floorAhead(g,body.x+dir*width,body.y,depth*CELL+1);
 }
 
 function open(g,x,y) {
@@ -32,7 +43,7 @@ export function jumpVelocity(g,m,dir) {
   const duration = .6, vy = -mobGravity*duration/2;
   for (const cells of [3,4]) {
     const dx = dir*cells*CELL;
-    if (!solid(g,m.x+dx,m.y+1)) continue;
+    if (!mobSupported(g,{x:m.x+dx,y:m.y})) continue;
     let clear = true;
     for (let i=1;i<=24;i++) {
       const t=duration*i/24;

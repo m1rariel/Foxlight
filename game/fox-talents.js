@@ -1,3 +1,4 @@
+import { strikeHP } from './combat-scale.js';
 import { chosen } from './talents.js';
 import { CELL } from './grid.js';
 import { blocked, vertical } from './terrain.js';
@@ -44,7 +45,7 @@ export function foxStrike(g,m,hit,swordDamage) {
   const damage=swordDamage(m,power,h);
   if(!has(g,10,'a') || !g.wisps || timers.attack>0)return damage;
   timers.attack=2;
-  return damage+1;
+  return damage+strikeHP;
 }
 
 export function foxGuard(g,loss) {

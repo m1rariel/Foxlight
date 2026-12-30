@@ -171,3 +171,51 @@ test('An unknown grid format cannot be silently replaced by autosave', () => {
   p.play.save();
   assert.equal(files.get(world), raw);
 });
+
+test('#429 · loading mid-jump cannot grant repeated jumps without a floor',()=>{
+  for(const species of ['fox','cat','wolf','raccoon','rabbit'])for(const map of [undefined,spec(42),{...spec(42),generatorVersion:9}]){
+    let g=createGame(undefined,species,map);
+    g.used=true;
+    const ground=g.h.y;
+    tick(g,STEP,{jump:true});
+    for(let i=1;i<30;i++)tick(g,STEP);
+    assert.ok(g.h.y<ground-16 && !g.h.grounded);
+    const uninterrupted=g;
+    for(let i=0;i<5;i++){
+      g=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+      assert.ok(g.used && !g.h.grounded);
+      tick(g,STEP,{jump:true});
+      tick(uninterrupted,STEP);
+      assert.deepEqual([g.h.y,g.h.vy],[uninterrupted.h.y,uninterrupted.h.vy],
+        species+' '+(map?.generatorVersion??'valley'));
+    }
+    for(let i=0;i<120;i++)tick(g,STEP);
+    assert.ok(g.h.grounded);
+    g=createGame(snapshot(g));
+    tick(g,STEP,{jump:true});
+    assert.ok(g.h.vy<0);
+  }
+});
+
+test('#451 · each bed retains seed kind, growth and irrigation through two loads',()=>{
+  const base=snapshot(createGame());
+  assert.equal(base.cropKinds,undefined);
+  assert.equal(base.watered,undefined);
+  const old=createGame({...base,crops:[-1,4.5,9]});
+  assert.ok(old.used);
+  assert.deepEqual(old.cropKinds,['crop','crop','crop']);
+  assert.deepEqual(old.watered,[false,false,false]);
+  for(let i=0;i<3;i++)for(const [kind,ripe] of [['crop',9],['mint',12]]){
+    for(const age of [0,ripe/2,ripe])for(const wet of [false,true]){
+      const crops=[-1,-1,-1],cropKinds=['crop','crop','crop'],watered=[false,false,false];
+      crops[i]=age;cropKinds[i]=kind;watered[i]=wet;
+      const loaded=createGame({...base,crops,cropKinds,watered});
+      assert.ok(loaded.used);
+      const again=createGame(JSON.parse(JSON.stringify(snapshot(loaded))));
+      assert.ok(again.used);
+      assert.deepEqual(again.crops,crops);
+      assert.deepEqual(again.cropKinds,cropKinds);
+      assert.deepEqual(again.watered,watered);
+    }
+  }
+});

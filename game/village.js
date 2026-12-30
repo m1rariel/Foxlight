@@ -1,8 +1,10 @@
+import { elderClue } from './story.js';
 import { learnRecipe } from './recipe-discovery.js';
 import { blocked } from './terrain.js';
 
-import { workshopPlans } from './workshop.js';
-export const modelComplete = g => workshopPlans.every(id=>g.knownRecipes.has(id));
+const plans = ['R136','R137','R138','R139','R152','R171'];
+
+export const modelComplete = g => plans.every(id=>g.knownRecipes.has(id));
 
 export function villageTargets(g, candidate) {
   const {dyer,villager,abandoned} = g.recipeSites;
@@ -16,9 +18,9 @@ export function villageTargets(g, candidate) {
   offer('villager',villager,0,'Поговорить со стариком');
   if (!g.knownRecipes.has('R154')) offer('waypost',villager,-10,'Повернуть стрелку к дому');
   if (!abandoned) return;
-  const done = modelComplete(g);
+  const done=modelComplete(g);
   if (!done && !g.modelLadder) offer('modelLadder',abandoned,-14,'Поднять крошечную лесенку');
-  offer('abandoned',abandoned,10,done ? 'Прочитать записку' : g.modelLadder ? 'Приставить лесенку' : 'Осмотреть домик');
+  offer('abandoned',abandoned,10,done?'Прочитать записку':g.modelLadder?'Приставить лесенку':'Осмотреть домик');
 }
 
 export function visitVillage(g,type) {
@@ -33,19 +35,20 @@ export function visitVillage(g,type) {
       reveal('dyer',['R038']);
       return 'Стой! Не оттирай! Вот он, мой красный!';
     case 'villager':
-      if (!g.knownRecipes.has('R154')) return 'Покрасил стрелки и забыл, какая ведёт домой…';
-      return g.recipeSites.abandoned ? 'За вторым костром на востоке — наша мастерская' : 'Теперь и я дорогу домой найду!';
+      if (!g.knownRecipes.has('R154')) return elderClue+'\nПокрасил стрелки и забыл, какая ведёт домой…';
+      const route=g.recipeSites.abandoned?'За вторым костром на востоке — наша мастерская':'Теперь и я дорогу домой найду!';
+      return elderClue+'\n'+route;
     case 'waypost':
       reveal('villager',['R154']);
       return 'Теперь и я дорогу найду! Изучена табличка';
     case 'modelLadder':
-      g.modelLadder = true;
+      g.modelLadder=true;
       return 'Такая крошечная… Как раз для домика на столе';
     case 'abandoned':
       if (modelComplete(g)) return '«Окна пониже. Малыши хотят видеть снег»';
       if (!g.modelLadder) return '«Папа, ты забыл лестницу! Как я попаду наверх?»';
-      g.modelLadder = false;
-      reveal('abandoned',workshopPlans);
+      g.modelLadder=false;
+      reveal('abandoned',plans);
       return 'Под крышей шесть чертежей! «Теперь как дома»';
   }
 }

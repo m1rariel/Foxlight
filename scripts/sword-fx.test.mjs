@@ -67,7 +67,7 @@ test('charged hit overlaps the boar warning before, during and after impact',()=
     assert.ok(g.slimes[0].warning);
     assert.ok(g.h.action.strong);
     if(i===105)contact(g);
-    assert.equal(g.slimes[0].hp,i<105?5:3);
+    assert.equal(g.slimes[0].hp,i<105?70:48);
     const frame=draw(g,app).data.slice();
     const without=draw({...g,effects:g.effects.filter(e=>e.id!==(i<105?'slash':'hit'))},app).data;
     assert.ok(frame.some((p,j)=>p!==without[j]),'visible effect at frame '+i);

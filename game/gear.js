@@ -1,5 +1,10 @@
+import { strikeHP, specialDamage } from './combat-scale.js';
 import { series } from './series.js';
 import { ancientItems } from './ancient-items.js';
+import { huntGear } from './hunt-gear.js';
+import { regalia } from './regalia.js';
+import { treasureGear } from './treasure-table.js';
+import { anglerGear } from './angler-table.js';
 export const gearSlots = [
   { id: 'head', label: 'Голова' },
   { id: 'body', label: 'Корпус' },
@@ -22,7 +27,7 @@ export const gearSlots = [
 export const mimicItems = {
   greedRing: { name: 'Кольцо жадности', effect: '+20% монет с врагов', slots: ['ring1', 'ring2'] },
   springBoots: { name: 'Прыгучие сапоги', effect: '+15% к высоте прыжка', slots: ['feet'] },
-  fangBlade: { name: 'Зубастый клинок', effect: '+25% по раненым', slots: ['mainHand', 'offHand'] },
+  fangBlade: { name: 'Зубастый клинок', effect: 'Урон '+specialDamage.fangBlade+' · +25% по раненым', slots: ['mainHand', 'offHand'] },
   mimicNecklace: { name: 'Ожерелье мимика', effect: '10% на +10 HP за победу', slots: ['amulet'] },
   goldGlove: { name: 'Золотая перчатка', effect: '+10% к скорости атак', slots: ['gloves'] },
   mimicHeart: { name: 'Сердце мимика', effect: '+20 HP', slots: ['accessory1', 'accessory2', 'accessory3'] },
@@ -32,8 +37,12 @@ export const gearItems = {
   ...series,
   ...ancientItems,
   ...mimicItems,
+  ...huntGear,
+  ...regalia,
+  ...treasureGear,
+  ...anglerGear,
   bow: { name: 'Лук', effect: 'Стрельба', slots: ['mainHand', 'offHand'] },
-  sword: { name: 'Меч', effect: 'Удар мечом', slots: ['mainHand', 'offHand'] },
+  sword: { name: 'Меч', effect: 'Урон '+strikeHP, slots: ['mainHand', 'offHand'] },
   pickaxe: { name: 'Кирка', effect: 'Добыча камня', slots: ['mainHand', 'offHand'] },
   axe: { name: 'Топор', effect: 'Рубка деревьев', slots: ['mainHand', 'offHand'] },
   ribbon: { name: 'Лента', effect: '+5% к скорости ходьбы', slots: ['accessory1', 'accessory2', 'accessory3'] },

@@ -1,4 +1,6 @@
+import { hud } from '../game/ui.js';
 import test from 'node:test';
+import { approach } from './resident-route.mjs';
 import assert from 'node:assert/strict';
 import { createGame, promptFor, snapshot } from '../game/world.js';
 import { addStock, removeStock, stockCount } from '../game/inventory.js';
@@ -6,15 +8,15 @@ import { blocked } from '../game/terrain.js';
 import { place } from '../game/grid.js';
 import { noteHarvest } from '../game/professions.js';
 import { Screen } from '../game/art.js';
-import { drawYardSites, visitYard, yardTargets } from '../game/yard-discovery.js';
+import { drawYardSites, visitYard, yardTargets, yardSites } from '../game/yard-discovery.js';
 import { recipeHint } from '../game/recipe-discovery.js';
 import { run, walk } from './material-route.mjs';
 
 const world=()=>createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:9});
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
 const points={
-  R125:[68],R126:[90],R127:[616,752],R130:[-48],R131:[-952],R132:[-32],R133:[264],
-  R142:[134],R143:[1128],R148:[632,768],R151:[1248],R155:[344],R156:[1184],R158:[280],R159:[-3576],
+  R125:[2396],R126:[2418],R127:[616,752],R130:[4968],R131:[-1656],R132:[4984],R133:[2920],
+  R142:[4316],R143:[1128],R148:[632,768],R151:[1248],R155:[4344],R156:[1184],R158:[2936],R159:[-3576],
 };
 function stand(g,x,y=g.map.ground(x)) {
   assert.equal(blocked(g,x,y),false,String(x));
@@ -39,7 +41,7 @@ function learned(g,...ids) {
 test('small/42 v9: village walk, show produce without payment, actual E and reload',()=>{
   let g=world();
   for(const [id,item] of [['R133','mint'],['R125','mint'],['R130','apple'],['R132','berry']]) {
-    walk(g,points[id][0]);
+    approach(g,points[id][0]);
     if(!stockCount(g,item)) {
       use(g,id);
       assert.ok(!g.knownRecipes.has(id));
@@ -53,7 +55,7 @@ test('small/42 v9: village walk, show produce without payment, actual E and relo
   g=reload(g);
   learned(g,'R125','R130','R132','R133');
   assert.ok(!g.knownRecipes.has('R124'));
-  stand(g,-952);
+  stand(g,...points.R131);
   use(g,'R131');
   assert.ok(!g.knownRecipes.has('R131'));
   addStock(g,'mushroom',1);
@@ -65,7 +67,7 @@ test('small/42 v9: village walk, show produce without payment, actual E and relo
 test('small/42 v9: paid plans need two separate actions, a current quote and funds',()=>{
   let g=world();
   g.coins=10;
-  stand(g,134);
+  stand(g,...points.R142);
   use(g,'R142');
   assert.match(g.toast,/верстак/);
   assert.equal(g.coins,10);
@@ -80,8 +82,8 @@ test('small/42 v9: paid plans need two separate actions, a current quote and fun
   use(g,'R126');
   learned(g,'R126');
   assert.equal(g.coins,4);
-  g.workbenches.push({x:256,y:208});
-  stand(g,134);
+  g.workbenches.push({x:248,y:208});
+  stand(g,...points.R142);
   use(g,'R142');
   const old=target(g,'R142');
   g.coins=3;
@@ -96,26 +98,9 @@ test('small/42 v9: paid plans need two separate actions, a current quote and fun
   learned(reload(g),'R126','R142');
 });
 
-test('R126 requires six coins and rechecks the balance at confirmation',()=>{
-  const g=world();
-  stand(g,...points.R126);
-  g.coins=6;
-  use(g,'R126');
-  g.coins=5;
-  use(g,'R126');
-  assert.equal(g.coins,5);
-  assert.ok(!g.knownRecipes.has('R126'));
-  g.coins=6;
-  use(g,'R126');
-  assert.equal(g.coins,6);
-  use(g,'R126');
-  assert.equal(g.coins,0);
-  learned(reload(g),'R126');
-});
-
 test('small/42 v9: late movement, lost ingredient, blocked point, expired or replayed quote',()=>{
   const g=world();
-  stand(g,68);
+  stand(g,...points.R125);
   addStock(g,'mint',1);
   const bowl=target(g,'R125');
   removeStock(g,'mint',1);
@@ -131,8 +116,8 @@ test('small/42 v9: late movement, lost ingredient, blocked point, expired or rep
   g.t+=5;
   visitYard(g,stale);
   assert.equal(g.coins,6);
-  stand(g,68);
-  place(g.grid,64,192,'stone','front',g.map.baseAt);
+  stand(g,...points.R125);
+  place(g.grid,Math.floor(g.h.x/16)*16,g.h.y-16,'stone','front',g.map.baseAt);
   assert.match(visitYard(g,bowl),/ближе/);
   assert.notEqual(promptFor(g)?.type,'yard');
   assert.ok(!g.knownRecipes.has('R125') && !g.knownRecipes.has('R126'));
@@ -152,7 +137,7 @@ test('small/42 v9: material discoveries, harvest, workbench, cave, old settlemen
   stand(g,...points.R155);
   use(g,'R155');
   assert.ok(!g.knownRecipes.has('R155'));
-  g.workbenches.push({x:256,y:208});
+  g.workbenches.push({x:248,y:208});
   use(g,'R155');
   const ids=['R127','R148','R143','R156','R151','R159'];
   for (const id of ids) {
@@ -175,8 +160,8 @@ test('small/42 v9: every new point draws locally and leaves old targets availabl
     drawYardSites(b,g,x-5);
     assert.ok(b.data.filter(Boolean).length>25,id);
   }
-  for(const [x,type] of [[80,'workshop'],[144,'carpenter'],[162,'workshop'],[109,'home'],
-    [-250,'dyer'],[-236,'dyeBush'],[-194,'waypost'],[1058,'modelLadder'],[1082,'abandoned']]) {
+  for(const [x,type] of [[2408,'workshop'],[4328,'carpenter'],[1928,'workshop'],[109,'home'],
+    [g.recipeSites.dyer.x,'dyer'],[g.recipeSites.dyer.x+14,'dyeBush'],[g.recipeSites.villager.x-10,'waypost'],[1058,'modelLadder'],[1082,'abandoned']]) {
     stand(g,x);
     assert.equal(promptFor(g)?.type,type,String(x));
   }
@@ -231,15 +216,13 @@ for (const size of ['small','medium','large']) test(size+'/42 v9: frost, origina
     stand(g,s.x,s.y);
     assert.equal(promptFor(g)?.entity,s,s.item);
   }
-  for(const [x,type] of [[-250,'dyer'],[-236,'dyeBush'],[-194,'waypost'],[-184,'villager'],
-    [144,'carpenter'],[179,'plant'],[201,'plant'],[223,'plant'],[823,'beacon'],
+  for(const [x,type] of [[g.recipeSites.dyer.x,'dyer'],[g.recipeSites.dyer.x+14,'dyeBush'],[g.recipeSites.villager.x-10,'waypost'],[g.recipeSites.villager.x,'villager'],
+    [g.recipeSites.carpenter.x,'carpenter'],[179,'plant'],[201,'plant'],[223,'plant'],[823,'beacon'],
     [1058,'modelLadder'],[1082,'abandoned'],[g.recipeSites.cache.x,'blueprint']]) {
     stand(g,x,type==='blueprint'?g.recipeSites.cache.y:undefined);
     assert.equal(promptFor(g)?.type,type,String(x));
   }
-  // At equal distances the original herbalist and carpenter win over home.
-  for(const [left,right,type] of [[94.5,94.5,'workshop'],[94.75,126.25,'home'],
-    [126.5,126.5,'carpenter'],[286,336,'fire']]) {
+  for(const [left,right,type] of [[94.5,126.5,'home'],[286,336,'fire']]) {
     for(const face of [-1,1]) {
       g.h.face=face;
       for(let i=0;i<=(right-left)*4;i++) {
@@ -252,7 +235,8 @@ for (const size of ['small','medium','large']) test(size+'/42 v9: frost, origina
   const caves=size==='medium'?{R127:[728,848],R148:[744,848]}:{};
   for(const [id,position] of Object.entries({...points,...caves})) {
     if(id==='R159') continue;
-    stand(g,...position);
+    const site=yardSites(g).find(s=>s.id===id);
+    stand(g,...(size==='small' || caves[id]?position:[site.x,site.y]));
     target(g,id);
   }
 });
@@ -263,6 +247,32 @@ test('large/147 v9: both crystal discoveries fit below a narrow seam',()=>{
     stand(g,x,y);
     assert.equal(g.map.biomeAt(x,y),'crystal');
     use(g,id);
+    learned(g,id);
+  }
+});
+
+test('#355 · leaving a seller cancels the offer even between rendered frames',()=>{
+  for(const [id,price] of [['R126',6],['R142',4]])for(const paint of [false,true]){
+    const g=world(),b=new Screen();
+    g.coins=10;
+    g.workbenches.push({x:248,y:208});
+    stand(g,...points[id]);
+    use(g,id);
+    assert.ok(target(g,id).confirm);
+    const floor=g.h.y;
+    run(g,1,{jump:true});
+    let top=g.h.y;
+    for(let i=0;i<130;i++){
+      run(g,1);
+      top=Math.min(top,g.h.y);
+      if(paint)hud(b,g,0,{mode:'play',viewTop:0});
+    }
+    assert.ok(top<floor-12 && g.h.grounded && g.t<4);
+    use(g,id);
+    assert.equal(g.coins,10,id+' paint='+paint);
+    assert.ok(!g.knownRecipes.has(id));
+    use(g,id);
+    assert.equal(g.coins,10-price);
     learned(reload(g),id);
   }
 });

@@ -5,15 +5,18 @@
   "scripts": {
     "start": "node scripts/start.mjs",
     "build": "npm run build:mac",
-    "test": "npm run test:game && npm run build:mac && npm run test:mac",
+    "test": "npm run test:game && node scripts/mac.mjs build-and-test",
     "test:game": "node --test scripts/*.test.mjs",
     "pixelfx:list": "cd pixelfx && node tools/list.mjs",
     "pixelfx:render": "cd pixelfx && node tools/render.mjs",
     "pixelfx:check": "cd pixelfx && node tools/check.mjs",
     "pixelfx:gallery": "cd pixelfx && node tools/serve.mjs",
+    "build:windows": "node windows/build.mjs",
+    "test:windows": "npm run build:windows && node windows/test.mjs",
     "build:mac": "node scripts/mac.mjs",
-    "test:mac": "outputs/Foxlight.app/Contents/MacOS/Foxlight --self-test",
+    "test:mac": "node scripts/mac.mjs test",
     "prototype:craft": "node game/craft-prototype/serve.mjs",
+    "prototype:dialogue": "node game/dialogue-prototype/serve.mjs",
     "prototype:gear": "node game/gear-prototype/serve.mjs"
   },
   "devDependencies": {

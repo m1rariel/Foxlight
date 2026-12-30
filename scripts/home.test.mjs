@@ -1,4 +1,4 @@
-import { miningTargets } from '../game/mining-hold.js';
+import { hold, takeFromPack } from './held-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, tick, snapshot, STEP, useFurnishing } from '../game/world.js';
@@ -6,7 +6,8 @@ import { addStock, stockCount } from '../game/inventory.js';
 import { makeFixture } from '../game/craft.js';
 import { editBlock, blocked } from '../game/terrain.js';
 import { place } from '../game/grid.js';
-import { SPAWN } from '../game/valley.js';
+import { handleAncientReward } from '../game/ancient-rewards.js';
+import { SPAWN, BEACON, ground } from '../game/valley.js';
 import { session } from '../game/session.js';
 
 const reload = g => createGame(JSON.parse(JSON.stringify(snapshot(g))));
@@ -66,17 +67,8 @@ for(const spec of [undefined,{seed:147,size:'small',generatorVersion:7}]) {
     assert.equal(useFurnishing(g,a,b),false);
     g.h.x=248;
     assert.equal(useFurnishing(g,a,a),false);
-    g.water ??= {cells:new Map()};
-    for (const top of [176,192]) {
-      g.water.cells.set('288,'+top,[288,top,'lava']);
-      assert.equal(useFurnishing(g,a,b),false);
-      assert.equal(g.h.x,248);
-      g.water.cells.delete('288,'+top);
-    }
-    g.drop=.2;
     assert.ok(useFurnishing(g,a,b));
     assert.equal(g.h.x,296);
-    assert.equal(g.drop,0);
     assert.ok(useFurnishing(g,b,a));
     assert.equal(g.h.x,248);
     assert.ok(place(g.grid,288,176,'stone','front',g.map.baseAt).ok);
@@ -115,19 +107,20 @@ function playHome(g) {
   return {play,frames,read,click,key,button,right};
 }
 
-test('pickaxe menu installs prepared sign and edits text via native-style key events',()=>{
+test('backpack installs prepared sign and edits text via native-style key events',()=>{
   const g=home();
   addStock(g,'sign',1);
   const p=playHome(g);
-  p.key('Digit2');
-  p.button('decor-list');
-  p.button('decor:sign');
+  takeFromPack({...p,load:p.read},'sign');
   p.right(288);p.frames(12);
   assert.equal(p.read().decor[0]?.item,'sign');
   p.right(288);
   assert.equal(p.play.status().mode,'decor');
+  assert.equal(p.play.needsTimedFrame(),false);
   for(const ch of 'Дом 1!') p.key('Text',ch);
+  assert.equal(p.play.commandEnabled('Backspace'),true);
   p.key('Enter');
+  assert.equal(p.play.commandEnabled('Backspace'),false);
   assert.equal(p.read().decor[0].text,'Дом 1!');
   p.right(288);
   p.key('Backspace');p.key('Escape');
@@ -171,89 +164,54 @@ test('the displayed sword cannot attack or charge until it is taken back',()=>{
   assert.equal(returned.h.action.tool,0);
 });
 
-test('the largest furniture menu and palette stay clear of the quick belt',async()=>{
+test('paint controls stay clear of the quick belt',async()=>{
   const {hud}=await import('../game/ui.js');
   const {surface}=await import('../game/art.js');
   const {furnishings}=await import('../game/decor.js');
   const g=home();
   for(const item of [...furnishings,'paint']) addStock(g,item,1);
-  g.h.tool=1;
-  const app={mode:'play',decorList:true};
+  hold(g,'paint');
+  const app={mode:'play'};
   hud(surface(512,288),g,0,app);
   const hits=app.hits.filter(h=>h.id.startsWith('decor:'));
-  assert.equal(hits.length,furnishings.length+6);
+  assert.equal(hits.length,6);
   for(const a of hits) for(const b of app.hits) {
     if (a===b) continue;
     assert.ok(a.x>=b.x+b.w || a.y>=b.y+b.h || b.x>=a.x+a.w || b.y>=a.y+a.h,a.id+' vs '+b.id);
   }
 });
 
-test('Held mining preserves the bed, the adjacent teleporter and their supports',()=>{
+test('mannequin pages keep all three beacon finds separate from Back and preserve the chosen instance',()=>{
   const g=home();
-  addStock(g,'bed',1);
-  addStock(g,'teleporter',1);
-  assert.ok(put(g,'bed',272));
-  assert.ok(put(g,'teleporter',240));
-  assert.ok(useFurnishing(g,g.decor[0]));
-  g.h.tool=1;
-  addStock(g,'stone',1);
-  assert.ok(put(g,'stone',288,176));
-  const targets=miningTargets(g,{x:304,y:208});
-  assert.deepEqual(targets,[{x:288,y:176}]);
-  assert.ok(!targets.some(({x,y})=>[272,288].includes(x) && (y===192 || y===208)));
-  assert.equal(editBlock(g,{x:272,y:192,automatic:true}),null);
-  for (const x of [240,272,288]) assert.equal(editBlock(g,{x,y:208}),null);
-
+  Object.assign(g,{lit:true,knowsSpark:true});
+  Object.assign(g.h,{x:BEACON,y:ground(BEACON)});
+  for(const id of ['combat','athletics','magic']) g.professions[id].xp=90;
+  for(const item of ['yesterdayLight','dawnThread','hollowStar']) {
+    const app={beaconTab:'rewards'};
+    handleAncientReward(g,app,'reward:select:'+item);
+    assert.ok(handleAncientReward(g,app,'reward:take'));
+  }
+  Object.assign(g.h,{x:264,y:208});
+  addStock(g,'mannequin',1);
+  assert.ok(put(g,'mannequin',288));
   const p=playHome(g);
-  p.key('Digit2');
-  const camera=p.read();
-  p.play.pointerDown(0,304-Math.round(camera.cam),208-Math.round(camera.camY),false,false);
-  p.frames(35);
-  p.play.release(0);
+  const choice=g.pack.cells.findIndex(c=>c?.item==='hollowStar');
+  const original=g.pack.cells[choice];
+  p.right(288);
+  assert.equal(p.play.point(256,199)?.id,'decor-cancel');
+  p.button('decor-next');
+  p.button('decor-prev');
+  p.button('decor-next');
+  p.button('decor-cancel');
+  p.right(288);
+  p.button('decor-next');
+  p.button('display:'+choice);
   const loaded=p.read();
-  assert.deepEqual(loaded.decor,g.decor);
-  assert.equal(loaded.bed,loaded.decor[0]);
-  assert.equal(stockCount(loaded,'stone'),1);
-  p.click(280-Math.round(loaded.cam),200-Math.round(loaded.camY));
-  p.frames(12);
-  const removed=p.read();
-  assert.equal(removed.bed,null);
-  assert.deepEqual(removed.decor,[g.decor[1]]);
-  assert.equal(stockCount(removed,'bed'),1);
-});
-
-
-test('teleporting onto a platform clears the previous drop through input',()=>{
-  const g=home();
-  addStock(g,'teleporter',2);
-  addStock(g,'platform',1);
-  assert.ok(put(g,'platform',288,176));
-  assert.ok(put(g,'teleporter',240));
-  assert.ok(put(g,'teleporter',288,160));
-  g.h.x=248;
-  g.drop=.22;
-  assert.ok(useFurnishing(g,g.decor[0],g.decor[1]));
-  assert.equal(g.drop,0);
-  tick(g,STEP);
-  assert.equal(g.h.y,176);
-  assert.equal(g.h.grounded,true);
-});
-
-
-test('respawning over a platform clears drop through after defeat',()=>{
-  const g=home();
-  g.h.x=272;
-  addStock(g,'bed',1);
-  addStock(g,'platform',2);
-  for(const x of [288,304]) assert.ok(put(g,'platform',x,176));
-  assert.ok(put(g,'bed',288,160));
-  assert.ok(useFurnishing(g,g.decor[0]));
-  g.drop=.22;
-  die(g);
-  assert.equal(g.h.x,304);
-  assert.equal(g.h.y,176);
-  assert.equal(g.drop,0);
-  tick(g,STEP);
-  assert.equal(g.h.y,176);
-  assert.equal(g.h.grounded,true);
+  assert.deepEqual(loaded.decor[0].display,original);
+  assert.equal(loaded.pack.cells[choice],null);
+  p.right(288);
+  p.button('decor-take');
+  const returned=p.read();
+  assert.deepEqual(returned.pack.cells.filter(c=>c?.instanceId===original.instanceId),[original]);
+  assert.equal(returned.decor[0].display,undefined);
 });

@@ -3,8 +3,9 @@ import { CELL } from './grid.js';
 // Keep the light compositor (including nativeLight) unchanged. Restore only
 // shadowed patches after each additive glow. World-aligned four-pixel patches
 // preserve pixel-art edges and remain identical when the camera is cropped.
-const PATCH = 4;
+export const PATCH = 4;
 const transparent = new Set(['window','openDoorTop','openDoorBottom','openGate','ladder','platform']);
+export const blocksLight = tile => tile && !transparent.has(tile);
 let pixels = new Uint32Array(0), spans = new Uint32Array(0);
 function reserve(size) {
   if(pixels.length<size) pixels=new Uint32Array(size);
@@ -33,10 +34,13 @@ function trace(sx,sy,tx,ty,opaque) {
 }
 
 export function lightReaches(sx,sy,tx,ty,at) {
-  return trace(sx,sy,Math.floor(tx/PATCH)*PATCH+PATCH/2,Math.floor(ty/PATCH)*PATCH+PATCH/2,(x,y)=>{
-    const tile=at(x*CELL,y*CELL);
-    return tile && !transparent.has(tile);
-  });
+  return trace(sx,sy,Math.floor(tx/PATCH)*PATCH+PATCH/2,Math.floor(ty/PATCH)*PATCH+PATCH/2,
+    (x,y)=>blocksLight(at(x*CELL,y*CELL)));
+}
+
+// Unlike a lit wall face, a moving light source must be in open space.
+export function lightFits(sx,sy,tx,ty,at) {
+  return !blocksLight(at(tx,ty)) && lightReaches(sx,sy,tx,ty,at);
 }
 
 function visibility(source,at,previous) {
@@ -48,7 +52,7 @@ function visibility(source,at,previous) {
     const i=(y-north)*width+x-west;
     if(!cells[i]) {
       const material=at(x*CELL,y*CELL);
-      cells[i]=material && !transparent.has(material) ? 2 : 1;
+      cells[i]=blocksLight(material) ? 2 : 1;
     }
     return cells[i]===2;
   };
@@ -101,7 +105,11 @@ export function caveLights(b,lights,at,cam=0,staticLayer) {
         const px=Math.round(wx-cam),firstX=Math.max(left,px),lastX=Math.min(right,px+PATCH);
         const length=lastX-firstX;
         const dx=Math.max(0,firstX-cx,cx-lastX+1);
-        if(length<=0 || dx*dx+dy*dy>=r*r || visible(wx,wy)) continue;
+        if(length<=0 || dx*dx+dy*dy>=r*r) continue;
+        if(visible(wx,wy)) {
+          b.mineSight?.illuminate(wx,wy,sx+cam,y,r);
+          continue;
+        }
         for(let row=firstY;row<lastY;row++) {
           const start=row*b.w+firstX;
           spans[spanCount++]=start;spans[spanCount++]=length;

@@ -117,10 +117,17 @@ function animator([modFx, scale, options]) {
     return frames[index];
   };
 }
+// Include the full source canvas and two pixels for crop and anchor rounding.
+const verticalReach = Math.max(...Object.values(settings).map(([fx, scale]) => {
+  const { size: [, h], origin: [, y] } = fx.meta;
+  return Math.ceil(Math.max(y, h - y) * scale) + 2;
+}));
 const cache = {};
 const frameAt = (id, t) => (cache[id] ??= animator(settings[id]))(t);
 export function effect(b, id, x, y, t, dir = 1, flash = false) {
   if (x < -100 || x > b.w + 100) return;
+  const screenY = y + (b.offsetY ?? 0);
+  if (screenY < -verticalReach || screenY >= b.h + verticalReach) return;
   const f = frameAt(id, t);
   if (f) b.blit(f.sprite, x - (dir < 0 ? f.sprite.w - f.cx - 1 : f.cx), y - f.cy, dir < 0, flash);
 }
@@ -136,7 +143,7 @@ export function drawStun(b, x, feet, remaining, duration, broken = false) {
   if (broken) effect(b, 'poise', x, feet, age);
 }
 
-export function drawProjectile(b, { x, y, dx, dy, age, kind, charged }, cam, trails=true) {
+export function drawProjectile(b, { x, y, dx, dy, age, kind, charged }, cam,trails=true) {
   x = round(x - cam);
   y = round(y);
   if (x < -80 || x >= b.w + 80 || y < -b.offsetY - 80 || y >= b.h - b.offsetY + 80) return;

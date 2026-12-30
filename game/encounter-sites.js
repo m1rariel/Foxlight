@@ -72,17 +72,29 @@ export function encounterSites(g,view) {
   const minX=Math.max(Math.ceil(map.west/CELL),hx-radius-2);
   const maxX=Math.min(Math.floor(map.east/CELL)-1,hx+radius+2);
   const minY=Math.max(Math.ceil(map.top/CELL)+3,hy-62),maxY=Math.min(Math.floor(map.bottom/CELL)-1,hy+62);
+  // The walk spans hx ± (radius + 2). Include clearance on both edges
+  // so adjacent rows never share a key, even west of the origin.
+  const stride=2*radius+12;
+  const key=(x,y)=>y*stride+x;
   const memo=new Map();
   function solid(x,y) {
-    const key=x+','+y;
-    if(!memo.has(key)) memo.set(key,x*CELL<map.west||x*CELL>=map.east||y*CELL<map.top||y*CELL>=map.bottom||!!materialAt(g.grid,x*CELL,y*CELL,'front',map.baseAt));
-    return memo.get(key);
+    if(x*CELL<map.west||x*CELL>=map.east||y*CELL<map.top||y*CELL>=map.bottom)return true;
+    const id=key(x,y);
+    let value=memo.get(id);
+    if(value===undefined){
+      value=materialAt(g.grid,x*CELL,y*CELL,'front',map.baseAt);
+      memo.set(id,value);
+    }
+    return value;
   }
   function volume(x,y,w,height,floor=true) {
     const left=x-Math.floor(w/2);
     for(let u=left;u<left+w;u++) {
-      if(floor&&!solid(u,y)) return false;
-      if(floor&&materialAt(g.grid,u*CELL,y*CELL,'front',map.baseAt)==='lava') return false;
+      if(floor) {
+        const support=solid(u,y);
+        if(!support||support==='lava')return false;
+        if(support===true&&materialAt(g.grid,u*CELL,y*CELL,'front',map.baseAt)==='lava')return false;
+      }
       for(let v=y-height;v<y;v++) if(solid(u,v)) return false;
     }
     return true;
@@ -91,7 +103,6 @@ export function encounterSites(g,view) {
   const originZone=landscapeAt(g,h.x,h.y-1);
   const local=Object.hasOwn(biomeCreatures,originZone);
   const safeFloor=(x,y)=>fluidAt(g,x*CELL,y*CELL-1)!=='lava';
-  const key=(x,y)=>x+','+y;
   // Start below the actual feet, never on a roof above a sealed room.
   // Flight can be high above a ledge. Never search through solid terrain.
   const firstRow=Math.ceil(h.y/CELL);
@@ -122,8 +133,9 @@ export function encounterSites(g,view) {
   for(const fire of g.fires??[])add(typeof fire==='number'?{x:fire}:fire,6);
   for(const field of ['npcs','workbenches','stations','chests','homes','housing','landingSites'])for(const p of Array.isArray(g[field])?g[field]:[])add(p,6);
   // The abandoned model has no resident. Reserve its physical footprint only.
-  for(const p of Object.values(g.recipeSites??{}))add(p,local && p===g.recipeSites.abandoned?2:6);
-  for(const p of g.workshopSites??[])add(p,6);
+  const clearing=p=>g.settlementClearings?.has(p)?g.settlementClearings.get(p):p;
+  for(const p of Object.values(g.recipeSites??{}))add(clearing(p),p===g.recipeSites.abandoned?2:6);
+  for(const p of g.workshopSites??[])add(clearing(p),6);
   if(g.respawnPoint)add(g.respawnPoint,12);
   // The actual recipe cache and its six-block approach are protected above.
   const sites=[];

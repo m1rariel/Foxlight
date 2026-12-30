@@ -58,6 +58,7 @@ test('doll signals all three attacks and shoots one arc toward the observed cent
   const a=scene('doll');
   for(const move of ['overhead','sweep','mud']) {
     a.until(()=>a.m.warning);assert.equal(a.m.ai.move,move);
+    if(move==='sweep')assert.equal(a.m.ai.windup,.7);
     const tx=a.m.ai.targetX,ty=a.m.ai.targetY;
     a.until(()=>a.m.attacking);
     if(move==='mud') {
@@ -116,7 +117,7 @@ test('real sword input interrupts grab preparation and a dash answers both heavy
 });
 test('real grabbing rush releases after two completed jump inputs and grants control protection',()=>{
   const a=world('crab',40,1);a.until(()=>!!a.h.grab);
-  assert.equal(a.h.hp,60);assert.equal(a.h.grab.mob,a.m);
+  assert.equal(a.h.hp,72);assert.equal(a.h.grab.mob,a.m);
   for(let i=0;i<100 && !a.h.grab?.jumps;i++)a.run(1,{jump:true});assert.equal(a.h.grab?.jumps,1);
   a.until(()=>a.h.grounded);
   a.run(1,{jump:true});assert.equal(a.h.grab,null);assert.ok(a.h.grabGuard>2.9);
@@ -125,7 +126,7 @@ test('real mud arc survives source death, slows movement input and expires after
   const a=world('doll',80,2);a.until(()=>a.g.enemyShots.length>0);
   const shot=a.g.enemyShots[0];assert.equal(shot.kind,'mud');assert.ok(shot.vy<0 && shot.gravity>0);
   a.m.hp=0;a.until(()=>!!a.h.conditions?.slow);
-  assert.equal(a.h.hp,80);assert.equal(a.h.stun,0);
+  assert.equal(a.h.hp,86);assert.equal(a.h.stun,0);
   a.until(()=>a.h.hurt<=0 && a.h.grounded);a.h.knock=0;a.h.vx=0;a.run(30,{right:true});assert.equal(a.h.vx,98);
   a.run(240);assert.equal(a.h.conditions?.slow,undefined);
   a.h.knock=0;a.h.vx=0;a.run(30,{right:true});assert.equal(a.h.vx,140);

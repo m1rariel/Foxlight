@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { abandonedWorkshop, paintAbandonedWorkshop } from '../game/abandoned-workshop.js';
 import { Screen, c } from '../game/art.js';
 import { GENERATOR_VERSION, SIZES } from '../game/generator.js';
-import { stockCount } from '../game/inventory.js';
-import { buildWorkshopSupplies, use } from './workshop-house-route.mjs';
 import { blocked, solid } from '../game/terrain.js';
+import { filled } from '../game/water.js';
 import { createGame, fires, snapshot } from '../game/world.js';
 
 test('the ruined workshop has a clear, dry approach on the eastern valley shelf', () => {
@@ -17,9 +16,9 @@ test('the ruined workshop has a clear, dry approach on the eastern valley shelf'
     for (let u=x-24; u<=x+24; u+=8) {
       assert.equal(g.map.biomeAt(u,y-1),'valley');
       assert.equal(blocked(g,u,y),false);
-      assert.ok(solid(g,u,y));
+      assert.ok(solid(g,u,y) && !filled(g,u,y-1));
     }
-    for (const p of [...g.nodes,...g.workshopSites])
+    for (const p of [...g.nodes,...g.workshopSites,...g.gates,...g.miniSites])
       assert.ok(Math.hypot(p.x-x,p.y-y)>30);
     assert.ok(fires.every(u=>Math.abs(u-x)>30));
   }
@@ -74,23 +73,4 @@ test('the workshop animates, unrolls the plans and reveals low windows, and resp
   assert.ok(!frame(0,1032,0).some(Boolean));
   g.recipeSites.abandoned = null;
   assert.ok(!frame(0).some(Boolean));
-});
-
-
-test('complete the model, collect all materials through game input and craft six parts that survive loading',()=>{
-  const g=buildWorkshopSupplies();
-  assert.deepEqual(['window','door','ladder','slope','roof','platform']
-    .map(item=>stockCount(g,item)),[1,1,3,2,4,4]);
-  assert.equal(stockCount(g,'brick'),1);
-  assert.ok(!g.knownRecipes.has('R038'));
-});
-
-test('a partial set of blueprints never locks the missing plans away',()=>{
-  const mapSpec={size:'small',seed:42,generatorVersion:GENERATOR_VERSION};
-  const main=createGame(undefined,'fox',mapSpec);
-  const {x,y}=main.recipeSites.abandoned;
-  const g=createGame({...snapshot(main),x:x+10,y,knownRecipes:['R136','R137','R138','R139','R171'],modelLadder:true});
-  use(g,'abandoned');
-  assert.ok(g.newRecipes.has('R152'));
-  assert.ok(!g.modelLadder);
 });

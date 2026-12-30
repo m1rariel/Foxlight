@@ -1,64 +1,98 @@
-import { beaconAction, beaconKey, enterBeacon } from './rare-event-beacon.js';
+import { lootAction } from './loot-window.js';
+import { dialogueView, dialogueAction } from './dialogue.js';
+import { meet } from './resident-journal.js';
+import { browseHunt } from './hunt-book.js';
+import { arenaTimeCost } from './boss-time.js';
+import { miniTimeCost } from './mini-stage.js';
+
+function combatTimeCost(game) {
+  return game.expedition?arenaTimeCost(game.expedition,game.t):miniTimeCost(game.miniBoss);
+}
+import { activities } from './journey.js';
 import { buyTalent, choose } from './talents.js';
+import { beaconAction, beaconKey, enterBeacon } from './rare-event-beacon.js';
 import { level } from './level.js';
 import { presets, rulesFor, changeRule } from './difficulty.js';
 import { learnTrial } from './spirit-trials.js';
 import { learnIce, learnAdvanced } from './grimoire.js';
-import { openVillageTrade, villageTradeAction } from './village-trade.js';
-import { openBlueprint, clickBlueprint } from './blueprint.js';
-import { canWire, openCircuit, clickCircuit } from './circuit.js';
 import { stationNames } from './workshop.js';
+import { stationPixelAt } from './station-art.js';
 import { moveChest } from './chest-placement.js';
 import { CELL } from './grid.js';
-import { chestName, nearbyChests, personalChest } from './chests.js';
+import { chestName, nearbyChests, personalChest, isPersonalChest } from './chests.js';
 import { workbenchInRange } from './craft.js';
 import { bucketAt, buckets } from './buckets.js';
-import { decorAt, furnishings, plumbingParts, signText, colors, textures } from './decor.js';
+import { decorAt, signText, colors, textures } from './decor.js';
 import { putDisplay, takeDisplay } from './display.js';
-import { buildingMaterials } from './materials.js';
-import { houseParts } from './house.js';
+import { placement } from './placement.js';
 import { blockTarget } from './terrain.js';
 import { min, mod } from './art.js';
-import { promptFor, furnishingInRange, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip, tell } from './world.js';
+import { talkingTo, residentService, useFurnishing, createGame, STEP, tick, snapshot, toggleNoclip, tell, promptFor } from './world.js';
+import { openBlueprint, clickBlueprint } from './blueprint.js';
+import { openVillageTrade, villageTradeAction } from './village-trade.js';
+import { canWire, openCircuit, clickCircuit } from './circuit.js';
 import { renderer } from './render.js';
 import { includes } from './ui.js';
 import { characters } from './characters.js';
 import { SIZES, GENERATOR_VERSION } from './generator.js';
 import { QUICK_SLOTS } from './backpack.js';
-import { quickItem, stockCount, syncInventory } from './inventory.js';
-import { editPack, markRecipesRead, selectSlot } from './pack-controls.js';
-import { resetBook, searchBook } from './recipe-book.js';
+import { placementSlot, resetSelection, heldMaterial, bindQuick, stockCount, syncInventory } from './inventory.js';
+import { editPack, markRecipesRead, recipePage, selectSlot } from './pack-controls.js';
+import { guideAction } from './guide-ui.js';
+import { guideEvent } from './guide.js';
+import { resetBook, locateRecipe, searchBook } from './recipe-book.js';
 import { gearItems } from './gear.js';
 import { activeTool, furnitureTarget } from './series-tools.js';
 import { miningHold } from './mining-hold.js';
-import { combatOptions, combatRows } from './combat-options.js';
 import { cycleFishingMode, hasSelectedRod } from './fishing.js';
+import { combatOptions, combatRows } from './combat-options.js';
+
+// These panels only change on input or resize. Pack additionally repeats held clicks.
+const idlePanels = new Set([
+  'dialogue','resident-book','guide','help','difficulty','abilities','quest','talents','journey','combat','hunt',
+  'grimoire','beacon','village-trade','decor','blueprint','circuit',
+]);
+
+// Ignore one UTF-8 signature only for parsing. Keep the original revision for saving.
+export function parseWorld(raw) {
+  try { return JSON.parse(raw?.[0]==='\uFEFF'?raw.slice(1):raw); }
+  catch { return null; }
+}
 
 // Advance the simulation in fixed steps. Input coordinates are in game pixels.
-export function session({ storage, sound, fullscreen, touch = false }) {
-  const draw = renderer();
+export function session({ storage, sound, fullscreen, touch = false, draw = renderer(), library, initialGame, initialSnapshot }) {
   const saveKey = 'foxlight.valley.v1';
   const combatKey = 'foxlight.combat.v1';
   const worldKey = 'foxlight.world.v2', activeKey = 'foxlight.active';
   function load(key) {
     const raw = storage.getItem(key);
     if (!raw) return null;
-    let data;
-    try { data = JSON.parse(raw); } catch { return null; }
+    return restore(key, parseWorld(raw));
+  }
+  function restore(key, data) {
     if (data?.version !== (key === worldKey ? 2 : 1)) return null;
     const loaded = createGame(data);
+    // Keep party progress in the same revision as the terrain and host inventory.
+    if (data.coopId) {
+      loaded.coopId=data.coopId;
+      loaded.coopProfiles=data.coopProfiles;
+    }
     return loaded.used ? loaded : null;
   }
   let game;
   const app = {
     mode: 'play',
+    managed: !!library,
+    get preferenceWarning() { return library?.options.preferenceWarning; },
+    get saveConflict() { return library?.options.saveConflict; },
+    worldLabel: library?.worldLabel,
+    slotMark: library?.slotMark,
     mute: false,
     combatOptions: combatOptions(),
     hits: [],
     cam: 0,
     px: -1,
     py: -1,
-    blockMaterial: 'dirt',
     blockLayer: 'front',
     packSelection: null,
     packHint: '',
@@ -72,21 +106,39 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     app.hasValley = !!storage.getItem(saveKey);
     app.hasWorld = !!storage.getItem(worldKey);
     const preferWorld = storage.getItem(activeKey) === worldKey || !app.hasValley;
-    game = preferWorld ? load(worldKey) || load(saveKey) : load(saveKey) || load(worldKey);
-    app.mute = storage.getItem(saveKey + '.mute') === '1';
+    if (initialGame?.guest || (initialGame && library && app.hasWorld)) {
+      game = initialGame;
+      game.used = true;
+    } else if (library && initialSnapshot) {
+      // The launcher just read the one file exposed by this scoped store.
+      game = restore(preferWorld ? worldKey : saveKey, initialSnapshot);
+    } else {
+      game = preferWorld ? load(worldKey) || load(saveKey) : load(saveKey) || load(worldKey);
+    }
   } catch {
     app.persistence = false;
   }
-  try {
-    app.combatOptions = combatOptions(JSON.parse(storage.getItem(combatKey) || 'null'));
-  } catch {
-    // A damaged preference must not disable saving the world.
+  // The launcher already loaded these preferences. A standalone session
+  // reads them independently so neither can block saving a verified world.
+  if (!library) {
+    try {
+      app.mute = storage.getItem(saveKey + '.mute') === '1';
+    } catch { /* Keep sound enabled. */ }
+    try {
+      app.combatOptions = combatOptions(JSON.parse(storage.getItem(combatKey) || 'null'));
+    } catch { /* Keep the default combat options. */ }
   }
   if (!game) {
     game = createGame();
     app.mode = 'create';
     app.replacing = app.hasWorld;
   }
+  function applySettings() {
+    if (!library) return;
+    const {scale, fontHeight, weather, mute, combatOptions} = library.options;
+    Object.assign(app, {scale, fontHeight, weather, mute, combatOptions});
+  }
+  applySettings();
   if (game.fallen) app.mode='death';
   const held = new Map();
   const casts = [];
@@ -94,32 +146,59 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   const mining = miningHold();
   let packRepeat = null;
   let gearDrag = null;
+  // Absorb only rounding at a frame boundary. Keep the fractional
+  // remainder in carry so the simulation never gains time each frame.
+  const frameEpsilon = 1e-10;
   let fresh = {},
     timer = 0,
-    last = 0,
+    last = null,
     carry = 0,
     pointerReady = false,
     started = false;
   let track="music", persistedDefeat=0, deathRetry=0;
+  // A failed snapshot can be retried. A failed initial read or slot selection
+  // must not authorize writes to an unverified world.
+  let retrySave = false;
   const pendingDefeat=()=> (game.defeatRevision??0)!==persistedDefeat;
+  // Leaving or losing focus can fail even after the lethal frame was saved.
+  const retryDeath=()=>app.mode==='death' && (pendingDefeat() || retrySave);
   function save() {
-    if (!game.used || !pendingDefeat() && (!app.persistence || app.mode==='create' || app.mode==='worlds')) return;
+    if (game.guest) {
+      if (pendingDefeat() && game.coopHost.saveGuestDefeat?.() !== false) {
+        persistedDefeat=game.defeatRevision??0;
+        deathRetry=0;
+      }
+      return;
+    }
+    if (!game.used || !pendingDefeat() && ((!app.persistence && !retrySave) || app.mode==='create' || app.mode==='worlds')) return;
     try {
-      storage.setItem(game.mapSpec ? worldKey : saveKey, JSON.stringify(snapshot(game)));
-      if (pendingDefeat()) app.persistence=true;
+      game.captureProfiles?.();
+      const data=snapshot(game);
+      if (game.coopId) {
+        data.coopId=game.coopId;
+        data.coopProfiles=game.coopProfiles;
+      }
+      if(library?.worldName) data.worldName=library.worldName;
+      storage.setItem(game.mapSpec ? worldKey : saveKey, JSON.stringify(data));
+      // A pause or inventory write is already a fresh snapshot. A failed
+      // write must leave the upcoming autosave available for a retry.
+      timer = 0;
+      app.persistence = true;
+      retrySave = false;
       deathRetry=0;
       persistedDefeat=game.defeatRevision??0;
       if (game.mapSpec) app.hasWorld = true;
       else app.hasValley = true;
     } catch {
       app.persistence = false;
+      retrySave = true;
     }
   }
   function stopHold(id) {
     mining.stop(id);
     if (mining.active()) return;
     app.miningTarget = null;
-    // Exact clicks must still land after a quick release.
+    for (let i=blocks.length-1;i>=0;i--) if (blocks[i].automatic) blocks.splice(i,1);
     if (game.h.action?.block?.automatic) game.h.action = null;
     if (game.h.waiting?.block?.automatic) {
       game.h.queue = 0;
@@ -144,6 +223,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     stopMining();
     packRepeat = null;
     gearDrag = null;
+    game.miniUseRefused=false;
     held.clear();
     casts.length = 0;
     blocks.length = 0;
@@ -151,14 +231,19 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     carry = 0;
   }
   function change(mode) {
+    if (mode==='help') app.helpTab=0;
+    if (mode==='quest') app.skillsOpen=false;
     if (game.fallen && mode==='play') mode='death';
     const previous = app.mode;
-    if (previous==='village-trade') delete app.villageTrade;
+    if (mode==='pack' && game.directPlacement) resetSelection(game);
     clear();
+    if (previous==='dialogue') delete app.talk;
+    if (previous==='village-trade') delete app.villageTrade;
     if (previous === 'pack' && mode !== 'pack') {
+      delete app.loot;
+      app.remoteChest = false;
       delete app.properties;
       app.packSelection = null;
-      app.remoteChest = false;
       if (app.chestCraft) {
         markRecipesRead(game, app);
         save();
@@ -168,7 +253,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     app.mode = mode;
     app.hits = [];
     pointerReady = false;
-    last = 0;
+    last = null;
     if (mode !== 'play' && previous === 'play') save();
     sound.enable(started && !app.mute && mode === 'play');
   }
@@ -197,6 +282,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     try {
       if (create) storage.setItem(key, JSON.stringify(snapshot(next)));
       if (next.mapSpec || app.hasWorld) storage.setItem(activeKey, key);
+      app.persistence = true;
     } catch {
       app.persistence = false;
       app.worldError = 'Не удалось сохранить выбор';
@@ -204,11 +290,16 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if (next.mapSpec) app.hasWorld = true;
     else app.hasValley = true;
+    retrySave = false;
     game = next;
+    app.huntBosses=app.huntMajor=false;
+    delete app.huntFishing;
+    delete app.huntFromRod;
+    delete app.treasureId;
+    delete app.huntMessage;
     persistedDefeat=0;
-    app.decorList=false;
-    app.plumbingList=false;
-    app.blockMaterial = 'dirt';
+    app.slope='slopeLeft';
+    app.finish=null;
     app.blockLayer = 'front';
     game.used = true;
     timer = 0;
@@ -243,7 +334,136 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       },app.rules), true);
     }
   }
+  function openService() {
+    if (game.openVillageTrade) {
+      const menu=openVillageTrade(game,game.openVillageTrade);
+      delete game.openVillageTrade;
+      if (menu) {
+        app.villageTrade=menu;
+        change('village-trade');
+        return true;
+      }
+    }
+    if (game.openTailor) {
+      delete game.openTailor;
+      ui('pack');
+      app.properties={mode:'scarf'};
+      return true;
+    }
+  }
   function ui(id, secondary = false, modifiers = {}) {
+    if ((app.mode==='help' && /^help:[012]$/.test(id)) || (app.mode==='quest' && id==='skills')) {
+      if (id==='skills') app.skillsOpen=!app.skillsOpen;
+      else app.helpTab=Number(id.slice(-1));
+      app.hits=[];
+      pointerReady=false;
+      return;
+    }
+    if (game.guest && ['worlds','new','settings','fullscreen','mute'].includes(id)) return;
+    if(id.startsWith('guide:') && ['play','quest','guide'].includes(app.mode)) {
+      if(id.startsWith('guide:recipe:')) {
+        change('play');
+        ui('pack');
+        ui('craft');
+        locateRecipe(game,app,id.slice(13));
+        return;
+      }
+      const previous=app.mode;
+      if(guideAction(game,app,id)) {
+        const next=app.mode;
+        app.mode=previous;
+        if(next!==previous)change(next);
+        else {app.hits=[];pointerReady=false;}
+        // Paging only changes the current view. Avoid serializing the world on each arrow.
+        if ((previous==='guide' || next==='guide') && !/^guide:(nav|page|chapter|tracked)(:|$)/.test(id)) save();
+      }
+      return;
+    }
+    if(app.mode==='quest' && id==='resident-book') {
+      app.residentIndex=0;
+      return change('resident-book');
+    }
+    if(app.mode==='resident-book') {
+      if(id==='talk-close')return change('quest');
+      const count=Object.keys(game.residentJournal).length;
+      if(count && (id==='talk-prev'||id==='talk-next'))
+        app.residentIndex=mod(app.residentIndex+(id==='talk-next'?1:-1),count);
+      return;
+    }
+    if(app.mode==='dialogue') {
+      if(secondary)return;
+      const {role}=app.talk;
+      if(id==='talk-close' || !talkingTo(game,role))return change('play');
+      if(id==='talk-service') {
+        if(!dialogueView(game,app).service)return;
+        residentService(game,role);
+        change('play');
+        save();
+        openService();
+        return;
+      }
+      dialogueAction(game,app,id);
+      app.hits=[];
+      pointerReady=false;
+      save();
+      return;
+    }
+    if (library && (id==='new' || id==='worlds' || id==='settings')) {
+      if (app.mode!=='help' && app.mode!=='death') return;
+      if (id==='settings') {
+        app.hits = [];
+        pointerReady = false;
+        return library.settings();
+      }
+      save();
+      if (app.persistence && !pendingDefeat()) library.leave();
+      return;
+    }
+    if (app.mode==='death') {
+      if (!['worlds','new'].includes(id)) return;
+      if (pendingDefeat()) save();
+      if (pendingDefeat()) return;
+    }
+    if(app.mode==='play' && id==='fishing-guide'){
+      if(!secondary && !fresh.attack && !game.fishing && hasSelectedRod(game)){
+        app.huntFromRod=true;
+        browseHunt(app,'hunt-rod',game);
+        change('hunt');
+      }
+      return;
+    }
+    if (app.mode==='play' && (id==='fishing-prev' || id==='fishing-next')) {
+      if (!secondary && !fresh.attack && cycleFishingMode(game,id==='fishing-next'?1:-1) && !app.mute)
+        sound.play('click');
+      return;
+    }
+    if (app.mode==='village-trade') {
+      if (secondary) return;
+      if (id==='trade-close') return change('play');
+      const editor=villageTradeAction(game,app.villageTrade,id);
+      if (editor) {
+        app.blueprint=editor;
+        change('blueprint');
+        save();
+      }
+      return;
+    }
+    if (app.mode==='beacon') {
+      if (secondary) return;
+      const result=beaconAction(game,app,id,()=>promptFor(game)?.type==='beaconMenu');
+      if(result==='close' || result==='started')change('play');
+      if(result==='save' || result==='started')save();
+      return;
+    }
+    if (app.mode==='quest' && id==='journey' && game.journey) return change('journey');
+    if (app.mode==='journey') {
+      if(id==='quest')return change('quest');
+      if(!secondary && id.startsWith('activity:') && activities.includes(id.slice(9))) {
+        game.journey.activity=id.slice(9);
+        save();
+      }
+      return;
+    }
     if (app.mode==='quest' && id==='talents') return change('talents');
     if (app.mode==='talents') {
       if (secondary) return;
@@ -256,16 +476,33 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       } else if (id.startsWith('learn:') || id.startsWith('path:')) app.talentPick=id;
       return;
     }
-    if (app.mode==='beacon') {
-      if (secondary) return;
-      const result=beaconAction(game,app,id,()=>promptFor(game)?.type==='beaconMenu');
-      if(result==='close' || result==='started')change('play');
-      if(result==='started' || result==='save')save();
+    if (app.mode==='help' && id==='hunt') return change('hunt');
+    if (app.mode==='hunt') {
+      if (id==='hunt-back') {
+        delete app.huntMessage;
+        delete app.treasureId;
+        delete app.huntFishing;
+        const fromRod=app.huntFromRod;
+        delete app.huntFromRod;
+        return change(fromRod?'play':'help');
+      }
+      if(!secondary && browseHunt(app,id,game))save();
       return;
     }
-    if (app.mode==='play' && (id==='fishing-prev' || id==='fishing-next')) {
-      if (!secondary && !fresh.attack && cycleFishingMode(game,id==='fishing-next'?1:-1) && !app.mute)
-        sound.play('click');
+    if (app.mode === 'help' && id === 'combat') return change('combat');
+    if (app.mode === 'combat') {
+      if (id === 'combat-back') return change('help');
+      const row = combatRows.find(([key]) => id === 'combat-' + key);
+      if (!row) return;
+      const [key, , values] = row;
+      const options = app.combatOptions;
+      options[key] = values[(values.indexOf(options[key]) + 1) % values.length];
+      try {
+        storage.setItem(combatKey, JSON.stringify(options));
+        app.combatSaveError = false;
+      } catch {
+        app.combatSaveError = !library;
+      }
       return;
     }
     if(app.mode==='create' || app.mode==='worlds'){
@@ -280,23 +517,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         return;
       }
     }
-    if (app.mode==='death') {
-      if (!['worlds','new'].includes(id)) return;
-      if (pendingDefeat()) save();
-      if (pendingDefeat()) return;
-    }
-    if (app.mode==='village-trade') {
-      if (secondary) return;
-      if (id==='trade-close') return change('play');
-      const editor=villageTradeAction(game,app.villageTrade,id);
-      if (editor) {
-        app.blueprint=editor;
-        change('blueprint');
-        save();
-      }
-      return;
-    }
-    if (id.startsWith('slot') || id.startsWith('block-')) stopMining();
+    if (id.startsWith('slot')) stopMining();
     if(app.mode==='grimoire') {
       if(id==='book-close') return change('play');
       if(id==='trial-page'){app.trialPage=!app.trialPage;return;}
@@ -315,8 +536,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           app.decorHint='Нет свободной опоры';
           return;
         }
-      } else if (id==='travel-prev' || id==='travel-next') {
-        app.travelPage+=id==='travel-next'?1:-1;
+      } else if (id==='decor-prev' || id==='decor-next') {
+        app.decorPage+=id==='decor-next'?1:-1;
+        app.decorHint='';
+        app.hits=[];
         return;
       } else if (id==='decor-save' && d.item==='sign') d.text=signText(app.signDraft).trim();
       else if (id==='decor-take') {
@@ -327,26 +550,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       save();
       return change('play');
     }
-    if (app.mode === 'help' && id === 'combat') return change('combat');
-    if (app.mode === 'combat') {
-      if (id === 'combat-back') return change('help');
-      const row = combatRows.find(([key]) => id === 'combat-' + key);
-      if (!row) return;
-      const [key, , values] = row;
-      const options = app.combatOptions;
-      options[key] = values[(values.indexOf(options[key]) + 1) % values.length];
-      try {
-        storage.setItem(combatKey, JSON.stringify(options));
-        app.combatSaveError = false;
-      } catch {
-        app.combatSaveError = true;
-      }
-      return;
-    }
     if (app.mode === 'worlds') return worldMenu(id);
     if (id === 'pack') {
       if (app.mode === 'play') {
         syncInventory(game);
+        guideEvent(game,'pack');
         app.directStorage = app.directCraft = app.chestCraft = false;
         app.chestOpen = false;
         app.packPage = 0;
@@ -362,6 +570,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       pointerReady = false;
       const unread = game.newRecipes.size;
       if (editPack(game, app, id, secondary, modifiers) || game.newRecipes.size !== unread) {
+        if (id==='install' && game.directPlacement) return change('play');
         game.used = true;
         save();
       }
@@ -384,6 +593,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if (id === 'mute') {
       app.mute = !app.mute;
+      if(library) library.options.mute=app.mute;
       sound.enable(!app.mute && app.mode === 'play');
       try {
         storage.setItem(saveKey + '.mute', app.mute ? '1' : '0');
@@ -405,43 +615,14 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       },app.rules), true);
     } else if (id.startsWith('character-')) {
       app.selectedCharacter = characters.findIndex(({ id: species }) => id === 'character-' + species);
-    } else if (id==='plumbing-list') {
+    } else if (id==='wallLayer') {
       stopMining();
-      app.plumbingList=!app.plumbingList;
-      app.decorList=false;
-    } else if (id.startsWith('plumbing:')) {
-      const item=id.slice(9);
-      if ((!buckets.includes(item) && !plumbingParts.includes(item)) || !stockCount(game,item)) return;
-      stopMining();
-      app.blockLayer='front';
-      app.blockMaterial=item;
-      app.plumbingList=false;
-    } else if (id.startsWith('decor:')) {
-      const [,item,color,texture]=id.split(':');
-      if (!stockCount(game,item)) return;
-      if (item==='paint' && colors.includes(color) && textures.includes(texture)) app.finish={color,texture};
-      else if (furnishings.includes(item)) app.blockLayer='front';
-      else return;
-      stopMining();
-      app.blockMaterial=item;
-      app.decorList=false;
-    } else if (id==='decor-list') {
-      stopMining();
-      app.plumbingList=false;
-      app.decorList=!app.decorList;
-    } else if (id === 'wallLayer') {
-      stopMining();
-      if (app.blockMaterial==='wall' || Object.hasOwn(houseParts,app.blockMaterial) || buildingMaterials.includes(app.blockMaterial) || plumbingParts.includes(app.blockMaterial) || buckets.includes(app.blockMaterial) || furnishings.includes(app.blockMaterial)) app.blockMaterial = 'dirt';
       app.blockLayer = app.blockLayer === 'front' ? 'back' : 'front';
-    } else if (id === 'block-dirt' || id === 'block-stone' || id === 'block-wall' || buildingMaterials.includes(id.slice(6)) ||
-               (id.startsWith('block-') && Object.hasOwn(houseParts,id.slice(6)))) {
-      stopMining();
-      if (id==='block-wall') app.blockLayer='back';
-      else if (Object.hasOwn(houseParts,id.slice(6)) || buildingMaterials.includes(id.slice(6))) app.blockLayer = 'front';
-      app.blockMaterial = id.slice(6);
-      const current = quickItem(game, game.quickSlot);
-      if (current !== 'pickaxe' && current !== app.blockMaterial)
-        game.quickSlot = game.pack.quick.findIndex((_, i) => quickItem(game, i) === 'pickaxe');
+    } else if (id==='slopeLeft' || id==='slopeRight') {
+      app.slope=id;
+    } else if (id.startsWith('decor:paint:')) {
+      const [,,color,texture]=id.split(':');
+      if (colors.includes(color) && textures.includes(texture)) app.finish={color,texture};
     } else if (id.startsWith('slot')) selectSlot(game, app, Number(id.slice(4)));
     if (!app.mute && app.mode === 'play') sound.play('click');
   }
@@ -452,7 +633,11 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       if (id === 'KeyW' || id === 'ArrowUp') held.set(id, { key:'up' });
       return;
     }
+    if (id==='KeyE' && !held.has(id)) game.miniUseRefused=false;
     held.set(id, { key, aim });
+    // Preserve a tap between two slowed simulation steps, just like jump.
+    if (['left','right','down','guard','charge'].includes(key)
+        && combatTimeCost(game)>1) fresh[key]=true;
     if (['use', 'slash', 'attack'].includes(key)) {
       fresh.press = true;
       fresh[key] = true;
@@ -475,6 +660,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if((input.attack && input.press || game.h.charge && !input.charge) && pointerReady && app.px>=0 && app.py>=0)
       input.bowAim={x:app.px+app.cam,y:app.py-app.viewTop};
+    if(input.use)input.talk=true;
     return input;
   }
   const binds = {
@@ -502,12 +688,63 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     change('play');
     save();
   }
+  // AppKit asks about commands while its menus are open. Never send a trial key.
+  function commandEnabled(k) {
+    if (k==='Backspace') {
+      if (app.mode==='decor') return app.decor?.item==='sign' && !!app.signDraft;
+      if (app.mode!=='pack' || app.stashMenu || app.movingChest) return false;
+      if (app.chestNameDraft!=null) return !!app.chestNameDraft;
+      return !!(app.chestCraft && app.recipeTyping && app.recipeQuery);
+    }
+    if (app.mode==='blueprint') return k==='Minus';
+    if (app.mode==='circuit') return k==='Equal';
+    if (app.mode==='pack') return k==='KeyB' && app.chestNameDraft==null &&
+      !(app.chestCraft && app.recipeTyping) && !app.stashMenu && !app.movingChest;
+    if (['help','quest','journey','talents'].includes(app.mode)) return ['KeyH','KeyQ','KeyM'].includes(k);
+    if (app.mode!=='play' || game.h.hp<=0 || app.movingChest) return false;
+    if (k==='KeyH' || k==='KeyM') return true;
+    if (game.expedition) return false;
+    if (k==='Minus' || k==='Equal') return !(game.respawn>0);
+    return k==='KeyQ' || k==='KeyB' || k==='KeyN';
+  }
   function keyDown(k, characters = '') {
+    if(app.loot){
+      if(['Escape','KeyB','Tab','KeyE'].includes(k))change('play');
+      else if(k==='Enter' && lootAction(game,app,'collect'))save();
+      return true;
+    }
+    if(app.mode==='guide') {
+      if(['Escape','KeyQ','KeyG'].includes(k))ui('guide:close');
+      else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k)) ui('guide:nav:'+k);
+      return true;
+    }
+    if(app.mode==='help' && (k==='ArrowLeft' || k==='ArrowRight')) {
+      ui('help:'+mod((app.helpTab ?? 0)+(k==='ArrowRight'?1:-1),3));
+      return true;
+    }
+    if(app.mode==='quest' && k==='Tab') { ui('skills'); return true; }
+    if(app.mode==='quest' && k==='KeyG') { ui('guide:open'); return true; }
+    if(app.mode==='quest' && k==='KeyJ') { ui('resident-book'); return true; }
+    if(app.mode==='dialogue' || app.mode==='resident-book') {
+      if(app.mode==='resident-book' && k==='KeyQ') {change('play');return true;}
+      const action=app.mode==='resident-book' ? {ArrowLeft:'prev',ArrowRight:'next'}[k] :
+        {Enter:'main',KeyS:'service',Digit1:'answer:0',Digit2:'answer:1',Digit3:'answer:2'}[k];
+      if(k==='Escape')ui('talk-close');
+      else if(action)ui('talk-'+action);
+      return true;
+    }
     if (app.mode==='death') {
       if (k==='Enter') ui('worlds');
       return true;
     }
     if (app.mode==='play' && game.h.hp<=0) return true;
+    if (app.mode==='hunt') {
+      const action={Escape:'back',ArrowLeft:'prev',ArrowRight:'next',ArrowUp:'up',ArrowDown:'down',Tab:'toggle',
+        Enter:'claim',KeyT:'treasures',KeyH:'hint',KeyF:'fishing'}[k];
+      if (action) ui('hunt-'+action);
+      return true;
+    }
+    if (app.mode==='help' && k==='KeyL') { ui('hunt'); return true; }
     if (app.mode === 'help' && k === 'KeyC') {
       ui('combat');
       return true;
@@ -517,6 +754,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       else if (/^Digit[1-8]$/.test(k)) ui('combat-' + combatRows[Number(k.at(-1)) - 1][0]);
       return true;
     }
+    if (app.mode==='blueprint' || app.mode==='circuit') {
+      if (k==='Escape' || k===(app.mode==='blueprint'?'Minus':'Equal')) closeEditor();
+      return true;
+    }
     if(app.difficultyOpen){
       if(k==='Escape'||k==='Enter')ui('difficulty-close');
       else if(/^Digit[1-4]$/.test(k))ui('preset-'+(Number(k.at(-1))-1));
@@ -524,6 +765,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if(game.expedition && app.mode==='play' &&
        !['left','right','jump','use','down'].includes(binds[k]) &&
+       !(game.expedition.trail && ['attack','slash','guard','charge','special'].includes(binds[k])) &&
        !(game.expedition.boss && (['attack','slash','charge','dash','guard','bite','special'].includes(binds[k]) || k==='KeyZ' || k==='KeyV' || k==='KeyR' && game.h.species!=='rabbit')) &&
        !(game.expedition.boss && game.expedition.portal.biome==='crystal' && ['KeyI','KeyU'].includes(k)) &&
        !['Escape','KeyP','KeyM','KeyH','Slash'].includes(k)) return true;
@@ -535,30 +777,6 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if(app.mode==='beacon') {
       const id=beaconKey(game,app,k);
       if(id)ui(id);
-      return true;
-    }
-    if (app.mode==='blueprint') {
-      if (k==='Escape' || k==='Minus') closeEditor();
-      return true;
-    }
-    if (app.mode==='circuit') {
-      if (k==='Escape' || k==='Equal') closeEditor();
-      return true;
-    }
-    if (app.mode==='play' && k==='Minus' && !app.movingChest && !app.stashMenu) {
-      if (game.respawn>0 || game.h.hp<=0) return true;
-      app.blueprint=openBlueprint(game);
-      change('blueprint');
-      return true;
-    }
-    if (app.mode==='play' && k==='Equal' && !app.movingChest && !app.stashMenu) {
-      if (game.respawn>0 || game.h.hp<=0) return true;
-      if (!canWire(game)) {
-        tell(game,'Установи механизм, сундук или дверь',3);
-        return true;
-      }
-      app.circuit=openCircuit(game);
-      change('circuit');
       return true;
     }
     if(app.mode==='grimoire') {
@@ -574,7 +792,12 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       }
       return true;
     }
+    if (k==='KeyT' && app.mode==='quest' && game.journey) {
+      change('journey');
+      return true;
+    }
     if (k === 'KeyN' && app.mode === 'play') {
+      if (game.guest || game.party) return true;
       if (!app.movingChest) {
         clear();
         toggleNoclip(game);
@@ -583,6 +806,17 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if (app.movingChest) {
       if (k === 'Escape' || k === 'Tab' || k === 'KeyB') app.movingChest = null;
+      return true;
+    }
+    if (app.mode==='play' && (k==='Minus' || k==='Equal')) {
+      if (game.respawn>0 || game.h.hp<=0) return true;
+      if (k==='Equal' && !canWire(game)) {
+        tell(game,'Установи механизм, сундук или дверь',3);
+        return true;
+      }
+      const mode=k==='Minus'?'blueprint':'circuit';
+      app[mode]=mode==='blueprint'?openBlueprint(game):openCircuit(game);
+      change(mode);
       return true;
     }
     if (app.stashMenu) {
@@ -649,7 +883,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         ui('pack');
         app.remoteChest = app.directStorage = app.chestOpen = true;
         app.chestId = chest.id;
-      } else if (!game.chests.some(c => c.personal)) {
+      } else if (!game.chests.some(c => isPersonalChest(game,c))) {
         tell(game,'Открой сундук рядом и выбери Назначить R',3);
       }
       return true;
@@ -709,6 +943,10 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         app.selectedCharacter = mod(app.selectedCharacter + (k === 'ArrowRight' ? 1 : -1), characters.length);
       return;
     }
+    if (k==='Escape' && app.mode==='play' && game.directPlacement) {
+      resetSelection(game);
+      return true;
+    }
     if (k === 'Escape' || k === 'KeyP') {
       change(app.mode === 'play' ? 'help' : 'play');
       return;
@@ -734,7 +972,7 @@ export function session({ storage, sound, fullscreen, touch = false }) {
   function interactAt(x, y, reverse) {
     const d=decorAt(game,x,y);
     if (d?.item==='pump') {
-      if (furnishingInRange(game,d)) {
+      if (game.h.hp>0 && !game.noclip && Math.hypot(d.x+8-game.h.x,d.y+8-game.h.y+16)<=3*CELL) {
         if (reverse) d.reverse=!d.reverse;
         else if (game.circuit.nodes.some(n=>n.kind==='pump' && n.x===d.x && n.y===d.y)) {
           tell(game,'Насос управляется сигналом',2);
@@ -747,8 +985,8 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       return true;
     }
     if (d && ['sign','rack','mannequin','bed','teleporter'].includes(d.item)) {
-      if (furnishingInRange(game,d)) {
-        app.travelPage=0;
+      if (Math.hypot(d.x+8-game.h.x,d.y+8-game.h.y+16)<=3*CELL) {
+        app.decorPage=0;
         app.decor=d;
         app.signDraft=d.text ?? '';
         app.decorHint='';
@@ -758,7 +996,16 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     const contains = o => x >= o.x - CELL/2 && x < o.x + CELL/2 && y >= o.y - CELL && y < o.y;
     const chest = game.chests.find(contains);
-    const bench = game.workbenches.find(contains) ?? game.stations.find(contains);
+    // A neighbouring fixture owns its cell, even under a wider worktop.
+    let bench = game.workbenches.find(contains) ?? game.stations.find(contains);
+    if (!chest && !bench && !d) {
+      // Outside the base cells, pick the topmost pixel in paintDiscoveries.
+      const topmost = list => {
+        for (let i=list.length-1;i>=0;i--)
+          if (stationPixelAt(list[i], x, y)) return list[i];
+      };
+      bench = topmost(game.workbenches) ?? topmost(game.stations);
+    }
     if (!chest && !bench) return false;
     // A distant fixture still consumes the click, even with a block selected.
     if (chest ? nearbyChests(game).includes(chest) : workbenchInRange(game, bench)) {
@@ -779,6 +1026,19 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     if (packRepeat && packTarget(hit?.id) !== packTarget(packRepeat.id)) packRepeat = null;
     return hit;
   }
+  function movePointer(x,y) {
+    // A held stack follows the cursor, and the next move can clear a hint.
+    // Chest and workshop tooltips also follow a slot, not the exact pixel.
+    const idlePack = app.mode==='pack' && !app.packSelection && !app.packHint &&
+      !app.stashMenu && !app.properties && !packRepeat && !gearDrag;
+    // The book may also show condition hints outside its buttons.
+    const buttonsOnly = app.mode==='combat' || app.mode==='journey' ||
+      idlePack || ((app.mode==='help' || app.mode==='quest') && !game.h.conditions);
+    if (!buttonsOnly || !pointerReady || app.movingChest) return {hit:!!point(x,y),redraw:true};
+    const previous=app.hits.find(v => includes(v,app.px,app.py));
+    const current=point(x,y);
+    return {hit:!!current,redraw:previous!==current};
+  }
   function packTarget(id) {
     if (/^craftCell:\d+$/.test(id) || /^cell:\d+$/.test(id) || /^take:\d+$/.test(id)) return id;
     const deposit = /^deposit:[^:]*:(\d+)$/.exec(id);
@@ -793,20 +1053,25 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     const hit = point(x, y);
     if (isTouch) app.touch = true;
     if (!pointerReady || app.mode==='play' && game.h.hp<=0) return;
-    if(game.expedition && app.mode==='play') {
-      if(secondary || game.expedition.boss) press(idKey,secondary?'use':'attack');
+    if(app.loot){
+      if(hit?.id==='pack')change('play');
+      else if(hit){
+        if(lootAction(game,app,hit.id,modifiers.shiftKey,secondary))save();
+        if(hit.id.startsWith('loot:') && app.packSelection)
+          gearDrag={idKey,selection:app.packSelection};
+      }else app.packSelection=null;
       return;
     }
-    if (app.mode==='blueprint') {
+    if (app.mode==='blueprint' || app.mode==='circuit') {
       if (x<0 || y<0 || x>=game.viewWidth || y>=game.viewHeight) return;
+      const click=app.mode==='blueprint'?clickBlueprint:clickCircuit;
       const before=game.blueprint;
-      if (clickBlueprint(game,app,x,y,secondary,hit?.id)) closeEditor();
+      if (click(game,app,x,y,secondary,hit?.id)) closeEditor();
       else if (before!==game.blueprint) save();
       return;
     }
-    if (app.mode==='circuit') {
-      if (x<0 || y<0 || x>=game.viewWidth || y>=game.viewHeight) return;
-      if (clickCircuit(game,app,x,y,secondary,hit?.id)) closeEditor();
+    if(game.expedition && app.mode==='play') {
+      if(secondary || game.expedition.boss || game.expedition.trail) press(idKey,secondary?'use':'attack');
       return;
     }
     if (app.movingChest) {
@@ -830,6 +1095,9 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           gearDrag = { idKey, selection:app.packSelection };
         }
         if (app.mode === 'pack' && secondary && packTarget(id) && app.packSelection) {
+          // An idle pack may have skipped frames for minutes. Start the
+          // repeat delay at the first new frame, not at the last idle one.
+          last = null;
           packRepeat = { idKey, id, chestId: app.chestId,
             modifiers: { shiftKey: !!modifiers.shiftKey, altKey: !!modifiers.altKey }, wait: 0.35 };
         }
@@ -843,22 +1111,33 @@ export function session({ storage, sound, fullscreen, touch = false }) {
         else if (furnitureTarget(blockTarget(game,request))) blocks.push(request);
         return;
       }
-      const wall = game.h.tool === 1 && app.blockLayer === 'back';
-      if (!wall && secondary && game.h.tool===1 && buckets.includes(app.blockMaterial) &&
-          decorAt(game,x+app.cam,y-app.viewTop)?.item!=='pump') {
-        const next=bucketAt(game,x+app.cam,y-app.viewTop,app.blockMaterial);
+      const item=heldMaterial(game);
+      const request={x:x+app.cam,y:y-app.viewTop};
+      const wall=(game.h.tool===1 && app.blockLayer==='back') || (item && placement(item,app).layer==='back');
+      if (secondary && buckets.includes(item) && decorAt(game,request.x,request.y)?.item!=='pump') {
+        const index=game.quickSlot;
+        const next=bucketAt(game,request.x,request.y,item);
         if (next) {
-          app.blockMaterial=next;
+          bindQuick(game,index,{slot:game.pack.cells.findIndex(c=>c?.item===next)});
+          selectSlot(game,app,index);
           game.used=true;
           save();
         }
         return;
       }
-      if (!wall && secondary && interactAt(x + app.cam, y - app.viewTop,modifiers.shiftKey)) return;
-      if (game.h.tool === 1) {
-        const request = { x: x + app.cam, y: y - app.viewTop, place: !!secondary, layer: app.blockLayer, material: app.blockMaterial, finish: app.finish };
-        if (secondary || blockTarget(game, request)?.ok) blocks.push(request);
-        if (!wall && !secondary && !isTouch) mining.start(idKey, game.quickSlot);
+      if (!wall && secondary && interactAt(request.x,request.y,modifiers.shiftKey)) return;
+      if (item) {
+        if (secondary) blocks.push({...request,...placement(item,app),slot:placementSlot(game)});
+      } else if (game.h.tool === 1) {
+        if (secondary) return;
+        request.layer=app.blockLayer;
+        const target=blockTarget(game,request);
+        if (target?.hint) { guideEvent(game,'pick',target.hint); tell(game,target.hint); return; }
+        if (target?.ok) {
+          if (!target.decor && !target.finish) request.automatic=true;
+          blocks.push(request);
+        }
+        mining.start(idKey, game.quickSlot, !wall && !isTouch);
       } else {
         press(idKey,secondary?'use':'attack',x+app.cam);
         if (!secondary && hasSelectedRod(game)) fresh.fishingAim={x:x+app.cam,y:y-app.viewTop};
@@ -866,27 +1145,46 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
   }
   function wheel(delta) {
+    if (app.mode==='hunt' && delta) return ui(delta>0?'hunt-next':'hunt-prev');
     if (app.mode === 'pack' && app.chestCraft && !app.recipeBag && delta) {
-      ui(delta > 0 ? 'recipes:next' : 'recipes:prev');
+      // Scrolling the list behind an editor would turn the next typed
+      // letter into a shortcut, even when there is no other page.
+      if (app.recipeTyping || app.stationMenu) return null;
+      // A refused page turn must not reset the selected crafting batch.
+      // During rapid scrolling the previous frame's arrows may be stale.
+      const id=delta>0 ? 'recipes:next' : 'recipes:prev';
+      if (pointerReady) {
+        if (!app.hits.some(hit=>hit.id===id)) return null;
+      } else {
+        const {page,pages}=recipePage(game,app);
+        if (delta>0 ? page+1>=pages : page===0) return null;
+      }
+      ui(id);
       return;
     }
-    if (app.mode !== 'play' || !delta) return;
+    // The Mac host treats null as a no-op, leaving any pending frame intact.
+    if (app.mode !== 'play' || !delta || game.h.hp<=0 || game.respawn>0 || (game.expedition && !game.expedition.boss)) return null;
     stopMining();
+    const direction = Math.sign(delta);
+    // With no selection, enter from the first or last shortcut.
+    const start = game.quickSlot < 0 && direction < 0 ? 0 : game.quickSlot;
     for (let step=1;step<=QUICK_SLOTS;step++) {
-      const i = mod(game.quickSlot + Math.sign(delta) * step, QUICK_SLOTS);
+      const i = mod(start + direction * step, QUICK_SLOTS);
       if (selectSlot(game, app, i)) break;
     }
   }
   function blur() {
     app.movingChest = null;
-    clear();
     app.packSelection = null;
-    save();
-    if (started && app.mode === 'play') change('help');
-    last = 0;
+    if (app.mode === 'play') change('help');
+    else {
+      clear();
+      save();
+    }
+    last = null;
   }
   function frame(now, width, height) {
-    const delta = last ? min((now - last) / 1000, 0.08) : 0;
+    const delta = last !== null ? min((now - last) / 1000, 0.08) : 0;
     last = now;
     if (packRepeat) {
       const hit = app.hits.find(v => includes(v, app.px, app.py));
@@ -895,40 +1193,51 @@ export function session({ storage, sound, fullscreen, touch = false }) {
       else {
         packRepeat.wait -= delta;
         if (packRepeat.wait <= 0) {
-          const repeat = packRepeat;
+          const repeat = packRepeat, before = app.packSelection.count;
           ui(hit.id, true, { ...repeat.modifiers, repeat: true });
           repeat.wait += 0.08;
-          if (!app.packSelection) packRepeat = null;
+          // A fully reserved source or full destination cannot advance either.
+          if (!app.packSelection || app.packSelection.count === before) packRepeat = null;
         }
       }
     }
     game.viewWidth = width;
     game.viewHeight = height;
-    if (app.mode === 'play') {
+    if (app.mode === 'play' || (!game.guest && game.guests?.size && !game.fallen)) {
       const arena=game.expedition?.boss,boss=game.miniBoss,trip=game.expedition,claimed=game.greenPortal?.claimed;
+      const {treasureRevision,anglerRevision}=game;
       const priorLevel = level(game), priorCooldown=game.ultimateCooldown;
+      const priorDefeat=game.defeatRevision;
       const alreadyLearned = game.knowsSpark;
+      const alreadyReadClue=game.keeperNoteRead, finaleCompleted=game.finale?.completed;
       carry += delta;
       timer += delta;
-      while (carry >= STEP && !game.fallen) {
-        carry -= STEP;
+      while (carry >= STEP - frameEpsilon && !game.fallen) {
+        const cost=STEP*combatTimeCost(game);
+        if(carry<cost-frameEpsilon)break;
+        carry -= cost;
         const previous = game.quickSlot;
-        tick(game, STEP, controls());
-        if (game.openVillageTrade) {
-          const menu=openVillageTrade(game,game.openVillageTrade);
-          delete game.openVillageTrade;
-          if (menu) {
-            app.villageTrade=menu;
-            change('village-trade');
+        tick(game, STEP, app.mode==='play'?controls():{});
+        if(game.openLoot){
+          const loot=game.openLoot;
+          delete game.openLoot;
+          if(!game.fallen && game.h.hp>0){
+            ui('pack');
+            app.loot={...loot,page:0};
             break;
           }
         }
-        if (game.openTailor) {
-          delete game.openTailor;
-          ui('pack');
-          app.properties={mode:'scarf'};
-          break;
+        if(game.openDialogue) {
+          const role=game.openDialogue;
+          delete game.openDialogue;
+          if(talkingTo(game,role)) {
+            app.talk={role,greetings:meet(game,role)};
+            game.used=true;
+            change('dialogue');
+            break;
+          }
         }
+        if(openService())break;
         if (game.openBeaconMenu) {
           delete game.openBeaconMenu;
           if (promptFor(game)?.type==='beaconMenu') {
@@ -944,15 +1253,18 @@ export function session({ storage, sound, fullscreen, touch = false }) {
           for (const [id, input] of held) if (input.key === 'attack') held.delete(id);
         }
       }
+      // A new rescue deserves its own write even if an earlier snapshot failed.
+      const newDefeat=priorDefeat!==game.defeatRevision;
+      if (newDefeat) deathRetry=0;
       if (game.fallen) change('death');
-      else if ((pendingDefeat() && app.persistence) || timer >= 2 || game.ultimateCooldown>priorCooldown || level(game)!==priorLevel || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark)) {
+      else if (anglerRevision!==game.anglerRevision || treasureRevision!==game.treasureRevision || (pendingDefeat() && (newDefeat || app.persistence)) || timer >= 2 - frameEpsilon || game.ultimateCooldown>priorCooldown || level(game)!==priorLevel || arena!==game.expedition?.boss || game.miniBoss!==boss || trip!==game.expedition || claimed!==game.greenPortal?.claimed || (!alreadyLearned && game.knowsSpark) || (!alreadyReadClue && game.keeperNoteRead) || (!finaleCompleted && game.finale?.completed)) {
         timer = 0;
         save();
       }
     }
-    if (pendingDefeat() && (app.mode==='play' || app.mode==='death')) {
+    if ((app.mode==='play' && pendingDefeat()) || retryDeath()) {
       deathRetry+=delta;
-      if (deathRetry>=1) {deathRetry=0;save();}
+      if (deathRetry>=1-frameEpsilon) {deathRetry=0;save();}
     }
     if(!app.mute && started && app.mode==='play'){
       const fight=game.expedition?.boss;
@@ -961,28 +1273,40 @@ export function session({ storage, sound, fullscreen, touch = false }) {
     }
     if (!app.mute && started) for (const fx of game.sounds) sound.play(fx);
     game.sounds.length = 0;
-    app.miningTarget = mining.active() && !game.h.action?.block?.place ? game.h.action?.block : null;
+    app.miningTarget = game.h.action?.mining ? game.h.action.block : null;
+    if (app.mode==='beacon' && app.beaconTab==='rewards') {
+      app.inspectionTime=app.combatOptions.particles==='off'?0:Math.min(2.4,(app.inspectionTime??0)+delta);
+    }
     const frame = draw(game, app, width, height);
     pointerReady = true;
     return frame.bytes;
   }
-  return { frame, save, blur, keyDown, point, pointerDown, wheel,
+  return { world: game, clear, frame, save, blur, keyDown, commandEnabled, point, movePointer, pointerDown, wheel, applySettings,
     release: (id, x = app.px, y = app.py) => {
+      if (id==='KeyE') game.miniUseRefused=false;
       stopHold(id);
       if (gearDrag?.idKey === id) {
         const {selection} = gearDrag;
         gearDrag = null;
         if (app.mode === 'pack' && !app.chestOpen && !app.stashMenu && app.packSelection === selection) {
           const target = point(x, y);
-          if (['wear:mainHand','wear:offHand','wear:ring1','wear:ring2','wear:accessory1','wear:accessory2','wear:accessory3'].includes(target?.id)) ui(target.id);
+          if(app.loot){
+            if(target?.id.startsWith('bag:')){
+              if(lootAction(game,app,target.id))save();
+            }else if(target?.id!=='loot:'+selection.slot)app.packSelection=null;
+          }else if (['wear:mainHand','wear:offHand','wear:ring1','wear:ring2','wear:accessory1','wear:accessory2','wear:accessory3'].includes(target?.id)) ui(target.id);
         }
       }
       if (packRepeat?.idKey === id) packRepeat = null;
       return held.delete(id);
     },
+    needsTimedFrame: () => app.mode === 'pack' ? !!packRepeat :
+      app.mode === 'death' ? retryDeath() :
+      app.mode==='beacon' ? app.beaconTab==='rewards' && app.combatOptions.particles!=='off' && app.inspectionTime<2.4 :
+      !idlePanels.has(app.mode),
     status: () => ({ mode: app.mode, species: game.used ? game.h.species : null,
-      combatOptions: { ...app.combatOptions },
       noclip: !!game.noclip, mute: app.mute,
-      lit: game.lit, persistence: app.persistence }),
+      combatOptions: { ...app.combatOptions },
+      lit: game.lit, persistence: app.persistence, saveConflict: app.saveConflict }),
   };
 }

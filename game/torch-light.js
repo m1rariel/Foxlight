@@ -27,5 +27,6 @@ export function drawTorches(b,g,cam) {
     effect(b,'handTorch',x,y+1,g.t);
     lights.push([x,y,66,'ff9c41',.53],[x,y,27,'ffda84',.52]);
   }
-  if (lights.length) caveLights(b,lights,(x,y)=>materialAt(g.grid,x,y,'front',g.map.baseAt),cam);
+  // Plants use the grid as their cache key. Keep fixture rays independent.
+  if (lights.length) caveLights(b,lights,(x,y)=>materialAt(g.grid,x,y,'front',g.map.baseAt),cam,g.decor);
 }

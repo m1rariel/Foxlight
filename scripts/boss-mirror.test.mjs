@@ -1,8 +1,9 @@
+import {prepare,counter} from './arena-tactics.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { session } from '../game/session.js';
 import { sample } from '../game/audio.js';
-import { arenaFloor, bossX } from '../game/boss-fight.js';
+import { arenaFloor, bossPosition, bossX, period } from '../game/boss-fight.js';
 import { createGame, snapshot, tick, STEP } from '../game/world.js';
 
 const worldKey='foxlight.world.v2';
@@ -48,7 +49,7 @@ test('ice aims at the position at cast time; it can be dodged or hit after resto
   tick(g,STEP,{jump:true});
   advance(g,.67);
   assert.equal(g.h.hp,100);
-  assert.equal(s.boss.hp,16);
+  assert.equal(s.boss.hp,1100);
   advance(g,.3);
   assert.equal(s.boss.mirror.copy,null);
   advance(stationary,1.15);
@@ -85,20 +86,21 @@ test('mirror barrier lasts five seconds and halves damage across saves and odd h
   s.boss.time=0;
   Object.assign(s,{x:106,y:0,vy:0,grounded:true});
   // Exercise the actual melee hit with controlled damage.
-  g.h.action={t:.18,face:1,tool:0,power:3};
+  g.h.action={t:.18,face:1,tool:0,power:.3};
   tick(g,STEP);
-  assert.equal(s.boss.hp,17);
+  assert.equal(s.boss.hp,1119);
   g=reload(g);s=g.expedition;
   assert.equal(s.boss.mirror.barrierRemainder,.5);
-  g.h.action={t:.18,face:1,tool:0,power:3};
+  g.h.action={t:.18,face:1,tool:0,power:.3};
   tick(g,STEP);
-  assert.equal(s.boss.hp,15);
+  assert.equal(s.boss.hp,1117);
   const remaining=s.boss.mirror.barrier;
   advance(g,remaining);
   assert.equal(s.boss.mirror.barrier,0);
-  g.h.action={t:.18,face:1,tool:0,power:3};
+  s.x=bossPosition(s.boss)-20;
+  g.h.action={t:.18,face:1,tool:0,power:.3};
   tick(g,STEP);
-  assert.equal(s.boss.hp,12);
+  assert.equal(s.boss.hp,1114);
 });
 
 function play(g, data=new Map([[worldKey,JSON.stringify(snapshot(g))]])) {
@@ -119,7 +121,7 @@ test('a moving player lance survives session restart and hits on the same frame'
   p.tap('KeyI');
   const before=p.read();
   assert.equal(before.mana,3);
-  assert.equal(before.greenPortal.inside.boss.hp,18);
+  assert.equal(before.greenPortal.inside.boss.hp,1120);
   const resumed=p.restart();
   const resumedBefore=resumed.read();
   assert.deepEqual(resumedBefore.greenPortal.inside.boss.iceLances,before.greenPortal.inside.boss.iceLances);
@@ -133,7 +135,7 @@ test('a moving player lance survives session restart and hits on the same frame'
     assert.equal(loaded.mana,live.mana);
   }
   const after=resumed.read();
-  assert.equal(after.greenPortal.inside.boss.hp,16);
+  assert.equal(after.greenPortal.inside.boss.hp,1100);
   assert.equal(after.hp,84);
   assert.equal(after.mana,3);
   assert.equal(after.greenPortal.inside.boss.iceLances?.length??0,0);
@@ -159,7 +161,7 @@ test('I then U keeps the hero protected on the same frame after session restart'
   }
   const after=resumed.read();
   assert.equal(after.hp,92);
-  assert.equal(after.greenPortal.inside.boss.hp,16);
+  assert.equal(after.greenPortal.inside.boss.hp,1100);
   assert.equal(after.mana,1);
   assert.ok(after.barrier>0 && after.barrier<5);
 });
@@ -213,7 +215,7 @@ test('loading rejects invalid ice lances without dropping a valid shot',()=>{
   const loaded=createGame(save);
   assert.deepEqual(loaded.expedition.boss.iceLances,[valid]);
   advance(loaded,.5);
-  assert.equal(loaded.expedition.boss.hp,16);
+  assert.equal(loaded.expedition.boss.hp,1100);
   delete boss.iceLances;
   assert.ok(createGame(save).expedition.boss);
 });
@@ -235,9 +237,18 @@ test('native-style shortcut input casts I with cursor and U without a cursor in 
 test('two distinct phase loops play during a sword-only victory with the raised floor',()=>{
   const g=arena();
   Object.assign(g.expedition,{x:106,grounded:true});
+  prepare(g);
   const p=play(g);
-  p.input.keyDown('KeyX');
-  for(let i=0;i<160 && !p.tracks.includes('music');i++) p.frames();
+  let face=1;
+  for(let i=0;i<800 && !p.tracks.includes('music');i++) {
+    const room=p.read().greenPortal.inside;
+    if(!room.boss)break;
+    const input=counter({expedition:{...room,portal:{biome:'crystal'}},h:{face}});
+    for(const [code,pressed] of [['KeyA',input.left],['KeyD',input.right],['KeyX',input.slash],['Space',input.jump]])
+      if(pressed)p.input.keyDown(code);else p.input.release(code);
+    if(input.left || input.right)face=input.left?-1:1;
+    p.frames();
+  }
   p.input.release('KeyX');
   assert.deepEqual(p.tracks,['boss_crystal_1','boss_crystal_2','music']);
   assert.equal(p.read().coins,30);

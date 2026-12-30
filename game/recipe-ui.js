@@ -14,6 +14,22 @@ const stations = new Map(Object.entries(stationNames).map(([item,name])=>[name,i
 const landscapes = new Map();
 const portraits = new Map();
 
+// Balance long clues across two lines without leaving a short preposition behind.
+function clueLines(hint, limit) {
+  const total=width(hint);
+  if (total<=limit) return [hint];
+  let split=0, best=Infinity;
+  for (let i=hint.indexOf(' ');i>=0;i=hint.indexOf(' ',i+1)) {
+    const first=hint.slice(0,i), second=hint.slice(i+1);
+    const a=width(first), b=width(second);
+    if (a>limit) break;
+    if (b>limit) continue;
+    const score=Math.abs(a-total/2)+(/(?:^| )\S{1,2}$/.test(first)?total:0);
+    if (score<best) { best=score; split=i; }
+  }
+  return split ? [hint.slice(0,split),hint.slice(split+1)] : [hint];
+}
+
 // Two panel widths, one when the backpack replaces the index.
 function landscape(w) {
   if (landscapes.has(w)) return landscapes.get(w);
@@ -65,12 +81,22 @@ function fit(value, pixels) {
   return value+'...';
 }
 
+// The index shows only the clue. Selecting the row always opens its full text.
+function cluePreview(id) {
+  const hint=recipeHint(id).replace(/^Найди материал · /,'Материал · ');
+  if (width(hint)<=132) return hint;
+  let end=hint.lastIndexOf(' ');
+  while (end>0 && width(hint.slice(0,end)+'…')>132) end=hint.lastIndexOf(' ',end-1);
+  return end>0 ? hint.slice(0,end).replace(/ ·$/,'')+'…' : fit(hint,132);
+}
+
 function controls(b,app,button,x,y) {
   const query=app.recipeQuery || '';
-  const search=button(b,app,'recipes:search',x+150,y+10,query?132:156,23,'thin');
-  text(b,fit(query || (app.recipeTyping?'Введите название':'Поиск рецепта'),120),x+156,y+18,
+  // The longest 22-character query needs 131 pixels plus its shadow.
+  const search=button(b,app,'recipes:search',x+138,y+10,query?144:168,23,'thin');
+  text(b,fit(query || (app.recipeTyping?'Введите название':'Поиск рецепта'),132),x+144,y+18,
     app.recipeTyping?gold:query?search:tan);
-  if(app.recipeTyping) b.r(x+154,y+29,query?124:148,1,gold);
+  if(app.recipeTyping) b.r(x+142,y+29,query?136:160,1,gold);
   if(query) {
     const clear=button(b,app,'recipes:clear',x+284,y+10,22,23,'thin');
     text(b,'X',x+295,y+18,clear,0.5);
@@ -79,8 +105,8 @@ function controls(b,app,button,x,y) {
     [['all','Все',40],['hand','Вручную',58],['bench','Верстак',58],['ready','Доступные',74]];
   let left=x+12;
   for(const [id,label,w] of filters) {
-    const color=button(b,app,'recipes:'+id,left,y+38,w,18,'thin');
     const active=(app.recipeFilter ?? 'all')===id;
+    const color=button(b,app,'recipes:'+id,left,y+38,w,18,active?'thin':'plain');
     text(b,label,left+w/2,y+43,active?gold:color,0.5);
     if(active) b.r(left+4,y+54,w-8,1,gold);
     left+=w+3;
@@ -95,8 +121,9 @@ function indexPanel(b,g,app,button,x,y,{entries,current,page,pages}) {
   if(app.stationMenu) {
     for(const [i,name] of ['Все станции',...stations.keys()].entries()) {
       const top=y+61+i*18;
-      const color=button(b,app,'station:'+i,x+12,top,168,17,'thin');
-      text(b,name,x+18,top+5,(app.selectedStation || 'Все станции')===name?gold:color);
+      const active=(app.selectedStation || 'Все станции')===name;
+      const color=button(b,app,'station:'+i,x+12,top,168,17,active?'thin':'plain');
+      text(b,name,x+18,top+5,active?gold:color);
     }
     return;
   }
@@ -106,11 +133,17 @@ function indexPanel(b,g,app,button,x,y,{entries,current,page,pages}) {
     const hover=button(b,app,'recipe:'+recipe.id,x+12,top,168,28,'plain')===gold;
     b.r(x+12,top,168,28,info===current?'573747':hover?'412e46':plum);
     if(info===current) b.r(x+12,top,2,28,gold);
-    if(known) packItem(b,x+27,top+14,recipe.output.item);
-    else text(b,'?',x+27,top+10,tan,0.5);
-    const fresh=known && g.newRecipes?.has(recipe.id);
-    text(b,known?fit(recipe.title ?? itemName(recipe.output.item),124):'Неизвестный рецепт',x+41,top+5,info===current?gold:cream);
-    text(b,known?recipe.station || 'Вручную':'Подсказка >',x+41,top+16,tan);
+    if(!known) {
+      text(b,'?',x+27,top+10,info===current?gold:tan,0.5);
+      text(b,cluePreview(recipe.id),x+41,top+10,info===current?gold:hover?cream:tan);
+      continue;
+    }
+    packItem(b,x+27,top+14,recipe.output.item);
+    const fresh=g.newRecipes?.has(recipe.id);
+    // Each page is grouped by station. The detail pane keeps the exact requirement.
+    const heading=!app.selectedStation && (!i || entries[i-1].recipe.station!==recipe.station);
+    text(b,fit(recipe.title ?? itemName(recipe.output.item),124),x+41,top+(heading || fresh?5:10),info===current?gold:cream);
+    if(heading) text(b,recipe.station || 'Вручную',x+41,top+16,tan);
     if(fresh) text(b,'Нов',x+165,top+16,gold,1);
     if(ready) {
       b.r(x+168,top+14,2,3,mint);
@@ -141,7 +174,7 @@ function ingredients(b,g,app,button,info,x,y,w) {
   const {recipe,costs,stationReady}=info;
   const station=stations.get(recipe.station);
   const link=linkedRecipe(g,info,station);
-  const tag=station ? (stationReady?'Рядом · ':'Нужна станция · ')+recipe.station : 'Вручную';
+  const tag=station ? (stationReady?'Рядом · ':'Подойди к станции · ')+recipe.station : 'Вручную';
   const hover=link && button(b,app,'link:'+station,x,y+135,w,15,'plain')===gold;
   text(b,tag+(link?' >':''),x+w/2,y+139,hover?gold:stationReady?mint:rose,0.5);
   for (const [i,cost] of costs.entries()) {
@@ -150,10 +183,13 @@ function ingredients(b,g,app,button,info,x,y,w) {
     const hot=target && button(b,app,'link:'+cost.item,x,top,w,22,'plain')===gold;
     b.r(x,top,w,22,hot?'553649':'291f32');
     packItem(b,x+11,top+11,cost.item);
-    text(b,itemName(cost.item),x+24,top+2,cream);
-    text(b,'Рюкзак '+(cost.have-cost.nearby)+' · Сундуки '+cost.nearby,x+24,top+13,tan);
-    text(b,cost.have+' / '+cost.count,x+w-8,top+2,cost.missing?rose:mint,1);
-    if(target) text(b,'Рецепт >',x+w-8,top+13,gold,1);
+    const pack=cost.have-cost.nearby;
+    const sources=[pack && 'Рюкзак '+pack,cost.nearby && 'Сундуки '+cost.nearby].filter(Boolean).join(' · ');
+    const labelY=top+(sources || target?2:7);
+    text(b,itemName(cost.item),x+24,labelY,cream);
+    if(sources) text(b,sources,x+24,top+13,tan);
+    text(b,cost.have+' / '+cost.count,x+w-8,labelY,cost.missing?rose:mint,1);
+    if(target) text(b,width(sources)+width('Рецепт >')<=w-36?'Рецепт >':'>',x+w-8,top+13,gold,1);
   }
 }
 
@@ -175,10 +211,12 @@ function actions(b,app,button,info,x,y,w) {
   }
   const shortage=costs.filter(c=>c.missing).map(c=>itemName(c.item)+' '+c.missing);
   const state=app.packSelection?'На курсоре есть предмет':
-    !stationReady?'Подойди к станции · '+recipe.station:
+    info.missingTool?info.missingTool:
     shortage.length?'Не хватает · '+shortage.join(', '):
+    !stationReady?'':
     !ready?'Нет места в рюкзаке':'Можно создать';
-  text(b,fit(app.packHint || state,w-4),x+w/2,y+226,app.packHint?cream:ready&&!app.packSelection?mint:rose,0.5);
+  if(app.packHint || state)
+    text(b,fit(app.packHint || state,w-4),x+w/2,y+226,app.packHint?cream:ready&&!app.packSelection?mint:rose,0.5);
   if (!ready && info.batches===1 && app.recipeFilter==='ready') {
     const color=button(b,app,'recipes:reveal',x,y+244,w,21,'thin');
     text(b,'Показать в списке всех рецептов',x+w/2,y+251,color,0.5);
@@ -226,7 +264,8 @@ export function workshop(b,g,app,button,paintCell,remainingStack,x,y) {
     text(b,'?',mid,y+81,cream,0.5,2);
     text(b,'Неизвестный рецепт',mid,y+129,gold,0.5,2);
     text(b,'Как открыть',mid,y+166,tan,0.5);
-    text(b,recipeHint(recipe.id),mid,y+184,cream,0.5);
+    const lines=clueLines(recipeHint(recipe.id),w-8);
+    lines.forEach((s,i)=>text(b,s,mid,y+184+i*12,cream,0.5));
     return;
   }
   b.blit(portrait(item),mid-30,y+57);

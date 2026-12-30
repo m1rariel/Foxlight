@@ -5,6 +5,7 @@ import { daySeconds } from '../game/calendar.js';
 import { frozenLake, wet, drawWater } from '../game/water.js';
 import { stockCount } from '../game/inventory.js';
 import { Screen } from '../game/art.js';
+import { cloudPlatforms } from '../game/flora.js';
 
 const scene=()=>createGame(undefined,'fox',{seed:42,size:'small',generatorVersion:9});
 const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
@@ -92,4 +93,47 @@ test('the original valley has an autumn mushroom even without biome metadata',()
   const saved=reload(g);
   assert.equal(stockCount(saved,'mushroom'),1);
   assert.ok(saved.workshopSites.find(s=>s.autumn).cooldown>50);
+});
+
+test('#429 · the first step after reload recognises ice and cloud footing, but not thawed water',()=>{
+  const g=scene();
+  g.clock=winter+1;g.used=true;
+  const cloud=cloudPlatforms(g)[0];
+  for(const [x,y] of [[2048,160],[cloud.x+8,cloud.y]]){
+    Object.assign(g.h,{x,y,grounded:true});
+    const next=reload(g);
+    assert.ok(next.used && next.h.grounded);
+    tick(next,STEP,{sneak:true,right:true});
+    assert.ok(next.h.sneaking && next.h.grounded);
+    const above=reload({...g,h:{...g.h,y:y-1}});
+    assert.equal(above.h.grounded,false);
+  }
+  g.clock=spring+1;
+  Object.assign(g.h,{x:2048,y:160});
+  const warm=reload(g);
+  assert.equal(warm.h.grounded,false);
+  tick(warm,STEP);
+  assert.ok(warm.h.y>160);
+  const swimming=reload({...g,h:{...g.h,y:176}});
+  tick(swimming,STEP,{jump:true});
+  assert.ok(swimming.h.vy<0);
+});
+
+test('#459 · exposed lake cells share the season and query the ceiling only once per frame',()=>{
+  let reads=0,ceilings=0,time=winter;
+  const cells=new Map([['0,16',[0,16]],['16,16',[16,16]],['32,16',[32,16]]]);
+  const g={water:{cells,lake:new Set(cells.keys())},t:0,grid:{chunks:{}},
+    get clock(){reads++;return time;},
+    map:{west:0,east:48,top:0,bottom:64,baseAt(x){ceilings++;return x===32?'stone':null;}}};
+  const b=new Screen(48,48);
+  for(time of [winter,spring,winter]){
+    reads=ceilings=0;
+    b.data.fill(0);
+    drawWater(b,g,0,()=>assert.fail('expected water'));
+    assert.equal(reads,1);
+    assert.equal(ceilings,3);
+    const pixel=x=>b.data[16*b.w+x];
+    assert.equal(pixel(0),pixel(16));
+    assert.notEqual(pixel(0),pixel(32));
+  }
 });

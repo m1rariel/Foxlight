@@ -7,19 +7,27 @@ import {learnIce,learnAdvanced} from '../game/grimoire.js';
 import {place} from '../game/grid.js';
 import {session} from '../game/session.js';
 
-const reload=g=>createGame(JSON.parse(JSON.stringify(snapshot(g))));
+function reload(g){
+  const next=createGame(JSON.parse(JSON.stringify(snapshot(g))));
+  assert.ok(next.used,'spell training must resume the saved world');
+  return next;
+}
 const run=(g,n)=>{for(let i=0;i<n;i++)tick(g,STEP);};
 function scene(species='fox'){
   const g=createGame(undefined,species,{seed:147,size:'small',generatorVersion:8});
   g.used=true;
   g.slimes=[];
   Object.assign(g.h,{x:500,y:208,grounded:true});
-  g.map={...g.map,ground:()=>208,baseAt:(_,y)=>y>=208?'stone':null};
+  // Flatten only the fight. Fluids outside it must retain their real terrain on reload.
+  const {ground,baseAt}=g.map;
+  const arena=x=>x>=384 && x<768;
+  g.map={...g.map,ground:x=>arena(x)?208:ground(x),
+    baseAt:(x,y,layer)=>arena(x)?(y>=208?'stone':null):baseAt(x,y,layer)};
   return g;
 }
-function enemy(g,x=608,hp=4){
+function enemy(g,x=608,hp=40){
   const m=creature('slime',x,208,'valley');
-  Object.assign(m,{hp,freeze:60});
+  Object.assign(m,{hp,maxHp:Math.max(m.maxHp,hp),freeze:60});
   g.slimes=[m];
   return m;
 }
@@ -39,17 +47,17 @@ for(const species of ['fox','rabbit']){
       addStock(g,'bow',1);
       cast(g,kind,608,80);
       run(g,130);
-      assert.equal(m.hp,4);
+      assert.equal(m.hp,40);
       cast(g,kind);
       run(g,170);
-      assert.equal(m.hp,kind==='arrow'?3:2);
+      assert.equal(m.hp,kind==='arrow'?30:20);
       assert.equal(g.h.x,500);
       assert.equal(g.h.mana,5);
       assert.equal(stockCount(g,kind),1);
       place(g.grid,544,192,'stone','front',g.map.baseAt);
       cast(g,kind);
       run(g,170);
-      assert.equal(m.hp,kind==='arrow'?3:2);
+      assert.equal(m.hp,kind==='arrow'?30:20);
       assert.equal(g.sparkHits,0);
     }
   });
@@ -68,7 +76,7 @@ for(const species of ['fox','rabbit']){
     const arena=scene(species);
     g.map=arena.map;
     Object.assign(g.h,{x:500,y:208,grounded:true});
-    enemy(g,608,30);
+    enemy(g,608,300);
     cast(g,'ice');
     assert.equal(g.h.mana,5);
     for(let i=0;i<10;i++){
@@ -96,7 +104,7 @@ for(const species of ['fox','rabbit']){
     cast(g,'ice');
     run(g,50);
     assert.equal(g.h.mana,1);
-    assert.equal(m.hp,1);
+    assert.equal(m.hp,10);
   });
   test(species+' can command the spirit and switch back during pursuit',()=>{
     const g=scene(species),m=enemy(g);
@@ -109,12 +117,12 @@ for(const species of ['fox','rabbit']){
     run(g,20);
     m.x=662;
     run(g,100);
-    assert.equal(m.hp,3);
+    assert.equal(m.hp,30);
     cast(g,'summon');
     run(g,130);
     assert.equal(g.spirit.target,null);
     assert.ok(g.spirit.x<500);
-    assert.equal(m.hp,3);
+    assert.equal(m.hp,30);
     run(g,2146);
     assert.ok(g.spirit);
     tick(g,STEP);
@@ -128,9 +136,10 @@ for(const species of ['fox','rabbit']){
       g.enemyShots.push({x:g.h.x+3,y:g.h.y-16,vx:-1,vy:0,gravity:0,life:.3,kind:'bubble'});
       tick(g,STEP);
     };
-    cast(g,'barrier');
+    g.h.hp=91; // 7 shielded + 14 unshielded leaves exactly 30 HP to heal.
+    cast(g,"barrier");
     hit();
-    assert.equal(g.h.hp,90);
+    assert.equal(g.h.hp,84);
     run(g,599);
     hit();
     assert.equal(g.h.hp,70);
@@ -163,12 +172,14 @@ test('keyboard and pointer open the book, learn, resume, aim and save in the app
   frame();
   press('KeyL');
   assert.equal(play.status().mode,'grimoire');
+  assert.equal(play.needsTimedFrame(),false);
   for(const [id,x,y] of [['ice',100,250],['summon',400,105],['barrier',400,137],['heal',400,169]]){
     assert.equal(play.point(x,y)?.id,'learn-'+id);
     play.pointerDown(0,x,y,false,false);play.release(0);frame();
   }
   press('KeyL');
   assert.equal(play.status().mode,'play');
+  assert.equal(play.needsTimedFrame(),true);
   play.point(400,160);
   for(const key of ['KeyZ','KeyV','KeyI','KeyU'])press(key);
   play.save();
@@ -176,4 +187,38 @@ test('keyboard and pointer open the book, learn, resume, aim and save in the app
   assert.ok(next.knowsIce && next.knowsSummon && next.knowsBarrier && next.knowsHeal);
   assert.equal(next.h.mana,1);
   assert.equal(stockCount(next,'arrow')+stockCount(next,'poisonArrow'),0);
+});
+
+test('#470 · old spell fields may be absent and each learned set survives two loads',()=>{
+  const advanced=['knowsSummon','knowsBarrier','knowsHeal','knowsWind','knowsEarth'];
+  for(const spec of [undefined,{seed:42,size:'small',generatorVersion:9}]){
+    const base=snapshot(createGame(undefined,'fox',spec));
+    delete base.lit;
+    delete base.knowsSpark;
+    const old=createGame(base);
+    assert.ok(old.used && !old.lit && !old.knowsSpark);
+    for(let mask=0;mask<32;mask++){
+      const data={...base,lit:true,knowsSpark:true,grimoire:true,knowsIce:true,sparkHits:10};
+      advanced.forEach((key,i)=>data[key]=!!(mask & (1<<i)));
+      const g=createGame(snapshot(createGame(data)));
+      assert.ok(g.used && g.lit && g.knowsSpark && g.grimoire && g.knowsIce);
+      assert.equal(g.sparkHits,10);
+      for(const key of advanced)assert.equal(g[key],data[key]);
+    }
+  }
+});
+
+test('#490 · a summoned spirit attacks a stationary target every 108 steps',()=>{
+  const g=scene(),m=enemy(g,536,300);
+  g.knowsSummon=true;
+  cast(g,'summon');
+  cast(g,'target',m.x);
+  const hits=[];
+  for(let n=0;n<360;n++){
+    const hp=m.hp;
+    tick(g,STEP);
+    if(m.hp<hp)hits.push(n);
+  }
+  assert.equal(hits.length,4);
+  assert.deepEqual(hits.map(n=>n-hits[0]),[0,108,216,324]);
 });

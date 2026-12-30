@@ -1,7 +1,11 @@
 import { eliteSize } from './elite.js';
 
 export const mimicBarOffset=m=>54*eliteSize(m);
-export const mobBarOffset=m=>m.id==='mimic'?mimicBarOffset(m):Math.ceil((['scorpion','cobra'].includes(m.id)?71:39)*eliteSize(m));
+
+export function mobBarOffset(m) {
+  if(m.id==='mimic')return mimicBarOffset(m);
+  return m.id==='scorpion' || m.id==='cobra'?Math.ceil(71*eliteSize(m)):39;
+}
 
 export const particleCount=(quality,count)=>quality==='off'?0:quality==='low'?Math.ceil(count/3):count;
 
@@ -23,6 +27,7 @@ export function mobImpact(g,m,y,dir,raw,power,swing,impactX) {
   if(swing?.strong)g.shake=Math.max(g.shake,.115);
   // Carrying fractions across hits can make a protected hit round up to full damage.
   const armor=power<raw || m.modifiers?.includes('armored') || m.ai?.state==='shell' ||
+    (m.id==='golem' && !(m.stun>0)) ||
     (m.id==='snail' && m.attacking && m.ai?.canopyMove==='push') ||
     (m.id==='crab' && m.ai?.state!=='opening' && (impactX-m.x)*(m.dir||1)>=0);
   if(armor || swing?.critical)

@@ -37,22 +37,23 @@ export function oreVeins(seed, biomeAt, ground, rockAt, {generatorVersion=7,dryA
     return true;
   }
   const cache = new Map();
-  return (x, y) => {
-    const sx = Math.floor(x / 10), sy = Math.floor(y / 10), key = `${sx},${sy}`;
+  function sector(sx,sy) {
+    const key = `${sx},${sy}`;
     if (!cache.has(key)) {
       const h = hash(seed ^ 0x6a09e667, sx, sy);
       const cells = new Map(), run = [];
       let px = sx * 10 + 1 + h % 3, py = sy * 10 + 1 + (h >>> 4) % 3;
       let previous;
       const flush = () => {
-        if (run.length >= 3) for (const [cx, cy] of run) cells.set(`${cx},${cy}`, previous);
+        if (run.length >= 3) for (const index of run) cells.set(index, previous);
         run.length = 0;
       };
       for (let i = 0; i < 13 && px < sx * 10 + 9 && py < sy * 10 + 9; i++) {
         const zone = oreZone(biomeAt, ground, px * CELL, py * CELL);
         const id = eligible(zone,px,py) ? zone : null;
-        if (!id || id !== previous || !rockAt(px, py)) flush();
-        if (id && rockAt(px, py)) run.push([px, py]);
+        const present = id && rockAt(px, py);
+        if (!present || id !== previous) flush();
+        if (present) run.push((py - sy*10)*10 + (px - sx*10));
         previous = id;
         if ((h >>> (i + 9)) & 1) px++;
         else py++;
@@ -61,6 +62,18 @@ export function oreVeins(seed, biomeAt, ground, rockAt, {generatorVersion=7,dryA
       if (cache.size >= 512) cache.delete(cache.keys().next().value);
       cache.set(key, cells);
     }
-    return cache.get(key).get(`${x},${y}`) ?? null;
+    return cache.get(key);
+  }
+  // Neighbouring terrain samples usually stay in the same 10×10 sector.
+  let lastX, lastY, cells;
+  return (x, y) => {
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return null;
+    const sx = Math.floor(x / 10), sy = Math.floor(y / 10);
+    if (sx !== lastX || sy !== lastY) {
+      cells = sector(sx,sy);
+      lastX = sx;
+      lastY = sy;
+    }
+    return cells.get((y - sy*10)*10 + (x - sx*10)) ?? null;
   };
 }

@@ -1,10 +1,7 @@
 import { CELL, materialAt, mine, place } from './grid.js';
 
-export const houseParts = Object.freeze({
-  window:'window', doorBottom:'door', ladder:'ladder', platform:'platform',
-  floor:'floor', fence:'fence', gate:'gate', paving:'paving',
-  roof:'roof', slopeLeft:'slope', slopeRight:'slope',
-});
+import { houseParts } from './placement.js';
+export { houseParts };
 export const houseItem = part => Object.hasOwn(houseParts, part) ? houseParts[part]
   : part==='openGate' ? 'gate'
   : ['doorTop','openDoorTop','openDoorBottom'].includes(part) ? 'door' : null;
@@ -40,21 +37,17 @@ export function nearbyDoor(g) {
   return best;
 }
 
-function toggleGate(g, door, target) {
-  if (!door?.gate || !target.gate || door.x!==target.x || door.y!==target.y || door.open!==target.open) return false;
+export function toggleDoor(g, target) {
+  const door = nearbyDoor(g);
+  if (!door || door.x!==target.x || door.y!==target.y || door.open!==target.open) return false;
+  if (door.gate!==target.gate) return false;
+  if (!door.gate) return setDoorOpen(g, door, !door.open);
   const {x,y,open} = door;
   if (open && g.h.x+6>x && g.h.x-6<x+CELL && g.h.y>y && g.h.y-32<y+CELL) return false;
   const onTop = f => f.x>=x && f.x<x+CELL && f.y===y;
   if (!open && (g.chests.some(onTop) || g.workbenches.some(onTop) || g.stations.some(onTop))) return false;
   mine(g.grid,x,y,'front',g.map.baseAt);
   return place(g.grid,x,y,open?'gate':'openGate','front',g.map.baseAt).ok;
-}
-
-export function toggleDoor(g, target) {
-  const door = nearbyDoor(g);
-  if (door?.gate || target?.gate) return toggleGate(g, door, target);
-  if (!door || door.x!==target.x || door.y!==target.y || door.open!==target.open) return false;
-  return setDoorOpen(g, door, !door.open);
 }
 
 export function setDoorOpen(g, target, wanted) {

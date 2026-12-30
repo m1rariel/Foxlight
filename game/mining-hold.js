@@ -18,7 +18,7 @@ export function miningTargets(g, cursor) {
       if (!distance) continue;
       const alignment = (vx * dx + vy * dy) / (distance * length);
       if (alignment + 1e-12 < Math.SQRT1_2) continue;
-      const target = blockTarget(g, { x, y, automatic:true });
+      const target = blockTarget(g, { x, y });
       if (target?.ok) candidates.push({ x, y, distance, alignment });
     }
   return candidates.sort((a, b) => a.distance - b.distance || b.alignment - a.alignment || a.x - b.x || a.y - b.y)
@@ -31,8 +31,8 @@ export function miningHold() {
     if (id === undefined || active?.id === id) active = null;
   }
   return {
-    active: () => !!active && active.delay <= 0,
-    start(id, slot) { active = { id, slot, delay: 0.3, pair: [], signature: '' }; },
+    active: () => !!active,
+    start(id, slot, repeat=true) { active = { id, slot, delay: repeat ? 0.3 : Infinity, pair: [], signature: '' }; },
     stop,
     next(g, cursor, dt) {
       if (!active) return null;
@@ -49,7 +49,7 @@ export function miningHold() {
       // Never send an invalid queued target to the action buffer.
       while (active.pair.length) {
         const target = active.pair.shift();
-        if (blockTarget(g, { ...target, automatic:true })?.ok) return target;
+        if (blockTarget(g, target)?.ok) return target;
       }
       return null;
     },

@@ -26,7 +26,7 @@ function scene(g) {
 }
 function attack(g,arena,gap) {
   const s={portal:{biome:'valley'},x:bossX-gap,y:0,vy:0,grounded:true};
-  if(arena)restoreFight(s,{hp:18},g);
+  if(arena)restoreFight(s,{hp:180},g);
   else {
     const m=creature('boar',500+gap,208,'valley');
     m.freeze=5;
@@ -47,11 +47,11 @@ for(let tier=0;tier<5;tier++){
   for(const [offset,bonus,interval,force] of [[0,0,1,1],[2,16,1.25,1],[3,-8,.8,.8]]) {
     const id=item(base+offset);
     test(id+' — обе границы удара, темп и сила в мире и на арене, снятие и загрузка',()=>{
-      const g=createGame(),power=(1000+tier*100)*force;
+      const g=createGame(),power=[14,19,25,32,40][tier]*1000*force;
       wear(g,'mainHand',id);
       assert.equal(g.h.seriesWeapon.item,id);
       g.combatSeed=1;
-      assert.equal(Math.round(swing(g,true).power*1000),Math.round(power*2.2));
+      assert.equal(Math.round(swing(g,true).power*10000),Math.round(power*2.2));
       for(const arena of [false,true]){
         const reach=(arena?60:59)+bonus;
         const hit=attack(scene(reload(g)),arena,reach);
@@ -86,15 +86,15 @@ for(let tier=0;tier<5;tier++){
     const saved=reload(g);
     assert.equal(saved.h.seriesWeapon.item,item(base+2));
     assert.equal(saved.h.seriesShield.item,shield);
-    assert.deepEqual(contact(saved,1,2,true),[97,0,155*((9-tier)/10),false]);
-    assert.deepEqual(contact(reload(g),1,1,true),[90,0,155,false]);
-    assert.deepEqual(contact(reload(g),-1,5,true),[90,5,155,false]);
-    assert.deepEqual(contact(reload(g),1,5,false),[90,5,155,false]);
+    assert.deepEqual(contact(saved,1,2,true),[98,0,155*((9-tier)/10),false]);
+    assert.deepEqual(contact(reload(g),1,1,true),[94,0,155,false]);
+    assert.deepEqual(contact(reload(g),-1,5,true),[94,5,155,false]);
+    assert.deepEqual(contact(reload(g),1,5,false),[94,5,155,false]);
     assert.deepEqual(contact(reload(g),1,5,true,true),[100,3,0,true]);
     wear(g,'offHand');
     assert.equal(g.h.seriesShield,undefined);
     assert.equal(g.h.seriesWeapon.item,item(base+2));
-    assert.deepEqual(contact(reload(g),1,5,true),[97,3,155,false]);
+    assert.deepEqual(contact(reload(g),1,5,true),[98,3,155,false]);
   });
 }
 
@@ -102,18 +102,18 @@ test('Смена копья на кинжал в замахе действует
   const g=scene(createGame());
   wear(g,'mainHand',item(57));
   const s={portal:{biome:'valley'},x:bossX-76,y:0,vy:0,grounded:true};
-  restoreFight(s,{hp:18},g);
+  restoreFight(s,{hp:180},g);
   tickArena(g,s,{slash:true},STEP);
   wear(g,'mainHand',item(42));
   for(let i=1;i<68;i++)tickArena(g,s,{},STEP);
-  assert.equal(s.boss.hp,17);
-  assert.equal(s.boss.swordRemainder,400);
+  assert.equal(s.boss.hp,140);
+  assert.equal(s.boss.swordRemainder,0);
   assert.ok(g.h.action);
   tickArena(g,s,{},STEP);
   assert.equal(g.h.action,null);
   tickArena(g,s,{slash:true},STEP);
   assert.equal(g.h.action.reach,-8);
-  assert.equal(Math.round(g.h.action.power*1000),880);
+  assert.equal(Math.round(g.h.action.power*1000),1232);
 });
 
 test('Щит уменьшает толчок снаряда без парирования и дополнительного снижения урона',()=>{
@@ -121,7 +121,7 @@ test('Щит уменьшает толчок снаряда без париро�
   wear(g,'offHand',item(56));
   g.enemyShots.push({x:503,y:192,vx:-1,vy:0,gravity:0,life:.3,kind:'bubble'});
   tick(g,STEP,{guard:true});
-  assert.deepEqual([g.h.hp,g.h.stamina,g.h.knock,g.h.parryFlash],[94,3,-77.5,0]);
+  assert.deepEqual([g.h.hp,g.h.stamina,g.h.knock,g.h.parryFlash],[96,3,-77.5,0]);
 });
 
 test('R057 — выбор меча во второй руке и возврат к копью после загрузки',()=>{
@@ -138,6 +138,22 @@ test('R057 — выбор меча во второй руке и возврат 
     assert.deepEqual(attack(g,arena,68),{frames:Math.ceil(.455/STEP),power:0});
     g.h.comboLeft=0;
     editPack(g,app,'wear:mainHand',true);
-    assert.equal(attack(scene(g),arena,68).power,1400);
+    assert.equal(attack(scene(g),arena,68).power,40000);
+  }
+});
+
+test('sword combo expires at exactly 96 steps both outdoors and in the arena',()=>{
+  for(const arena of [true,false]) for(const delay of [95,96,97]) {
+    const g=scene(createGame());
+    const s={portal:{biome:'valley'},x:bossX-150,y:0,vy:0,grounded:true};
+    if(arena) restoreFight(s,{hp:180},g);
+    const step=input=>arena?tickArena(g,s,input,STEP):tick(g,STEP,input);
+    step({slash:true});
+    assert.equal(g.h.action.index,1);
+    for(let i=0;g.h.action && i<120;i++) step({});
+    assert.equal(g.h.comboLeft,.8);
+    for(let i=1;i<delay;i++) step({});
+    step({slash:true});
+    assert.equal(g.h.action.index,delay<96?2:1,JSON.stringify({arena,delay}));
   }
 });

@@ -15,7 +15,7 @@ const marks = [
 ];
 const active = value => Number.isFinite(value?.remaining) && value.remaining > 0;
 
-export function drawConditions(b, h, x, y, app = {}) {
+export function drawConditions(b, h, x, y, app = {}, deferHint = false) {
   let index = 0, hover;
   for (const [key, name, color, rows] of marks) {
     const value = h?.conditions?.[key];
@@ -30,7 +30,8 @@ export function drawConditions(b, h, x, y, app = {}) {
     if (app.px >= left && app.px < left + 18 && app.py >= y && app.py < y + 8)
       hover = { name, color, value, key };
   }
-  if (hover) {
+  if (!hover) return;
+  const drawHint = () => {
     const { name, color, value, key } = hover;
     const line = `${name}${key === 'frost' ? ` ${Math.max(1, Math.min(3, Math.floor(value.level || 1)))}/3` : ''} · ${value.remaining.toFixed(2)} С`;
     const w = width(line) + 10, left = Math.max(0, Math.min(x, b.w - w));
@@ -38,7 +39,9 @@ export function drawConditions(b, h, x, y, app = {}) {
     b.r(left, top, w, 15, '201c31');
     b.r(left, top, w, 1, color);
     text(b, line, left + 5, top + 4, 'fff2c5', 0, 1, 0);
-  }
+  };
+  if (deferHint) return drawHint;
+  drawHint();
 }
 
 export function drawAfflictions(b, h, x, y, t = 0) {

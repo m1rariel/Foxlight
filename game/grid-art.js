@@ -258,11 +258,15 @@ function drawBiomeTerrain(b, g, cam) {
   finishStrata(b, lights, posts, at, cam);
 }
 
-export function drawTarget(b, cam, target) {
+export function drawTarget(b, cam, target, progress) {
   if (!target) return;
   const x = target.x - cam, y = target.y;
   if (x + CELL < 0 || x >= b.w || y + CELL < -b.offsetY || y >= b.h - b.offsetY) return;
   const color = target.ok ? 'd5f39a' : 'ff8a72';
+  if (progress && target.ok) {
+    b.r(x+1,y+10,14,4,'211b30');
+    b.r(x+2,y+11,Math.ceil(12*progress),2,color);
+  }
   for (const dx of [0, CELL - 1]) for (const dy of [0, CELL - 1]) {
     const px = x + dx, py = y + dy;
     const hx = px - (dx ? 4 : 0), vy = py - (dy ? 4 : 0);

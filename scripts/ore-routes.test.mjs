@@ -1,3 +1,4 @@
+import { equipForVein } from './ore-loadout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -45,6 +46,7 @@ for (const size of Object.keys(SIZES)) for (const seed of [0, 1, 42, 999999]) {
       // only the final swing and reload exercise real gameplay input.
       for (const row of clear) assert.ok(mine(fixture.grid, side, row, 'front', map.baseAt).ok);
       const g = createGame({ ...snapshot(fixture), x: side + CELL / 2, y: y + CELL });
+      equipForVein(g,id);
       assert.equal(blocked(g, g.h.x, g.h.y), false);
       assert.ok(g.h.grounded);
       assert.ok(blockTarget(g, { x, y }).ok, `${id} has a clear mining approach`);

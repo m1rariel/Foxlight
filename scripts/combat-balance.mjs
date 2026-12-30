@@ -1,13 +1,13 @@
 // Run with node scripts/combat-balance.mjs > /tmp/foxlight-combat.json.
 // Controlled single-enemy samples use the base poise before applying elite modifiers.
 import { poiseLimit } from '../game/poise.js';
-import { heartHP } from '../game/vitals.js';
+import {ordinaryPower} from '../game/biome-damage.js';
 import { defend } from '../game/defense.js';
 import { combatWindows } from './combat-windows.js';
 import assert from 'node:assert/strict';
 import { createGame, dark, STEP, tick } from '../game/world.js';
 import { creature } from '../game/encounters.js';
-import { rates } from '../game/encounter-rates.js';
+import { sampleRates as rates } from './combat-sample.mjs';
 import { mobStats } from '../game/mob-ai.js';
 import { presets } from '../game/difficulty.js';
 import { blocked, solid } from '../game/terrain.js';
@@ -37,17 +37,18 @@ const intervals=times=>times.slice(1).map((t,i)=>seconds(t-times[i]));
 
 // React to the visible tell once, close distance and turn back for the reply.
 // Both policies use only ordinary sword swings. No skill, item or special finisher.
-function controller(policy){
-  let warned=false;
+function controller(policy,{near=36,jumpHeight=40,dashDelay=0}={}){
+  let warned=false,delay=-1;
   return (h,m)=>{
     if(policy==='hold')return {slash:true};
     if(policy==='idle')return {};
     const dx=m.x-h.x;
-    const dash=!!m.warning && !warned && !h.dash && h.stamina>=1;
+    if(m.warning && !warned)delay=dashDelay;
+    const dash=!!m.warning && delay--===0 && !h.dash && h.stamina>=1;
     warned=!!m.warning;
-    const move=dash || Math.abs(dx)>36 || dx*h.face<0;
+    const move=dash || Math.abs(dx)>near || dx*h.face<0;
     return {dash,slash:!dash && Math.abs(dx)<=60,left:move && dx<0,right:move && dx>0,
-      jump:h.grounded && h.y-m.y>40 && Math.abs(dx)<72};
+      jump:h.grounded && h.y-m.y>jumpHeight && Math.abs(dx)<72};
   };
 }
 
@@ -75,7 +76,7 @@ const equipment=Object.fromEntries(Object.keys(rates).map(zone=>{
   return [zone,{gear:items,weapon:items.mainHand??'sword',defense:armorPoints({h:{},gear:items})}];
 }));
 
-function duel(zone,id,policy,variant='day'){
+function duel(zone,id,policy,variant='day',tactics){
   const {gear,defense}=equipment[zone];
   const g=createGame(undefined,'fox',mapSpec,presets[1]);
   const {h}=g,[x,y]=positions[id];
@@ -99,17 +100,17 @@ function duel(zone,id,policy,variant='day'){
   assert.equal(activeWeapon(h)?.item,gear.mainHand);
   assert.equal(h.tool,0);
   assert.equal(armorPoints(g),defense);
-  // #208 uses the ordinary 20 HP attack for the hero column. Keep it
+  // #208 uses the ordinary attack for the biome for the hero column. Keep it
   // separate from the species' own base power and live contact damage.
-  const ordinaryLoss=defend(g,m,mobStats[id],true,h.x-m.x,heartHP);
-  const speciesLoss=defend(g,m,mobStats[id],true,h.x-m.x,(mobStats[id]?.damage??1)*heartHP);
+  const ordinaryLoss=defend(g,m,mobStats[id],true,h.x-m.x,ordinaryPower(id));
+  const speciesLoss=defend(g,m,mobStats[id],true,h.x-m.x,(mobStats[id]?.damage??1)*ordinaryPower(id));
   const direct={ordinaryLoss,ordinaryHits:Math.ceil(h.hp/ordinaryLoss),
     speciesLoss,speciesHits:Math.ceil(h.hp/speciesLoss)};
   g.slimes=[m];
   g.encounters.remaining=timeout+1; // Only the first encounter, no reinforcements.
   const startClock=variant==='night'?64:clock;
   g.clock=startClock;g.used=true;g.combatSeed=combatSeed;
-  const control=controller(policy),observer=combatWindows();
+  const control=controller(policy,tactics),observer=combatWindows();
   const inputs=[],swings=[],hits=[],losses=[],heals=[],dashes=[],warnings=[],attacks=[];
   let frames=0,outcome='timeout';
   for(;frames<timeout/STEP;){
@@ -161,6 +162,16 @@ for(const [zone,{weights}] of Object.entries(rates))
   for(const id of Object.keys(weights))
     for(const policy of policies)runs.push(duel(zone,id,policy,variant));
 assert.equal(runs.length,90);
+// Supplemental controls never replace losses or timeouts in the common benchmark.
+const responses=[];
+if(reference && variant==='day') {
+  for(const [id,tactics] of Object.entries({
+    owl:{jumpHeight:90},centipede:{dashDelay:-1},mimic:{near:26,jumpHeight:0,dashDelay:25},
+  })) {
+    const {zone}=runs.find(r=>r.id===id);
+    responses.push({...duel(zone,id,'active',variant,tactics),tactics});
+  }
+}
 const summary=Object.fromEntries(policies.map(policy=>{
   const sample=runs.filter(r=>r.policy===policy);
   const count=outcome=>sample.filter(r=>r.outcome===outcome).length;
@@ -177,4 +188,4 @@ console.log(JSON.stringify({mapSpec,combatSeed,variant,clock:runs[0].startClock,
     'Windows use observed AI moves and simulation time. A null move is unidentified. Slimes have no recover state.',
     'Only complete warning and recover windows feed windup and recovery. Unpaired phases lack a matching attack.',
     'Grab pauses recovery. Opening is separate. Incomplete phases end with the duel. Attack states do not imply damage.',
-  ],runs},null,2));
+  ],runs,...(responses.length?{responses}:{})},null,2));

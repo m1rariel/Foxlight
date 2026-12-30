@@ -1,10 +1,12 @@
-import { activeAncient } from './ancient-items.js';
+import { weaponHP, specialDamage, strikeHP } from './combat-scale.js';
 import { thirdSwingReach } from './common-talents.js';
 import { activeWeapon } from './series.js';
+import { activeAncient } from './ancient-items.js';
 import { bowTool, selectedBow } from './bow.js';
 import { onDisplay } from './inventory.js';
 import { attackPower } from './abilities.js';
-import { spend } from './vitals.js';
+import { healthLimit, spend } from './vitals.js';
+import { regalia, regaliaStrike } from './regalia.js';
 import { combatRoll, gloveRate } from './mimic-loot.js';
 import { CELL } from './grid.js';
 
@@ -27,14 +29,20 @@ export function swing(g,heavy=false) {
   const weapon=activeWeapon(h);
   const ancient=activeAncient(h);
   const dagger=weapon?.kind==='dagger';
-  const strength=(1+(weapon?.tier??0)/10)*(dagger ? .8 : 1);
+  const fangStrike=!!h.fangBlade && !h.starterSword && !weapon;
+  const relic=regalia[weapon?.item];
+  const strike=relic && regaliaStrike(g,relic,index,healthLimit(h));
+  const base=strike ? strike.damage : weapon?.tier!=null ? weaponHP(weapon.tier,weapon.kind) :
+    specialDamage[ancient]??(fangStrike ? specialDamage.fangBlade : strikeHP);
+  const strength=base/strikeHP;
   return {tool:0,face:h.face,t:0,index,heavy,critical,
+    ...(ancient && {ancient}),fangStrike,
     damageType:!weapon || weapon.kind==='sword'?'slash':undefined,
-    ...(ancient && {ancient}),
-    reach:reachBonus(weapon)+thirdSwingReach(h,weapon,index),interval:dagger ? .8 : weapon?.kind==='spear' ? 1.25 : 1,
+    reach:reachBonus(weapon)+thirdSwingReach(h,weapon,index)+(strike?.reach??0),
+    interval:dagger ? .8 : weapon?.kind==='spear' ? 1.25 : 1,
     ...(h.ambush && h.shadow>0 && {fromShadow:true}),
     power:attackPower(h)*scale*(critical?1.75:1)*strength,
-    poise:(heavy?3:1)+(critical?1:0),strong:heavy || index===3};
+    poise:(heavy?3:1)+(critical?1:0)+(strike?.poise??0),strong:heavy || index===3};
 }
 
 export function startBite(g) {
@@ -43,14 +51,15 @@ export function startBite(g) {
       h.hurt>=.16 || h.stun || h.grab || h.hp<=0) return false;
   h.queue=0;
   h.biteCooldown=12;
-  h.action={tool:0,face:h.face,t:0,index:1,fangMove:'bite',
-    ...(h.ambush && h.shadow>0 && {fromShadow:true}),power:attackPower(h),poise:1};
+  h.action={tool:0,face:h.face,t:0,index:1,fangMove:'bite',fangStrike:true,
+    ...(h.ambush && h.shadow>0 && {fromShadow:true}),power:attackPower(h)*specialDamage.fangBlade/strikeHP,poise:1};
   return true;
 }
 
 // HP and armour use integral units. Preserve the remainder per target.
 export function swordDamage(m,power,h) {
-  if(h?.fangBlade && m.hp<m.maxHp)power*=1.25;
+  const fang=h?.action?.fangStrike ?? (h?.fangBlade && !h.starterSword && !activeWeapon(h));
+  if(fang && m.hp<m.maxHp)power*=1.25;
   const total=Math.round(power*1000)+(m.swordRemainder||0);
   const damage=Math.round(total/1000);
   m.swordRemainder=total-damage*1000;
@@ -62,7 +71,9 @@ export function chargeWeapon(g,held,dt) {
   const h=g.h;
   const bow=h.tool===bowTool ? selectedBow(g) : null;
   if(h.bowSeries && (bow!==h.seriesBow || h.bowSeries===3))h.bowSeries=0;
-  if(h.charge && (h.chargeTool!==h.tool || h.chargeBow!==bow)){
+  const ancient=activeAncient(h);
+  const source=h.tool===0 ? regalia[activeWeapon(h)?.item]?.source : undefined;
+  if(h.charge && (h.chargeTool!==h.tool || h.chargeBow!==bow || h.chargeAncient!==ancient || h.chargeRegalia!==source)){
     h.charge=0;
     h.chargeBlocked=!!held;
   }
@@ -84,6 +95,8 @@ export function chargeWeapon(g,held,dt) {
   if(h.action || h.dash || h.stun || h.hurt || h.stamina<2 || h.chargeBlocked) return;
   h.chargeTool=h.tool;
   h.chargeBow=bow;
+  h.chargeAncient=ancient;
+  h.chargeRegalia=source;
   const next=(h.charge||0)+dt*gloveRate(h);
   h.charge=next>=chargeTime-1e-9?chargeTime:next;
   h.queue=0;

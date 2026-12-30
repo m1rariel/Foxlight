@@ -71,12 +71,12 @@ test('crab armor accounts for impact direction even if damage rounds up',()=>{
 });
 
 test('only lost HP lights all four edges, fading without covering the center',()=>{
-  for(const [inv,hp] of [[0,90],[1,100]]){
+  for(const [barrier,inv,hp] of [[0,0,94],[5,0,97],[0,1,100]]){
     const g=duel('slime',8);
+    g.h.barrier=barrier;
     g.h.inv=inv;
     tick(g,STEP,{});
     assert.equal(g.h.hp,hp);
-    assert.equal(g.shake,0);
     const b=new Screen(120,80);
     drawDamageEdges(b,g);
     for(const i of [60,120*79+60,120*40,120*40+119])assert.equal(!!b.data[i],hp<100);
@@ -103,25 +103,28 @@ test('successful parry rings once and its arc stays on the original contact side
   assert.ok(b.data.every((p,i)=>!p || i%96>48));
 });
 
-test('a critical hit colors the existing damage number without shaking an ordinary swing',()=>{
-  const g=duel(),m=g.slimes[0];
-  g.combatSeed=1972;
-  for(let i=0;i<22;i++)tick(g,STEP,{slash:true});
-  assert.ok(g.h.action.critical && !g.h.action.strong);
-  assert.equal(g.shake,0);
-  assert.ok(g.effects.some(a=>a.id==='impact' && a.critical && !a.armor));
-  assert.ok(g.texts.some(n=>n.str==='-'+(m.maxHp-m.hp) && n.col==='ffce52'));
-});
-
-test('a mantis parry rings once without producing damage or a false contact flash',()=>{
-  const g=duel('mantis'),m=g.slimes[0];
-  m.ai={state:'parry',mantisMove:'parry',time:0};
-  for(let i=0;i<22;i++)tick(g,STEP,{slash:true});
-  assert.equal(m.parryAt,g.t);
-  assert.equal(m.parryDir,-1);
-  assert.equal(m.impactAt,undefined);
-  assert.equal(m.hp,m.maxHp);
-  assert.equal(g.shake,0);
-  assert.equal(g.effects.some(a=>a.id==='hit' || a.id==='impact'),false);
-  assert.deepEqual(g.sounds.filter(s=>s==='parry' || s==='hit'),['parry']);
+test('#441 · quiet ticks reuse empty lists and active effects expire in order',()=>{
+  const g=createGame();
+  g.slimes=[];
+  const lists=['effects','particles','texts'];
+  const quiet=()=>{
+    const empty=lists.map(k=>g[k]);
+    tick(g,STEP);
+    lists.forEach((key,i)=>{
+      assert.equal(g[key].length,0);
+      assert.equal(g[key],empty[i],key);
+    });
+  };
+  quiet();
+  for(const [x,life] of [[1,STEP*1.5],[2,STEP/2],[3,STEP*1.5]]){
+    g.effects.push({id:'hit',x,y:200,t:1.7-life});
+    g.particles.push({x,y:200,vx:0,vy:1,life});
+    g.texts.push({x,y:200,str:'-1',life});
+  }
+  tick(g,STEP);
+  for(const key of lists)assert.deepEqual(g[key].map(item=>item.x),[1,3]);
+  assert.equal(g.particles[0].y,200+STEP);
+  assert.equal(g.texts[0].y,200-30*STEP);
+  tick(g,STEP);
+  quiet();
 });

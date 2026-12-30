@@ -1,4 +1,5 @@
-import {walkToColumn,act} from './route-actions.mjs';
+import {walk} from './material-route.mjs';
+import {act} from './route-actions.mjs';
 import {session} from '../game/session.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +7,7 @@ import {createGame, tick, snapshot, STEP, promptFor} from '../game/world.js';
 import {portalPrompt} from '../game/portal.js';
 import {blocked,vertical} from '../game/terrain.js';
 import {place} from '../game/grid.js';
+import {reachDungeonRoom} from './dungeon-travel.mjs';
 
 const scene=(seed=42,size='small',generatorVersion=9)=>createGame(undefined,'fox',{seed,size,generatorVersion});
 const gate=g=>g.gates.find(p=>p.room===126);
@@ -20,6 +22,7 @@ function enter() {
   assert.match(promptFor(g).label,/Заброшенная шахта.*без ключа/);
   use(g);
   assert.equal(g.expedition.portal,p);
+  reachDungeonRoom(g);
   run(g,48,{right:true});
   assert.match(portalPrompt(g),/Сесть/);
   use(g);
@@ -68,6 +71,7 @@ test('ride to the adit, resume in motion, return by cart and revisit',()=>{
   assert.equal(g.expedition.speed,0);
   exit(g);
   use(g);
+  reachDungeonRoom(g);
   assert.equal(g.expedition.cart,-120);
   exit(g);
 });
@@ -113,13 +117,14 @@ test('blocked mine return uses a safe adjacent tile and invalid ride data cannot
 
 test('v9 small/7: run from spawn, dig down to the entrance and complete the round trip',()=>{
   const g=scene(7),p=gate(g);
-  walkToColumn(g,p.x);
+  walk(g,p.x);
   for(let i=0;i<100 && g.h.y<p.y;i++) {
     assert.ok(g.h.grounded && g.h.hp>0 && !g.respawn);
     act(g,p.x,g.h.y);
   }
   assert.match(promptFor(g).label,/Заброшенная шахта/);
   use(g);
+  reachDungeonRoom(g);
   run(g,48,{right:true});
   use(g);
   run(g,320);
@@ -134,9 +139,10 @@ test('keyboard boarding, save mid-ride, right-click dismount and exit in a fresh
   Object.assign(g.h,{x:gate(g).x,y:gate(g).y,grounded:true});
   const key='foxlight.world.v2',files=new Map([[key,JSON.stringify(snapshot(g))]]);
   const storage={probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)};
-  const open=()=>session({storage,sound:{enable(){},play(){}}});
+  let state;
+  const open=()=>session({storage,sound:{enable(){},play(){}},draw(game){state=game;return {bytes:[]};}});
   let now=0, app=open();
-  const frame=()=>app.frame(now+=40,512,288);
+  const frame=(ms=40)=>app.frame(now+=ms,512,288);
   const hold=(key,count)=>{
     app.keyDown(key);
     for(let i=0;i<count;i++) frame();
@@ -147,6 +153,17 @@ test('keyboard boarding, save mid-ride, right-click dismount and exit in a fresh
   frame();
   hold('KeyE',1);
   assert.equal(inside().id,126);
+  const held=new Set();
+  reachDungeonRoom(state,input=>{
+    for(const [action,code] of [['right','KeyD'],['jump','Space'],['use','KeyE']]){
+      if(input[action] && !held.has(code)){
+        app.keyDown(code);
+        held.add(code);
+      }else if(!input[action] && held.delete(code))app.release(code);
+    }
+    frame(1000*STEP);
+  });
+  app.release('KeyE');
   hold('KeyD',10);
   hold('KeyE',15);
   app.save();

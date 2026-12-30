@@ -1,3 +1,7 @@
+import { isFixture } from './placement.js';
+import { installFixture, spaceFree } from './chest-placement.js';
+import { requiredPickaxe } from './series-tools.js';
+import { treasureSpace } from './treasure-space.js';
 import { hasTalent } from './talents.js';
 import { buildingMaterials, wakeMaterial } from './materials.js';
 import { decorSupported, decorAt, clearFinish, decorTarget, finishTarget, editDecor } from './decor.js';
@@ -31,9 +35,29 @@ const rampTop = (material, left, top, x) => top + (material === 'slopeRight' ? C
 
 export function solid(g, x, y) {
   if (y >= g.map.bottom || y < g.map.top) return true;
-  const material = front(g, x, y);
+  return solidMaterial(front(g,x,y),x,y);
+}
+
+function solidMaterial(material,x,y) {
   return !!material && !passable.has(material) &&
     (!slope(material) || y >= rampTop(material, origin(x), origin(y), x));
+}
+
+// Reuse the material inside a cell, but sample slopes at every point.
+// Temporary spikes can start partway through a cell.
+export function solidOnRay(g,x,y,dx,dy,distance) {
+  let left=Infinity,top,material;
+  for (let i=1;i<distance;i+=2) {
+    const u=x+dx*i/distance, v=y+dy*i/distance;
+    if (v>=g.map.bottom || v<g.map.top) return true;
+    if (u<left || u>=left+CELL || v<top || v>=top+CELL || g.spikes) {
+      left=origin(u);
+      top=origin(v);
+      material=front(g,u,v);
+    }
+    if (solidMaterial(material,u,v)) return true;
+  }
+  return false;
 }
 
 function touches(x, feet, left, top) {
@@ -42,12 +66,16 @@ function touches(x, feet, left, top) {
 }
 
 export function blocked(g, x, feet, halfWidth = 6, height = 32) {
+  return blockedSpan(g, x - halfWidth, x + halfWidth, feet, height);
+}
+
+function blockedSpan(g, west, east, feet, height) {
   if (feet > g.map.bottom || feet - height < g.map.top) return true;
-  for (let left = origin(x - halfWidth); left < x + halfWidth; left += CELL)
+  for (let left = origin(west); left < east; left += CELL)
     for (let top = origin(feet - height); top < feet; top += CELL) {
       const material = front(g, left, top);
       if (!material || passable.has(material)) continue;
-      const edge = material === 'slopeRight' ? Math.min(x + halfWidth, left + CELL) : Math.max(x - halfWidth, left);
+      const edge = material === 'slopeRight' ? Math.min(east, left + CELL) : Math.max(west, left);
       if (!slope(material) || feet > rampTop(material, left, top, edge) + 1e-7) return true;
     }
   return false;
@@ -56,10 +84,27 @@ export function blocked(g, x, feet, halfWidth = 6, height = 32) {
 // Sweep in short slices and resolve the first obstruction, including triangular faces.
 export function horizontal(g, h, next, halfWidth = 6, height = 32) {
   const steps = Math.ceil(Math.abs(next - h.x));
+  // A clear strip covers every sampled body at this height. Use the same
+  // final sample as the loop to preserve rounding at exact tile boundaries.
+  if (steps >= CELL / 2) {
+    const end = h.x + (next - h.x) * steps / steps;
+    if (!blockedSpan(g, Math.min(h.x, end) - halfWidth, Math.max(h.x, end) + halfWidth, h.y, height)) return next;
+  }
   let free = h.x;
   for (let i = 1; i <= steps; i++) {
     const x = h.x + (next - h.x) * i / steps;
     if (blocked(g, x, h.y, halfWidth, height)) {
+      // When already flush against a solid tile every smaller step enters
+      // the same wall. Slopes still need the exact point of intersection.
+      const dir = x > free ? 1 : -1;
+      const edge = free + dir * halfWidth;
+      if (edge % CELL === 0 && Number.isInteger(free) && h.y <= g.map.bottom && h.y - height >= g.map.top) {
+        const left = dir > 0 ? edge : edge - CELL;
+        for (let top = origin(h.y - height); top < h.y; top += CELL) {
+          const material = front(g, left, top);
+          if (material && !passable.has(material) && !slope(material)) return free;
+        }
+      }
       let hit = x;
       for (let n = 0; n < 24; n++) {
         const middle = (free + hit) / 2;
@@ -75,14 +120,20 @@ export function horizontal(g, h, next, halfWidth = 6, height = 32) {
 
 function support(g, x, from, to, width, ignorePlatforms = false) {
   let result = Infinity;
-  for (let left = origin(x - width); left < x + width; left += CELL)
-    for (let top = origin(from) - CELL; top <= to; top += CELL) {
+  // Only the very end of a ramp in the preceding row can touch the
+  // starting height. Keep the same tolerance as the landing test below.
+  const row = origin(from);
+  const first = from - 1e-7 <= row ? row - CELL : row;
+  for (let top = first; top <= to && top < result; top += CELL)
+    for (let left = origin(x - width); left < x + width; left += CELL) {
       const material = front(g, left, top);
       if (!material || (passable.has(material) && material !== 'platform') ||
           (material === 'platform' && ignorePlatforms)) continue;
       const edge = material === 'slopeRight' ? Math.min(x + width, left + CELL) : Math.max(x - width, left);
       const y = slope(material) ? rampTop(material, left, top, edge) : top;
       if (y >= from - 1e-7 && y <= to + 1e-7) result = Math.min(result, y);
+      // No other tile in this row can support the body above its top edge.
+      if (result === top) break;
     }
   if (g.map.bottom >= from && g.map.bottom <= to) result = Math.min(result, g.map.bottom);
   return result;
@@ -137,6 +188,11 @@ export function settleHero(g, y) {
 
 // Walk the segment from the hero's centre to the target centre.
 // A corner is sealed only when both sides are solid.
+export function reachesPlot(g,x,y) {
+  return Number.isFinite(x) && Number.isFinite(y) && (x-CELL/2)%CELL===0 && y%CELL===0 &&
+    Math.abs(x-g.h.x)<=2*CELL && Math.abs(y-g.h.y)<=12 && clearPath(g,x-CELL/2,y-CELL);
+}
+
 function clearPath(g, x, y) {
   const sx = g.h.x, sy = g.h.y - height / 2;
   const dx = x + CELL / 2 - sx, dy = y + CELL / 2 - sy;
@@ -154,7 +210,8 @@ function clearPath(g, x, y) {
 }
 
 export function bucketTarget(g,x,y) {
-  const target=blockTarget(g,{x,y});
+  // Buckets always address the liquid cell, even at a table's raised edge.
+  const target=blockTarget(g,{x:origin(x),y:origin(y)});
   if (!target || !clearPath(g,target.x,target.y)) return null;
   const d=decorAt(g,target.x,target.y);
   if (d?.item==='tank') return {x:target.x,y:target.y,tank:d};
@@ -164,7 +221,8 @@ export function bucketTarget(g,x,y) {
 
 function fixtureAt(g,x,y) {
   const here = c => c.x >= x && c.x < x+CELL && c.y === y;
-  return g.chests?.some(here) || g.workbenches?.some(here) || g.stations?.some(here);
+  return g.plots?.some(here) || g.chests?.some(here) || g.workbenches?.some(here) || g.stations?.some(here) ||
+    treasureSpace(g,x,y-CELL);
 }
 
 export function blockTarget(g, request) {
@@ -173,6 +231,12 @@ export function blockTarget(g, request) {
   const h = g.h;
   if (x + CELL <= g.map.west || x >= g.map.east || y < g.map.top + height || y >= g.map.bottom) return null;
   const distance = Math.hypot(x + CELL / 2 - h.x, y + CELL / 2 - (h.y - height / 2));
+  if (request.place && isFixture(request.material)) {
+    const material=request.material;
+    const ok=(request.layer ?? 'front')==='front' && distance<=3*CELL && h.grounded && stockCount(g,material)>0 &&
+      clearPath(g,x,y) && !filled(g,x,y) && spaceFree(g,x+CELL/2,y+CELL);
+    return {x,y,material,place:true,fixture:true,ok};
+  }
   if (distance > 3 * CELL) {
     const block = request.material==='stone' || request.material==='dirt' ||
       buildingMaterials.includes(request.material) || (request.layer==='back' && request.material==='wall');
@@ -190,9 +254,14 @@ export function blockTarget(g, request) {
   if (layer==='front') {
     const decor=decorTarget(g,x,y,request);
     if (decor) {
-      decor.ok &&= !request.automatic && clearPath(g,x,y);
+      decor.ok &&= clearPath(g,x,y);
       return decor;
     }
+    // Removing the six-pixel lip of the table still requires reach and a
+    // clear path to its base. A block or fixture above takes precedence.
+    if (!request.place && !current && g.decor?.length && request.y >= y+CELL-6 &&
+        decorAt(g,x,y+CELL)?.item==='table' && !fixtureAt(g,x,y+CELL) && !filled(g,x,y))
+      return blockTarget(g,{...request,y:y+CELL});
     if (request.place && decorAt(g,x,y)) return null;
   }
   // Removing the last attachment point must not strand a furnishing. Older
@@ -213,7 +282,7 @@ export function blockTarget(g, request) {
     return { x, y, material, layer, place: !!request.place, refund, ok };
   }
   // Keep placed furniture and its supporting block intact.
-  const occupied = fixtureAt(g,x,request.place ? y+CELL : y) || (!request.place && decorAt(g,x,y-CELL));
+  const occupied = fixtureAt(g,x,request.place ? y+CELL : y);
   const item = houseItem(material);
   if (item) {
     const door = item === 'door';
@@ -223,8 +292,12 @@ export function blockTarget(g, request) {
       ? Object.hasOwn(houseParts,material) && stockCount(g,item)>0 && cells.every(top =>
           top >= g.map.top + height && !front(g,x,top) && !filled(g,x,top) && !decorAt(g,x,top) &&
           !touches(h.x,h.y,x,top) && !fixtureAt(g,x,top+CELL))
-      : stockRoom(g,item)>0 && cells.every(top=>!fixtureAt(g,x,top) && !decorAt(g,x,top-CELL)));
+      : stockRoom(g,item)>0 && !fixtureAt(g,x,cells.at(-1)));
     return {x,y:bottom,material:item,part:material,place:!!request.place,ok};
+  }
+  if (known && !request.place && !occupied) {
+    const hint=requiredPickaxe(g,material);
+    if (hint && clearPath(g,x,y)) return {x,y,material,place:false,ok:false,hint};
   }
   const ok = known && !occupied && (request.place
     ? !current && !filled(g,x,y) && !touches(h.x, h.y, x, y) && stockCount(g, material) > 0
@@ -235,8 +308,10 @@ export function blockTarget(g, request) {
 export function editBlock(g, request) {
   const target = blockTarget(g, request);
   if (!target?.ok) return null;
-  if (target.decor || target.finish) return editDecor(g,target);
+  if (target.place && request.slot!==undefined && g.pack.cells[request.slot]?.item!==target.material) return null;
+  if (target.decor || target.finish) return editDecor(g,target,request.slot);
   const { x, y, material, layer = 'front' } = target;
+  if (target.fixture) return installFixture(g,material,x+CELL/2,y+CELL,request.slot) ? target : null;
   const naturalRock = layer === 'front' && !target.place && material !== 'dirt' && !buildingMaterials.includes(material) && !hasFrontEdit(g.grid, x, y);
   const result = target.place
     ? place(g.grid, x, y, target.part ?? material, layer, g.map.baseAt)
@@ -249,11 +324,11 @@ export function editBlock(g, request) {
   const key=x+','+y;
   if (target.place) {
     if (material==='wood') {
-      const selected=g.pack.cells[g.pack.quick[g.quickSlot]?.slot];
+      const selected=g.pack.cells[request.slot ?? g.pack.quick[g.quickSlot]?.slot];
       const stack=selected?.item==='wood' ? selected : g.pack.cells.find(c=>c?.item==='wood');
       if (stack?.species) g.materials.wood.set(key,stack.species);
     }
-    removeStock(g, material, result.consumed);
+    removeStock(g, material, result.consumed,request.slot);
   } else if (target.refund !== false) addStock(g, material, 1, g.materials?.wood.get(key));
   if (g.water && layer === 'front') g.water.settled = false;
   if (!target.place) clearFinish(g,x,y,layer);

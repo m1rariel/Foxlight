@@ -5,6 +5,7 @@ import { decorSupported, colors, textures, furnishings, plumbingParts, signText,
 import { stationNames } from './workshop.js';
 import { filled } from './water.js';
 import { spaceFree } from './chest-placement.js';
+import { treasureSpace } from './treasure-space.js';
 import { woodSpecies } from './backpack.js';
 import { CHEST_SIZE } from './chests.js';
 import { restorePlumbing } from './plumbing.js';
@@ -156,7 +157,7 @@ export function previewBlueprint(g,plan,cursor) {
       let blocked=x<map.west || x+CELL>map.east || y<map.top+2*CELL || y+CELL>map.bottom ||
         materialAt(g.grid,x,y,back?'back':'front',map.baseAt);
       if (!back) {
-        blocked ||= filled(g,x,y) || decorAt(g,x,y) || occupied.has([tile(x),tile(y)].join(',')) ||
+        blocked ||= filled(g,x,y) || decorAt(g,x,y) || treasureSpace(g,x,y) || occupied.has([tile(x),tile(y)].join(',')) ||
           (h.x+6>x && h.x-6<x+CELL && h.y>y && h.y-32<y+CELL) ||
           (g.spikes?.x===x && y>=g.spikes.y && y<g.spikes.y+2*CELL);
         if (fixture(p.item)) {

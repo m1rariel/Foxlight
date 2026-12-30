@@ -129,7 +129,7 @@ test('Real lunge hits, permits sword escape, and never repeats contact damage du
   const hp=h.hp;
   for(let i=0;i<100 && h.grab;i++)tick(g,STEP,{slash:true});
   assert.equal(h.grab,null);
-  assert.ok(m.hp<2);
+  assert.equal(m.hp,m.maxHp-10);
   assert.equal(h.hp,hp);
   assert.ok(h.grabGuard>0);
 });
@@ -155,9 +155,9 @@ test('An ordinary sword hit interrupts the visible preparation before any lunge'
     assert.ok(!h.grab);
     assert.equal(h.hp,100);
     assert.equal(m.attacking,false,'the interrupted preparation never launches');
-    if(!struck && m.hp<2) {
+    if(!struck && m.hp<m.maxHp) {
       struck=true;
-      assert.equal(m.hp,1);
+      assert.equal(m.hp,m.maxHp-10);
       assert.ok(m.stun>0,'ordinary sword breaks leech poise');
       assert.equal(m.warning,false);
     }

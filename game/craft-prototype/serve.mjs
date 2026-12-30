@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 if(process.env.NODE_ENV==='production') throw new Error('Прототип доступен только для разработки');
 const bundle=await build({entryPoints:['game/craft-prototype/ui.js'],bundle:true,write:false});
-const files=new Map([['/','game/craft-prototype/index.html'],['/style.css','game/craft-prototype/style.css'],['/valley.png','work/tickets/trees/tree-valley.png']]);
+const files=new Map([['/','game/craft-prototype/index.html'],['/style.css','game/craft-prototype/style.css'],['/valley.png','game/craft-prototype/valley.png']]);
 for(const id of ['wood','stone','crop']) files.set('/'+id+'.png','assets/foxlight/items/'+id+'.png');
 createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;

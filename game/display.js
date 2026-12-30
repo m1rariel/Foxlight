@@ -1,6 +1,7 @@
 import { copyStack, put, stackAt } from './backpack.js';
+import { ancientItem } from './ancient-items.js';
 import { supportsDisplay } from './display-type.js';
-import { syncInventory, resetSelection, toolFor, onDisplay } from './inventory.js';
+import { canReceiveStack, syncInventory, resetSelection, toolFor, onDisplay } from './inventory.js';
 
 export function compatibleDisplay(item, stack) {
   if (!stack || Array.isArray(stack) || stack.count !== 1 ||
@@ -19,12 +20,19 @@ export function restoreDisplay(raw, item, seenIds) {
 const installed = (g, decor) => Array.isArray(g?.decor) && g.decor.includes(decor);
 const elsewhere = (g, decor, id) => g.decor.some(other => other !== decor && other?.display?.instanceId === id);
 
-// Equipment stays in its backpack cell while worn, so the item ID in gear
-// protects that cell from being transferred onto a display.
+// Without a known instance, keep the old protection for the whole item type.
+export function isDisplayItemWorn(g, stack) {
+  if (!Object.values(g.gear ?? {}).includes(stack.item)) return false;
+  if (stack.item==='fangBlade') return !g.equippedFangId || g.equippedFangId===stack.instanceId;
+  if (ancientItem(stack.item)) return !g.equippedAncientId || g.equippedAncientId===stack.instanceId;
+  if (stack.item==='bow') return !g.equippedBowId || g.equippedBowId===stack.bowId;
+  return true;
+}
+
 export function putDisplay(g, decor, slot) {
   if (!installed(g, decor) || decor.display) return false;
   const stack = stackAt(g.pack, slot);
-  if (!compatibleDisplay(decor.item, stack) || Object.values(g.gear ?? {}).includes(stack.item) ||
+  if (!compatibleDisplay(decor.item, stack) || isDisplayItemWorn(g, stack) ||
       elsewhere(g, decor, stack.instanceId) ||
       g.pack.cells.some((cell, index) => index !== slot && cell?.instanceId === stack.instanceId)) return false;
   if (g.h?.action?.tool===toolFor(stack.item) || (stack.item==='sword' && g.h?.charge)) return false;
@@ -39,10 +47,9 @@ export function putDisplay(g, decor, slot) {
 }
 
 export function takeDisplay(g, decor) {
-  if (!installed(g, decor) || !compatibleDisplay(decor.item, decor.display) ||
-      elsewhere(g, decor, decor.display.instanceId)) return false;
+  if (!installed(g, decor) || !compatibleDisplay(decor.item, decor.display)) return false;
   const slot = g.pack?.cells?.indexOf(null) ?? -1;
-  if (slot < 0) return false;
+  if (slot < 0 || !canReceiveStack(g, decor.display, decor)) return false;
   const pack = put(g.pack, slot, decor.display);
   if (pack === g.pack) return false;
   g.pack = pack;

@@ -81,8 +81,8 @@ test('#53 · iron reduces strikes and projectiles before a single final rounding
 
 test('#53 · actual contact, strike, difficulty, block and parry',()=>{
   for(const [strike,guard,damage,loss] of [
-    [false,false,100,8],[true,false,100,16],[true,false,150,23],
-    [false,true,100,2],[true,true,100,0],
+    [false,false,100,5],[true,false,100,9],[true,false,150,14],
+    [false,true,100,1],[true,true,100,0],
   ]){
     const g=createGame();
     equip(g,suit(2));
@@ -138,8 +138,8 @@ test('#53 · protection and excess fit outside the equipment controls',()=>{
 
 test('#53 · giant contact keeps fractional difficulty and vulnerability through armor and guard',()=>{
   for (const [damage,vulnerable,guard,loss] of [
-    [50,false,false,6],[150,false,false,19],[50,true,false,8],[150,true,false,23],
-    [50,true,true,2],[150,true,true,7],
+    [50,false,false,4],[150,false,false,11],[50,true,false,5],[150,true,false,14],
+    [50,true,true,1],[150,true,true,4],
   ]){
     const g=createGame();
     equip(g,{head:'gearR079'});
@@ -162,7 +162,7 @@ test('#53 · vulnerability is not rounded before armor on a boss strike',()=>{
   assert.equal(armorPoints(g),12);
   g.h.conditions={vulnerable:{remaining:1}};
   const s={portal:{biome:'valley'},x:0,y:0,vy:0,grounded:true};
-  restoreFight(s,{hp:18,time:2.4,target:0},g);
+  restoreFight(s,{hp:320,time:1.35,target:0},g);
   tickArena(g,s,{},STEP);
-  assert.equal(g.h.hp,87);
+  assert.equal(g.h.hp,75);
 });

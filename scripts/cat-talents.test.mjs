@@ -25,7 +25,7 @@ function run(g,n,input={}) {
 }
 function target(g,dx) {
   const m=creature('slime',g.h.x+dx,208,'valley');
-  Object.assign(m,{freeze:8,hp:20,maxHp:20});
+  Object.assign(m,{freeze:8,hp:200,maxHp:200});
   g.slimes.push(m);
   return m;
 }
@@ -91,8 +91,8 @@ test('20b refunds one on contact only, including projectiles and multiple target
     run(g,35);
     assert.equal(g.h.shadow,0);
     assert.equal(g.h.stamina,kind==='miss'?2:kind==='full'?5:3,kind);
-    assert.equal(m.hp,kind==='miss'?20:17);
-    if(kind==='sword')assert.equal(g.slimes[1].hp,17);
+    assert.equal(m.hp,kind==='miss'?200:170);
+    if(kind==='sword')assert.equal(g.slimes[1].hp,170);
   }
 });
 
@@ -111,7 +111,7 @@ test('20b refunds exactly one stamina when a shadow bite hits two distant target
   assert.equal(g.h.action.fangMove,'bite');
   assert.equal(g.h.stamina,2);
   run(g,35);
-  assert.deepEqual(targets.map(m=>m.hp),[17,17]);
+  assert.deepEqual(targets.map(m=>m.hp),[125,125]);
   assert.equal(g.h.stamina,3);
 });
 
@@ -144,16 +144,16 @@ test('30b repeats once from two stationary origins without tripling the copies',
   assert.equal(g.slimes.length,2);
   tick(g,STEP,{ability:true,slash:true});
   run(g,32);
-  assert.equal(m.hp,16);
-  assert.equal(m.swordRemainder,-400);
-  assert.equal(far.hp,20);
-  assert.equal(far.swordRemainder,300);
+  assert.equal(m.hp,164);
+  assert.equal(m.swordRemainder,0);
+  assert.equal(far.hp,197);
+  assert.equal(far.swordRemainder,0);
   assert.equal(g.h.stamina,3);
   run(g,50);
   tick(g,STEP,{slash:true});
   run(g,35);
-  assert.equal(far.swordRemainder,300);
-  assert.equal(m.swordRemainder,-300);
+  assert.equal(far.swordRemainder,0);
+  assert.equal(m.swordRemainder,0);
 });
 
 test('30b respects cover, ignores charged attacks and expires after three seconds',()=>{
@@ -169,7 +169,7 @@ test('30b respects cover, ignores charged attacks and expires after three second
   run(g,35);
   assert.equal(g.catCopies.spent,true);
   assert.equal(m.swordRemainder,undefined);
-  assert.equal(m.hp,20);
+  assert.equal(m.hp,200);
   run(g,143);
   assert.ok(g.catCopies);
   tick(g,STEP);
@@ -216,7 +216,7 @@ test('30b stays behind when the Cat moves and consumes a missed swing',()=>{
   const m=target(g,520-g.h.x);
   tick(g,STEP,{slash:true});
   run(g,35);
-  assert.equal(m.hp,20);
+  assert.equal(m.hp,200);
   assert.equal(m.swordRemainder,undefined);
 });
 
@@ -250,7 +250,7 @@ test('20b refunds the opening hit in an arena as well as in the world',()=>{
   walkTo(-96);
   use();
   run(g,170);
-  walkTo(100);
+  walkTo(64);
   g.h.stamina=2;
   g.h.staminaRecovery=0;
   const boss=g.expedition.boss,hp=boss.hp;

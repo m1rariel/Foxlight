@@ -166,3 +166,15 @@ test('vertical pipes stop at a pump with horizontal ports only', () => {
   assert.equal(pixel(b,40,31),0);
   assert.equal(pixel(b,40,48),0);
 });
+
+test('#540 · a pipe just inside each viewport edge keeps its offscreen neighbour',()=>{
+  for(const [x,y,dx,dy] of [[0,32,-1,0],[80,32,1,0],[32,0,0,-1],[32,64,0,1]]){
+    const pipe={item:'pipe',x,y}, other={item:'pipe',x:x+16*dx,y:y+16*dy};
+    const connected=plumbing([pipe,other]),alone=plumbing([pipe]);
+    assert.notDeepEqual(connected.data,alone.data);
+    other.x+=16*dx;other.y+=16*dy;
+    assert.deepEqual(plumbing([pipe,other]).data,alone.data);
+    other.x-=16*dx;other.y-=16*dy;
+    assert.deepEqual(plumbing([other,pipe]).data,connected.data);
+  }
+});

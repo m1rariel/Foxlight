@@ -10,6 +10,21 @@ const validTank = tank => tank?.item === 'tank' && Number.isInteger(tank.amount)
   tank.amount >= 0 && tank.amount <= tankCapacity &&
   (tank.amount === 0 ? tank.liquid === null : liquids.has(tank.liquid));
 
+// A newly placed part may have no state yet. Reject explicit values that
+// restoring the part would otherwise silently discard on the next save.
+export function readablePlumbing(part) {
+  if (part.item === 'tank') {
+    if (part.liquid === undefined && (part.amount === undefined || part.amount === 0)) return true;
+    return validTank(part);
+  }
+  if (part.item !== 'pump') return true;
+  const {enabled, reverse, elapsed} = part;
+  return (enabled === undefined || typeof enabled === 'boolean') &&
+    (reverse === undefined || typeof reverse === 'boolean') &&
+    (elapsed === undefined || elapsed === 0 ||
+      enabled === true && Number.isFinite(elapsed) && elapsed > 0 && elapsed < 1);
+}
+
 // Empty tanks have no liquid type. Invalid save data never creates volume.
 export function restorePlumbing(entry, raw) {
   if (entry?.item === 'tank') {
@@ -77,21 +92,47 @@ function connection(cells, pump) {
   if (left.tanks.size !== 1 || right.tanks.size !== 1 || !left.pipes.size && !right.pipes.size ||
       [...left.pipes].some(at => right.pipes.has(at))) return null;
   const a = [...left.tanks][0], b = [...right.tanks][0];
-  if (a === b || !validTank(a) || !validTank(b)) return null;
-  return pump.reverse ? [b, a] : [a, b];
+  return a === b ? null : [a, b];
+}
+
+// Cache connections, not fluid state. An earlier pump can change a shared
+// tank within this same step. Direction is also read at the time of transfer.
+const layouts = new WeakMap();
+function sameLayout(entries,decor) {
+  if(entries.length!==decor.length)return false;
+  for(let i=0;i<entries.length;i++) {
+    const part=entries[i], d=decor[i];
+    if(part.entry!==d || part.item!==d?.item)return false;
+    if(part.inNetwork && (part.x!==d.x || part.y!==d.y || part.enabled!==d.enabled))return false;
+  }
+  return true;
+}
+
+function routes(decor) {
+  const cached = layouts.get(decor);
+  if (cached && sameLayout(cached.entries,decor)) return cached.pumps;
+
+  const cells = network(decor), pumps = [];
+  const entries = Array.from(decor, entry => {
+    const {item,x,y,enabled} = entry ?? {};
+    if (item === 'pump') {
+      const connected = enabled === true && positioned(entry) && cells.get(key(x,y)) === entry;
+      pumps.push({pump:entry, route:connected ? connection(cells,entry) : null});
+    }
+    return {entry,item,x,y,enabled,inNetwork:parts.has(item)};
+  });
+  layouts.set(decor, {entries,pumps});
+  return pumps;
 }
 
 // One whole unit per second. Only an active, connected route accrues time;
 // an empty source, a full receiver or a broken pipe cannot bank a future burst.
 export function tickPumps(g, dt) {
   if (!Number.isFinite(dt) || dt <= 0 || !Array.isArray(g?.decor)) return;
-  if (!g.decor.some(d=>d.item==='pump' && (d.enabled || d.elapsed))) return;
-  const cells = network(g.decor);
-  for (const pump of g.decor) {
-    if (pump?.item !== 'pump') continue;
-    const route = pump.enabled === true && positioned(pump) && cells.get(key(pump.x,pump.y)) === pump && connection(cells,pump);
-    const [source, target] = route || [];
-    if (!route || !source.amount || target.amount >= tankCapacity ||
+  if (!g.decor.some(d=>d?.item==='pump' && (d.enabled || d.elapsed))) return;
+  for (const {pump, route} of routes(g.decor)) {
+    const source = route?.[pump.reverse ? 1 : 0], target = route?.[pump.reverse ? 0 : 1];
+    if (!validTank(source) || !validTank(target) || !source.amount || target.amount >= tankCapacity ||
         (target.amount && target.liquid !== source.liquid)) {
       pump.elapsed = 0;
       continue;

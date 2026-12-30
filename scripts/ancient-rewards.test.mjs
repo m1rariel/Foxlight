@@ -3,7 +3,6 @@ import test from 'node:test';
 import { ancientItems, dawnThread, hollowStar, yesterdayLight } from '../game/ancient-items.js';
 import { drawAncientRewards, handleAncientReward } from '../game/ancient-rewards.js';
 import { c, surface } from '../game/art.js';
-import { applyCondition } from '../game/conditions.js';
 import { characters } from '../game/characters.js';
 import { deposit, take } from '../game/chest-transfer.js';
 import { CHEST_SIZE } from '../game/chests.js';
@@ -14,7 +13,7 @@ import { session } from '../game/session.js';
 import { BEACON, ground } from '../game/valley.js';
 import { createGame, snapshot, STEP, tick } from '../game/world.js';
 
-const rewards = Object.keys(ancientItems);
+const rewards = [yesterdayLight,dawnThread,hollowStar];
 const generated = {size:'small',seed:42,generatorVersion:9};
 const json = value => JSON.parse(JSON.stringify(value));
 const reload = g => createGame(json(snapshot(g)));
@@ -34,9 +33,10 @@ function setup(species='fox',spec) {
   const g=createGame(undefined,species,spec);
   Object.assign(g,{lit:true,knowsSpark:true,coins:23});
   placeAtBeacon(g);
-  Object.assign(g.professions.combat,{xp:60});
-  Object.assign(g.professions.athletics,{xp:40});
+  Object.assign(g.professions.combat,{xp:90});
+  Object.assign(g.professions.athletics,{xp:90});
   Object.assign(g.professions.magic,{xp:40});
+  for(const gate of (g.gates??[]).filter(p=>p.color==='red').slice(0,5))g.bossWins.add(gate.biome);
   return g;
 }
 function chestAtHero(g) {
@@ -47,10 +47,10 @@ function chestAtHero(g) {
 
 test('точные пороги XP, отдельная выдача и маяк с изученной Искрой',()=>{
   const g=setup();
-  g.professions.combat.xp=39;
+  g.professions.combat.xp=79;
   g.professions.magic.xp=39;
   for(const item of rewards)assert.equal(claim(g,item),false,item);
-  g.professions.combat.xp=40;
+  g.professions.combat.xp=80;
   for(const guard of ['lit','knowsSpark']) {
     g[guard]=false;
     assert.equal(claim(g,yesterdayLight),false,guard);
@@ -62,12 +62,12 @@ test('точные пороги XP, отдельная выдача и маяк 
   g.h.x=x;
   assert.equal(claim(g,yesterdayLight),true);
   assert.equal(claim(g,yesterdayLight),false);
-  g.professions.combat.xp=59;
+  g.professions.combat.xp=89;
   assert.equal(claim(g,dawnThread),false);
-  g.professions.combat.xp=60;
-  g.professions.athletics.xp=39;
+  g.professions.combat.xp=90;
+  g.professions.athletics.xp=89;
   assert.equal(claim(g,dawnThread),false);
-  g.professions.athletics.xp=40;
+  g.professions.athletics.xp=90;
   assert.equal(claim(g,dawnThread),true);
   g.professions.magic.xp=40;
   assert.equal(claim(g,hollowStar),true);
@@ -99,20 +99,22 @@ test('полный рюкзак сохраняется без флага и по
   assert.equal(saved.coins,0);
 });
 
-
-test('старые экземпляры опознаются при загрузке рюкзака, сундука или манекена',()=>{
-  for(const item of rewards)for(const location of ['pack','chest','display']) {
-    const g=setup(), fixture={item,count:1,rarity:6,instanceId:'old:'+item,favorite:true};
-    if(location==='pack')g.pack.cells[g.pack.cells.indexOf(null)]=fixture;
-    else if(location==='chest')chestAtHero(g).slots[0]=fixture;
-    else g.decor.push({item:'mannequin',x:0,y:128,display:fixture});
-    const restored=reload(g);
-    assert.deepEqual(snapshot(restored).ancientRewards,[item]);
-    const cell=location==='pack'?restored.pack.cells[slotOf(restored,item)]:
-      location==='chest'?restored.chests[0].slots[0]:restored.decor[0].display;
-    assert.deepEqual(cell,fixture);
-    assert.equal(claim(restored,item),false);
-  }
+test('старые экземпляры в рюкзаке, сундуке и на манекене учитываются без смены ID и улучшений',()=>{
+  const g=setup();
+  const fixtures=rewards.map(item=>({item,count:1,rarity:6,instanceId:'old:'+item,
+    favorite:true,enhancements:{upgrade:24,sockets:4,enchantments:3}}));
+  g.pack.cells[g.pack.cells.indexOf(null)]=fixtures[0];
+  chestAtHero(g).slots[0]=fixtures[1];
+  g.decor.push({item:'mannequin',x:0,y:128,display:fixtures[2]});
+  const save=json(snapshot(g));
+  delete save.ancientRewards;
+  const restored=createGame(save);
+  assert.deepEqual([...restored.ancientRewards].sort(),[...rewards].sort());
+  assert.deepEqual(restored.pack.cells[slotOf(restored,yesterdayLight)],fixtures[0]);
+  assert.deepEqual(restored.chests[0].slots[0],fixtures[1]);
+  assert.deepEqual(restored.decor[0].display,fixtures[2]);
+  for (const item of rewards)assert.equal(claim(restored,item),false,item);
+  assert.deepEqual(snapshot(restored).ancientRewards,rewards);
 });
 
 test('перенос через сундук и манекен, смерть и отсутствие предмета не дают повторной выдачи',()=>{
@@ -131,9 +133,8 @@ test('перенос через сундук и манекен, смерть и 
   assert.equal(claim(g,yesterdayLight),false);
   assert.equal(takeDisplay(g,g.decor[0]),true);
   assert.deepEqual(g.pack.cells[slotOf(g,yesterdayLight)],instance);
-  g.h.hp=1;
-  applyCondition(g.h,'poison');
-  for(let i=0;i<240 && !g.respawn;i++)tick(g,STEP);
+  g.h.hp=0;
+  tick(g,STEP);
   assert.ok(g.respawn>0);
   assert.equal(claim(g,yesterdayLight),false);
   g=reload(g);
@@ -148,7 +149,7 @@ test('перенос через сундук и манекен, смерть и 
 
 test('прогресс 39/40 → 40/40 обновляет экран и действие',()=>{
   const g=setup(),app=rewardTab(),frame=surface(512,288);
-  assert.equal(select(g,app,yesterdayLight),false);
+  assert.equal(select(g,app,hollowStar),false);
   function draw() {
     const ids=[];
     drawAncientRewards(frame,app,g,(_b,_app,id)=>{
@@ -157,18 +158,19 @@ test('прогресс 39/40 → 40/40 обновляет экран и дейс
     });
     return ids;
   }
-  g.professions.combat.xp=39;
+  g.professions.magic.xp=39;
   assert.ok(!draw().includes('reward:take'));
   const before=frame.data.slice();
-  g.professions.combat.xp=40;
+  g.professions.magic.xp=40;
   assert.ok(draw().includes('reward:take'));
   assert.notDeepEqual(frame.data,before);
   assert.ok(frame.data.includes(c('c788ff')));
 });
 
-function driver(save) {
+function driver(save,particles="high") {
   const key=save.version===1?'foxlight.valley.v1':'foxlight.world.v2';
   const files=new Map([[key,JSON.stringify(save)],['foxlight.active',key]]);
+  files.set('foxlight.combat.v1',JSON.stringify({particles}));
   function load() {
     const play=session({storage:{probe(){},getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)},
       sound:{enable(){},play(){}}});
@@ -190,16 +192,17 @@ function driver(save) {
       // Beacon actions already eligible on this save take priority over the menu.
       for(let i=0;i<4 && play.status().mode==='play';i++)press('KeyE',18);
       assert.equal(play.status().mode,'beacon');
+      assert.equal(play.needsTimedFrame(),false);
       click('beacon:rewards');
       click('reward:select:'+item);
     }
     advance(2);
-    return {play,press,click,open,hit,stored:()=>JSON.parse(files.get(key))};
+    return {play,press,click,open,hit,advance,stored:()=>JSON.parse(files.get(key))};
   }
   return load;
 }
 
-test('все герои с прежним прогрессом забирают доступные награды через E, сохраняют и экипируют через B',()=>{
+test('все герои с прежним прогрессом забирают три награды через E, сохраняют и экипируют через B',()=>{
   for(const [i,{id}] of characters.entries()) {
     const load=driver(snapshot(setup(id,i%2?generated:undefined)));
     let input=load();
@@ -215,7 +218,7 @@ test('все герои с прежним прогрессом забирают 
     assert.equal(save.grimoire,undefined);
     for(const item of rewards)assert.equal(save.inventory.cells.filter(c=>c?.item===item).length,1);
     input=load();
-    input.open(rewards.at(-1));
+    input.open(hollowStar);
     assert.ok(!input.hit('reward:take'));
     input.click('beacon:exit');
     input.press('KeyB');
@@ -279,8 +282,8 @@ test('старый зажжённый маяк обучает Искре, нов
 
 test('опыт обычного удара и атлетики открывает находки ровно через установленные пороги',()=>{
   const g=setup();
-  g.professions.combat.xp=39;
-  g.professions.athletics.xp=39;
+  g.professions.combat.xp=79;
+  g.professions.athletics.xp=89;
   function hitBoar() {
     const x=500,y=ground(x);
     Object.assign(g.h,{x,y,grounded:true,face:1,vx:0,vy:0});
@@ -293,15 +296,85 @@ test('опыт обычного удара и атлетики открывае�
     placeAtBeacon(g);
   }
   hitBoar();
-  assert.equal(g.professions.combat.xp,40);
+  assert.equal(g.professions.combat.xp,80);
   assert.equal(claim(g,yesterdayLight),true);
-  g.professions.combat.xp=59;
+  g.professions.combat.xp=89;
   assert.equal(claim(g,dawnThread),false);
   for(let i=0;i<34;i++)tick(g,STEP,{right:true});
-  assert.ok(g.professions.athletics.xp>=40);
-  assert.equal(g.professions.combat.xp,59);
+  assert.ok(g.professions.athletics.xp>=90);
+  assert.equal(g.professions.combat.xp,89);
   assert.equal(claim(g,dawnThread),false);
   hitBoar();
-  assert.equal(g.professions.combat.xp,60);
+  assert.equal(g.professions.combat.xp,90);
   assert.equal(claim(g,dawnThread),true);
+});
+
+test('мечи требуют разных боссов, повторы не помогают, посох независим',()=>{
+  let g=setup('fox',generated);
+  const bosses=[...g.bossWins];
+  assert.equal(bosses.length,5);
+  g.bossWins.clear();
+  assert.ok(claim(g,hollowStar));
+  g.bossWins.add(bosses[0]);
+  g.bossRematchWins.add(bosses[0]);
+  assert.equal(claim(g,yesterdayLight),false);
+  const input=driver(snapshot(g))();
+  input.open(yesterdayLight);
+  assert.ok(!input.hit('reward:take'));
+  g.bossWins.add(bosses[1]);
+  g=reload(g);
+  assert.ok(claim(g,yesterdayLight));
+  for(const id of bosses.slice(2,4))g.bossWins.add(id);
+  assert.equal(claim(g,dawnThread),false);
+  g.bossWins.add(bosses[4]);
+  assert.ok(claim(reload(g),dawnThread));
+});
+
+test('старая карта с одной ареной требует победы на ней для обоих мечей',()=>{
+  const g=setup('fox',generated);
+  g.bossWins.clear();
+  g.gates=[g.gates.find(p=>p.color==='red')];
+  const restored=reload(g);
+  for(const item of rewards.slice(0,2))assert.equal(claim(restored,item),false);
+  restored.bossWins.add(g.gates[0].biome);
+  for(const item of rewards.slice(0,2))assert.ok(claim(restored,item));
+});
+
+test('витрина сразу показывает первый меч, блик останавливается и учитывает настройку частиц',()=>{
+  for(const particles of ['high','low','off']) {
+    const g=setup();
+    g.knownRecipes.add('R157');
+    const input=driver(snapshot(g),particles)();
+    input.press('KeyE',18);
+    input.click('beacon:rewards');
+    assert.equal(input.play.needsTimedFrame(),particles!=='off');
+    input.click('reward:take');
+    assert.deepEqual(input.stored().ancientRewards,[yesterdayLight]);
+    input.advance(50);
+    assert.equal(input.play.needsTimedFrame(),false);
+    input.click('reward:select:'+dawnThread);
+    assert.equal(input.play.needsTimedFrame(),particles!=='off');
+    input.click('beacon:back');
+    assert.equal(input.play.needsTimedFrame(),false);
+  }
+});
+
+test('низкое качество оставляет меньше искр в витрине, не меняя клинок и кнопки',()=>{
+  const g=setup(),app=rewardTab();
+  select(g,app,yesterdayLight);
+  function paint(particles) {
+    const frame=surface(512,288);
+    drawAncientRewards(frame,{...app,combatOptions:{particles}},g,()=> 'fff1c8');
+    return frame.data;
+  }
+  const base=paint('off'),low=paint('low'),high=paint('high');
+  let reduced=0,total=0;
+  for(let i=0;i<base.length;i++) {
+    if(low[i]!==base[i]){reduced++;assert.equal(low[i],high[i]);}
+    if(high[i]!==base[i]) {
+      total++;
+      assert.ok(i%512>=297 && i%512<=455 && Math.floor(i/512)>=47 && Math.floor(i/512)<=161);
+    }
+  }
+  assert.ok(reduced>0 && reduced<=9 && total>reduced && total<=27);
 });

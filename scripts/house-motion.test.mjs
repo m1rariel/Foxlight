@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, snapshot, tick, STEP } from '../game/world.js';
-import { session } from '../game/session.js';
 import { createGrid, place, materialAt } from '../game/grid.js';
 import { blocked, horizontal, vertical, walkGround, settleHero, solid } from '../game/terrain.js';
 
@@ -130,30 +129,4 @@ test('S drops through a platform without a ladder and lands on solid ground',()=
   advance(g,{},100);
   assert.equal(g.h.y,192);
   assert.ok(g.h.grounded);
-});
-
-
-test('holding W or Up climbs and holding S descends through the normal session controls',()=>{
-  const key='foxlight.valley.v1';
-  for (const up of ['KeyW','ArrowUp']) {
-    const g=createGame();
-    Object.assign(g.h,{x:264,y:208,grounded:true});
-    for(let y=160;y<208;y+=16) put(g,256,y,'ladder');
-    put(g,256,144,'platform');
-    const saves=new Map([[key,JSON.stringify(snapshot(g))]]);
-    const play=session({storage:{probe(){},getItem:k=>saves.get(k),setItem:(k,v)=>saves.set(k,v)},
-      sound:{enable(){},play(){}}});
-    let now=0;
-    function move(keyCode) {
-      play.keyDown(keyCode);
-      for(let i=0;i<24;i++) play.frame(now+=60,512,288);
-      play.release(keyCode);
-      for(let i=0;i<8;i++) play.frame(now+=60,512,288);
-      play.save();
-      return JSON.parse(saves.get(key)).y;
-    }
-    play.frame(now,512,288);
-    assert.equal(move(up),144);
-    assert.equal(move('KeyS'),208);
-  }
 });

@@ -254,3 +254,11 @@ test('serialize handles partial states and restore bounds saved values', () => {
   assert.deepEqual(result.companion, createCompanion());
   assert.equal(restore({ companion: { xp: 999 } }).companion.xp, COMPANION_MAX_XP);
 });
+
+test('#548 · a historic subtraction residue cannot revive an expired series',()=>{
+  const {rage}=restore({rage:{value:1,series:1,lastHit:0,seriesRemaining:8.156669784042947e-15}});
+  assert.equal(rage.series,0);
+  assert.equal(rage.seriesRemaining,0);
+  noteDamage(rage,4);
+  assert.equal(rage.value,1);
+});

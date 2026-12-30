@@ -1,6 +1,8 @@
 import test from 'node:test';
+import { approach } from './resident-route.mjs';
 import assert from 'node:assert/strict';
 import { W,H,c,surface } from '../game/art.js';
+import { drawVillageSellers } from '../game/village-trade-art.js';
 import { text } from '../game/type.js';
 import { houseProjects } from '../game/blueprint-catalog.js';
 import { blueprintCost,previewBlueprint } from '../game/blueprint.js';
@@ -12,10 +14,10 @@ import { session } from '../game/session.js';
 import { viewport } from '../game/viewport.js';
 import { buyBlueprint,openVillageTrade,quoteBlueprint,villageSeller,villageSellersPresent } from '../game/village-trade.js';
 import { createGame,promptFor,snapshot } from '../game/world.js';
-import { run,walk } from './village-route.mjs';
+import { run,walk } from './material-route.mjs';
 
 const key='foxlight.world.v2';
-const create=()=>createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:8});
+const create=()=>createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:9},{mode:0});
 const time=(day,hour)=>clockAtMinute((day-1)*1440+hour*60);
 const at=(g,p)=>Object.assign(g.h,{x:p.x,y:p.y,grounded:true});
 const [watch,workshop,waypost]=houseProjects;
@@ -61,7 +63,7 @@ function client(save) {
     for (const [i,pixel] of expected.data.entries()) if (pixel===ink)
       assert.equal(pixels[i],ink,str);
   }
-  function talk() {press('KeyE');frame(9);assert.equal(app.status().mode,'village-trade');}
+  function talk() {press('KeyE');frame(9);assert.equal(app.status().mode,'dialogue');button('talk-service');assert.equal(app.status().mode,'village-trade');}
   frame();
   return {app,frame,press,click,button,label,talk,saved:()=>JSON.parse(files.get(key))};
 }
@@ -146,11 +148,11 @@ for (const [i,project] of houseProjects.entries()) {
     const seller=villageSeller(g,role);
     if (merchant || project===waypost) approachWest(g);
     if (project===waypost) {
-      walk(g,-194);interaction(g,'waypost');
-      walk(g,-236);interaction(g,'dyeBush');
+      approach(g,g.recipeSites.villager.x-10);interaction(g,'waypost');
+      approach(g,g.recipeSites.dyer.x+14);interaction(g,'dyeBush');
       assert.ok(g.knownRecipes.has('R154') && g.knownRecipes.has('R038'));
     }
-    walk(g,seller.x);
+    approach(g,seller.x);
     assert.equal(promptFor(g)?.entity.role,role);
     g.coins=project.price;
     for (const [item,count] of Object.entries(costs[i])) addStock(g,item,count);
@@ -166,10 +168,12 @@ for (const [i,project] of houseProjects.entries()) {
     initial.label('Стройка · '+materials[i],79,row+24,'d9b28e');
     initial.button('trade-project:'+project.id);
     assert.equal(initial.app.status().mode,'village-trade');
+    assert.equal(initial.app.needsTimedFrame(),false);
     assert.equal(initial.saved().coins??0,project.price);
     if (merchant) initial.button('trade-confirm:'+project.id);
     else {initial.press('Enter');initial.frame();}
     assert.equal(initial.app.status().mode,'blueprint');
+    assert.equal(initial.app.needsTimedFrame(),false);
     const bought=initial.saved();
     assert.equal(bought.coins??0,0);
     assert.deepEqual(bought.acquiredBlueprints,[[project.id,project.plan]]);
@@ -204,3 +208,22 @@ for (const [i,project] of houseProjects.entries()) {
       assert.equal(materialAt(built.grid,left,y,'front',built.map.baseAt),null);
   });
 }
+
+test('#357 · rendering distant sellers skips terrain but a visible stall still checks it',()=>{
+  const g=create(),b=surface(W,H),base=g.map.baseAt;
+  let reads=0;
+  g.map.baseAt=(...args)=>{reads++;return base(...args);};
+  g.clock=time(1,10);
+  drawVillageSellers(b,g,-3000);
+  b.offsetY=-500;
+  drawVillageSellers(b,g,0);
+  assert.equal(reads,0);
+  assert.ok(!b.data.some(Boolean));
+  b.offsetY=0;
+  drawVillageSellers(b,g,0);
+  assert.ok(reads>0 && b.data.some(Boolean));
+  g.map.baseAt=()=>'stone';
+  b.data.fill(0);
+  drawVillageSellers(b,g,0);
+  assert.ok(!b.data.some(Boolean));
+});

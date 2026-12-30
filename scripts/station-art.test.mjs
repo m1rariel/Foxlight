@@ -11,25 +11,33 @@ import { growthFor } from '../game/seeds.js';
 const pixel = (b, x, y) => b.data[y * b.w + x];
 const row = (b, y) => b.data.slice(b.w * y, b.w * (y + 1));
 
-test('All world stations have distinct 16 px sprites with stable feet and animated details', () => {
+const wide = new Set(['workbench', 'alchemy', 'jeweler', 'enchanting']);
+test('All world stations have distinct silhouettes with stable feet and animated details', () => {
   const sprites = new Set();
   for (const item of Object.keys(stationNames)) {
     const frames = new Set();
     let feet;
     for (let i = 0; i < 48; i++) {
-      const b = new Screen(20, 20);
+      const b = new Screen(28, 28);
       b.offsetY = -100;
-      drawStation(b, item, 10, 118, i / 12);
+      drawStation(b, item, 14, 126, i / 12);
       const key = b.data.join();
       frames.add(key);
       if (i === 0) {
         sprites.add(key);
-        feet = row(b, 17);
+        feet = row(b, 25);
         assert.ok(feet.some(Boolean), item);
+        assert.ok(feet.every((p,x) => !p || (x >= 6 && x < 22)), item);
       }
-      assert.deepEqual(row(b, 17), feet, item);
+      assert.deepEqual(row(b, 25), feet, item);
+      const size = wide.has(item) ? 24 : 16;
       assert.ok(b.data.every((p, j) => !p ||
-        (j % b.w >= 2 && j % b.w < 18 && j >= b.w * 2 && j < b.w * 18)), item);
+        (j % b.w >= 14-size/2 && j % b.w < 14+size/2 && j >= b.w * (26-size) && j < b.w * 26)), item);
+      if (wide.has(item)) {
+        assert.equal(row(b, 14).filter(Boolean).length, 24, item);
+        assert.ok(b.data.slice(0, b.w * 4).some(Boolean), item);
+        assert.ok(b.data.filter(Boolean).length >= 300, item);
+      }
       assert.ok(!b.data.includes(c('000000')), item);
     }
     assert.ok(frames.size > 1, item);
@@ -38,16 +46,18 @@ test('All world stations have distinct 16 px sprites with stable feet and animat
 });
 
 test('Partial world sprites match the visible strip, unknown station IDs draw nothing', () => {
-  const b = new Screen(16, 16);
+  const b = new Screen(24, 24);
   for (const item of ['missing', 'constructor', '__proto__']) drawStation(b, item, 8, 16, 0);
   assert.ok(!b.data.some(Boolean));
   for (const item of Object.keys(stationNames)) {
     b.data.fill(0);
-    drawStation(b, item, 8, 16, 0.3);
-    const clipped = new Screen(5, 5);
-    clipped.offsetY = -11;
-    drawStation(clipped, item, -3, 16, 0.3);
-    for (let i = 0; i < 5; i++) assert.deepEqual(row(clipped, i), row(b, 11 + i).slice(11), item);
+    drawStation(b, item, 12, 24, 0.3);
+    for (const [x,y] of [[19,19],[20,10],[0,10],[12,0]]) {
+      const clipped = new Screen(4, 5);
+      clipped.offsetY = -y;
+      drawStation(clipped, item, 12-x, 24, 0.3);
+      for (let i = 0; i < 5; i++) assert.deepEqual(row(clipped, i), row(b, y + i).slice(x,x+4), item);
+    }
   }
 });
 

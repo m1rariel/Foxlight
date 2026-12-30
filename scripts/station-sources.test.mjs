@@ -8,6 +8,7 @@ import { CELL } from '../game/grid.js';
 // Each row can be extended without duplicating the source/save scenarios.
 const cases = [
   ['R003', 'furnace', 'workbench', {stone:8, wood:2}, 1],
+  ['R038', 'paint', 'workbench', {berry:2, coal:1}, 3],
   ['R014', 'iron', 'furnace', {ironOre:2, wood:1}, 1],
   ['R035', 'nail', 'anvil', {iron:1}, 8],
   ['R134', 'floor', 'sawmill', {plank:2}, 4],

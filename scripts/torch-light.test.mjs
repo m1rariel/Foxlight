@@ -35,3 +35,35 @@ test('crafted torch casts light after reload, a stone blocks it and removal rest
   assert.equal(sample(),dark);
   assert.equal(stockCount(g,'torch'),1);
 });
+
+test('#341 · moving the camera and changing obstructions match freshly traced fixture light',()=>{
+  const g=createGame(undefined,'fox',{size:'small',seed:42,generatorVersion:9});
+  const fixture={x:240,y:160,item:'lamp'};
+  g.decor=[fixture];
+  let wall=null;
+  const base=g.map.baseAt;
+  g.map={...g.map,baseAt:(x,y,layer)=>x===272 && y===160 ? wall : base(x,y,layer)};
+  function paint(world,cam,offset) {
+    const b=new Screen(128,96);
+    b.offsetY=offset;
+    b.data.fill(c('100c20'));
+    drawTorches(b,world,cam);
+    return b.data;
+  }
+  for(const item of ['lamp','lantern','campfire','torch']){
+    fixture.item=item;
+    for(const material of [null,'stone','window','dirt',null]){
+      wall=material;
+      for(const [cam,offset] of [[230,-140],[188,-112],[312,-144],[230,-140]]){
+        const cached=paint(g,cam,offset);
+        const fresh=paint({...g,decor:[fixture]},cam,offset);
+        assert.deepEqual(cached,fresh);
+      }
+    }
+  }
+  fixture.out=1;
+  assert.deepEqual(paint(g,224,-144),paint({...g,decor:[fixture]},224,-144));
+  fixture.x+=32;
+  fixture.out=0;
+  assert.deepEqual(paint(g,224,-144),paint({...g,decor:[fixture]},224,-144));
+});

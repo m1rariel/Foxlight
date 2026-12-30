@@ -1,16 +1,14 @@
 import { CELL, place } from './grid.js';
 import { decorAt } from './decor.js';
+import { treasureSpace } from './treasure-space.js';
 
-const pairs=new Map([
-  ['lava:water','obsidian'], ['honey:water','amberBlock'],
-  ['dew:lava','astralGlass'], ['honey:poison','healingResin'],
-]);
-export const reactionProducts=[...pairs.values()];
+import { fluidReactions } from './placement.js';
+export { reactionProducts } from './placement.js';
 
 function available(g,[x,y]) {
   const h=g.h;
   if(h && h.x+6>x && h.x-6<x+CELL && h.y>y && h.y-32<y+CELL) return false;
-  if(y<g.map.top+32 || decorAt(g,x,y)) return false;
+  if(y<g.map.top+32 || decorAt(g,x,y) || treasureSpace(g,x,y)) return false;
   const here=d=>d.x>=x && d.x<x+CELL && d.y===y+CELL;
   return !g.chests?.some(here) && !g.workbenches?.some(here) && !g.stations?.some(here);
 }
@@ -27,7 +25,7 @@ export function mixFluids(g,points) {
       if(!b) continue;
       const second=b[2]??'water';
       if(type===second) continue;
-      const product=pairs.get(type<second?type+':'+second:second+':'+type);
+      const product=fluidReactions.get(type<second?type+':'+second:second+':'+type);
       if(!product) continue;
       const target=[b,a].find(point=>available(g,point));
       w.settled=false;

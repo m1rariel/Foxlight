@@ -1,6 +1,6 @@
 import { workshopCategories } from './workshop.js';
 import { MAX_STACK, copyStack, remainderStack, woodSpecies } from './backpack.js';
-import { addStock, inventoryView, canStore, removeStock, syncInventory } from './inventory.js';
+import { canReceiveStack, addStock, inventoryView, canStore, removeStock, syncInventory } from './inventory.js';
 import { CHEST_SIZE, nearbyChests, validChestStack } from './chests.js';
 
 function validChest(chest) {
@@ -8,13 +8,14 @@ function validChest(chest) {
     chest.slots.every(cell => cell === null || validChestStack(cell));
 }
 
-function room(chests, item, protect, source) {
+function room(chests, item, protect, source, requested) {
   let capacity = 0;
   for (const chest of chests) {
     for (const cell of chest.slots) {
       if (protect && cell?.favorite) continue;
       if (cell === null) capacity += MAX_STACK;
       else if (cell?.item === item && !cell.instanceId && !source.instanceId && item !== 'bow' && woodSpecies(cell) === woodSpecies(source)) capacity += MAX_STACK - cell.count;
+      if (capacity >= requested) return requested;
     }
   }
   return capacity;
@@ -33,16 +34,17 @@ function fill(chests, item, amount, protect, source) {
         if (cell) cell.count += n;
         else chest.slots[i] = { ...(item === 'bow' || source.instanceId ? copyStack(source) : {}), ...(woodSpecies(source) && {species:woodSpecies(source)}), item, count: n };
         amount -= n;
+        if (!amount) return;
       }
     }
   }
 }
 
-function store(g, chests, item, amount, slot, protect = false) {
+function store(g, chests, item, amount, slot, protect = false, scanRecipes = true) {
   const source = g.pack.cells[slot];
-  const capacity = room(chests, item, protect, source);
+  const capacity = room(chests, item, protect, source, amount);
   if (!capacity) return 0;
-  const moved = removeStock(g, item, Math.min(amount, capacity), slot);
+  const moved = removeStock(g, item, capacity, slot, scanRecipes);
   fill(chests, item, moved, protect, source);
   return moved;
 }
@@ -60,9 +62,10 @@ export function take(g, chest, slot, one = false) {
   const cell = chest.slots[slot];
   if (!cell) return 0;
   if (!g.pack) syncInventory(g);
+  if (!canReceiveStack(g,cell)) return 0;
   if (cell.instanceId) {
     const target=g.pack.cells.indexOf(null);
-    if (target<0 || g.pack.cells.some(c=>c?.instanceId===cell.instanceId)) return 0;
+    if (target<0) return 0;
     g.pack.cells[target]=copyStack(cell);
     chest.slots[slot]=null;
     syncInventory(g);
@@ -116,7 +119,9 @@ export function stash(g, chests, mode = 'all') {
   for (const [slot, cell] of cells.entries()) {
     if (!cell || cell.favorite || protectedSlots.has(slot) || !canStore(cell.item)) continue;
     const targets = destinations(available, cell.item, mode);
-    moved += store(g, targets, cell.item, cell.count, slot, true);
+    // The first successful removal scans every remaining ingredient.
+    // Further removals cannot introduce materials. Still sync gear and shortcuts.
+    moved += store(g, targets, cell.item, cell.count, slot, true, moved === 0);
   }
   return moved;
 }

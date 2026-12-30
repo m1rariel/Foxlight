@@ -1,6 +1,6 @@
 import { MAX_STACK, copyStack, woodSpecies } from './backpack.js';
 import { CHEST_SIZE, validChestStack } from './chests.js';
-import { itemName, canStore, syncInventory } from './inventory.js';
+import { canReceiveStack, itemName, canStore, syncInventory } from './inventory.js';
 
 const collator = new Intl.Collator('ru', { sensitivity: 'variant', numeric: false });
 
@@ -58,7 +58,7 @@ export function chestBulk(g, chest, id) {
   const packProtected = slot => pack.cells[slot]?.favorite === true || quick.has(slot);
   const moved = id === 'depositAll'
     ? transfer(pack.cells, slots, packProtected, chestProtected)
-    : transfer(slots, pack.cells, chestProtected, packProtected, id === 'restock');
+    : transfer(slots, pack.cells, i=>chestProtected(i) || !canReceiveStack(g,slots[i]), packProtected, id === 'restock');
   if (moved) syncInventory(g);
   return moved;
 }

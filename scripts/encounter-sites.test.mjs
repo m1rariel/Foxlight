@@ -10,7 +10,7 @@ const make=(size='small',seed=302082)=> {
   return {map,mapSpec,grid:createGrid(),h:{x:2700,y:map.ground(2700),vx:1}};
 };
 const view=g=>({x:g.h.x-256,y:0,width:512,height:288});
-for(const size of Object.keys(SIZES))test(`v7 ${size}: bounded sites, empty biomes, camera and swamp`,()=>{
+for(const size of Object.keys(SIZES))test(`v7 ${size}: bounded surface sites, camera and swamp`,()=>{
   const g=make(size),bounds=swampBounds(g);
   assert.equal(bounds.right-bounds.left,24*16);
   assert.equal(swampHabitat(g,bounds.left-65),null);
